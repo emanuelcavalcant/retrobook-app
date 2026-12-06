@@ -417,7 +417,8 @@
       .story-phone-frame { max-width: min(84vw, 310px); }
       .editorial-footer { width: min(100% - 32px, 1140px); justify-content: center; text-align: center; }
     }
-  </style>
+body.is-app [data-site-only] { display: none !important; }  
+</style>
 </head>
 <body>
 
@@ -441,7 +442,7 @@
           <a href="#notas" data-n="3">Notas</a>
           <a href="#vitrine" data-n="4">Templates</a>
           <a href="#uploadCard" data-n="5">Estúdio</a>
-          <a href="#app-android" data-n="6">App APK</a>
+          <a href="#app-android" data-n="6" data-site-only>App APK</a>
           <a href="#sobre" data-n="7">Sobre</a>
         </div>
 
@@ -475,7 +476,7 @@
           <button type="button" class="gf-pill gf-cta" id="heroOpenStudioBtn">
             Criar minha Retro <b aria-hidden="true">→</b>
           </button>
-          <a class="gf-apk-pill" id="heroApkBtn" href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk">
+          <a class="gf-apk-pill" id="heroApkBtn" data-site-only href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span>Baixar APK</span>
           </a>
@@ -635,7 +636,7 @@
       </div>
     </section>
 
-    <section id="app-android" class="apk-banner-card reveal">
+    <section id="app-android" class="apk-banner-card reveal" data-site-only>
       <div class="apk-banner-info">
         <div class="apk-icon-box" aria-hidden="true">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -849,6 +850,16 @@
 
 <script>
 (() => {
+const urlParams = new URLSearchParams(window.location.search);
+  const isCapacitorOrWebView =
+    Boolean(window.Capacitor || window.cordova) ||
+    window.location.hostname === 'appassets.androidplatform.net' ||
+    (window.location.protocol === 'file:' && window.location.pathname.includes('/android_asset/')) ||
+    (window.location.hostname === 'localhost' && /Android/i.test(navigator.userAgent));
+
+  if (urlParams.get('app') === '1' || isCapacitorOrWebView) {
+    document.body.classList.add('is-app');
+  }
   // =========================================================
   // LINK DIRETO DO APK (troque aqui quando precisar atualizar)
   // =========================================================
