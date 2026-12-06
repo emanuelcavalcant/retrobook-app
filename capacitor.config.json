@@ -1,8 +1,9 @@
 {
   "appId": "br.com.emanuelcavalcante.retrobook",
   "appName": "RetroBook",
-  "webDir": "www",
+  "webDir": "docs",
   "server": {
+    "url": "https://emanuelcavalcant.github.io/retrobook-app/",
     "androidScheme": "https"
   }
 }
