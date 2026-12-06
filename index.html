@@ -50,7 +50,7 @@
     .brand-wordmark { display: flex; align-items: baseline; font-size: 1.2rem; letter-spacing: -0.02em; line-height: 1; }
     .brand-wordmark .w-retro { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; color: var(--text); }
     .brand-wordmark .w-book { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; color: var(--accent); letter-spacing: -0.03em; }
-    .gf-links { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 24px; }
+    .gf-links { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 18px; white-space: nowrap; }
     .gf-links a { color: var(--muted); font-weight: 600; text-decoration: none; transition: color 0.2s; }
     .gf-links a.gf-cur, .gf-links a:hover { color: var(--text); }
     .gf-pill { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 10px; background: var(--text); color: var(--bg) !important; font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none; border: none; cursor: pointer; transition: background 0.2s, transform 0.2s var(--ease); }
@@ -94,7 +94,7 @@
     .gf-apk-pill { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 15px; border-radius: 10px; background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; transition: all 0.2s var(--ease); }
     .gf-apk-pill:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
-    @media (max-width: 780px) { .gf-links { display: none; } .gf-nav { height: 60px; } }
+    @media (max-width: 960px) { .gf-links { display: none; } .gf-nav { height: 60px; } }
     @media (prefers-reduced-motion: reduce) { .gf-root * { transition: none !important; } }
 
     /* SEÇÕES EDITORIAL RETROBOOK */
@@ -284,6 +284,27 @@
     .apk-meta-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
     .apk-feedback { font-size: 0.8rem; font-weight: 600; color: var(--sage); background: var(--sage-soft); padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(63,99,77,0.22); }
     .apk-feedback.warn { color: #9A3412; background: #FFEDD5; border-color: #FED7AA; }
+
+    /* CARD INSTAGRAM */
+    .insta-banner-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
+      padding: clamp(22px, 4vw, 38px); box-shadow: var(--shadow-md);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 22px;
+      background-image: radial-gradient(circle at 0% 0%, rgba(253, 243, 238, 0.9), transparent 48%), radial-gradient(circle at 100% 100%, rgba(245, 208, 254, 0.25), transparent 45%);
+      min-width: 0;
+    }
+    .insta-icon-box {
+      width: 58px; height: 58px; border-radius: 16px;
+      background: linear-gradient(135deg, #F58529, #DD2A7B 52%, #8134AF);
+      color: #FFFFFF;
+      display: grid; place-items: center; flex-shrink: 0;
+      box-shadow: 0 10px 24px rgba(221, 42, 123, 0.22);
+    }
+    .insta-banner-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    @media (max-width: 720px) {
+      .insta-banner-cta { width: 100%; align-items: stretch; }
+      .insta-banner-cta .btn { width: 100%; }
+    }
 
     .about-creator-panel {
       background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: clamp(24px, 5vw, 48px);
@@ -493,10 +514,11 @@ body.is-app [data-site-only] { display: none !important; }
           <a href="#vitrine" data-n="4">Templates</a>
           <a href="#uploadCard" data-n="5">Estúdio</a>
           <a href="#app-android" data-n="6" data-site-only>App APK</a>
-          <a href="#sobre" data-n="7">Sobre</a>
+          <a href="#instagram" data-n="7">Instagram</a>
+          <a href="#sobre" data-n="8">Sobre</a>
         </div>
 
-        <button type="button" class="gf-pill" data-n="8" id="navOpenStudioBtn">
+        <button type="button" class="gf-pill" data-n="9" id="navOpenStudioBtn">
           Criar Story <b aria-hidden="true">→</b>
         </button>
       </nav>
@@ -708,6 +730,34 @@ body.is-app [data-site-only] { display: none !important; }
         </a>
         <span class="apk-meta-tag" id="apkVersionTag">Android • Download direto (.apk)</span>
         <span class="apk-feedback hidden" id="apkDownloadFeedback" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section id="instagram" class="insta-banner-card reveal">
+      <div class="apk-banner-info">
+        <div class="insta-icon-box" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+          </svg>
+        </div>
+        <div>
+          <span class="section-eyebrow" style="margin-bottom: 4px;">[ COMUNIDADE • INSTAGRAM OFICIAL ]</span>
+          <h3>Acompanhe o RetroBook no Instagram</h3>
+          <p>Novos modelos exclusivos, dicas de leitura, novidades do estúdio e Stories compartilhados em <strong>@retrobook.app</strong>.</p>
+        </div>
+      </div>
+      <div class="insta-banner-cta">
+        <a class="btn btn-primary" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+          </svg>
+          Seguir @retrobook.app ↗
+        </a>
+        <span class="apk-meta-tag">instagram.com/retrobook.app</span>
       </div>
     </section>
 
@@ -1652,6 +1702,7 @@ const urlParams = new URLSearchParams(window.location.search);
     const promise = loadCorsImage(spec.artUrl).then((img) => {
       state.specialArtCache.set(spec.artUrl, { img, promise: null });
       if (img) {
+        if (typeof renderIntroFanCanvases === 'function') renderIntroFanCanvases();
         if (typeof renderRealShowcaseCanvases === 'function' && (demoLanding.showcaseFilter === 'special' || demoLanding.showcaseFilter === 'all')) {
           renderRealShowcaseCanvases();
         }
@@ -3473,28 +3524,52 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   function drawSpecialPrincipeCruel(c, s, spec, showStats, showStars) {
     const b = s.singleBook || {}, art = getSpecialArtImgSync(spec);
     drawSpecialCoverFit(c, art, '#FFFFFF');
-    const fade = c.createLinearGradient(0, 1240, 0, H);
-    fade.addColorStop(0, 'rgba(255, 255, 255, 0)'); fade.addColorStop(0.28, 'rgba(255, 255, 255, 0.88)'); fade.addColorStop(1, 'rgba(255, 255, 255, 0.98)');
-    c.fillStyle = fade; c.fillRect(0, 1240, W, H - 1240);
+
+    // Pílula branca/dourada de autor no topo
+    const authorTxt = (b.author || spec.author).toUpperCase();
+    const fontSize = 46, boxH = 92, boxY = 38, pillRadius = boxH / 2, sidePad = 56;
+    c.save();
+    c.font = `800 ${fontSize}px "Cinzel", Georgia, serif`;
+    const textW = Math.min(W - 160, c.measureText(authorTxt).width);
+    const boxW = Math.min(W - 48, Math.round(textW + sidePad * 2)), boxX = (W - boxW) / 2;
+    c.shadowColor = 'rgba(0, 0, 0, 0.12)'; c.shadowBlur = 18; c.shadowOffsetY = 6;
+    roundRect(c, boxX, boxY, boxW, boxH, pillRadius, 'rgba(255, 255, 255, 0.97)', '#B47B18', 2.6);
+    c.shadowColor = 'transparent';
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#141416';
+    fitText(c, authorTxt, W / 2, boxY + 62, boxW - 48, fontSize, '"Cinzel", Georgia, serif', '800');
+    c.restore();
+
+    // Véu branco restrito à faixa inferior livre, preservando galhos e besouro
+    const fade = c.createLinearGradient(0, 1485, 0, 1565);
+    fade.addColorStop(0, 'rgba(255, 255, 255, 0)'); fade.addColorStop(1, 'rgba(255, 255, 255, 0.96)');
+    c.fillStyle = fade; c.fillRect(0, 1485, W, 80);
+    c.fillStyle = 'rgba(255, 255, 255, 0.96)'; c.fillRect(0, 1565, W, H - 1565);
+
+    const ly = (showStats && showStars) ? { sF: 44, sY: 1552, stF: 36, stL: 14, stY: 1628, mF: 17, mY: 1704, rS: 31, rY: 1748, dY: 1782, bY: 1844, bSc: 1.04 }
+      : (showStats && !showStars) ? { sF: 52, sY: 1562, stF: 44, stL: 16, stY: 1656, mF: 20, mY: 1742, rS: 0, rY: 0, dY: 1778, bY: 1844, bSc: 1.1 }
+      : (!showStats && showStars) ? { sF: 54, sY: 1564, stF: 0, stL: 0, stY: 0, mF: 21, mY: 1632, rS: 42, rY: 1704, dY: 1756, bY: 1834, bSc: 1.12 }
+      : { sF: 62, sY: 1592, stF: 0, stL: 0, stY: 0, mF: 23, mY: 1666, rS: 0, rY: 0, dY: 1726, bY: 1816, bSc: 1.16 };
 
     c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    const genreTxt = `${(b.genreResolved || spec.genre).toUpperCase()} • CONCLUÍDO • ${formatSpecialDateTag(b)}`;
-    c.fillStyle = '#047857'; c.font = '800 19px "JetBrains Mono", monospace';
-    drawCleanText(c, genreTxt, W / 2, 1372);
-    if (showStars) drawStarRow(c, b.rating || 5, W / 2, 1434, 36, '#B47B18', 'rgba(20, 20, 22, 0.18)', 'center');
+    c.fillStyle = '#047857'; c.font = `900 ${ly.sF}px "Cinzel", Georgia, serif`;
+    drawCleanText(c, 'LEITURA CONCLUÍDA', W / 2, ly.sY);
 
     if (showStats) {
-      const statsY = 1542, cols = getSpecialStatsCols(b, spec), colW = 280, startX = W / 2 - colW;
+      const cols = getSpecialStatsCols(b, spec), colW = 290, startX = W / 2 - colW;
       cols.forEach((col, i) => {
         const cx = startX + i * colW;
-        c.fillStyle = '#141416'; fitText(c, col.val, cx, statsY, 250, 44, '"Cinzel", Georgia, serif', '800');
-        c.fillStyle = '#9A6B19'; c.font = '800 16px "JetBrains Mono", monospace'; drawCleanText(c, col.lbl, cx, statsY + 30);
-        if (i < 2) { c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, statsY - 38); c.lineTo(cx + colW / 2, statsY + 32); c.stroke(); }
+        c.fillStyle = '#141416'; fitText(c, col.val, cx, ly.stY, 260, ly.stF, '"Cinzel", Georgia, serif', '800');
+        c.fillStyle = '#9A6B19'; c.font = `800 ${ly.stL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, ly.stY + Math.round(ly.stF * 0.66));
+        if (i < 2) { c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, ly.stY - Math.round(ly.stF * 0.82)); c.lineTo(cx + colW / 2, ly.stY + Math.round(ly.stF * 0.72)); c.stroke(); }
       });
     }
-    c.fillStyle = '#141416'; fitText(c, (b.author || spec.author).toUpperCase(), W / 2, 1716, 940, 66, '"Cinzel", Georgia, serif', '700');
-    c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, 1770); c.lineTo(W - 220, 1770); c.stroke();
-    drawSpecialBrand(c, W / 2, 1840, 1.12, { boxBg: '#111115', boxBorder: '#B47B18', pagesCol: '#FFFFFF', bmCol: '#059669', retroCol: '#141417', bookCol: '#047857' }, s.readerName);
+
+    c.fillStyle = '#9A6B19'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
+    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${formatSpecialDateTag(b)}`, W / 2, ly.mY);
+    if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#B47B18', 'rgba(20, 20, 22, 0.18)', 'center');
+
+    c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
+    drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#111115', boxBorder: '#B47B18', pagesCol: '#FFFFFF', bmCol: '#059669', retroCol: '#141417', bookCol: '#047857' }, s.readerName);
     c.restore();
   }
 
@@ -3824,7 +3899,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     finally { if (btnEl) { btnEl.disabled = false; btnEl.textContent = oldTxt; } }
   }
 
-  // ENGINE DE ENTRADA ("RetroBook") + LEQUE CENTRALIZADO
+  // ENGINE DE ENTRADA ("RetroBook") + LEQUE CENTRALIZADO (3 ESPECIAIS + ANUAL + DIÁRIO LAB)
   const PIX = {
     plane:  ['..........','........kk','......kkbk','....kkbbk.','..kkbbbbk.','kkbbbbbk..','..kkkbbk..','....kbk...','.....kk...','..........'],
     book:   ['.kkkkkkkk.','kwwwwwwwwk','kwbbbbbbwk','kwwwwwwwwk','kwbbbbbbwk','kwwwwwwwwk','kwbbbbbbwk','kwwwwwwwwk','.kkkkkkkk.','..........'],
@@ -3851,7 +3926,17 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     return `<svg viewBox="0 0 10 10" shape-rendering="crispEdges">${rects}</svg>`;
   }
 
-  const GF_CARDS_SPEC = [{ occ: 'annual', idx: 0 }, { occ: 'annual', idx: 1 }, { occ: 'annual', idx: 2 }, { occ: 'annual', idx: 3 }, { occ: 'annual', idx: 7 }, { occ: 'single', idx: 0 }, { occ: 'single', idx: 1 }, { occ: 'single', idx: 4 }];
+  // Cards flutuantes: trocados 3 (incluindo Checkpoint Mint de livro concluído) por Príncipe Cruel, A Metamorfose e Amanhecer na Colheita
+  const GF_CARDS_SPEC = [
+    { occ: 'annual', idx: 0 },
+    { occ: 'annual', idx: 1 },
+    { occ: 'annual', idx: 2 },
+    { occ: 'special', idx: 1 }, // A Metamorfose
+    { occ: 'annual', idx: 7 },
+    { occ: 'special', idx: 2 }, // Jogos Vorazes: Amanhecer na Colheita
+    { occ: 'single', idx: 1 },  // Diário Lab
+    { occ: 'special', idx: 0 }  // O Príncipe Cruel
+  ];
   const PILE = [[-1.72, 0.99, -22], [-0.88, 0.93, -12], [0.0, 0.885, 6], [0.68, 0.955, 9], [1.42, 0.925, 18], [1.14, 1.0, 24], [0.3, 1.8, 0], [-0.3, 1.8, 0]];
   const SCATTER_WIDE = [[0.09, 0.585, -16], [0.28, 0.84, 13], [0.80, 0.25, -14], [0.70, 0.86, -9], [1.22, 0.85, 20], [0.19, 0.235, 12], [0.91, 0.58, 15], [-0.24, 0.88, -10]];
   const SCATTER_NARROW = [[0.18, 0.22, -12], [0.19, 0.82, -10], [0.82, 0.22, 12], [0.50, 0.84, 3], [1.4, 0.85, 20], [-0.4, 0.5, 12], [0.81, 0.82, 11], [-0.4, 0.88, -10]];
@@ -3992,7 +4077,16 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       const cv = document.getElementById(`gfCardCanvas-${i}`); if (!cv) return;
       const ctx = cv.getContext('2d'); ctx.save(); ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.scale(0.25, 0.25);
-      renderTemplateByOccasion(ctx, sp.occ, sp.idx, demoLanding.statsByOccasion[sp.occ], true, true); ctx.restore();
+      if (sp.occ === 'special') {
+        const spec = SPECIAL_BOOKS_CATALOG[sp.idx];
+        if (spec) {
+          preloadSpecialArt(spec);
+          renderSpecialBookTemplate(ctx, buildSpecialPreviewStats(spec), spec, true, true);
+        }
+      } else {
+        renderTemplateByOccasion(ctx, sp.occ, sp.idx, demoLanding.statsByOccasion[sp.occ], true, true);
+      }
+      ctx.restore();
     });
   }
 
