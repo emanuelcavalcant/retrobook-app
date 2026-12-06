@@ -3,7 +3,10 @@
   "appName": "RetroBOOK",
   "webDir": "docs",
   "server": {
-    "url": "https://emanuelcavalcant.github.io/retrobook-app/",
-    "androidScheme": "https"
+    "url": "https://retrobookapp.pages.dev/?app=1",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "retrobookapp.pages.dev"
+    ]
   }
 }
