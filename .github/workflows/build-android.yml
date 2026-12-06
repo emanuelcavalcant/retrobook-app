@@ -26,10 +26,25 @@ jobs:
           if [ ! -d "android" ]; then
             npx cap add android
           fi
-          if [ -f "assets/icon-only.png" ]; then
-            npx --yes @capacitor/assets generate --android --iconBackgroundColor '#1F1B18'
-          fi
           npx cap sync android
+      - name: Substituir icone azul pelo icone personalizado
+        run: |
+          ICON_FILE=$(find assets -maxdepth 1 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) | head -n 1)
+          if [ -z "$ICON_FILE" ]; then
+            echo "ERRO: Nenhuma imagem encontrada na pasta assets/"
+            exit 1
+          fi
+          echo "Usando a imagem: $ICON_FILE"
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          rm -f android/app/src/main/res/mipmap-*/ic_launcher_foreground.png
+          for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            density="${spec%%:*}"
+            size="${spec##*:}"
+            dir="android/app/src/main/res/mipmap-${density}"
+            convert "$ICON_FILE" -auto-orient -resize "${size}x${size}^" -gravity center -extent "${size}x${size}" "${dir}/ic_launcher.png"
+            cp "${dir}/ic_launcher.png" "${dir}/ic_launcher_round.png"
+          done
       - name: Usar espelho do Google para evitar erro 429
         run: |
           mkdir -p ~/.gradle/init.d
