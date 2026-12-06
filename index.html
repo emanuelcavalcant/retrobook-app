@@ -101,12 +101,12 @@
     .rb-after-story { background-color: var(--bg); padding-top: clamp(42px, 5vw, 72px); padding-bottom: 84px; position: relative; z-index: 5; }
     .rb-studio-topbar { width: min(100% - 48px, 1140px); margin: 14px auto 0; background: rgba(255,255,255,0.92); border: 1px solid var(--border); border-radius: 18px; padding: 12px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .shell { width: min(100% - 48px, 1140px); margin-inline: auto; display: flex; flex-direction: column; gap: clamp(48px, 6vw, 80px); }
-    @media (max-width: 640px) { .shell { width: min(100% - 32px, 1140px); } .rb-studio-topbar { width: min(100% - 24px, 1140px); padding: 10px 14px; } }
+    @media (max-width: 640px) { .shell { width: min(100% - 28px, 1140px); } .rb-studio-topbar { width: min(100% - 24px, 1140px); padding: 10px 14px; } }
 
     .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.55s var(--ease), transform 0.55s var(--ease); }
     .reveal.is-visible { opacity: 1; transform: translateY(0); }
 
-    .story-manifesto-card { background: #181614; color: #FAF9F6; border-radius: 26px; padding: clamp(28px, 5vw, 52px); display: flex; flex-direction: column; gap: 22px; box-shadow: var(--shadow-md); }
+    .story-manifesto-card { background: #181614; color: #FAF9F6; border-radius: 26px; padding: clamp(28px, 5vw, 52px); display: flex; flex-direction: column; gap: 22px; box-shadow: var(--shadow-md); min-width: 0; }
     .story-manifesto-card h2 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.75rem, 3.8vw, 2.75rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; max-width: 820px; }
     .story-manifesto-card h2 em { font-style: italic; color: #F4B8A4; font-weight: 500; }
     .story-manifesto-card p { color: #B8AFA6; font-size: clamp(0.95rem, 1.8vw, 1.05rem); max-width: 680px; }
@@ -115,7 +115,7 @@
 
     .notes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
     @media (max-width: 900px) { .notes-grid { grid-template-columns: 1fr; } }
-    .light-note-card { border-radius: 18px; padding: 24px; color: #1F1B18; border: 1px solid rgba(31,27,24,0.08); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: space-between; gap: 20px; transition: transform 0.25s var(--ease); }
+    .light-note-card { border-radius: 18px; padding: 24px; color: #1F1B18; border: 1px solid rgba(31,27,24,0.08); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: space-between; gap: 20px; transition: transform 0.25s var(--ease); min-width: 0; }
     .light-note-card:hover { transform: translateY(-4px); }
     .light-note-card blockquote { font-family: 'Lora', Georgia, serif; font-size: 0.96rem; line-height: 1.55; font-weight: 500; }
     .light-note-foot { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; }
@@ -147,6 +147,7 @@
       display: flex; align-items: center; justify-content: center;
       padding: clamp(10px, 3vw, 28px);
       animation: fadeIn 0.22s ease-out;
+      overscroll-behavior: contain;
     }
     .studio-modal-card {
       width: min(100%, 920px); max-height: 92svh; max-height: 92dvh;
@@ -178,24 +179,29 @@
 
     .section-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; display: inline-block; margin-bottom: 10px; }
 
-    .showcase-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: clamp(24px, 4vw, 42px); box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 26px; }
+    .showcase-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: clamp(22px, 4vw, 42px); box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 26px; min-width: 0; }
     .showcase-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
-    .showcase-pills { display: inline-flex; flex-wrap: wrap; background: var(--surface-soft); padding: 5px; border-radius: 13px; border: 1px solid var(--border); gap: 4px; }
-    .showcase-pills button { border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.82rem; font-weight: 700; padding: 8px 15px; border-radius: 9px; cursor: pointer; transition: all 0.2s var(--ease); }
+    .showcase-bar > div:first-child { min-width: 0; flex: 1 1 260px; }
+    .showcase-pills { display: inline-flex; flex-wrap: wrap; background: var(--surface-soft); padding: 5px; border-radius: 13px; border: 1px solid var(--border); gap: 4px; max-width: 100%; }
+    .showcase-pills button { border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.82rem; font-weight: 700; padding: 8px 14px; border-radius: 9px; cursor: pointer; transition: all 0.2s var(--ease); }
     .showcase-pills button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+    .showcase-pills button[data-preview="special"].active { color: #8C6623; background: #FEF9E7; }
 
     .real-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 18px; }
     @media (max-width: 640px) {
-      .real-gallery-grid { display: flex; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x mandatory; gap: 14px; }
+      .real-gallery-grid { display: flex; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x mandatory; gap: 14px; -webkit-overflow-scrolling: touch; }
       .real-template-item { flex: 0 0 210px; scroll-snap-align: center; }
     }
     .real-template-item { display: flex; flex-direction: column; gap: 10px; background: var(--surface-warm); border: 1px solid var(--border); border-radius: 18px; padding: 10px; transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease), border-color 0.2s; cursor: pointer; }
     .real-template-item:hover { transform: translateY(-6px); box-shadow: var(--shadow-lg); border-color: var(--accent); }
+    .real-template-item.is-special { border-color: rgba(217, 149, 59, 0.55); }
+    .real-template-item.is-special:hover { border-color: #B47B18; }
     .real-canvas-wrap { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #18181B; border: 1px solid rgba(0,0,0,0.08); }
     .real-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
     .real-template-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px; }
     .real-template-meta strong { font-size: 0.8rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .real-template-meta span { font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 6px; flex-shrink: 0; }
+    .real-template-item.is-special .real-template-meta span { color: #8C6623; background: #FEF3C7; }
 
     .source-switch { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
     .source-btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-soft); color: var(--muted); font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s var(--ease); }
@@ -249,7 +255,7 @@
     .sec-head p { font-size: 0.95rem; color: var(--muted); }
     .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
     @media (max-width: 820px) { .steps-grid { grid-template-columns: 1fr; } }
-    .step-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 28px 26px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 12px; }
+    .step-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 28px 26px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .step-circle { width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 0.9rem; display: grid; place-items: center; }
     .step-card h3 { font-family: 'Fraunces', Georgia, serif; font-size: 1.2rem; font-weight: 600; }
     .step-card p { font-size: 0.88rem; color: var(--muted); }
@@ -257,11 +263,12 @@
     /* CARD DOWNLOAD APK ANDROID */
     .apk-banner-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
-      padding: clamp(24px, 4vw, 38px); box-shadow: var(--shadow-md);
+      padding: clamp(22px, 4vw, 38px); box-shadow: var(--shadow-md);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 22px;
       background-image: radial-gradient(circle at 100% 0%, var(--accent-soft), transparent 45%);
+      min-width: 0;
     }
-    .apk-banner-info { display: flex; align-items: center; gap: 18px; flex: 1; min-width: 260px; }
+    .apk-banner-info { display: flex; align-items: center; gap: 18px; flex: 1 1 240px; min-width: 0; }
     .apk-icon-box {
       width: 58px; height: 58px; border-radius: 16px;
       background: var(--sage-soft); color: var(--sage); border: 1px solid rgba(63,99,77,0.22);
@@ -279,19 +286,20 @@
     .apk-feedback.warn { color: #9A3412; background: #FFEDD5; border-color: #FED7AA; }
 
     .about-creator-panel {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: clamp(26px, 5vw, 48px);
-      box-shadow: var(--shadow-md); display: grid; grid-template-columns: 310px 1fr; gap: clamp(26px, 4vw, 48px);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: clamp(24px, 5vw, 48px);
+      box-shadow: var(--shadow-md); display: grid; grid-template-columns: 310px 1fr; gap: clamp(24px, 4vw, 48px);
       align-items: center; position: relative; overflow: hidden; background-image: radial-gradient(circle at 0% 100%, var(--sage-soft), transparent 45%);
+      min-width: 0;
     }
     @media (max-width: 860px) { .about-creator-panel { grid-template-columns: 1fr; text-align: center; } }
-    .creator-polaroid { background: var(--surface-warm); border: 1px solid var(--border-strong); border-radius: 20px; padding: 12px 12px 18px; box-shadow: var(--shadow-md); transform: rotate(-1.8deg); max-width: 310px; margin-inline: auto; transition: transform 0.3s var(--ease); }
+    .creator-polaroid { background: var(--surface-warm); border: 1px solid var(--border-strong); border-radius: 20px; padding: 12px 12px 18px; box-shadow: var(--shadow-md); transform: rotate(-1.8deg); width: 100%; max-width: 310px; margin-inline: auto; transition: transform 0.3s var(--ease); }
     .creator-polaroid:hover { transform: rotate(0deg) translateY(-4px); }
     .creator-photo-wrap { width: 100%; aspect-ratio: 4 / 5; border-radius: 13px; overflow: hidden; background: var(--surface-soft); border: 1px solid var(--border); }
     .creator-photo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .creator-polaroid-cap { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 4px; }
     .creator-polaroid-cap strong { font-family: 'Caveat', cursive; font-size: 1.35rem; color: var(--text); line-height: 1; }
     .creator-polaroid-cap span { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; font-weight: 700; color: var(--sage); background: var(--sage-soft); padding: 3px 8px; border-radius: 999px; }
-    .creator-story { display: flex; flex-direction: column; gap: 14px; }
+    .creator-story { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     @media (max-width: 860px) { .creator-story { align-items: center; } }
     .creator-story h2 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.65rem, 3.2vw, 2.25rem); font-weight: 600; line-height: 1.15; }
     .creator-story h2 em { font-style: italic; color: var(--accent); font-weight: 500; }
@@ -312,9 +320,10 @@
       color: var(--text); text-decoration: none;
       box-shadow: var(--shadow-sm);
       transition: transform 0.22s var(--ease), border-color 0.22s, box-shadow 0.22s;
+      max-width: 100%;
     }
     .creator-app-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-md); --mascote-color: 16, 52%, 48%; }
-    .creator-maratona-svg { height: 28px; width: auto; display: block; flex-shrink: 0; }
+    .creator-maratona-svg { height: 28px; width: auto; max-width: 160px; display: block; flex-shrink: 0; }
     .creator-maratona-svg g { opacity: 1 !important; animation: none !important; }
     .creator-booklog-wrap { display: inline-flex; align-items: center; gap: 10px; }
     .creator-booklog-img,
@@ -328,7 +337,7 @@
     .creator-booklog-name { font-family: 'DM Serif Display', serif; font-size: 1.4rem; line-height: 1; color: var(--text); }
     .creator-app-ext { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-left: 2px; }
 
-    .preview-modal { position: fixed; inset: 0; z-index: 90; background: rgba(20,17,15,0.78); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+    .preview-modal { position: fixed; inset: 0; z-index: 90; background: rgba(20,17,15,0.78); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 14px; overscroll-behavior: contain; }
     .preview-modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 18px; max-width: 430px; width: 100%; max-height: 94dvh; overflow-y: auto; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; align-items: center; gap: 14px; }
     .preview-modal-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .preview-modal-head strong { font-family: 'Fraunces', serif; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }
@@ -420,12 +429,18 @@
     }
     .floating-top-btn.is-visible { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
     .floating-top-btn:hover { background: var(--accent); transform: translateY(-2px); }
+    @media (max-width: 780px) {
+      .clean-select, .clean-input, .paste-box textarea, .studio-mini-search .clean-input { font-size: 16px; }
+    }
     @media (max-width: 640px) {
       .studio-modal { padding: 10px; }
       .studio-modal-card { max-height: 94svh; max-height: 94dvh; border-radius: 20px; }
       .studio-modal-head { padding: 12px 16px; }
       .studio-modal-body { padding: 10px; }
       .studio-modal-body .upload-panel { padding: 16px 14px; border-radius: 16px; }
+      .showcase-box { padding: 18px 14px; gap: 18px; }
+      .showcase-pills { width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 5px; }
+      .showcase-pills button { flex: 1 1 auto; padding: 8px 10px; font-size: 0.76rem; text-align: center; white-space: nowrap; }
       .source-switch { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; margin-bottom: 16px; }
       .source-btn { width: 100%; justify-content: flex-start; text-align: left; padding: 11px 14px; border-radius: 12px; font-size: 0.83rem; white-space: normal; line-height: 1.3; }
       .dropzone, .single-search-panel { padding: 20px 14px; border-radius: 16px; gap: 12px; }
@@ -544,7 +559,7 @@ body.is-app [data-site-only] { display: none !important; }
       </p>
       <div class="story-chips-row">
         <span class="story-chip-tag">9 Modelos Anual &amp; Mensal</span>
-        <span class="story-chip-tag">5 Modelos + Bônus Especiais</span>
+        <span class="story-chip-tag">5 Modelos + 7 Especiais</span>
         <span class="story-chip-tag">Busca por Nome ou ISBN</span>
         <span class="story-chip-tag">100% no Navegador</span>
       </div>
@@ -576,13 +591,14 @@ body.is-app [data-site-only] { display: none !important; }
         <div>
           <span class="section-eyebrow">[ 01 / GALERIA DE TEMPLATES REAIS ]</span>
           <h2 style="font-family: 'Fraunces', serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 600;">Explore os modelos reais antes de começar</h2>
-          <p style="font-size: 0.9rem; color: var(--muted); margin-top: 4px;">9 visuais para Retrospectiva Anual e Mensal + 5 modelos padrão e bônus exclusivos para Livro Concluído.</p>
+          <p style="font-size: 0.9rem; color: var(--muted); margin-top: 4px;">9 visuais para Anual e Mensal, 5 para Livro Concluído e 7 edições Especiais exclusivas por obra.</p>
         </div>
         <div class="showcase-pills" role="tablist" aria-label="Ocasiões na galeria">
           <button type="button" class="active" data-preview="annual">Anual (9)</button>
           <button type="button" data-preview="monthly">Mensal (9)</button>
           <button type="button" data-preview="single">Livro Concluído (5)</button>
-          <button type="button" data-preview="all">Todos (14)</button>
+          <button type="button" data-preview="special">Especiais (7)</button>
+          <button type="button" data-preview="all">Todos (21)</button>
         </div>
       </div>
       <div class="real-gallery-grid" id="realShowcaseGrid"></div>
@@ -1106,7 +1122,7 @@ const urlParams = new URLSearchParams(window.location.search);
   const modalCtx = modalCanvas.getContext('2d');
   const closeModalBtn = document.getElementById('closeModalBtn');
   const modalTryStudioBtn = document.getElementById('modalTryStudioBtn');
-  let modalContext = { occasion: 'annual', index: 0 };
+  let modalContext = { occasion: 'annual', index: 0, specialSpec: null };
 
   const srcMaratonaBtn = document.getElementById('srcMaratonaBtn');
   const srcGenericBtn = document.getElementById('srcGenericBtn');
@@ -1233,9 +1249,11 @@ const urlParams = new URLSearchParams(window.location.search);
     }
   });
 
-  // POP-UP DO ESTÚDIO (TELEPORT DO #uploadCard)
+  // POP-UP DO ESTÚDIO (TELEPORT DO #uploadCard SEM PULO DE SCROLL)
+  let savedModalScrollY = null;
   function openStudioUploadModal() {
     if (!studioUploadModal.classList.contains('hidden')) return;
+    savedModalScrollY = window.scrollY || document.documentElement.scrollTop || 0;
     if (uploadCard.parentElement === uploadCardSlot) {
       uploadCardSlot.style.minHeight = `${uploadCard.offsetHeight || 420}px`;
     }
@@ -1246,19 +1264,30 @@ const urlParams = new URLSearchParams(window.location.search);
     document.body.style.overflow = 'hidden';
   }
 
-  function closeStudioUploadModal() {
+  function closeStudioUploadModal(restoreScroll = true) {
+    if (studioUploadModal.classList.contains('hidden') && uploadCard.parentElement === uploadCardSlot) return;
     if (uploadCard.parentElement !== uploadCardSlot) {
       uploadCardSlot.appendChild(uploadCard);
       uploadCardSlot.style.minHeight = '';
     }
     studioUploadModal.classList.add('hidden');
     document.body.style.overflow = '';
+    if (restoreScroll && savedModalScrollY !== null) {
+      const y = savedModalScrollY;
+      savedModalScrollY = null;
+      requestAnimationFrame(() => {
+        try { window.scrollTo({ top: y, left: 0, behavior: 'instant' }); }
+        catch (_) { window.scrollTo(0, y); }
+      });
+    } else {
+      savedModalScrollY = null;
+    }
   }
 
   heroOpenStudioBtn.addEventListener('click', openStudioUploadModal);
   navOpenStudioBtn.addEventListener('click', openStudioUploadModal);
-  closeStudioModalBtn.addEventListener('click', closeStudioUploadModal);
-  studioUploadModal.addEventListener('click', (e) => { if (e.target === studioUploadModal) closeStudioUploadModal(); });
+  closeStudioModalBtn.addEventListener('click', () => closeStudioUploadModal(true));
+  studioUploadModal.addEventListener('click', (e) => { if (e.target === studioUploadModal) closeStudioUploadModal(true); });
 
   // ROLAGEM FLUIDA PARA LINKS INTERNOS E TOPO
   let activeScrollRaf = null;
@@ -1284,7 +1313,7 @@ const urlParams = new URLSearchParams(window.location.search);
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
-      window.scrollTo(0, destY);
+      try { window.scrollTo({ top: destY, left: 0, behavior: 'instant' }); } catch (_) { window.scrollTo(0, destY); }
       if (onComplete) onComplete();
       return;
     }
@@ -1292,13 +1321,11 @@ const urlParams = new URLSearchParams(window.location.search);
     const dur = duration || Math.min(1650, Math.max(780, Math.abs(delta) * 0.36));
     const startTime = performance.now();
     document.documentElement.classList.add('rb-js-scrolling');
-
     const easeInOutQuart = (t) => t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
 
     const step = (now) => {
       const t = Math.min(1, (now - startTime) / dur);
-      const eased = easeInOutQuart(t);
-      window.scrollTo(0, startY + delta * eased);
+      window.scrollTo(0, startY + delta * easeInOutQuart(t));
       if (t < 1) {
         activeScrollRaf = requestAnimationFrame(step);
       } else {
@@ -1330,7 +1357,7 @@ const urlParams = new URLSearchParams(window.location.search);
     link.addEventListener('click', (e) => {
       const href = link.getAttribute('href');
       if (!href || href === '#' || !href.startsWith('#')) return;
-      if (href === '#uploadCard') closeStudioUploadModal();
+      if (href === '#uploadCard') closeStudioUploadModal(false);
       const target = document.querySelector(href);
       if (!target) return;
       e.preventDefault();
@@ -1344,8 +1371,9 @@ const urlParams = new URLSearchParams(window.location.search);
     if (instant) {
       cancelFluidScroll();
       document.documentElement.classList.add('rb-js-scrolling');
-      window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
-      document.documentElement.classList.remove('rb-js-scrolling');
+      try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (_) { window.scrollTo(0, 0); }
+      document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+      requestAnimationFrame(() => document.documentElement.classList.remove('rb-js-scrolling'));
       return;
     }
     smoothScrollToY(0, 900);
@@ -1605,6 +1633,17 @@ const urlParams = new URLSearchParams(window.location.search);
     ];
   }
 
+  function buildSpecialPreviewStats(spec) {
+    return {
+      occasion: 'single',
+      singleBook: {
+        title: spec.title, author: spec.author, pages: spec.pages, days: spec.days,
+        rating: 5, genreResolved: spec.genre, dateFormatted: '06/12/2026', year: 2026, isbns: spec.isbns
+      },
+      readerName: ''
+    };
+  }
+
   function preloadSpecialArt(spec) {
     if (!spec || !spec.artUrl) return Promise.resolve(null);
     const cached = state.specialArtCache.get(spec.artUrl);
@@ -1612,9 +1651,17 @@ const urlParams = new URLSearchParams(window.location.search);
     if (cached && cached.promise) return cached.promise;
     const promise = loadCorsImage(spec.artUrl).then((img) => {
       state.specialArtCache.set(spec.artUrl, { img, promise: null });
-      if (img && state.stats) {
-        renderAllThumbnails();
-        renderMainStory();
+      if (img) {
+        if (typeof renderRealShowcaseCanvases === 'function' && (demoLanding.showcaseFilter === 'special' || demoLanding.showcaseFilter === 'all')) {
+          renderRealShowcaseCanvases();
+        }
+        if (previewModal && !previewModal.classList.contains('hidden') && modalContext.occasion === 'special' && modalContext.specialSpec?.id === spec.id) {
+          renderSpecialBookTemplate(modalCtx, buildSpecialPreviewStats(spec), spec, true, true);
+        }
+        if (state.stats) {
+          renderAllThumbnails();
+          renderMainStory();
+        }
       }
       return img;
     });
@@ -1692,20 +1739,14 @@ const urlParams = new URLSearchParams(window.location.search);
       clearTimeout(t); if (!res.ok) return [];
       const json = await res.json();
       return (json.items || []).map(item => {
-        const info = item.volumeInfo || {};
-        const ids = info.industryIdentifiers || [];
-        const raw13 = ids.find(x => x.type === 'ISBN_13')?.identifier || '';
-        const raw10 = ids.find(x => x.type === 'ISBN_10')?.identifier || '';
-        const pair = extractIsbnPair(raw10, raw13);
-        const rawCover = info.imageLinks ? (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '') : '';
-        const coverUrl = rawCover.replace(/^http:\/\//i, 'https://').replace('&edge=curl', '');
+        const info = item.volumeInfo || {}, ids = info.industryIdentifiers || [];
+        const raw13 = ids.find(x => x.type === 'ISBN_13')?.identifier || '', raw10 = ids.find(x => x.type === 'ISBN_10')?.identifier || '';
+        const pair = extractIsbnPair(raw10, raw13), rawCover = info.imageLinks ? (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '') : '';
         return {
-          title: info.title || '',
-          author: Array.isArray(info.authors) ? (info.authors[0] || 'Autor Desconhecido') : 'Autor Desconhecido',
-          pages: Number(info.pageCount || 0),
-          genre: translateGenre(Array.isArray(info.categories) ? info.categories[0] : ''),
+          title: info.title || '', author: Array.isArray(info.authors) ? (info.authors[0] || 'Autor Desconhecido') : 'Autor Desconhecido',
+          pages: Number(info.pageCount || 0), genre: translateGenre(Array.isArray(info.categories) ? info.categories[0] : ''),
           isbn10: pair.isbn10, isbn13: pair.isbn13, isbns: pair.list,
-          coverUrl, source: 'Google Books'
+          coverUrl: rawCover.replace(/^http:\/\//i, 'https://').replace('&edge=curl', ''), source: 'Google Books'
         };
       }).filter(b => b.title);
     } catch (_) { return []; }
@@ -1717,17 +1758,12 @@ const urlParams = new URLSearchParams(window.location.search);
       const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=ebook&country=br&limit=6`, { signal: ctrl.signal });
       clearTimeout(t); if (!res.ok) return [];
       const json = await res.json();
-      return (json.results || []).map(item => {
-        const coverUrl = (item.artworkUrl100 || item.artworkUrl60 || '').replace('100x100bb', '600x600bb');
-        return {
-          title: item.trackName || '',
-          author: item.artistName || 'Autor Desconhecido',
-          pages: 0,
-          genre: translateGenre(item.primaryGenreName || (Array.isArray(item.genres) ? item.genres[0] : '')),
-          isbn10: '', isbn13: '', isbns: [],
-          coverUrl, source: 'Apple Books'
-        };
-      }).filter(b => b.title);
+      return (json.results || []).map(item => ({
+        title: item.trackName || '', author: item.artistName || 'Autor Desconhecido', pages: 0,
+        genre: translateGenre(item.primaryGenreName || (Array.isArray(item.genres) ? item.genres[0] : '')),
+        isbn10: '', isbn13: '', isbns: [],
+        coverUrl: (item.artworkUrl100 || item.artworkUrl60 || '').replace('100x100bb', '600x600bb'), source: 'Apple Books'
+      })).filter(b => b.title);
     } catch (_) { return []; }
   }
 
@@ -1742,12 +1778,9 @@ const urlParams = new URLSearchParams(window.location.search);
         const pair = extractIsbnPair(rawIsbn, rawIsbn);
         const coverUrl = doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg?default=false` : (pair.isbn13 ? `https://covers.openlibrary.org/b/isbn/${pair.isbn13}-L.jpg?default=false` : '');
         return {
-          title: doc.title || '',
-          author: Array.isArray(doc.author_name) ? (doc.author_name[0] || 'Autor Desconhecido') : 'Autor Desconhecido',
-          pages: Number(doc.number_of_pages_median || 0),
-          genre: translateGenre(Array.isArray(doc.subject) ? doc.subject[0] : ''),
-          isbn10: pair.isbn10, isbn13: pair.isbn13, isbns: pair.list,
-          coverUrl, source: 'Open Library'
+          title: doc.title || '', author: Array.isArray(doc.author_name) ? (doc.author_name[0] || 'Autor Desconhecido') : 'Autor Desconhecido',
+          pages: Number(doc.number_of_pages_median || 0), genre: translateGenre(Array.isArray(doc.subject) ? doc.subject[0] : ''),
+          isbn10: pair.isbn10, isbn13: pair.isbn13, isbns: pair.list, coverUrl, source: 'Open Library'
         };
       }).filter(b => b.title);
     } catch (_) { return []; }
@@ -1758,12 +1791,7 @@ const urlParams = new URLSearchParams(window.location.search);
     const cleanTitle = title.replace(/\s*\([^)]*\)/g, '').trim();
     const authorClean = author && author !== 'Autor Desconhecido' ? author.trim() : '';
     const q = authorClean ? `${cleanTitle} ${authorClean}` : cleanTitle;
-
-    const [gb, ap, ol] = await Promise.all([
-      searchGoogleBooksByTitle(q),
-      searchAppleBooksByTitle(q),
-      searchOpenLibraryByTitle(q)
-    ]);
+    const [gb, ap, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchAppleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
     let candidates = [...gb, ...ap, ...ol].filter(c => c.coverUrl);
     if (!candidates.length && authorClean) {
       const [gb2, ol2] = await Promise.all([searchGoogleBooksByTitle(cleanTitle), searchOpenLibraryByTitle(cleanTitle)]);
@@ -1771,9 +1799,7 @@ const urlParams = new URLSearchParams(window.location.search);
     }
     for (const cand of candidates.slice(0, 5)) {
       const img = await loadCorsImage(cand.coverUrl);
-      if (img) {
-        return { coverImg: img, coverUrl: cand.coverUrl, coverSource: cand.source, genre: cand.genre, pages: cand.pages };
-      }
+      if (img) return { coverImg: img, coverUrl: cand.coverUrl, coverSource: cand.source, genre: cand.genre, pages: cand.pages };
     }
     return null;
   }
@@ -1798,7 +1824,6 @@ const urlParams = new URLSearchParams(window.location.search);
             if (!bestPages && cached.pages) bestPages = cached.pages;
           }
         }
-
         const titleKey = book.hasExplicitTitle ? `${norm(book.title)}::${norm(book.author)}` : '';
         if (!bestCover && titleKey) {
           const cachedT = state.titleMeta.get(titleKey);
@@ -1808,7 +1833,6 @@ const urlParams = new URLSearchParams(window.location.search);
             if (!bestPages && cachedT.pages) bestPages = cachedT.pages;
           }
         }
-
         if (!bestCover && book.isbns.length > 0) {
           for (const fn of providers) {
             for (const isbn of book.isbns) {
@@ -1824,27 +1848,19 @@ const urlParams = new URLSearchParams(window.location.search);
             if (bestCover) break;
           }
         }
-
         if (!bestCover && (bestTitle || book.hasExplicitTitle)) {
           const fb = await findCoverByTitleFallback(bestTitle || book.title, bestAuthor || book.author);
           if (fb) {
-            bestCover = fb.coverImg;
-            bestCoverUrl = fb.coverUrl;
-            coverSource = fb.coverSource;
+            bestCover = fb.coverImg; bestCoverUrl = fb.coverUrl; coverSource = fb.coverSource;
             if (!bestGenre && fb.genre) bestGenre = fb.genre;
             if (!bestPages && fb.pages) bestPages = fb.pages;
           }
         }
-
         if (bestTitle && !book.hasExplicitTitle) book.title = bestTitle;
         if (bestAuthor && !book.hasExplicitAuthor) book.author = bestAuthor;
         if (bestPages && !book.pages) book.pages = bestPages;
         if (bestGenre && !book.explicitGenre) book.explicitGenre = bestGenre;
-        if (bestCover) {
-          book.coverImg = bestCover;
-          book.coverUrl = bestCoverUrl;
-          book.coverSource = coverSource;
-        }
+        if (bestCover) { book.coverImg = bestCover; book.coverUrl = bestCoverUrl; book.coverSource = coverSource; }
 
         if (!silent) { if (bestCover) state.apiFoundCovers++; if (bestGenre) state.apiFoundGenres++; }
         const metaObj = { genre: bestGenre, coverImg: bestCover, coverUrl: bestCoverUrl, coverSource, title: bestTitle, author: bestAuthor, pages: bestPages };
@@ -1883,7 +1899,7 @@ const urlParams = new URLSearchParams(window.location.search);
       buildThumbnailsStrip();
       updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI();
 
-      closeStudioUploadModal();
+      closeStudioUploadModal(false);
       gfStoryRoot.classList.add('hidden'); afterStorySection.classList.add('hidden');
       studioTopbar.classList.remove('hidden'); studioGrid.classList.remove('hidden');
       changeCsvBtn.textContent = '← Voltar ao site / Trocar CSV';
@@ -1939,8 +1955,7 @@ const urlParams = new URLSearchParams(window.location.search);
 
     const qRanges = [[0,1,2],[3,4,5],[6,7,8],[9,10,11]], qLabels = ['Q1 • JAN–MAR', 'Q2 • ABR–JUN', 'Q3 • JUL–SET', 'Q4 • OUT–DEZ'];
     const quarters = qRanges.map((ms, qi) => {
-      const qb = enrichedBooks.filter(b => ms.includes(b.month));
-      const qp = qb.reduce((a, b) => a + b.pages, 0);
+      const qb = enrichedBooks.filter(b => ms.includes(b.month)), qp = qb.reduce((a, b) => a + b.pages, 0);
       return { q: qLabels[qi], count: qb.length, pages: qp, info: `${qb.length} ${qb.length === 1 ? 'livro' : 'livros'} • ${qp.toLocaleString('pt-BR')} págs` };
     });
 
@@ -1982,9 +1997,7 @@ const urlParams = new URLSearchParams(window.location.search);
   function computeStatsAndRender() {
     computeStatsDataOnly();
     const curSpecId = state.occasion === 'single' ? (getSpecialBookForBook(state.stats?.singleBook)?.id || null) : null;
-    if (state.occasion === 'single' && curSpecId !== state.activeSpecialKey) {
-      buildThumbnailsStrip();
-    }
+    if (state.occasion === 'single' && curSpecId !== state.activeSpecialKey) buildThumbnailsStrip();
     updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs(); renderAllThumbnails(); renderMainStory();
   }
 
@@ -1993,8 +2006,7 @@ const urlParams = new URLSearchParams(window.location.search);
     if (state.occasion === 'single') {
       singleBookMetaCard.classList.remove('hidden');
       if (!s.singleBook) { warmSummaryLine.innerHTML = 'Nenhum livro concluído encontrado.'; singleBookMetaCard.classList.add('hidden'); return; }
-      const b = s.singleBook;
-      const sp = getSpecialBookForBook(b);
+      const b = s.singleBook, sp = getSpecialBookForBook(b);
       const bonusNote = sp ? ` · <strong>★ Bônus exclusivo desbloqueado!</strong>` : '';
       warmSummaryLine.innerHTML = `Celebrando <strong>${escapeHtml(b.title)}</strong> (${escapeHtml(b.author)}) — <strong>${b.pages || 0} páginas</strong>${b.dateFormatted ? ` em <strong>${b.dateFormatted}</strong>` : ''}.${bonusNote}`;
       if (b.coverUrl) { singleCoverPreview.src = b.coverUrl; singleCoverPreview.classList.remove('hidden'); } else singleCoverPreview.classList.add('hidden');
@@ -2054,8 +2066,11 @@ const urlParams = new URLSearchParams(window.location.search);
   function drawImageCover(c, img, x, y, w, h) {
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     if (!iw || !ih) return;
+    c.save();
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     const scale = Math.max(w / iw, h / ih), sw = w / scale, sh = h / scale;
     c.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+    c.restore();
   }
   function drawCleanText(c, text, x, y) {
     c.save(); c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0;
@@ -2068,7 +2083,11 @@ const urlParams = new URLSearchParams(window.location.search);
       if (c.measureText(test).width > maxW && i > 0) { lines.push(line.trim()); line = words[i] + ' '; } else line = test;
     }
     lines.push(line.trim());
-    if (lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] = lines[maxLines - 1].slice(0, -3) + '...'; }
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      const last = lines[maxLines - 1];
+      lines[maxLines - 1] = last.length > 3 ? last.slice(0, -3).trimEnd() + '...' : last;
+    }
     lines.forEach((l, idx) => drawCleanText(c, l, x, y + idx * lineH));
     return lines.length * lineH;
   }
@@ -2122,7 +2141,6 @@ const urlParams = new URLSearchParams(window.location.search);
     c.font = '700 48px "Fraunces", Georgia, serif'; c.fillText('Páginas em branco', W / 2, H / 2 - 20);
     c.fillStyle = '#786A60'; c.font = '500 28px "Plus Jakarta Sans", sans-serif'; c.fillText('Nenhum livro concluído neste período.', W / 2, H / 2 + 40);
   }
-
   function asymmetricCardPath(c, x, y, w, h, rTL, rOther) {
     const tl = Math.min(rTL, w * 0.85, h * 0.85), ro = Math.min(rOther, w * 0.25, h * 0.25);
     c.beginPath(); c.moveTo(x + tl, y); c.lineTo(x + w - ro, y); c.quadraticCurveTo(x + w, y, x + w, y + ro);
@@ -2165,7 +2183,6 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       c.font = '600 22px "Plus Jakarta Sans", sans-serif'; c.fillStyle = theme.nameColor;
       drawCleanText(c, prefix, curX, baselineY - 2); curX += wPre;
     }
-
     drawRetroBookIconGlyph(c, curX, baselineY - 26, iconSize, theme);
     const textX = curX + iconSize + gap;
     c.font = retroFont; c.fillStyle = theme.retroColor; drawCleanText(c, 'Retro', textX, baselineY);
@@ -2283,7 +2300,8 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
 
     c.save(); roundRect(c, bx, by, bookW, bookH, 10, null, null); c.clip();
     if (book && book.coverImg) {
-      c.drawImage(book.coverImg, bx, by, bookW, bookH);
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      drawImageCover(c, book.coverImg, bx, by, bookW, bookH);
     } else {
       const [cTop, cBot, cAccent] = book.palette || ['#2B1D42', '#130E24', '#FBBF24'];
       const cg = c.createLinearGradient(bx, by, bx + bookW, by + bookH); cg.addColorStop(0, cTop); cg.addColorStop(1, cBot);
@@ -2663,8 +2681,8 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     c.restore(); return w;
   }
 
-  function drawSparkleBurstOriginalSize(c, cx, cy, rot = -0.18) {
-    c.save(); c.translate(cx, cy); c.rotate(rot);
+  function drawSparkleBurstOriginalSize(c, cx, cy, rot = -0.18, sc = 1) {
+    c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(sc, sc);
     const spikes = [{ a: -Math.PI / 2, len: 230 }, { a: -0.52, len: 195 }, { a: 0.48, len: 165 }, { a: Math.PI / 2, len: 295 }, { a: Math.PI - 0.52, len: 225 }, { a: Math.PI + 0.45, len: 190 }];
     c.fillStyle = '#0D0D0D'; c.beginPath();
     const innerR = 34;
@@ -2681,8 +2699,10 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
 
   function drawHeroDisplayHeader(c, line1, line2, fontSize = 136, y1 = 84) {
     c.save(); c.fillStyle = '#0D0D0D'; c.font = `500 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
-    c.textAlign = 'left'; c.textBaseline = 'top'; c.letterSpacing = '-0.02em';
+    c.textAlign = 'left'; c.textBaseline = 'top';
+    if ('letterSpacing' in c) c.letterSpacing = '-0.02em';
     drawCleanText(c, line1, 52, y1); drawCleanText(c, line2, 52, y1 + fontSize * 0.88);
+    if ('letterSpacing' in c) c.letterSpacing = '0px';
     c.restore();
   }
 
@@ -2810,7 +2830,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
         }
         gy += 46;
       });
-      drawSparkleBurstOriginalSize(c, c4.x + c4.w * 0.56, c4.y + c4.h - 145, -0.18);
+      drawSparkleBurstOriginalSize(c, c4.x + c4.w - 122, c4.y + c4.h - 118, -0.18, 0.72);
     } else if (mode === 'anual') {
       drawHeroDisplayHeader(c, 'Retrospectiva', 'anual', 134, 84);
       const midY = 892, splitX = 560;
@@ -3344,8 +3364,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       bookFill: '#F8FAFC', spineColor: '#111215', bmTop: '#BCEFFF', bmBot: '#E4D8FF', retroColor: '#F8FAFC', bookGrad1: '#BCEFFF', bookGrad2: '#E4D8FF'
     });
   }
-
-  // =========================================================
+// =========================================================
   // RENDERIZADORES EXCLUSIVOS (7 LIVROS ESPECIAIS)
   // =========================================================
   function formatSpecialDateTag(book) {
@@ -3372,11 +3391,14 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     } else c.fillStyle = bgColor;
     c.fillRect(0, 0, W, H);
     if (!sourceImg || !sourceImg.complete || sourceImg.naturalWidth === 0) return;
+    c.save();
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     const imgRatio = sourceImg.naturalWidth / sourceImg.naturalHeight, canvasRatio = W / H;
     let dw = W, dh = H, dx = 0, dy = 0;
     if (imgRatio > canvasRatio) { dw = H * imgRatio; dx = (W - dw) / 2; }
     else { dh = W / imgRatio; dy = (H - dh) / 2; }
     c.drawImage(sourceImg, dx, dy, dw, dh);
+    c.restore();
   }
 
   function drawSpecialBrand(c, x, y, scaleFactor, theme, readerName = '') {
@@ -3652,8 +3674,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       const specTitleNorm = norm(spec.title);
       return spec.matchTitle(qNorm) || specTitleNorm.includes(qNorm) || qNorm.includes(norm(spec.shortTitle));
     }).map(spec => {
-      const i13 = spec.isbns.find(x => x.length === 13) || '';
-      const i10 = spec.isbns.find(x => x.length === 10) || '';
+      const i13 = spec.isbns.find(x => x.length === 13) || '', i10 = spec.isbns.find(x => x.length === 10) || '';
       return {
         specialId: spec.id, title: spec.title, author: spec.author, pages: spec.pages, days: spec.days,
         genre: spec.genre, isbn10: i10, isbn13: i13, isbns: [...spec.isbns], coverUrl: spec.artUrl, source: 'Edição Especial'
@@ -3693,10 +3714,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       const matchedSpec = getSpecialBookForSearchItem(item);
       if (matchedSpec && dedup.has(`sp::${matchedSpec.id}`)) {
         const prev = dedup.get(`sp::${matchedSpec.id}`);
-        if (item.coverUrl && prev.source === 'Edição Especial') {
-          prev.coverUrl = item.coverUrl;
-          prev.source = item.source;
-        }
+        if (item.coverUrl && prev.source === 'Edição Especial') { prev.coverUrl = item.coverUrl; prev.source = item.source; }
         return;
       }
       const k = `${norm(item.title)}::${norm(item.author)}`;
@@ -3786,7 +3804,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     else if (book.coverSource) { apiStatusLine.textContent = `Capa carregada via ${book.coverSource} ✓`; apiStatusLine.classList.remove('hidden'); }
     else apiStatusLine.classList.add('hidden');
 
-    closeStudioUploadModal(); gfStoryRoot.classList.add('hidden'); afterStorySection.classList.add('hidden');
+    closeStudioUploadModal(false); gfStoryRoot.classList.add('hidden'); afterStorySection.classList.add('hidden');
     studioTopbar.classList.remove('hidden'); studioGrid.classList.remove('hidden');
     studioSearchResults.classList.add('hidden'); studioSearchStatus.classList.add('hidden');
     changeCsvBtn.textContent = '← Voltar ao site / Nova busca';
@@ -3968,20 +3986,26 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     window.__rbResizeGf = onResize;
   }
 
-  // PREVIEWS REAIS NA VITRINE & MODAL
+  // PREVIEWS REAIS NA VITRINE & MODAL (COM ABA ESPECIAIS)
   function renderIntroFanCanvases() {
     GF_CARDS_SPEC.forEach((sp, i) => {
       const cv = document.getElementById(`gfCardCanvas-${i}`); if (!cv) return;
-      const ctx = cv.getContext('2d'); ctx.save(); ctx.clearRect(0, 0, cv.width, cv.height); ctx.scale(0.25, 0.25);
+      const ctx = cv.getContext('2d'); ctx.save(); ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.scale(0.25, 0.25);
       renderTemplateByOccasion(ctx, sp.occ, sp.idx, demoLanding.statsByOccasion[sp.occ], true, true); ctx.restore();
     });
   }
 
   function getShowcaseItems(filter) {
+    const specialItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({
+      occ: 'special', idx: i, name: sp.shortTitle, title: 'Edição Especial', occLabel: 'Especial', specialSpec: sp
+    }));
+    if (filter === 'special') return specialItems;
     if (filter === 'all') {
       return [
         ...TEMPLATES_BY_OCCASION.annual.map((t, i) => ({ occ: 'annual', idx: i, occLabel: 'Anual / Mensal', ...t })),
-        ...TEMPLATES_BY_OCCASION.single.map((t, i) => ({ occ: 'single', idx: i, occLabel: 'Livro Único', ...t }))
+        ...TEMPLATES_BY_OCCASION.single.map((t, i) => ({ occ: 'single', idx: i, occLabel: 'Livro Único', ...t })),
+        ...specialItems
       ];
     }
     const labelMap = { annual: 'Anual', monthly: 'Mensal', single: 'Livro Único' };
@@ -3991,9 +4015,9 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   function buildRealShowcaseGrid() {
     const items = getShowcaseItems(demoLanding.showcaseFilter);
     realShowcaseGrid.innerHTML = items.map(it => `
-      <div class="real-template-item" data-occ="${it.occ}" data-idx="${it.idx}" role="button" tabindex="0">
+      <div class="real-template-item ${it.occ === 'special' ? 'is-special' : ''}" data-occ="${it.occ}" data-idx="${it.idx}" role="button" tabindex="0">
         <div class="real-canvas-wrap"><canvas width="270" height="480" id="showcaseCanvas-${it.occ}-${it.idx}"></canvas></div>
-        <div class="real-template-meta"><strong>${it.name}</strong><span>${it.occLabel}</span></div>
+        <div class="real-template-meta"><strong>${escapeHtml(it.name)}</strong><span>${escapeHtml(it.occLabel)}</span></div>
       </div>`).join('');
     realShowcaseGrid.querySelectorAll('.real-template-item').forEach(el => {
       const openFn = () => openTemplatePreviewModal(el.dataset.occ, Number(el.dataset.idx));
@@ -4002,11 +4026,19 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     });
     renderRealShowcaseCanvases();
   }
-function renderRealShowcaseCanvases() {
+
+  function renderRealShowcaseCanvases() {
     getShowcaseItems(demoLanding.showcaseFilter).forEach(it => {
       const cv = document.getElementById(`showcaseCanvas-${it.occ}-${it.idx}`); if (!cv) return;
-      const ctx = cv.getContext('2d'); ctx.save(); ctx.clearRect(0, 0, cv.width, cv.height); ctx.scale(0.25, 0.25);
-      renderTemplateByOccasion(ctx, it.occ, it.idx, demoLanding.statsByOccasion[it.occ], true, true); ctx.restore();
+      const ctx = cv.getContext('2d'); ctx.save(); ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.scale(0.25, 0.25);
+      if (it.occ === 'special' && it.specialSpec) {
+        preloadSpecialArt(it.specialSpec);
+        renderSpecialBookTemplate(ctx, buildSpecialPreviewStats(it.specialSpec), it.specialSpec, true, true);
+      } else {
+        renderTemplateByOccasion(ctx, it.occ, it.idx, demoLanding.statsByOccasion[it.occ], true, true);
+      }
+      ctx.restore();
     });
   }
 
@@ -4018,7 +4050,17 @@ function renderRealShowcaseCanvases() {
   });
 
   function openTemplatePreviewModal(occ, idx) {
-    modalContext = { occasion: occ, index: idx };
+    if (occ === 'special') {
+      const spec = SPECIAL_BOOKS_CATALOG[idx];
+      if (!spec) return;
+      modalContext = { occasion: 'special', index: idx, specialSpec: spec };
+      previewModalTitle.textContent = `Edição Especial — ${spec.title}`;
+      preloadSpecialArt(spec);
+      renderSpecialBookTemplate(modalCtx, buildSpecialPreviewStats(spec), spec, true, true);
+      previewModal.classList.remove('hidden');
+      return;
+    }
+    modalContext = { occasion: occ, index: idx, specialSpec: null };
     const item = TEMPLATES_BY_OCCASION[occ][idx];
     previewModalTitle.textContent = `${item.title} — ${item.name}`;
     renderTemplateByOccasion(modalCtx, occ, idx, demoLanding.statsByOccasion[occ], true, true);
@@ -4030,11 +4072,20 @@ function renderRealShowcaseCanvases() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!previewModal.classList.contains('hidden')) previewModal.classList.add('hidden');
-      else if (!studioUploadModal.classList.contains('hidden')) closeStudioUploadModal();
+      else if (!studioUploadModal.classList.contains('hidden')) closeStudioUploadModal(true);
     }
   });
   modalTryStudioBtn.addEventListener('click', () => {
     previewModal.classList.add('hidden');
+    if (modalContext.occasion === 'special' && modalContext.specialSpec) {
+      const sp = modalContext.specialSpec;
+      const i13 = sp.isbns.find(x => x.length === 13) || '', i10 = sp.isbns.find(x => x.length === 10) || '';
+      openSingleSearchedBook({
+        specialId: sp.id, title: sp.title, author: sp.author, pages: sp.pages, days: sp.days,
+        genre: sp.genre, isbn10: i10, isbn13: i13, isbns: [...sp.isbns], coverUrl: sp.artUrl, source: 'Edição Especial'
+      }, null);
+      return;
+    }
     processRawTextWithProgress(DEMO_CSV, 'Exemplo Maratona.app (17 livros)', performance.now(), 20, modalContext.occasion, modalContext.index);
   });
 
@@ -4076,7 +4127,7 @@ function renderRealShowcaseCanvases() {
 
     thumbsStrip.innerHTML = list.map((v, idx) => `
       <button type="button" class="thumb-card ${v.isBonus ? 'is-bonus' : ''} ${idx === state.activeIndex ? 'active' : ''}" data-idx="${idx}">
-        <div class="thumb-frame"><canvas width="135" height="240" id="thumbCanvas-${idx}"></canvas></div>
+        <div class="thumb-frame"><canvas width="270" height="480" id="thumbCanvas-${idx}"></canvas></div>
         <span class="thumb-label">${escapeHtml(v.name)}</span>
       </button>
     `).join('');
@@ -4094,7 +4145,8 @@ function renderRealShowcaseCanvases() {
 
   function renderSingleThumbnail(idx) {
     const tc = document.getElementById(`thumbCanvas-${idx}`); if (!tc) return;
-    const tctx = tc.getContext('2d'); tctx.save(); tctx.clearRect(0, 0, tc.width, tc.height); tctx.scale(0.125, 0.125);
+    const tctx = tc.getContext('2d'); tctx.save(); tctx.clearRect(0, 0, tc.width, tc.height);
+    tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high'; tctx.scale(0.25, 0.25);
     renderTemplateByOccasion(tctx, state.occasion, idx, state.stats); tctx.restore();
   }
   function renderAllThumbnails() { getActiveTemplatesList().forEach((_, idx) => renderSingleThumbnail(idx)); }
@@ -4176,7 +4228,9 @@ function renderRealShowcaseCanvases() {
       dropZone.classList.add('hidden');
       pasteBox.classList.add('hidden');
       singleSearchPanel.classList.remove('hidden');
-      setTimeout(() => bookSearchInput.focus(), 60);
+      if (!window.matchMedia('(pointer: coarse)').matches) {
+        setTimeout(() => { try { bookSearchInput.focus({ preventScroll: true }); } catch (_) {} }, 60);
+      }
     } else {
       singleSearchPanel.classList.add('hidden');
       dropZone.classList.remove('hidden');
