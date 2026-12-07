@@ -25,22 +25,22 @@
       --mascote-color: 24, 12%, 11%;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    html.rb-js-scrolling { scroll-behavior: auto !important; }
+    html { overflow-anchor: none; }
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6;
-      -webkit-font-smoothing: antialiased; overflow-x: clip;
+      -webkit-font-smoothing: antialiased; overflow-x: clip; overflow-anchor: none;
     }
     .hidden { display: none !important; }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
     /* PALCO INICIAL (RETROBOOK + PILHA / ESPALHAMENTO / LEQUE) */
-    .gf-root { --gut: clamp(16px, 2.8vw, 40px); position: relative; width: 100%; background: var(--bg); overflow-x: clip; }
+    .gf-root { --gut: clamp(16px, 2.8vw, 40px); position: relative; width: 100%; background: var(--bg); overflow-x: clip; overflow-anchor: none; }
     .gf-trackA { position: relative; height: calc(var(--gf-h) * 3.4); }
     .gf-stageA {
       position: sticky; top: 0; height: var(--gf-h); overflow: hidden; background-color: var(--bg);
       background-image: radial-gradient(at 15% 0%, rgba(236,243,238,0.8) 0px, transparent 38%), radial-gradient(at 85% 6%, rgba(253,243,238,0.85) 0px, transparent 36%);
+      touch-action: pan-y; overflow-anchor: none;
     }
     .gf-nav { position: absolute; z-index: 40; left: 0; right: 0; top: 0; height: 68px; padding: 0 var(--gut); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
     .gf-nav [data-n] { opacity: 0; transform: translateY(-6px); transition: opacity 0.35s ease, transform 0.35s var(--ease); }
@@ -50,7 +50,7 @@
     .brand-wordmark { display: flex; align-items: baseline; font-size: 1.2rem; letter-spacing: -0.02em; line-height: 1; }
     .brand-wordmark .w-retro { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; color: var(--text); }
     .brand-wordmark .w-book { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; color: var(--accent); letter-spacing: -0.03em; }
-    .gf-links { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 18px; white-space: nowrap; }
+    .gf-links { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 16px; white-space: nowrap; }
     .gf-links a { color: var(--muted); font-weight: 600; text-decoration: none; transition: color 0.2s; }
     .gf-links a.gf-cur, .gf-links a:hover { color: var(--text); }
     .gf-pill { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 10px; background: var(--text); color: var(--bg) !important; font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none; border: none; cursor: pointer; transition: background 0.2s, transform 0.2s var(--ease); }
@@ -58,7 +58,7 @@
     .gf-pill b { font-weight: 600; transition: transform 0.25s; }
     .gf-pill:hover b { transform: translateX(3px); }
 
-    .gf-h1 { position: absolute; z-index: 20; left: 0; right: 0; top: calc(var(--gf-h) * 0.42); text-align: center; font-size: clamp(46px, 10.5vw, 154px); line-height: 1.1; white-space: nowrap; will-change: transform, opacity; color: var(--text); }
+    .gf-h1 { position: absolute; z-index: 20; left: 0; right: 0; top: calc(var(--gf-h) * 0.42); text-align: center; font-size: clamp(46px, 10.5vw, 154px); line-height: 1.1; white-space: nowrap; will-change: transform, opacity; color: var(--text); pointer-events: none; }
     .gf-h1row { display: inline-flex; align-items: baseline; margin-top: -0.55em; }
     .gf-h1meas { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; display: inline-flex; align-items: baseline; pointer-events: none; }
     .gf-h1meas span { display: inline-block; }
@@ -78,7 +78,7 @@
     .gf-plane { position: absolute; z-index: 21; left: 0; top: 0; opacity: 0; pointer-events: none; color: var(--accent); }
     .gf-plane svg { width: 100%; height: 100%; display: block; }
 
-    .gf-card { position: absolute; z-index: 10; left: 0; top: 0; width: var(--gf-cw, 175px); aspect-ratio: 9 / 16; border-radius: calc(var(--gf-cw, 175px) * 0.08); padding: 4px; overflow: hidden; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 14px 30px -10px rgba(31,27,24,0.22); will-change: transform; cursor: pointer; }
+    .gf-card { position: absolute; z-index: 10; left: 0; top: 0; width: var(--gf-cw, 175px); aspect-ratio: 9 / 16; border-radius: calc(var(--gf-cw, 175px) * 0.08); padding: 4px; overflow: hidden; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 14px 30px -10px rgba(31,27,24,0.22); will-change: transform; cursor: pointer; touch-action: pan-y; }
     .gf-card canvas { width: 100%; height: 100%; display: block; border-radius: calc(var(--gf-cw, 175px) * 0.058); pointer-events: none; }
 
     .gf-h2wrap { position: absolute; z-index: 30; left: 50%; top: calc(var(--gf-h) * 0.51); transform: translate(-50%, -50%); width: min(92%, 880px); text-align: center; pointer-events: none; }
@@ -98,7 +98,7 @@
     @media (prefers-reduced-motion: reduce) { .gf-root * { transition: none !important; } }
 
     /* SEÇÕES EDITORIAL RETROBOOK */
-    .rb-after-story { background-color: var(--bg); padding-top: clamp(42px, 5vw, 72px); padding-bottom: 84px; position: relative; z-index: 5; }
+    .rb-after-story { background-color: var(--bg); padding-top: clamp(42px, 5vw, 72px); padding-bottom: 108px; position: relative; z-index: 5; touch-action: pan-y; overflow-anchor: none; }
     .rb-studio-topbar { width: min(100% - 48px, 1140px); margin: 14px auto 0; background: rgba(255,255,255,0.92); border: 1px solid var(--border); border-radius: 18px; padding: 12px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .shell { width: min(100% - 48px, 1140px); margin-inline: auto; display: flex; flex-direction: column; gap: clamp(48px, 6vw, 80px); }
     @media (max-width: 640px) { .shell { width: min(100% - 28px, 1140px); } .rb-studio-topbar { width: min(100% - 24px, 1140px); padding: 10px 14px; } }
@@ -112,16 +112,6 @@
     .story-manifesto-card p { color: #B8AFA6; font-size: clamp(0.95rem, 1.8vw, 1.05rem); max-width: 680px; }
     .story-chips-row { display: flex; flex-wrap: wrap; gap: 10px; }
     .story-chip-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 700; padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #FAF9F6; }
-
-    .notes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-    @media (max-width: 900px) { .notes-grid { grid-template-columns: 1fr; } }
-    .light-note-card { border-radius: 18px; padding: 24px; color: #1F1B18; border: 1px solid rgba(31,27,24,0.08); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: space-between; gap: 20px; transition: transform 0.25s var(--ease); min-width: 0; }
-    .light-note-card:hover { transform: translateY(-4px); }
-    .light-note-card blockquote { font-family: 'Lora', Georgia, serif; font-size: 0.96rem; line-height: 1.55; font-weight: 500; }
-    .light-note-foot { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; }
-    .light-note-av { width: 34px; height: 34px; border-radius: 50%; background: #1F1B18; color: #FAF9F6; display: grid; place-items: center; font-weight: 700; font-size: 0.78rem; flex-shrink: 0; }
-    .light-note-foot strong { display: block; font-weight: 700; }
-    .light-note-foot span { color: rgba(31,27,24,0.68); font-size: 0.76rem; }
 
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 13px; border: 1px solid transparent; font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s var(--ease); text-decoration: none; white-space: nowrap; }
     .btn:active { transform: scale(0.98); }
@@ -140,7 +130,7 @@
     }
     .upload-panel.upload-arrived { animation: rbArrivePulse 1.35s var(--ease) forwards; }
 
-    /* POP-UP MODAL DO ESTÚDIO (UPLOAD / BUSCA) */
+    /* POP-UP MODAL DO ESTÚDIO */
     .studio-modal {
       position: fixed; inset: 0; z-index: 95;
       background: rgba(20, 17, 15, 0.74); backdrop-filter: blur(10px);
@@ -183,25 +173,29 @@
     .showcase-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
     .showcase-bar > div:first-child { min-width: 0; flex: 1 1 260px; }
     .showcase-pills { display: inline-flex; flex-wrap: wrap; background: var(--surface-soft); padding: 5px; border-radius: 13px; border: 1px solid var(--border); gap: 4px; max-width: 100%; }
-    .showcase-pills button { border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.82rem; font-weight: 700; padding: 8px 14px; border-radius: 9px; cursor: pointer; transition: all 0.2s var(--ease); }
+    .showcase-pills button { border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.82rem; font-weight: 700; padding: 8px 13px; border-radius: 9px; cursor: pointer; transition: all 0.2s var(--ease); }
     .showcase-pills button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
     .showcase-pills button[data-preview="special"].active { color: #8C6623; background: #FEF9E7; }
+    .showcase-pills button[data-preview="sticker"].active { color: var(--sage); background: var(--sage-soft); }
 
     .real-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 18px; }
     @media (max-width: 640px) {
-      .real-gallery-grid { display: flex; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x mandatory; gap: 14px; -webkit-overflow-scrolling: touch; }
+      .real-gallery-grid { display: flex; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x proximity; gap: 14px; -webkit-overflow-scrolling: touch; }
       .real-template-item { flex: 0 0 210px; scroll-snap-align: center; }
+      .real-template-item.is-sticker { flex: 0 0 260px; }
     }
     .real-template-item { display: flex; flex-direction: column; gap: 10px; background: var(--surface-warm); border: 1px solid var(--border); border-radius: 18px; padding: 10px; transition: transform 0.28s var(--ease), box-shadow 0.28s var(--ease), border-color 0.2s; cursor: pointer; }
     .real-template-item:hover { transform: translateY(-6px); box-shadow: var(--shadow-lg); border-color: var(--accent); }
     .real-template-item.is-special { border-color: rgba(217, 149, 59, 0.55); }
     .real-template-item.is-special:hover { border-color: #B47B18; }
-    .real-canvas-wrap { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #18181B; border: 1px solid rgba(0,0,0,0.08); }
-    .real-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+    .real-canvas-wrap { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #18181B; border: 1px solid rgba(0,0,0,0.08); display: flex; align-items: center; justify-content: center; }
+    .real-canvas-wrap.is-sticker-wrap { aspect-ratio: 3 / 1; background-color: #EDEAE2; background-image: radial-gradient(rgba(31,27,24,0.08) 1px, transparent 1px); background-size: 12px 12px; padding: 6px; margin-block: auto; }
+    .real-canvas-wrap canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
     .real-template-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px; }
     .real-template-meta strong { font-size: 0.8rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .real-template-meta span { font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 6px; flex-shrink: 0; }
     .real-template-item.is-special .real-template-meta span { color: #8C6623; background: #FEF3C7; }
+    .real-template-item.is-sticker .real-template-meta span { color: var(--sage); background: var(--sage-soft); }
 
     .source-switch { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
     .source-btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-soft); color: var(--muted); font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s var(--ease); }
@@ -215,6 +209,58 @@
     .btn-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
     .paste-box { margin-top: 20px; padding: 20px; background: var(--surface-soft); border-radius: 16px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
     .paste-box textarea { width: 100%; min-height: 120px; border-radius: 12px; border: 1px solid var(--border-strong); padding: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; background: var(--surface); color: var(--text); resize: vertical; outline: none; }
+
+    /* ESTOU COM SORTE? (LIVRO ALEATÓRIO EM PORTUGUÊS POR ISBN) */
+    .lucky-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 26px;
+      padding: clamp(24px, 4.5vw, 44px); box-shadow: var(--shadow-md);
+      background-image: radial-gradient(circle at 92% 12%, rgba(63, 99, 77, 0.09), transparent 44%), radial-gradient(circle at 8% 88%, rgba(184, 93, 59, 0.08), transparent 42%);
+      display: flex; flex-direction: column; gap: 24px; min-width: 0;
+    }
+    .lucky-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; }
+    .lucky-header-copy { max-width: 640px; min-width: 0; }
+    .lucky-header-copy h2 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.55rem, 3.3vw, 2.25rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
+    .lucky-header-copy h2 em { font-style: italic; color: var(--accent); font-weight: 500; }
+    .lucky-header-copy p { color: var(--muted); font-size: 0.93rem; margin-top: 6px; }
+    .lucky-trigger-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 14px 24px; border-radius: 14px; border: none;
+      background: var(--text); color: #FAF9F6; font-family: inherit; font-size: 0.94rem; font-weight: 700;
+      cursor: pointer; box-shadow: 0 10px 24px rgba(31,27,24,0.16);
+      transition: transform 0.2s var(--ease), background 0.2s; flex-shrink: 0;
+    }
+    .lucky-trigger-btn:hover { background: var(--accent); transform: translateY(-2px); }
+    .lucky-trigger-btn:disabled { opacity: 0.7; cursor: wait; transform: none; }
+    .lucky-card {
+      background: var(--surface-warm); border: 1px solid var(--border); border-radius: 20px;
+      padding: clamp(18px, 3.2vw, 28px); display: grid; grid-template-columns: 165px 1fr; gap: 24px; align-items: start;
+      animation: fadeIn 0.3s ease-out; min-width: 0;
+    }
+    @media (max-width: 680px) {
+      .lucky-card { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+      .lucky-trigger-btn { width: 100%; }
+    }
+    .lucky-cover-box {
+      width: 165px; aspect-ratio: 2 / 3; border-radius: 13px; overflow: hidden;
+      border: 1px solid var(--border-strong); box-shadow: var(--shadow-md);
+      background: linear-gradient(145deg, #2D231E, #161311); display: grid; place-items: center;
+      color: #FAF9F6; position: relative;
+    }
+    .lucky-cover-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .lucky-cover-fallback { padding: 14px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+    .lucky-cover-fallback strong { font-family: 'Fraunces', serif; font-size: 1rem; line-height: 1.2; }
+    .lucky-cover-fallback span { font-size: 0.72rem; opacity: 0.78; }
+    .lucky-details { display: flex; flex-direction: column; gap: 12px; min-width: 0; width: 100%; }
+    .lucky-badges { display: flex; flex-wrap: wrap; gap: 7px; }
+    @media (max-width: 680px) { .lucky-badges { justify-content: center; } }
+    .lucky-badge { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 700; padding: 4px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .lucky-badge.pt { background: var(--sage-soft); color: var(--sage); border-color: rgba(63,99,77,0.28); }
+    .lucky-badge.isbn { background: var(--accent-soft); color: var(--accent); border-color: rgba(184,93,59,0.28); }
+    .lucky-details h3 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.3rem, 2.5vw, 1.7rem); font-weight: 700; line-height: 1.18; }
+    .lucky-author { font-size: 0.94rem; font-weight: 600; color: var(--muted); }
+    .lucky-synopsis { font-size: 0.9rem; color: #4A423C; line-height: 1.62; }
+    .lucky-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+    @media (max-width: 680px) { .lucky-actions { justify-content: center; width: 100%; } .lucky-actions .btn { width: 100%; } }
 
     /* PAINEL DE BUSCA PARA LIVRO ÚNICO */
     .single-search-panel { border: 1px solid var(--border); border-radius: 18px; padding: clamp(20px, 4vw, 34px); background: var(--surface-warm); display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -285,25 +331,75 @@
     .apk-feedback { font-size: 0.8rem; font-weight: 600; color: var(--sage); background: var(--sage-soft); padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(63,99,77,0.22); }
     .apk-feedback.warn { color: #9A3412; background: #FFEDD5; border-color: #FED7AA; }
 
-    /* CARD INSTAGRAM */
-    .insta-banner-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
-      padding: clamp(22px, 4vw, 38px); box-shadow: var(--shadow-md);
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 22px;
-      background-image: radial-gradient(circle at 0% 0%, rgba(253, 243, 238, 0.9), transparent 48%), radial-gradient(circle at 100% 100%, rgba(245, 208, 254, 0.25), transparent 45%);
-      min-width: 0;
+    /* SEÇÃO EDITORIAL DO INSTAGRAM */
+    .insta-showcase {
+      background: #171416; color: #FAF9F6; border-radius: 28px;
+      padding: clamp(24px, 5vw, 48px); box-shadow: var(--shadow-lg);
+      display: grid; grid-template-columns: 1.12fr 0.88fr; gap: clamp(24px, 4vw, 48px);
+      align-items: center; position: relative; overflow: hidden; min-width: 0;
+      background-image:
+        radial-gradient(circle at 12% 14%, rgba(221, 42, 123, 0.24), transparent 44%),
+        radial-gradient(circle at 88% 85%, rgba(245, 133, 41, 0.22), transparent 46%),
+        radial-gradient(circle at 60% 10%, rgba(129, 52, 175, 0.22), transparent 42%);
     }
-    .insta-icon-box {
-      width: 58px; height: 58px; border-radius: 16px;
-      background: linear-gradient(135deg, #F58529, #DD2A7B 52%, #8134AF);
-      color: #FFFFFF;
-      display: grid; place-items: center; flex-shrink: 0;
-      box-shadow: 0 10px 24px rgba(221, 42, 123, 0.22);
+    @media (max-width: 860px) { .insta-showcase { grid-template-columns: 1fr; } }
+    .insta-copy { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .insta-badge {
+      display: inline-flex; align-items: center; gap: 8px; width: fit-content;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 700; color: #FDE68A;
     }
-    .insta-banner-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-    @media (max-width: 720px) {
-      .insta-banner-cta { width: 100%; align-items: stretch; }
-      .insta-banner-cta .btn { width: 100%; }
+    .insta-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, #F58529, #DD2A7B); }
+    .insta-copy h2 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.65rem, 3.4vw, 2.45rem); font-weight: 600; line-height: 1.13; letter-spacing: -0.02em; }
+    .insta-copy h2 em { font-style: italic; background: linear-gradient(90deg, #FDCB82, #F472B6, #C4B5FD); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 500; }
+    .insta-copy p { color: #CBC3CC; font-size: 0.95rem; line-height: 1.68; max-width: 520px; }
+    .insta-perks { display: flex; flex-wrap: wrap; gap: 8px; }
+    .insta-perk-pill { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: #F5F2EC; }
+    .insta-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+    .btn-insta {
+      background: linear-gradient(135deg, #F58529 0%, #DD2A7B 52%, #8134AF 100%);
+      color: #FFFFFF; box-shadow: 0 12px 28px rgba(221, 42, 123, 0.34); border: none;
+    }
+    .btn-insta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-insta-ghost { background: rgba(255,255,255,0.08); color: #FAF9F6; border: 1px solid rgba(255,255,255,0.18); }
+    .btn-insta-ghost:hover { background: rgba(255,255,255,0.15); }
+
+    .insta-phone-card {
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 24px; padding: 20px; backdrop-filter: blur(12px);
+      display: flex; flex-direction: column; gap: 16px; min-width: 0;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.35);
+    }
+    .insta-profile-top { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .insta-ring {
+      width: 60px; height: 60px; border-radius: 50%; padding: 3px; flex-shrink: 0;
+      background: linear-gradient(135deg, #F58529, #DD2A7B 55%, #8134AF);
+      display: grid; place-items: center;
+    }
+    .insta-ring-inner {
+      width: 100%; height: 100%; border-radius: 50%; background: #171416;
+      display: grid; place-items: center; padding: 8px;
+    }
+    .insta-profile-meta { min-width: 0; flex: 1; }
+    .insta-profile-meta strong { display: flex; align-items: center; gap: 6px; font-size: 1rem; color: #FFFFFF; overflow-wrap: anywhere; }
+    .insta-verified { width: 16px; height: 16px; border-radius: 50%; background: #38BDF8; color: #0F172A; display: inline-grid; place-items: center; font-size: 10px; font-weight: 900; flex-shrink: 0; }
+    .insta-profile-meta span { display: block; font-size: 0.78rem; color: #B8AFB6; }
+    .insta-profile-bio { font-size: 0.84rem; color: #E4DEE4; line-height: 1.5; background: rgba(0,0,0,0.22); border-radius: 14px; padding: 12px 14px; border: 1px solid rgba(255,255,255,0.08); }
+    .insta-story-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .insta-mini-story {
+      aspect-ratio: 9 / 14; border-radius: 14px; padding: 10px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      border: 1px solid rgba(255,255,255,0.16); position: relative; overflow: hidden;
+      text-decoration: none; color: #FFFFFF; transition: transform 0.22s var(--ease);
+    }
+    .insta-mini-story:hover { transform: translateY(-3px); }
+    .insta-mini-story span { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; font-weight: 700; opacity: 0.85; }
+    .insta-mini-story strong { font-family: 'Fraunces', serif; font-size: 0.82rem; line-height: 1.15; }
+    @media (max-width: 640px) {
+      .insta-actions .btn { width: 100%; }
+      .insta-story-strip { gap: 8px; }
+      .insta-mini-story { padding: 8px; }
     }
 
     .about-creator-panel {
@@ -359,14 +455,15 @@
     .creator-app-ext { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-left: 2px; }
 
     .preview-modal { position: fixed; inset: 0; z-index: 90; background: rgba(20,17,15,0.78); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 14px; overscroll-behavior: contain; }
-    .preview-modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 18px; max-width: 430px; width: 100%; max-height: 94dvh; overflow-y: auto; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .preview-modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 18px; max-width: 480px; width: 100%; max-height: 94dvh; overflow-y: auto; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; align-items: center; gap: 14px; }
     .preview-modal-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .preview-modal-head strong { font-family: 'Fraunces', serif; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }
     .preview-modal-head .btn-sm { flex-shrink: 0; white-space: nowrap; }
     .preview-modal-canvas-wrap { width: min(100%, 295px); aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); }
-    .preview-modal-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+    .preview-modal-canvas-wrap.is-sticker { width: min(100%, 440px); aspect-ratio: 3 / 1; padding: 10px; background-color: #EFECE5; background-image: radial-gradient(rgba(31,27,24,0.1) 1px, transparent 1px); background-size: 12px 12px; }
+    .preview-modal-canvas-wrap canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 
-    .studio-grid { width: min(100% - 48px, 1140px); margin: 28px auto 72px; display: grid; grid-template-columns: minmax(310px, 400px) 1fr; gap: 28px; align-items: start; }
+    .studio-grid { width: min(100% - 48px, 1140px); margin: 28px auto 72px; display: grid; grid-template-columns: minmax(310px, 400px) 1fr; gap: 28px; align-items: start; overflow-anchor: none; }
     @media (max-width: 920px) { .studio-grid { grid-template-columns: 1fr; max-width: 600px; width: min(100% - 32px, 600px); } }
     .sidebar-panel { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
     .step-label { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -374,6 +471,11 @@
     .occasion-tabs.single-only { grid-template-columns: 1fr; }
     .occasion-tabs button { border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.82rem; font-weight: 700; padding: 9px 6px; border-radius: 10px; cursor: pointer; transition: all 0.2s var(--ease); text-align: center; min-width: 0; }
     .occasion-tabs button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+
+    .format-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-soft); padding: 4px; border-radius: 13px; border: 1px solid var(--border); gap: 4px; width: 100%; margin-top: 10px; }
+    .format-tabs button { border: none; background: transparent; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 700; padding: 8px 6px; border-radius: 9px; cursor: pointer; transition: all 0.2s var(--ease); text-align: center; }
+    .format-tabs button.active { background: var(--text); color: #FAF9F6; box-shadow: var(--shadow-sm); }
+
     .fields-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .clean-select, .clean-input { width: 100%; min-width: 0; max-width: 100%; font-family: inherit; font-size: 0.88rem; font-weight: 600; color: var(--text); background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; outline: none; transition: border-color 0.2s, background 0.2s; }
     .clean-select:focus, .clean-input:focus { border-color: var(--accent); background: var(--surface); }
@@ -408,22 +510,32 @@
     .stage-head > div { min-width: 0; flex: 1 1 200px; }
     .stage-head h2 { font-family: 'Fraunces', Georgia, serif; font-size: 1.35rem; font-weight: 600; }
     .stage-counter { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-weight: 700; color: var(--accent); flex-shrink: 0; }
-    .thumbs-strip { width: 100%; max-width: 100%; display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
+    .thumbs-strip { width: 100%; max-width: 100%; display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
     @media (min-width: 1020px) { .thumbs-strip { justify-content: center; } }
     .thumbs-strip::-webkit-scrollbar { height: 6px; }
     .thumbs-strip::-webkit-scrollbar-track { background: var(--surface-soft); border-radius: 999px; }
     .thumbs-strip::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
     .thumb-card { flex: 0 0 auto; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; background: transparent; border: none; cursor: pointer; padding: 4px; transition: transform 0.18s var(--ease); }
     .thumb-frame { width: 82px; height: 146px; border-radius: 12px; overflow: hidden; border: 2px solid var(--border); box-shadow: var(--shadow-sm); transition: all 0.2s var(--ease); background: #fff; }
+    .thumb-frame.is-sticker { width: 150px; height: 50px; padding: 3px; background-color: #EFECE5; background-image: radial-gradient(rgba(31,27,24,0.12) 1px, transparent 1px); background-size: 8px 8px; }
     .thumb-card.active .thumb-frame { border-color: var(--accent); box-shadow: 0 8px 20px rgba(184,93,59,0.22); transform: translateY(-2px); }
     .thumb-card.is-bonus .thumb-frame { border-color: #D9953B; }
     .thumb-card.is-bonus.active .thumb-frame { border-color: #B47B18; box-shadow: 0 8px 22px rgba(217,149,59,0.34); }
-    .thumb-frame canvas { width: 100%; height: 100%; display: block; }
-    .thumb-label { font-size: 0.74rem; font-weight: 600; color: var(--muted); max-width: 92px; text-align: center; line-height: 1.2; }
+    .thumb-frame canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
+    .thumb-label { font-size: 0.74rem; font-weight: 600; color: var(--muted); max-width: 120px; text-align: center; line-height: 1.2; }
     .thumb-card.is-bonus .thumb-label { color: #9F4D2F; font-weight: 700; }
     .thumb-card.active .thumb-label { color: var(--accent); font-weight: 700; }
-    .story-phone-frame { width: 100%; max-width: 325px; aspect-ratio: 9 / 16; background: var(--surface-soft); padding: 8px; border-radius: 26px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(31,27,24,0.09); }
-    canvas#storyCanvas { width: 100%; height: 100%; display: block; border-radius: 19px; }
+
+    .story-phone-frame { width: 100%; max-width: 325px; aspect-ratio: 9 / 16; background: var(--surface-soft); padding: 8px; border-radius: 26px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(31,27,24,0.09); transition: max-width 0.25s var(--ease), aspect-ratio 0.25s; }
+    .story-phone-frame.is-sticker {
+      max-width: 560px; aspect-ratio: 3 / 1; padding: 12px; border-radius: 24px;
+      background-color: #EFECE5;
+      background-image: radial-gradient(rgba(31,27,24,0.11) 1px, transparent 1px);
+      background-size: 14px 14px;
+    }
+    canvas#storyCanvas { width: 100%; height: 100%; display: block; border-radius: 19px; object-fit: contain; }
+    .story-phone-frame.is-sticker canvas#storyCanvas { border-radius: 16px; }
+
     .visibility-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 14px; padding: 10px 18px; width: 100%; max-width: 440px; }
     .vis-item { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 600; color: var(--text); flex-shrink: 0; }
     .vis-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-family: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: all 0.18s var(--ease); }
@@ -435,6 +547,51 @@
     .editorial-footer { width: min(100% - 48px, 1140px); margin-inline: auto; padding: 24px 0 42px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: var(--muted); }
     .back-top-btn { background: var(--surface-soft); border: 1px solid var(--border); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 700; padding: 8px 16px; border-radius: 999px; cursor: pointer; transition: all 0.18s var(--ease); }
     .back-top-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ILHA DE NAVEGAÇÃO MOBILE (ESTILO GLASSMORPHISM ESCURO) */
+    .mobile-island { display: none; }
+    @media (max-width: 960px) {
+      .mobile-island {
+        position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 16px));
+        z-index: 85;
+        display: flex; align-items: center; gap: 4px; padding: 6px 8px;
+        border-radius: 999px;
+        background: rgba(18, 17, 17, 0.84);
+        backdrop-filter: blur(22px) saturate(165%); -webkit-backdrop-filter: blur(22px) saturate(165%);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        transform: translate(-50%, 24px) scale(0.95);
+        opacity: 0; pointer-events: none;
+        transition: opacity 0.28s var(--ease), transform 0.34s var(--ease);
+      }
+      .mobile-island.is-visible {
+        opacity: 1; pointer-events: auto;
+        transform: translate(-50%, 0) scale(1);
+      }
+      .mi-btn {
+        position: relative; width: 54px; height: 42px; border-radius: 999px;
+        border: none; background: transparent; color: rgba(250, 249, 246, 0.76);
+        display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: background 0.2s var(--ease), color 0.2s, transform 0.15s;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .mi-btn:active { transform: scale(0.92); }
+      .mi-btn.is-active {
+        background: rgba(255, 255, 255, 0.20);
+        color: #FFFFFF;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      }
+      .mi-dot {
+        position: absolute; top: 8px; right: 12px;
+        width: 7px; height: 7px; border-radius: 50%;
+        background: #EF4444; box-shadow: 0 0 0 1.5px rgba(18, 17, 17, 0.9);
+      }
+      .mi-logo-badge {
+        width: 28px; height: 28px; border-radius: 9px; overflow: hidden;
+        display: grid; place-items: center;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+      }
+    }
 
     /* BOTÃO FLUTUANTE VOLTAR AO TOPO */
     .floating-top-btn {
@@ -450,6 +607,10 @@
     }
     .floating-top-btn.is-visible { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
     .floating-top-btn:hover { background: var(--accent); transform: translateY(-2px); }
+    @media (max-width: 960px) {
+      .floating-top-btn { right: 14px; bottom: 82px; width: 42px; height: 42px; padding: 0; }
+      .floating-top-btn span { display: none; }
+    }
     @media (max-width: 780px) {
       .clean-select, .clean-input, .paste-box textarea, .studio-mini-search .clean-input { font-size: 16px; }
     }
@@ -469,18 +630,17 @@
       .paste-box { padding: 14px; }
       .rb-studio-topbar { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
       .rb-studio-topbar .btn-sm { margin-left: auto; white-space: normal; text-align: center; }
-      .studio-grid { margin: 18px auto 56px; gap: 18px; width: min(100% - 24px, 600px); }
+      .studio-grid { margin: 18px auto 96px; gap: 18px; width: min(100% - 24px, 600px); }
       .sidebar-panel, .stage-panel { padding: 18px 14px; border-radius: 18px; }
       .occasion-tabs button { font-size: 0.78rem; padding: 9px 4px; }
       .visibility-bar { padding: 10px 12px; gap: 10px 14px; justify-content: space-around; }
       .vis-item { font-size: 0.8rem; gap: 6px; }
       .btn { white-space: normal; text-align: center; line-height: 1.3; }
-      .floating-top-btn { right: 16px; bottom: 16px; width: 46px; height: 46px; padding: 0; }
-      .floating-top-btn span { display: none; }
       .btn-group .btn, .download-actions .btn { width: 100%; }
       .btn-group, .download-actions { width: 100%; }
       .story-phone-frame { max-width: min(100%, 305px); }
-      .editorial-footer { width: min(100% - 32px, 1140px); justify-content: center; text-align: center; }
+      .story-phone-frame.is-sticker { max-width: 100%; padding: 10px; }
+      .editorial-footer { width: min(100% - 32px, 1140px); justify-content: center; text-align: center; padding-bottom: 96px; }
     }
     @media (max-width: 420px) {
       .brand-wordmark { font-size: 1.05rem; }
@@ -488,8 +648,8 @@
       .studio-single-edit-row { grid-template-columns: 1fr; }
       .single-book-meta-card { flex-direction: column; align-items: flex-start; }
     }
-body.is-app [data-site-only] { display: none !important; }
-</style>
+    body.is-app [data-site-only] { display: none !important; }
+  </style>
 </head>
 <body>
 
@@ -510,9 +670,9 @@ body.is-app [data-site-only] { display: none !important; }
         <div class="gf-links">
           <a href="#gf-top" data-n="1" class="gf-cur">Início</a>
           <a href="#historia" data-n="2">História</a>
-          <a href="#notas" data-n="3">Notas</a>
-          <a href="#vitrine" data-n="4">Templates</a>
-          <a href="#uploadCard" data-n="5">Estúdio</a>
+          <a href="#vitrine" data-n="3">Templates</a>
+          <a href="#uploadCard" data-n="4">Estúdio</a>
+          <a href="#sorte" data-n="5">Sorte</a>
           <a href="#app-android" data-n="6" data-site-only>App APK</a>
           <a href="#instagram" data-n="7">Instagram</a>
           <a href="#sobre" data-n="8">Sobre</a>
@@ -542,7 +702,7 @@ body.is-app [data-site-only] { display: none !important; }
           </span>
         </h2>
         <p class="gf-sub" style="--d:7">
-          RetroBook transforma leituras do Maratona.app, Skoob, planilhas ou busca por ISBN/nome em Stories 1080×1920.
+          RetroBook transforma leituras do Maratona.app, Skoob, planilhas ou busca por ISBN/nome em Stories 1080×1920 e Adesivos 3:1.
         </p>
         <div class="gf-hero-actions" style="--d:8">
           <button type="button" class="gf-pill gf-cta" id="heroOpenStudioBtn">
@@ -577,34 +737,13 @@ body.is-app [data-site-only] { display: none !important; }
       <span class="section-eyebrow" style="color: #F4B8A4;">[ HISTÓRIA • FEITO PARA LEITORES ]</span>
       <h2>Celebrando cada página lida com visual de <em>pôster, ticket e revista</em>.</h2>
       <p>
-        Sem gráficos frios ou telas genéricas: você pode enviar seu CSV do Maratona.app, Skoob ou planilha, ou simplesmente buscar um único livro concluído pelo nome ou ISBN para montar Stories prontos em 1080×1920 — incluindo modelos especiais exclusivos para obras selecionadas.
+        Sem gráficos frios ou telas genéricas: você pode enviar seu CSV do Maratona.app, Skoob ou planilha, ou simplesmente buscar um único livro concluído pelo nome ou ISBN para montar Stories 9:16 ou Adesivos 3:1 exclusivos.
       </p>
       <div class="story-chips-row">
         <span class="story-chip-tag">9 Modelos Anual &amp; Mensal</span>
-        <span class="story-chip-tag">5 Modelos + 7 Especiais</span>
-        <span class="story-chip-tag">Busca por Nome ou ISBN</span>
+        <span class="story-chip-tag">Stories 9:16 &amp; Adesivos 3:1</span>
+        <span class="story-chip-tag">7 Edições Especiais</span>
         <span class="story-chip-tag">100% no Navegador</span>
-      </div>
-    </section>
-
-    <section id="notas" class="reveal">
-      <div class="sec-head">
-        <span class="section-eyebrow">[ NOTAS DE LEITORES ]</span>
-        <h2>Cada leitura merece <em>um pôster à altura</em></h2>
-      </div>
-      <div class="notes-grid">
-        <article class="light-note-card" style="background: #F6E37A;">
-          <blockquote>“Exportei meu CSV do Maratona.app e em segundos já tinha meus Stories no estilo Editorial Grid, Mosaico e Ticket prontos.”</blockquote>
-          <div class="light-note-foot"><span class="light-note-av">L1</span><div><strong>Leitora 01</strong><span>18 livros no ano</span></div></div>
-        </article>
-        <article class="light-note-card" style="background: #A9D6B9;">
-          <blockquote>“Finalmente uma retrospectiva com cara de revista, Top 5 Cards, Diário Lab e mosaico luminoso em vez de gráficos sem graça.”</blockquote>
-          <div class="light-note-foot"><span class="light-note-av">L2</span><div><strong>Leitor 02</strong><span>Skoob &amp; Goodreads</span></div></div>
-        </article>
-        <article class="light-note-card" style="background: #F4B8A4;">
-          <blockquote>“Os modelos para Livro Concluído e os modelos bônus exclusivos por ISBN ficaram incríveis. Basta buscar e gerar na hora.”</blockquote>
-          <div class="light-note-foot"><span class="light-note-av">L3</span><div><strong>Leitora 03</strong><span>Clube do Livro</span></div></div>
-        </article>
       </div>
     </section>
 
@@ -613,14 +752,15 @@ body.is-app [data-site-only] { display: none !important; }
         <div>
           <span class="section-eyebrow">[ 01 / GALERIA DE TEMPLATES REAIS ]</span>
           <h2 style="font-family: 'Fraunces', serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 600;">Explore os modelos reais antes de começar</h2>
-          <p style="font-size: 0.9rem; color: var(--muted); margin-top: 4px;">9 visuais para Anual e Mensal, 5 para Livro Concluído e 7 edições Especiais exclusivas por obra.</p>
+          <p style="font-size: 0.9rem; color: var(--muted); margin-top: 4px;">Modelos para Anual e Mensal (9), Livro Concluído (5), Adesivos 3:1 (12) e Edições Especiais (7).</p>
         </div>
         <div class="showcase-pills" role="tablist" aria-label="Ocasiões na galeria">
           <button type="button" class="active" data-preview="annual">Anual (9)</button>
           <button type="button" data-preview="monthly">Mensal (9)</button>
-          <button type="button" data-preview="single">Livro Concluído (5)</button>
+          <button type="button" data-preview="single">Livro Único (5)</button>
+          <button type="button" data-preview="sticker">Adesivos 3:1 (12)</button>
           <button type="button" data-preview="special">Especiais (7)</button>
-          <button type="button" data-preview="all">Todos (21)</button>
+          <button type="button" data-preview="all">Todos (33)</button>
         </div>
       </div>
       <div class="real-gallery-grid" id="realShowcaseGrid"></div>
@@ -671,7 +811,7 @@ body.is-app [data-site-only] { display: none !important; }
               </svg>
             </div>
             <h2>Busque apenas um livro concluído</h2>
-            <p class="drop-sub">Pesquise pelo <strong>nome do livro</strong> ou <strong>ISBN</strong> para gerar os 5 modelos padrão. Livros com <strong>edição especial</strong> (como Jogos Vorazes, O Príncipe Cruel e A Metamorfose) liberam também um modelo bônus exclusivo!</p>
+            <p class="drop-sub">Pesquise pelo <strong>nome do livro</strong> ou <strong>ISBN</strong> para gerar Stories 9:16 ou Adesivos 3:1. Obras com <strong>edição especial</strong> (Jogos Vorazes, O Príncipe Cruel, A Metamorfose) liberam também um modelo bônus!</p>
           </div>
           <form id="singleSearchForm" class="single-search-bar">
             <input type="text" id="bookSearchInput" class="clean-input" placeholder="Ex: Jogos Vorazes, A Metamorfose, 9786555321449..." autocomplete="off" />
@@ -696,6 +836,41 @@ body.is-app [data-site-only] { display: none !important; }
       </section>
     </div>
 
+    <section id="sorte" class="lucky-panel reveal">
+      <div class="lucky-header">
+        <div class="lucky-header-copy">
+          <span class="section-eyebrow">[ ESTOU COM SORTE? • DESCOBERTA POR ISBN EM PT-BR ]</span>
+          <h2>Descubra uma <em>nova leitura</em> ao acaso</h2>
+          <p>Clique no botão para sortear um livro aleatório pelo ISBN — filtrado apenas para edições em <strong>língua portuguesa</strong>, ideal para conhecer e escolher sua próxima leitura.</p>
+        </div>
+        <button type="button" class="lucky-trigger-btn" id="luckyDrawBtn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/>
+          </svg>
+          <span>Estou com sorte?</span>
+        </button>
+      </div>
+      <div id="luckyStatusMsg" class="search-status hidden" aria-live="polite"></div>
+      <div id="luckyResultCard" class="lucky-card hidden">
+        <div class="lucky-cover-box" id="luckyCoverBox"></div>
+        <div class="lucky-details">
+          <div class="lucky-badges">
+            <span class="lucky-badge pt">Idioma: Português (PT-BR)</span>
+            <span class="lucky-badge isbn" id="luckyIsbnBadge">ISBN —</span>
+            <span class="lucky-badge" id="luckyGenreBadge">Literatura</span>
+            <span class="lucky-badge" id="luckyPagesBadge">— págs</span>
+          </div>
+          <h3 id="luckyBookTitle">Título do livro</h3>
+          <span class="lucky-author" id="luckyBookAuthor">Autor(a)</span>
+          <p class="lucky-synopsis" id="luckyBookSynopsis"></p>
+          <div class="lucky-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="luckyAnotherBtn">Sortear outro livro</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="luckyUseInStudioBtn">Gerar Story / Adesivo deste livro</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="como-funciona" class="reveal">
       <div class="sec-head">
         <span class="section-eyebrow">[ 03 / COMO FUNCIONA ]</span>
@@ -704,8 +879,8 @@ body.is-app [data-site-only] { display: none !important; }
       </div>
       <div class="steps-grid">
         <div class="step-card"><div class="step-circle">01</div><h3>Envie CSV ou busque</h3><p>Suba sua estante em .CSV ou pesquise diretamente pelo nome do livro ou ISBN na aba Livro Concluído.</p></div>
-        <div class="step-card"><div class="step-circle">02</div><h3>Personalize o recorte</h3><p>Escolha entre Anual, Mensal ou Livro Concluído, ajuste sua nota, gênero e desbloqueie modelos bônus especiais.</p></div>
-        <div class="step-card"><div class="step-circle">03</div><h3>Baixe em alta definição</h3><p>Exporte o Story escolhido ou todos os modelos da ocasião direto em PNG 1080×1920.</p></div>
+        <div class="step-card"><div class="step-circle">02</div><h3>Escolha Story ou Adesivo</h3><p>Alterne entre Story vertical 9:16 ou Adesivo panorâmico 3:1 com cantos arredondados e fundo transparente.</p></div>
+        <div class="step-card"><div class="step-circle">03</div><h3>Baixe em alta definição</h3><p>Exporte o Story escolhido ou todos os modelos da ocasião direto em PNG de alta resolução.</p></div>
       </div>
     </section>
 
@@ -733,31 +908,64 @@ body.is-app [data-site-only] { display: none !important; }
       </div>
     </section>
 
-    <section id="instagram" class="insta-banner-card reveal">
-      <div class="apk-banner-info">
-        <div class="insta-icon-box" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-          </svg>
+    <section id="instagram" class="insta-showcase reveal">
+      <div class="insta-copy">
+        <span class="insta-badge"><span class="insta-badge-dot" aria-hidden="true"></span> @RETROBOOK.APP • COMUNIDADE OFICIAL</span>
+        <h2>Bastidores, novidades e <em>leituras reais</em> no Instagram.</h2>
+        <p>
+          Siga o perfil oficial do RetroBook para acompanhar lançamentos de modelos especiais, prévias dos próximos livros temáticos, dicas de exportação em Adesivo 3:1 e reposts dos leitores.
+        </p>
+        <div class="insta-perks">
+          <span class="insta-perk-pill">✦ Novos Especiais</span>
+          <span class="insta-perk-pill">✦ Dicas de Adesivo 3:1</span>
+          <span class="insta-perk-pill">✦ Repost de Stories</span>
         </div>
-        <div>
-          <span class="section-eyebrow" style="margin-bottom: 4px;">[ COMUNIDADE • INSTAGRAM OFICIAL ]</span>
-          <h3>Acompanhe o RetroBook no Instagram</h3>
-          <p>Novos modelos exclusivos, dicas de leitura, novidades do estúdio e Stories compartilhados em <strong>@retrobook.app</strong>.</p>
+        <div class="insta-actions">
+          <a class="btn btn-insta" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+            </svg>
+            Seguir @retrobook.app ↗
+          </a>
+          <button type="button" class="btn btn-insta-ghost" id="copyInstaBtn">Copiar @retrobook.app</button>
         </div>
       </div>
-      <div class="insta-banner-cta">
-        <a class="btn btn-primary" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-          </svg>
-          Seguir @retrobook.app ↗
-        </a>
-        <span class="apk-meta-tag">instagram.com/retrobook.app</span>
+
+      <div class="insta-phone-card">
+        <div class="insta-profile-top">
+          <div class="insta-ring">
+            <div class="insta-ring-inner">
+              <svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M12 16C20 16 27 19 32 24.5C37 19 44 16 52 16V48C44 48 37 50.5 32 55.5C27 50.5 20 48 12 48V16Z" fill="#FAF9F6"/>
+                <path d="M32 24.5V55.5" stroke="#171416" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M40 10H49V27L44.5 23.2L40 27V10Z" fill="#DD2A7B"/>
+              </svg>
+            </div>
+          </div>
+          <div class="insta-profile-meta">
+            <strong>@retrobook.app <span class="insta-verified" aria-hidden="true">✓</span></strong>
+            <span>RetroBook • Estúdio Editorial Literário</span>
+          </div>
+        </div>
+        <div class="insta-profile-bio">
+          Suas leituras do Maratona.app, Skoob ou ISBN com visual de pôster, ticket e adesivo 3:1. Marque <strong>@retrobook.app</strong> nos Stories!
+        </div>
+        <div class="insta-story-strip">
+          <a class="insta-mini-story" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(155deg, #1E1B4B, #312E81);">
+            <span>STORY 01</span>
+            <strong>Edição Especial</strong>
+          </a>
+          <a class="insta-mini-story" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(155deg, #273A2F, #0F241D);">
+            <span>ADESIVO 3:1</span>
+            <strong>Para Colar</strong>
+          </a>
+          <a class="insta-mini-story" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(155deg, #4A1D24, #1C0A0A);">
+            <span>NOVIDADES</span>
+            <strong>@retrobook.app</strong>
+          </a>
+        </div>
       </div>
     </section>
 
@@ -818,7 +1026,7 @@ body.is-app [data-site-only] { display: none !important; }
   </div>
 </div>
 
-<!-- POP-UP DO ESTÚDIO (AO CLICAR EM CRIAR MINHA RETRO) -->
+<!-- POP-UP DO ESTÚDIO -->
 <div class="studio-modal hidden" id="studioUploadModal" role="dialog" aria-modal="true" aria-labelledby="studioModalTitle">
   <div class="studio-modal-card">
     <div class="studio-modal-head">
@@ -845,6 +1053,10 @@ body.is-app [data-site-only] { display: none !important; }
         <button type="button" id="occAnnualBtn" class="active">Anual</button>
         <button type="button" id="occMonthlyBtn">Mensal</button>
         <button type="button" id="occSingleBtn">Livro Único</button>
+      </div>
+      <div class="format-tabs hidden" id="singleFormatTabs" role="tablist" aria-label="Formato do modelo individual">
+        <button type="button" id="fmtStoryBtn" class="active">Story (9:16)</button>
+        <button type="button" id="fmtStickerBtn">Adesivo (3:1)</button>
       </div>
     </div>
 
@@ -914,7 +1126,7 @@ body.is-app [data-site-only] { display: none !important; }
       <span class="stage-counter" id="stageCounter">( 01 / 09 )</span>
     </div>
     <div class="thumbs-strip" id="thumbsStrip"></div>
-    <div class="story-phone-frame"><canvas id="storyCanvas" width="1080" height="1920"></canvas></div>
+    <div class="story-phone-frame" id="storyFrame"><canvas id="storyCanvas" width="1080" height="1920"></canvas></div>
     <div class="visibility-bar" role="group" aria-label="Exibição de elementos">
       <div class="vis-item"><span>Estatísticas</span><button type="button" class="vis-toggle is-on" id="toggleStatsBtn" aria-pressed="true">Visível</button></div>
       <div class="vis-item"><span>Estrelas</span><button type="button" class="vis-toggle is-on" id="toggleStarsBtn" aria-pressed="true">Visível</button></div>
@@ -932,7 +1144,7 @@ body.is-app [data-site-only] { display: none !important; }
 <div class="preview-modal hidden" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
   <div class="preview-modal-card">
     <div class="preview-modal-head"><strong id="previewModalTitle">Template</strong><button type="button" class="btn btn-ghost btn-sm" id="closeModalBtn">Fechar ✕</button></div>
-    <div class="preview-modal-canvas-wrap"><canvas id="modalCanvas" width="1080" height="1920"></canvas></div>
+    <div class="preview-modal-canvas-wrap" id="modalCanvasWrap"><canvas id="modalCanvas" width="1080" height="1920"></canvas></div>
     <div style="display:flex; gap:10px; width:100%;"><button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="modalTryStudioBtn">Testar este modelo no Estúdio</button></div>
   </div>
 </div>
@@ -942,6 +1154,32 @@ body.is-app [data-site-only] { display: none !important; }
   <button type="button" class="back-top-btn" id="backToTopBtn">[ Voltar ao topo ↑ ]</button>
 </footer>
 
+<nav class="mobile-island" id="mobileIsland" aria-label="Navegação rápida mobile">
+  <button type="button" class="mi-btn is-active" data-mi="top" aria-label="Início" title="Início">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2L3.5 10.1a1 1 0 0 0-.37.78V20a1 1 0 0 0 1 1h5.2a.8.8 0 0 0 .8-.8v-4.7a1.87 1.87 0 0 1 3.74 0v4.7a.8.8 0 0 0 .8.8h5.2a1 1 0 0 0 1-1v-9.12a1 1 0 0 0-.37-.78L12 3.2z"/></svg>
+  </button>
+  <button type="button" class="mi-btn" data-mi="vitrine" aria-label="Templates" title="Templates">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+    <span class="mi-dot" aria-hidden="true"></span>
+  </button>
+  <button type="button" class="mi-btn" data-mi="studio" aria-label="Criar Retro" title="Criar Retro">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></svg>
+  </button>
+  <button type="button" class="mi-btn" data-mi="instagram" aria-label="Instagram" title="Instagram">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+  </button>
+  <button type="button" class="mi-btn" data-mi="sobre" aria-label="Sobre o RetroBook" title="Sobre">
+    <span class="mi-logo-badge">
+      <svg width="26" height="26" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1F1B18"/>
+        <path d="M16 18C22 18 28 20.5 32 25C36 20.5 42 18 48 18V46C42 46 36 48 32 52.5C28 48 22 46 16 46V18Z" fill="#FAF9F6"/>
+        <path d="M32 25V52.5" stroke="#1F1B18" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M39 13H47V29L43 25.5L39 29V13Z" fill="#B85D3B"/>
+      </svg>
+    </span>
+  </button>
+</nav>
+
 <button type="button" id="floatingTopBtn" class="floating-top-btn" aria-label="Voltar ao topo" title="Voltar ao topo">
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <polyline points="18 15 12 9 6 15"></polyline>
@@ -950,7 +1188,7 @@ body.is-app [data-site-only] { display: none !important; }
 </button>
 <script>
 (() => {
-const urlParams = new URLSearchParams(window.location.search);
+  const urlParams = new URLSearchParams(window.location.search);
   const isCapacitorOrWebView =
     Boolean(window.Capacitor || window.cordova) ||
     window.location.hostname === 'appassets.androidplatform.net' ||
@@ -960,9 +1198,7 @@ const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('app') === '1' || isCapacitorOrWebView) {
     document.body.classList.add('is-app');
   }
-  // =========================================================
-  // LINK DIRETO DO APK (troque aqui quando precisar atualizar)
-  // =========================================================
+
   const APK_CONFIG = {
     url: 'https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk',
     filename: 'RetroBook.apk',
@@ -970,6 +1206,7 @@ const urlParams = new URLSearchParams(window.location.search);
   };
 
   const W = 1080, H = 1920;
+  const SW = 1500, SH = 500; // Proporção 3:1 para Adesivos
   const MONTHS_PT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const MONTHS_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   const WEEKDAYS_PT = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -998,110 +1235,86 @@ const urlParams = new URLSearchParams(window.location.search);
     ]
   };
 
-  // =========================================================
   // CATÁLOGO DE MODELOS EXCLUSIVOS (LIVRO ÚNICO)
-  // =========================================================
   const SPECIAL_BOOKS_CATALOG = [
     {
-      id: 'principe-cruel',
-      renderer: 'principe-cruel',
-      shortTitle: 'O Príncipe Cruel',
-      title: 'O Príncipe Cruel',
-      author: 'Holly Black',
-      pages: 324,
-      days: 9,
-      genre: 'Fantasia Feérica',
-      artUrl: 'https://i.imgur.com/xBohNNK.jpeg',
+      id: 'principe-cruel', renderer: 'principe-cruel', shortTitle: 'O Príncipe Cruel', title: 'O Príncipe Cruel',
+      author: 'Holly Black', pages: 324, days: 9, genre: 'Fantasia Feérica', artUrl: 'https://i.imgur.com/xBohNNK.jpeg',
       isbns: ['850111555X', '9788501115553', '9786555872798'],
       matchTitle: (t) => /oprincipecruel|principecruel|thecruelprince/.test(t)
     },
     {
-      id: 'a-metamorfose',
-      renderer: 'metamorfose',
-      shortTitle: 'A Metamorfose',
-      title: 'A Metamorfose',
-      author: 'Franz Kafka',
-      pages: 96,
-      days: 3,
-      genre: 'Ficção Absurdista',
-      artUrl: 'https://i.imgur.com/60aRdW6.png',
+      id: 'a-metamorfose', renderer: 'metamorfose', shortTitle: 'A Metamorfose', title: 'A Metamorfose',
+      author: 'Franz Kafka', pages: 96, days: 3, genre: 'Ficção Absurdista', artUrl: 'https://i.imgur.com/60aRdW6.png',
       isbns: ['8571646856', '9788571646858', '6587817211', '9786587817214', '8594318782', '9788594318787', '6555792299', '9786555792294'],
       matchTitle: (t) => /ametamorfose|themetamorphosis/.test(t) || t === 'metamorfose'
     },
     {
-      id: 'jogos-vorazes-amanhecer',
-      renderer: 'jogos-vorazes-amanhecer',
-      shortTitle: 'Amanhecer na Colheita',
-      title: 'Jogos Vorazes: Amanhecer na Colheita',
-      author: 'Suzanne Collins',
-      pages: 448,
-      days: 9,
-      genre: 'Distopia',
-      artUrl: 'https://i.imgur.com/geHlyFV.jpeg',
-      isbns: ['6555325208', '9786555325201'],
-      titleLines: ['JOGOS VORAZES', 'AMANHECER NA COLHEITA'],
+      id: 'jogos-vorazes-amanhecer', renderer: 'jogos-vorazes-amanhecer', shortTitle: 'Amanhecer na Colheita', title: 'Jogos Vorazes: Amanhecer na Colheita',
+      author: 'Suzanne Collins', pages: 448, days: 9, genre: 'Distopia', artUrl: 'https://i.imgur.com/geHlyFV.jpeg',
+      isbns: ['6555325208', '9786555325201'], titleLines: ['JOGOS VORAZES', 'AMANHECER NA COLHEITA'],
       matchTitle: (t) => /amanhecernacolheita|sunriseonthereaping/.test(t) || (/jogosvorazes/.test(t) && /amanhecer|colheita/.test(t))
     },
     {
-      id: 'jogos-vorazes-cantiga',
-      renderer: 'jogos-vorazes-dark',
-      shortTitle: 'A Cantiga dos Pássaros',
-      title: 'Jogos Vorazes: A Cantiga dos Pássaros e das Serpentes',
-      author: 'Suzanne Collins',
-      pages: 576,
-      days: 12,
-      genre: 'Distopia',
-      artUrl: 'https://i.imgur.com/XqB52I6.jpeg',
-      isbns: ['6555323892', '9786555323894'],
-      titleLines: ['JOGOS VORAZES', 'A CANTIGA DOS PÁSSAROS', 'E DAS SERPENTES'],
-      fadeColor: 'rgba(14, 4, 4, 0.90)',
+      id: 'jogos-vorazes-cantiga', renderer: 'jogos-vorazes-dark', shortTitle: 'A Cantiga dos Pássaros', title: 'Jogos Vorazes: A Cantiga dos Pássaros e das Serpentes',
+      author: 'Suzanne Collins', pages: 576, days: 12, genre: 'Distopia', artUrl: 'https://i.imgur.com/XqB52I6.jpeg',
+      isbns: ['6555323892', '9786555323894'], titleLines: ['JOGOS VORAZES', 'A CANTIGA DOS PÁSSAROS', 'E DAS SERPENTES'], fadeColor: 'rgba(14, 4, 4, 0.90)',
       matchTitle: (t) => /cantigadospassaros|passarosedasserpentes|songbirdsandsnakes/.test(t) || (/jogosvorazes/.test(t) && /cantiga|serpentes/.test(t))
     },
     {
-      id: 'jogos-vorazes-em-chamas',
-      renderer: 'jogos-vorazes-dark',
-      shortTitle: 'Em Chamas',
-      title: 'Jogos Vorazes: Em Chamas',
-      author: 'Suzanne Collins',
-      pages: 416,
-      days: 8,
-      genre: 'Distopia',
-      artUrl: 'https://i.imgur.com/XZgV5JO.jpeg',
-      isbns: ['6555321458', '9786555321456'],
-      titleLines: ['JOGOS VORAZES', 'EM CHAMAS'],
-      fadeColor: 'rgba(16, 4, 2, 0.90)',
+      id: 'jogos-vorazes-em-chamas', renderer: 'jogos-vorazes-dark', shortTitle: 'Em Chamas', title: 'Jogos Vorazes: Em Chamas',
+      author: 'Suzanne Collins', pages: 416, days: 8, genre: 'Distopia', artUrl: 'https://i.imgur.com/XZgV5JO.jpeg',
+      isbns: ['6555321458', '9786555321456'], titleLines: ['JOGOS VORAZES', 'EM CHAMAS'], fadeColor: 'rgba(16, 4, 2, 0.90)',
       matchTitle: (t) => /emchamas|catchingfire/.test(t)
     },
     {
-      id: 'jogos-vorazes-a-esperanca',
-      renderer: 'jogos-vorazes-dark',
-      shortTitle: 'A Esperança',
-      title: 'Jogos Vorazes: A Esperança',
-      author: 'Suzanne Collins',
-      pages: 424,
-      days: 8,
-      genre: 'Distopia',
-      artUrl: 'https://i.imgur.com/3N8q2RD.jpeg',
-      isbns: ['6555321466', '9786555321463'],
-      titleLines: ['JOGOS VORAZES', 'A ESPERANÇA'],
-      fadeColor: 'rgba(16, 4, 4, 0.90)',
+      id: 'jogos-vorazes-a-esperanca', renderer: 'jogos-vorazes-dark', shortTitle: 'A Esperança', title: 'Jogos Vorazes: A Esperança',
+      author: 'Suzanne Collins', pages: 424, days: 8, genre: 'Distopia', artUrl: 'https://i.imgur.com/3N8q2RD.jpeg',
+      isbns: ['6555321466', '9786555321463'], titleLines: ['JOGOS VORAZES', 'A ESPERANÇA'], fadeColor: 'rgba(16, 4, 4, 0.90)',
       matchTitle: (t) => /aesperanca|mockingjay/.test(t) || (/jogosvorazes/.test(t) && /esperanca/.test(t))
     },
     {
-      id: 'jogos-vorazes',
-      renderer: 'jogos-vorazes-dark',
-      shortTitle: 'Jogos Vorazes',
-      title: 'Jogos Vorazes',
-      author: 'Suzanne Collins',
-      pages: 400,
-      days: 7,
-      genre: 'Distopia',
-      artUrl: 'https://i.imgur.com/7HrIF6p.jpeg',
-      isbns: ['655532144X', '9786555321449'],
-      titleLines: ['JOGOS', 'VORAZES'],
-      fadeColor: 'rgba(16, 4, 4, 0.90)',
+      id: 'jogos-vorazes', renderer: 'jogos-vorazes-dark', shortTitle: 'Jogos Vorazes', title: 'Jogos Vorazes',
+      author: 'Suzanne Collins', pages: 400, days: 7, genre: 'Distopia', artUrl: 'https://i.imgur.com/7HrIF6p.jpeg',
+      isbns: ['655532144X', '9786555321449'], titleLines: ['JOGOS', 'VORAZES'], fadeColor: 'rgba(16, 4, 4, 0.90)',
       matchTitle: (t) => (/jogosvorazes|thehungergames/.test(t)) && !/emchamas|esperanca|cantiga|passaros|serpentes|amanhecer|colheita|catchingfire|mockingjay|songbirds|sunrise/.test(t)
     }
+  ];
+
+  // CATÁLOGO PARA "ESTOU COM SORTE?" (APENAS EDIÇÕES EM PORTUGUÊS COM ISBN REAL)
+  const PT_LUCKY_CATALOG = [
+    { isbn: '9788535914849', title: '1984', author: 'George Orwell', genre: 'Distopia', pages: 416, synopsis: 'Winston Smith tenta preservar sua lucidez e liberdade em um regime totalitário onde o Grande Irmão vigia cada pensamento.' },
+    { isbn: '9788535909555', title: 'A Revolução dos Bichos', author: 'George Orwell', genre: 'Clássicos', pages: 152, synopsis: 'Uma fábula mordaz sobre os animais de uma fazenda que se rebelam contra os humanos em busca de igualdade.' },
+    { isbn: '9786555320350', title: 'A Hora da Estrela', author: 'Clarice Lispector', genre: 'Literatura Brasileira', pages: 88, synopsis: 'A história comovente da nordestina Macabéa tentando existir na cidade grande, narrada com lirismo único.' },
+    { isbn: '9788535911121', title: 'Capitães da Areia', author: 'Jorge Amado', genre: 'Literatura Brasileira', pages: 280, synopsis: 'Acompanhe o cotidiano, as aventuras e os sonhos de um grupo de meninos abandonados nas ruas de Salvador.' },
+    { isbn: '9786559100538', title: 'Dom Casmurro', author: 'Machado de Assis', genre: 'Clássicos', pages: 408, synopsis: 'Bentinho revisita suas memórias de juventude e a paixão por Capitu, deixando uma das maiores dúvidas da literatura.' },
+    { isbn: '9788535920420', title: 'Memórias Póstumas de Brás Cubas', author: 'Machado de Assis', genre: 'Clássicos', pages: 368, synopsis: 'Um defunto autor decide contar sua vida com ironia afiada, pessimismo elegante e humor genial.' },
+    { isbn: '9788582850350', title: 'Vidas Secas', author: 'Graciliano Ramos', genre: 'Literatura Brasileira', pages: 176, synopsis: 'A luta pela sobrevivência de Fabiano, Sinhá Vitória e seus filhos diante da seca no sertão nordestino.' },
+    { isbn: '9788535921182', title: 'Quarto de Despejo', author: 'Carolina Maria de Jesus', genre: 'Biografia & Memórias', pages: 200, synopsis: 'Diário real e impactante sobre a rotina, a fome e a esperança na favela do Canindé, em São Paulo.' },
+    { isbn: '9788535929546', title: 'Torto Arado', author: 'Itamar Vieira Junior', genre: 'Literatura Brasileira', pages: 264, synopsis: 'Nas profundezas do sertão baiano, as irmãs Bibiana e Belonísia têm suas vidas marcadas para sempre por um segredo.' },
+    { isbn: '9788551003534', title: 'Tudo é Rio', author: 'Carla Madeira', genre: 'Romance', pages: 210, synopsis: 'Uma narrativa poética e visceral sobre amor, perda, perdão e os caminhos inesperados do destino.' },
+    { isbn: '9788595084759', title: 'O Hobbit', author: 'J.R.R. Tolkien', genre: 'Fantasia', pages: 336, synopsis: 'Bilbo Bolseiro deixa o conforto de sua toca para viver uma jornada épica ao lado de anões e do mago Gandalf.' },
+    { isbn: '9788576573135', title: 'Duna', author: 'Frank Herbert', genre: 'Ficção Científica', pages: 680, synopsis: 'No planeta desértico Arrakis, Paul Atreides enfrenta intrigas políticas, profecias e os mistérios da especiaria.' },
+    { isbn: '9788576572008', title: 'O Guia do Mochileiro das Galáxias', author: 'Douglas Adams', genre: 'Ficção Científica', pages: 208, synopsis: 'Segundos antes de a Terra ser demolida, Arthur Dent embarca em uma viagem intergaláctica hilária e absurda.' },
+    { isbn: '9788594540188', title: 'Frankenstein', author: 'Mary Shelley', genre: 'Clássicos', pages: 304, synopsis: 'Victor Frankenstein cria vida a partir da matéria inanimada e precisa encarar as consequências de sua ambição.' },
+    { isbn: '9786550970284', title: 'Noites Brancas', author: 'Fiódor Dostoiévski', genre: 'Clássicos', pages: 80, synopsis: 'Durante quatro noites luminosas em São Petersburgo, um sonhador solitário conhece Nástenka.' },
+    { isbn: '9788573264586', title: 'Crime e Castigo', author: 'Fiódor Dostoiévski', genre: 'Clássicos', pages: 576, synopsis: 'O jovem Raskólnikov comete um crime e mergulha em um intenso embate psicológico entre culpa e redenção.' },
+    { isbn: '9786580921416', title: 'A Morte de Ivan Ilitch', author: 'Liev Tolstói', genre: 'Clássicos', pages: 80, synopsis: 'Diante da finitude, um juiz bem-sucedido questiona o verdadeiro sentido das escolhas que fez em vida.' },
+    { isbn: '9788525429216', title: 'Cem Anos de Solidão', author: 'Gabriel García Márquez', genre: 'Realismo Mágico', pages: 448, synopsis: 'A saga fascinante de sete gerações da família Buendía na mítica cidade de Macondo.' },
+    { isbn: '9788535902778', title: 'A Sombra do Vento', author: 'Carlos Ruiz Zafón', genre: 'Mistério & Policial', pages: 400, synopsis: 'Em Barcelona, o jovem Daniel encontra um livro raro no Cemitério dos Livros Esquecidos que muda seu destino.' },
+    { isbn: '9788535926019', title: 'Sapiens: Uma Breve História da Humanidade', author: 'Yuval Noah Harari', genre: 'História', pages: 464, synopsis: 'Um panorama envolvente sobre como nossa espécie conquistou o planeta e moldou sociedades e crenças.' },
+    { isbn: '9788551004623', title: 'Os Sete Maridos de Evelyn Hugo', author: 'Taylor Jenkins Reid', genre: 'Ficção Contemporânea', pages: 360, synopsis: 'Uma lendária estrela de Hollywood decide revelar, enfim, os segredos de sua carreira e de seus sete casamentos.' },
+    { isbn: '9788532530783', title: 'Harry Potter e a Pedra Filosofal', author: 'J.K. Rowling', genre: 'Fantasia', pages: 264, synopsis: 'Aos onze anos, Harry descobre ser um bruxo e parte para o primeiro ano na Escola de Magia e Bruxaria de Hogwarts.' },
+    { isbn: '9788595081512', title: 'O Pequeno Príncipe', author: 'Antoine de Saint-Exupéry', genre: 'Clássicos', pages: 96, synopsis: 'Um piloto perdido no deserto encontra um pequeno viajante vindo de outro asteroide, cheio de perguntas sobre o essencial.' },
+    { isbn: '9788565765015', title: 'A Culpa é das Estrelas', author: 'John Green', genre: 'Romance', pages: 288, synopsis: 'Hazel e Augustus se conhecem em um grupo de apoio e vivem um primeiro amor intenso, bem-humorado e inesquecível.' },
+    { isbn: '9788580414394', title: 'A Paciente Silenciosa', author: 'Alex Michaelides', genre: 'Suspense', pages: 364, synopsis: 'Alicia nunca mais disse uma palavra após um crime chocante — até que um psicoterapeuta tenta desvendar seu silêncio.' },
+    { isbn: '9788595086784', title: 'Percy Jackson e o Ladrão de Raios', author: 'Rick Riordan', genre: 'Fantasia', pages: 400, synopsis: 'Percy descobre que é filho de um deus grego e precisa cruzar os Estados Unidos para impedir uma guerra no Olimpo.' },
+    { isbn: '9788576832959', title: 'O Sol é Para Todos', author: 'Harper Lee', genre: 'Clássicos', pages: 350, synopsis: 'Pelos olhos da pequena Scout, acompanhamos a defesa corajosa de um homem inocente no sul dos Estados Unidos.' },
+    { isbn: '9788551013137', title: 'Casas Estranhas', author: 'Uketsu', genre: 'Mistério & Policial', pages: 176, synopsis: 'Plantas arquitetônicas aparentemente comuns revelam segredos perturbadores e um mistério que cresce a cada cômodo.' },
+    { isbn: '9788501112774', title: 'A Biblioteca da Meia-Noite', author: 'Matt Haig', genre: 'Ficção', pages: 308, synopsis: 'Entre a vida e a morte, Nora encontra uma biblioteca infinita onde cada livro revela uma versão diferente de sua própria vida.' },
+    { isbn: '9788525056009', title: 'O Conde de Monte Cristo', author: 'Alexandre Dumas', genre: 'Clássicos', pages: 1664, synopsis: 'Traído e preso injustamente, Edmond Dantès escapa anos depois em busca de justiça e vingança.' },
+    { isbn: '9788543804361', title: 'Primeiro Amor', author: 'Ivan Turguêniev', genre: 'Clássicos', pages: 115, synopsis: 'Um jovem de dezesseis anos vivencia o arrebatamento e as descobertas do primeiro amor durante um verão inesquecível.' },
+    { isbn: '9788560280940', title: 'It: A Coisa', author: 'Stephen King', genre: 'Terror', pages: 1104, synopsis: 'Em Derry, um grupo de amigos enfrenta uma entidade maligna que desperta a cada 27 anos — na infância e na vida adulta.' }
   ];
 
   const DEMO_CSV = `Book Id,Title,Author,ISBN,ISBN13,Genero,My Rating,Number of Pages,Date Read,Exclusive Shelf,Read Count
@@ -1138,7 +1351,7 @@ const urlParams = new URLSearchParams(window.location.search);
     sourceType: 'maratona', singleOnlyMode: false, rawHeaders: [], rawRows: [], colMap: {}, booksAll: [],
     isbnMeta: new Map(), titleMeta: new Map(), specialArtCache: new Map(),
     apiFoundCovers: 0, apiFoundGenres: 0, hasAnyDate: true,
-    occasion: 'annual', selectedYear: null, selectedMonth: null, selectedBookKey: null,
+    occasion: 'annual', singleFormat: 'story', selectedYear: null, selectedMonth: null, selectedBookKey: null,
     readerName: '', activeIndex: 0, activeSpecialKey: null, showStats: true, showStars: true, stats: null
   };
 
@@ -1152,6 +1365,8 @@ const urlParams = new URLSearchParams(window.location.search);
   const studioGrid = document.getElementById('studioGrid');
   const backToTopBtn = document.getElementById('backToTopBtn');
   const floatingTopBtn = document.getElementById('floatingTopBtn');
+  const mobileIsland = document.getElementById('mobileIsland');
+  const copyInstaBtn = document.getElementById('copyInstaBtn');
 
   const downloadApkBtn = document.getElementById('downloadApkBtn');
   const apkVersionTag = document.getElementById('apkVersionTag');
@@ -1165,14 +1380,30 @@ const urlParams = new URLSearchParams(window.location.search);
   const heroOpenStudioBtn = document.getElementById('heroOpenStudioBtn');
   const navOpenStudioBtn = document.getElementById('navOpenStudioBtn');
 
+  const luckyDrawBtn = document.getElementById('luckyDrawBtn');
+  const luckyAnotherBtn = document.getElementById('luckyAnotherBtn');
+  const luckyUseInStudioBtn = document.getElementById('luckyUseInStudioBtn');
+  const luckyStatusMsg = document.getElementById('luckyStatusMsg');
+  const luckyResultCard = document.getElementById('luckyResultCard');
+  const luckyCoverBox = document.getElementById('luckyCoverBox');
+  const luckyIsbnBadge = document.getElementById('luckyIsbnBadge');
+  const luckyGenreBadge = document.getElementById('luckyGenreBadge');
+  const luckyPagesBadge = document.getElementById('luckyPagesBadge');
+  const luckyBookTitle = document.getElementById('luckyBookTitle');
+  const luckyBookAuthor = document.getElementById('luckyBookAuthor');
+  const luckyBookSynopsis = document.getElementById('luckyBookSynopsis');
+  let currentLuckyBook = null;
+  let lastLuckyIsbn = '';
+
   const realShowcaseGrid = document.getElementById('realShowcaseGrid');
   const previewModal = document.getElementById('previewModal');
   const previewModalTitle = document.getElementById('previewModalTitle');
+  const modalCanvasWrap = document.getElementById('modalCanvasWrap');
   const modalCanvas = document.getElementById('modalCanvas');
   const modalCtx = modalCanvas.getContext('2d');
   const closeModalBtn = document.getElementById('closeModalBtn');
   const modalTryStudioBtn = document.getElementById('modalTryStudioBtn');
-  let modalContext = { occasion: 'annual', index: 0, specialSpec: null };
+  let modalContext = { occasion: 'annual', index: 0, specialSpec: null, isSticker: false };
 
   const srcMaratonaBtn = document.getElementById('srcMaratonaBtn');
   const srcGenericBtn = document.getElementById('srcGenericBtn');
@@ -1208,6 +1439,10 @@ const urlParams = new URLSearchParams(window.location.search);
   const occAnnualBtn = document.getElementById('occAnnualBtn');
   const occMonthlyBtn = document.getElementById('occMonthlyBtn');
   const occSingleBtn = document.getElementById('occSingleBtn');
+  const singleFormatTabs = document.getElementById('singleFormatTabs');
+  const fmtStoryBtn = document.getElementById('fmtStoryBtn');
+  const fmtStickerBtn = document.getElementById('fmtStickerBtn');
+
   const studioQuickSearchBox = document.getElementById('studioQuickSearchBox');
   const studioSearchForm = document.getElementById('studioSearchForm');
   const studioSearchInput = document.getElementById('studioSearchInput');
@@ -1240,6 +1475,7 @@ const urlParams = new URLSearchParams(window.location.search);
   const gallerySubtitle = document.getElementById('gallerySubtitle');
   const stageCounter = document.getElementById('stageCounter');
   const thumbsStrip = document.getElementById('thumbsStrip');
+  const storyFrame = document.getElementById('storyFrame');
   const storyCanvas = document.getElementById('storyCanvas');
   const mainCtx = storyCanvas.getContext('2d');
   const toggleStatsBtn = document.getElementById('toggleStatsBtn');
@@ -1266,7 +1502,23 @@ const urlParams = new URLSearchParams(window.location.search);
     document.querySelectorAll('.reveal').forEach(el => el.classList.add('is-visible'));
   }
 
-  // DOWNLOAD DIRETO DO APK
+  if (copyInstaBtn) {
+    copyInstaBtn.addEventListener('click', async () => {
+      const handle = '@retrobook.app';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(handle);
+        else {
+          const ta = document.createElement('textarea'); ta.value = handle; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        }
+        copyInstaBtn.textContent = 'Copiado: @retrobook.app ✓';
+      } catch (_) {
+        copyInstaBtn.textContent = '@retrobook.app';
+      }
+      setTimeout(() => { copyInstaBtn.textContent = 'Copiar @retrobook.app'; }, 2400);
+    });
+  }
+
   downloadApkBtn.href = APK_CONFIG.url;
   downloadApkBtn.download = APK_CONFIG.filename;
   heroApkBtn.href = APK_CONFIG.url;
@@ -1299,7 +1551,6 @@ const urlParams = new URLSearchParams(window.location.search);
     }
   });
 
-  // POP-UP DO ESTÚDIO (TELEPORT DO #uploadCard SEM PULO DE SCROLL)
   let savedModalScrollY = null;
   function openStudioUploadModal() {
     if (!studioUploadModal.classList.contains('hidden')) return;
@@ -1312,6 +1563,7 @@ const urlParams = new URLSearchParams(window.location.search);
     studioModalBody.scrollTop = 0;
     studioUploadModal.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+    updateMobileIsland();
   }
 
   function closeStudioUploadModal(restoreScroll = true) {
@@ -1328,9 +1580,11 @@ const urlParams = new URLSearchParams(window.location.search);
       requestAnimationFrame(() => {
         try { window.scrollTo({ top: y, left: 0, behavior: 'instant' }); }
         catch (_) { window.scrollTo(0, y); }
+        updateMobileIsland();
       });
     } else {
       savedModalScrollY = null;
+      updateMobileIsland();
     }
   }
 
@@ -1339,7 +1593,43 @@ const urlParams = new URLSearchParams(window.location.search);
   closeStudioModalBtn.addEventListener('click', () => closeStudioUploadModal(true));
   studioUploadModal.addEventListener('click', (e) => { if (e.target === studioUploadModal) closeStudioUploadModal(true); });
 
-  // ROLAGEM FLUIDA PARA LINKS INTERNOS E TOPO
+  function updateMobileIsland() {
+    if (!mobileIsland) return;
+    const isMobile = window.innerWidth <= 960;
+    const inLanding = !gfStoryRoot.classList.contains('hidden');
+    const modalOpen = !studioUploadModal.classList.contains('hidden') || !previewModal.classList.contains('hidden');
+    const y = window.scrollY || document.documentElement.scrollTop || 0;
+    const shouldShow = isMobile && inLanding && !modalOpen && y > 160;
+    mobileIsland.classList.toggle('is-visible', shouldShow);
+    if (!shouldShow) return;
+
+    const mid = window.innerHeight * 0.45;
+    let activeKey = 'top';
+    const vitrineEl = document.getElementById('vitrine');
+    const instaEl = document.getElementById('instagram');
+    const sobreEl = document.getElementById('sobre');
+    if (sobreEl && sobreEl.getBoundingClientRect().top <= mid) activeKey = 'sobre';
+    else if (instaEl && instaEl.getBoundingClientRect().top <= mid) activeKey = 'instagram';
+    else if (vitrineEl && vitrineEl.getBoundingClientRect().top <= mid) activeKey = 'vitrine';
+
+    mobileIsland.querySelectorAll('.mi-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.mi === activeKey);
+    });
+  }
+
+  if (mobileIsland) {
+    mobileIsland.querySelectorAll('.mi-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.mi;
+        if (key === 'top') smoothScrollToY(0, 820);
+        else if (key === 'vitrine') smoothScrollToElement(document.getElementById('vitrine'), 20);
+        else if (key === 'studio') openStudioUploadModal();
+        else if (key === 'instagram') smoothScrollToElement(document.getElementById('instagram'), 20);
+        else if (key === 'sobre') smoothScrollToElement(document.getElementById('sobre'), 20);
+      });
+    });
+  }
+
   let activeScrollRaf = null;
   function cancelFluidScroll() {
     if (activeScrollRaf) {
@@ -1368,7 +1658,7 @@ const urlParams = new URLSearchParams(window.location.search);
       return;
     }
 
-    const dur = duration || Math.min(1650, Math.max(780, Math.abs(delta) * 0.36));
+    const dur = duration || Math.min(1400, Math.max(680, Math.abs(delta) * 0.34));
     const startTime = performance.now();
     document.documentElement.classList.add('rb-js-scrolling');
     const easeInOutQuart = (t) => t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
@@ -1376,9 +1666,8 @@ const urlParams = new URLSearchParams(window.location.search);
     const step = (now) => {
       const t = Math.min(1, (now - startTime) / dur);
       window.scrollTo(0, startY + delta * easeInOutQuart(t));
-      if (t < 1) {
-        activeScrollRaf = requestAnimationFrame(step);
-      } else {
+      if (t < 1) activeScrollRaf = requestAnimationFrame(step);
+      else {
         activeScrollRaf = null;
         document.documentElement.classList.remove('rb-js-scrolling');
         if (onComplete) onComplete();
@@ -1411,7 +1700,7 @@ const urlParams = new URLSearchParams(window.location.search);
       const target = document.querySelector(href);
       if (!target) return;
       e.preventDefault();
-      if (href === '#gf-top') { smoothScrollToY(0, 950); return; }
+      if (href === '#gf-top') { smoothScrollToY(0, 900); return; }
       const padTop = href === '#uploadCard' ? 28 : 24;
       smoothScrollToElement(target, padTop);
     });
@@ -1426,13 +1715,15 @@ const urlParams = new URLSearchParams(window.location.search);
       requestAnimationFrame(() => document.documentElement.classList.remove('rb-js-scrolling'));
       return;
     }
-    smoothScrollToY(0, 900);
+    smoothScrollToY(0, 860);
   }
   function updateFloatingTopBtn() {
     const y = window.scrollY || document.documentElement.scrollTop || 0;
     floatingTopBtn.classList.toggle('is-visible', y > 240);
+    updateMobileIsland();
   }
   window.addEventListener('scroll', updateFloatingTopBtn, { passive: true });
+  window.addEventListener('resize', updateMobileIsland, { passive: true });
   backToTopBtn.addEventListener('click', () => scrollToPageTop(false));
   floatingTopBtn.addEventListener('click', () => scrollToPageTop(false));
   studioBrandBtn.addEventListener('click', (e) => { e.preventDefault(); changeCsvBtn.click(); });
@@ -1643,7 +1934,6 @@ const urlParams = new URLSearchParams(window.location.search);
     });
   }
 
-  // RESOLUÇÃO E PRÉ-CARREGAMENTO DE MODELOS ESPECIAIS EXCLUSIVOS
   function getSpecialBookForBook(book) {
     if (!book) return null;
     const isbns = Array.isArray(book.isbns) ? book.isbns : [];
@@ -1668,15 +1958,17 @@ const urlParams = new URLSearchParams(window.location.search);
   function getTemplatesForOccasion(occasion, singleBook = null) {
     const base = TEMPLATES_BY_OCCASION[occasion] || [];
     if (occasion !== 'single') return base;
+    const isSticker = state.singleFormat === 'sticker';
+    const mappedBase = isSticker ? base.map(t => ({ ...t, name: `${t.name} (Adesivo)`, sub: `Adesivo 3:1 • ${t.sub}` })) : base;
     const spec = getSpecialBookForBook(singleBook);
-    if (!spec) return base;
+    if (!spec) return mappedBase;
     return [
-      ...base,
+      ...mappedBase,
       {
         id: `especial-${spec.id}`,
         name: `06 ★ ${spec.shortTitle}`,
         title: 'Livro Concluído',
-        sub: `Modelo bônus exclusivo: ${spec.title}`,
+        sub: `${isSticker ? 'Adesivo 3:1 bônus: ' : 'Modelo bônus exclusivo: '}${spec.title}`,
         isBonus: true,
         specialSpec: spec
       }
@@ -1703,11 +1995,15 @@ const urlParams = new URLSearchParams(window.location.search);
       state.specialArtCache.set(spec.artUrl, { img, promise: null });
       if (img) {
         if (typeof renderIntroFanCanvases === 'function') renderIntroFanCanvases();
-        if (typeof renderRealShowcaseCanvases === 'function' && (demoLanding.showcaseFilter === 'special' || demoLanding.showcaseFilter === 'all')) {
+        if (typeof renderRealShowcaseCanvases === 'function' && (demoLanding.showcaseFilter === 'special' || demoLanding.showcaseFilter === 'sticker' || demoLanding.showcaseFilter === 'all')) {
           renderRealShowcaseCanvases();
         }
-        if (previewModal && !previewModal.classList.contains('hidden') && modalContext.occasion === 'special' && modalContext.specialSpec?.id === spec.id) {
-          renderSpecialBookTemplate(modalCtx, buildSpecialPreviewStats(spec), spec, true, true);
+        if (previewModal && !previewModal.classList.contains('hidden') && modalContext.specialSpec?.id === spec.id) {
+          if (modalContext.isSticker) {
+            renderSingleStickerTemplate(modalCtx, 5, buildSpecialPreviewStats(spec), true, true, spec);
+          } else if (modalContext.occasion === 'special') {
+            renderSpecialBookTemplate(modalCtx, buildSpecialPreviewStats(spec), spec, true, true);
+          }
         }
         if (state.stats) {
           renderAllThumbnails();
@@ -1734,18 +2030,22 @@ const urlParams = new URLSearchParams(window.location.search);
       const res = await fetch(`https://brasilapi.com.br/api/isbn/v1/${encodeURIComponent(isbn)}`, { signal: ctrl.signal });
       clearTimeout(t); if (!res.ok) return null;
       const d = await res.json(), cu = d.cover_url || '', ci = cu ? await loadCorsImage(cu) : null;
-      return { source: 'BrasilAPI (CBL)', title: d.title || '', author: Array.isArray(d.authors) ? (d.authors[0] || '') : '', pages: Number(d.page_count || 0), genre: translateGenre(Array.isArray(d.subjects) ? d.subjects[0] : ''), coverImg: ci, coverUrl: ci ? cu : '' };
+      return { source: 'BrasilAPI (CBL)', title: d.title || '', author: Array.isArray(d.authors) ? (d.authors[0] || '') : '', pages: Number(d.page_count || 0), genre: translateGenre(Array.isArray(d.subjects) ? d.subjects[0] : ''), synopsis: d.synopsis || '', language: 'pt', coverImg: ci, coverUrl: ci ? cu : '' };
     } catch (_) { return null; }
   }
-  async function tryGoogleBooks(isbn) {
+  async function tryGoogleBooks(isbn, ptOnly = false) {
     try {
       const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 3800);
-      const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}`, { signal: ctrl.signal });
+      const langParam = ptOnly ? '&langRestrict=pt' : '';
+      const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}${langParam}`, { signal: ctrl.signal });
       clearTimeout(t); if (!res.ok) return null;
-      const json = await res.json(), info = json.items && json.items[0] ? json.items[0].volumeInfo : null; if (!info) return null;
+      const json = await res.json();
+      const items = json.items || [];
+      const chosen = ptOnly ? items.find(it => /^pt/i.test(it.volumeInfo?.language || '')) : items[0];
+      const info = chosen ? chosen.volumeInfo : null; if (!info) return null;
       let cu = '', ci = null;
       if (info.imageLinks) { cu = (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '').replace(/^http:\/\//i, 'https://').replace('&edge=curl', ''); ci = cu ? await loadCorsImage(cu) : null; }
-      return { source: 'Google Books', title: info.title || '', author: Array.isArray(info.authors) ? (info.authors[0] || '') : '', pages: Number(info.pageCount || 0), genre: translateGenre(Array.isArray(info.categories) ? info.categories[0] : ''), coverImg: ci, coverUrl: ci ? cu : '' };
+      return { source: 'Google Books', title: info.title || '', author: Array.isArray(info.authors) ? (info.authors[0] || '') : '', pages: Number(info.pageCount || 0), genre: translateGenre(Array.isArray(info.categories) ? info.categories[0] : ''), synopsis: info.description || '', language: info.language || '', coverImg: ci, coverUrl: ci ? cu : '' };
     } catch (_) { return null; }
   }
   async function tryAppleBooks(isbn) {
@@ -1855,6 +2155,81 @@ const urlParams = new URLSearchParams(window.location.search);
     return null;
   }
 
+  // SORTEIO "ESTOU COM SORTE?" VIA ISBN (APENAS LIVROS EM PORTUGUÊS)
+  async function drawRandomPortugueseBook() {
+    if (!luckyDrawBtn) return;
+    luckyDrawBtn.disabled = true;
+    if (luckyAnotherBtn) luckyAnotherBtn.disabled = true;
+    luckyStatusMsg.textContent = 'Sorteando um ISBN brasileiro em língua portuguesa...';
+    luckyStatusMsg.classList.remove('hidden');
+
+    const pool = PT_LUCKY_CATALOG.filter(b => b.isbn !== lastLuckyIsbn);
+    const chosen = pool[Math.floor(Math.random() * pool.length)] || PT_LUCKY_CATALOG[0];
+    lastLuckyIsbn = chosen.isbn;
+
+    try {
+      const [brRes, gbRes, olRes] = await Promise.allSettled([
+        tryBrasilAPI(chosen.isbn),
+        tryGoogleBooks(chosen.isbn, true),
+        tryOpenLibrary(chosen.isbn)
+      ]);
+      const br = brRes.status === 'fulfilled' ? brRes.value : null;
+      const gb = gbRes.status === 'fulfilled' ? gbRes.value : null;
+      const ol = olRes.status === 'fulfilled' ? olRes.value : null;
+
+      let coverUrl = br?.coverUrl || gb?.coverUrl || ol?.coverUrl || '';
+      let coverImg = br?.coverImg || gb?.coverImg || ol?.coverImg || null;
+      if (!coverUrl) {
+        const fb = await findCoverByTitleFallback(chosen.title, chosen.author);
+        if (fb) { coverUrl = fb.coverUrl; coverImg = fb.coverImg; }
+      }
+
+      const finalTitle = br?.title || gb?.title || chosen.title;
+      const finalAuthor = br?.author || gb?.author || chosen.author;
+      const finalPages = br?.pages || gb?.pages || ol?.pages || chosen.pages;
+      const finalGenre = br?.genre || gb?.genre || chosen.genre;
+      const rawSyn = br?.synopsis || gb?.synopsis || chosen.synopsis;
+      const cleanSyn = String(rawSyn || '').replace(/<[^>]+>/g, '').trim();
+      const finalSyn = cleanSyn.length > 340 ? cleanSyn.slice(0, 337).trimEnd() + '...' : cleanSyn;
+
+      const pair = extractIsbnPair('', chosen.isbn);
+      currentLuckyBook = {
+        title: finalTitle, author: finalAuthor, pages: finalPages, genre: finalGenre,
+        isbn10: pair.isbn10, isbn13: pair.isbn13 || chosen.isbn, isbns: pair.list.length ? pair.list : [chosen.isbn],
+        coverUrl, coverImg, source: br?.coverUrl ? 'BrasilAPI (CBL)' : (gb?.coverUrl ? 'Google Books' : 'Catálogo PT-BR')
+      };
+
+      luckyIsbnBadge.textContent = `ISBN ${currentLuckyBook.isbn13}`;
+      luckyGenreBadge.textContent = finalGenre || 'Literatura';
+      luckyPagesBadge.textContent = finalPages ? `${finalPages} págs` : 'Edição PT-BR';
+      luckyBookTitle.textContent = finalTitle;
+      luckyBookAuthor.textContent = `por ${finalAuthor}`;
+      luckyBookSynopsis.textContent = finalSyn || chosen.synopsis;
+
+      if (coverUrl) {
+        luckyCoverBox.innerHTML = `<img src="${escapeHtml(coverUrl)}" alt="Capa de ${escapeHtml(finalTitle)}" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=\\'lucky-cover-fallback\\'><strong>${escapeHtml(finalTitle)}</strong><span>${escapeHtml(finalAuthor)}</span></div>';" />`;
+      } else {
+        luckyCoverBox.innerHTML = `<div class="lucky-cover-fallback"><strong>${escapeHtml(finalTitle)}</strong><span>${escapeHtml(finalAuthor)}</span></div>`;
+      }
+
+      luckyStatusMsg.classList.add('hidden');
+      luckyResultCard.classList.remove('hidden');
+    } catch (_) {
+      luckyStatusMsg.textContent = 'Não foi possível consultar agora. Tente sortear novamente!';
+    } finally {
+      luckyDrawBtn.disabled = false;
+      if (luckyAnotherBtn) luckyAnotherBtn.disabled = false;
+    }
+  }
+
+  if (luckyDrawBtn) luckyDrawBtn.addEventListener('click', drawRandomPortugueseBook);
+  if (luckyAnotherBtn) luckyAnotherBtn.addEventListener('click', drawRandomPortugueseBook);
+  if (luckyUseInStudioBtn) {
+    luckyUseInStudioBtn.addEventListener('click', () => {
+      if (currentLuckyBook) openSingleSearchedBook(currentLuckyBook, luckyStatusMsg, 'story');
+    });
+  }
+
   async function enrichBooksCascade(books, startPct, endPct, fileLabel, startTime, silent = false) {
     if (!silent) { state.apiFoundCovers = 0; state.apiFoundGenres = 0; }
     const targets = books.filter(b => (b.status === 'read' || b.status === 'currently-reading') && (b.isbns.length > 0 || b.hasExplicitTitle));
@@ -1927,9 +2302,10 @@ const urlParams = new URLSearchParams(window.location.search);
     }
   }
 
-  async function processRawTextWithProgress(rawText, fileLabel, startTime = performance.now(), startPct = 10, targetOccasion = null, targetIndex = null) {
+  async function processRawTextWithProgress(rawText, fileLabel, startTime = performance.now(), startPct = 10, targetOccasion = null, targetIndex = null, targetFormat = 'story') {
     try {
       state.singleOnlyMode = false;
+      state.singleFormat = targetFormat || 'story';
       errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
       updateLoader(startPct, 'Analisando colunas do CSV...', 1.2, fileLabel); await sleep(60);
       const { headers, rows } = parseRawCSV(rawText);
@@ -2117,8 +2493,7 @@ const urlParams = new URLSearchParams(window.location.search);
   function drawImageCover(c, img, x, y, w, h) {
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     if (!iw || !ih) return;
-    c.save();
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     const scale = Math.max(w / iw, h / ih), sw = w / scale, sh = h / scale;
     c.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
     c.restore();
@@ -2199,7 +2574,7 @@ const urlParams = new URLSearchParams(window.location.search);
     c.lineTo(x + ro, y + h); c.quadraticCurveTo(x, y + h, x, y + h - ro);
     c.lineTo(x, y + tl); c.quadraticCurveTo(x, y, x + tl, y); c.closePath();
   }
-function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
+  function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     const sc = iconSize / 64;
     c.save(); c.translate(x, y); c.scale(sc, sc);
     const boxGrad = c.createLinearGradient(0, 0, 64, 64);
@@ -2336,7 +2711,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     innerGlow.addColorStop(0, 'rgba(196, 181, 253, 0.16)'); innerGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     c.fillStyle = innerGlow; c.fillRect(boxX, boxY, boxW, boxH);
 
-    const pad = 32, availW = boxW - pad * 2, availH = boxH - pad * 2;
+    const pad = Math.min(32, Math.round(boxW * 0.08)), availW = boxW - pad * 2, availH = boxH - pad * 2;
     let aspect = 2 / 3;
     if (book && book.coverImg && book.coverImg.naturalWidth && book.coverImg.naturalHeight) {
       aspect = Math.max(0.55, Math.min(0.85, book.coverImg.naturalWidth / book.coverImg.naturalHeight));
@@ -2344,9 +2719,9 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     let bookH = availH * 0.95, bookW = bookH * aspect;
     if (bookW > availW * 0.95) { bookW = availW * 0.95; bookH = bookW / aspect; }
 
-    c.save(); c.translate(boxX + boxW / 2 + 6, boxY + boxH / 2); c.rotate(0.068);
+    c.save(); c.translate(boxX + boxW / 2 + 4, boxY + boxH / 2); c.rotate(0.068);
     const bx = -bookW / 2, by = -bookH / 2;
-    c.save(); c.shadowColor = 'rgba(0,0,0,0.75)'; c.shadowBlur = 26; c.shadowOffsetX = -6; c.shadowOffsetY = 14;
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.75)'; c.shadowBlur = 22; c.shadowOffsetX = -5; c.shadowOffsetY = 12;
     roundRect(c, bx, by, bookW, bookH, 10, '#18181D', null); c.restore();
 
     c.save(); roundRect(c, bx, by, bookW, bookH, 10, null, null); c.clip();
@@ -2357,14 +2732,14 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       const [cTop, cBot, cAccent] = book.palette || ['#2B1D42', '#130E24', '#FBBF24'];
       const cg = c.createLinearGradient(bx, by, bx + bookW, by + bookH); cg.addColorStop(0, cTop); cg.addColorStop(1, cBot);
       c.fillStyle = cg; c.fillRect(bx, by, bookW, bookH);
-      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5; c.strokeRect(bx + 14, by + 14, bookW - 28, bookH - 28);
-      c.textAlign = 'center'; c.fillStyle = cAccent; c.font = '800 12px "JetBrains Mono", monospace';
-      c.fillText((book.genreResolved || 'EDIÇÃO ESPECIAL').toUpperCase(), 0, by + 40);
-      c.strokeStyle = cAccent; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-26, by + 54); c.lineTo(26, by + 54); c.stroke();
-      c.fillStyle = '#FAF9F6'; c.font = '800 27px "Fraunces", Georgia, serif';
-      wrapText(c, book.title, 0, by + 112, bookW - 44, 32, 4);
-      c.fillStyle = 'rgba(250,249,246,0.82)'; c.font = '700 14px "Plus Jakarta Sans", sans-serif';
-      wrapText(c, book.author.toUpperCase(), 0, by + bookH - 36, bookW - 40, 18, 2);
+      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5; c.strokeRect(bx + 12, by + 12, bookW - 24, bookH - 24);
+      c.textAlign = 'center'; c.fillStyle = cAccent; c.font = '800 11px "JetBrains Mono", monospace';
+      c.fillText((book.genreResolved || 'EDIÇÃO ESPECIAL').toUpperCase(), 0, by + 34);
+      c.strokeStyle = cAccent; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-22, by + 46); c.lineTo(22, by + 46); c.stroke();
+      c.fillStyle = '#FAF9F6'; c.font = `800 ${Math.max(16, Math.round(bookW * 0.115))}px "Fraunces", Georgia, serif`;
+      wrapText(c, book.title, 0, by + bookH * 0.36, bookW - 34, Math.max(20, Math.round(bookW * 0.13)), 4);
+      c.fillStyle = 'rgba(250,249,246,0.82)'; c.font = '700 13px "Plus Jakarta Sans", sans-serif';
+      wrapText(c, book.author.toUpperCase(), 0, by + bookH - 28, bookW - 30, 16, 2);
     }
     const spineCrease = c.createLinearGradient(bx, by, bx + 18, by);
     spineCrease.addColorStop(0, 'rgba(255,255,255,0.26)'); spineCrease.addColorStop(0.35, 'rgba(0,0,0,0.35)');
@@ -3282,7 +3657,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     });
   }
 
-  function drawTemplateStreetMenu(c, s, showStats, showStars) {
+function drawTemplateStreetMenu(c, s, showStats, showStars) {
     c.fillStyle = '#0D0E10'; c.fillRect(0, 0, W, H);
     c.fillStyle = '#EAEAEA'; c.font = '800 32px "Plus Jakarta Sans", sans-serif'; c.fillText('RB', 70, 165);
     c.font = '700 22px "JetBrains Mono", monospace'; c.fillText('RETROBOOK', 70, 195);
@@ -3415,9 +3790,8 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       bookFill: '#F8FAFC', spineColor: '#111215', bmTop: '#BCEFFF', bmBot: '#E4D8FF', retroColor: '#F8FAFC', bookGrad1: '#BCEFFF', bookGrad2: '#E4D8FF'
     });
   }
-// =========================================================
-  // RENDERIZADORES EXCLUSIVOS (7 LIVROS ESPECIAIS)
-  // =========================================================
+
+  // RENDERIZADORES EXCLUSIVOS (7 LIVROS ESPECIAIS 9:16)
   function formatSpecialDateTag(book) {
     const raw = (book && book.dateFormatted) ? String(book.dateFormatted).trim() : '';
     const p = parseDateFlexible(raw);
@@ -3427,27 +3801,26 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   }
 
   function getSpecialStatsCols(book, spec) {
-    const pages = Number(book?.pages || spec.pages || 0), days = Number(book?.days || 0);
+    const pages = Number(book?.pages || spec?.pages || 0), days = Number(book?.days || 0);
     if (days > 0 && pages > 0) {
       return [{ val: String(pages), lbl: 'PÁGINAS' }, { val: `${days} DIAS`, lbl: 'DURAÇÃO' }, { val: `${Math.max(1, Math.round(pages / days))}/DIA`, lbl: 'RITMO' }];
     }
     return [{ val: pages ? String(pages) : '—', lbl: 'PÁGINAS' }, { val: formatSpecialDateTag(book), lbl: 'CONCLUÍDO' }, { val: '100%', lbl: 'STATUS' }];
   }
 
-  function drawSpecialCoverFit(c, sourceImg, bgColor = '#1A0505', isLightMist = false) {
+  function drawSpecialCoverFit(c, sourceImg, bgColor = '#1A0505', isLightMist = false, targetW = W, targetH = H) {
     if (isLightMist) {
-      const mist = c.createRadialGradient(W / 2, H * 0.42, 80, W / 2, H * 0.45, 1250);
+      const mist = c.createRadialGradient(targetW / 2, targetH * 0.42, 80, targetW / 2, targetH * 0.45, Math.max(targetW, targetH) * 0.85);
       mist.addColorStop(0, '#F1F3F1'); mist.addColorStop(0.55, '#DFE3E0'); mist.addColorStop(1, '#CBD1CD');
       c.fillStyle = mist;
     } else c.fillStyle = bgColor;
-    c.fillRect(0, 0, W, H);
+    c.fillRect(0, 0, targetW, targetH);
     if (!sourceImg || !sourceImg.complete || sourceImg.naturalWidth === 0) return;
-    c.save();
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-    const imgRatio = sourceImg.naturalWidth / sourceImg.naturalHeight, canvasRatio = W / H;
-    let dw = W, dh = H, dx = 0, dy = 0;
-    if (imgRatio > canvasRatio) { dw = H * imgRatio; dx = (W - dw) / 2; }
-    else { dh = W / imgRatio; dy = (H - dh) / 2; }
+    c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    const imgRatio = sourceImg.naturalWidth / sourceImg.naturalHeight, canvasRatio = targetW / targetH;
+    let dw = targetW, dh = targetH, dx = 0, dy = 0;
+    if (imgRatio > canvasRatio) { dw = targetH * imgRatio; dx = (targetW - dw) / 2; }
+    else { dh = targetW / imgRatio; dy = (targetH - dh) / 2; }
     c.drawImage(sourceImg, dx, dy, dw, dh);
     c.restore();
   }
@@ -3464,7 +3837,6 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     const iconSize = Math.round(26 * scaleFactor), gap = Math.round(8 * scaleFactor);
     const totalW = wPre + iconSize + gap + wRetro + wBook;
     let curX = x - totalW / 2;
-
     if (prefix) {
       c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = theme.retroCol;
       drawCleanText(c, prefix, curX, y - Math.round(1 * scaleFactor));
@@ -3478,7 +3850,6 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     c.lineTo(48, 46); c.bezierCurveTo(42, 46, 36, 48, 32, 52.5); c.bezierCurveTo(28, 48, 22, 46, 16, 46); c.closePath(); c.fill();
     c.fillStyle = theme.bmCol; c.beginPath(); c.moveTo(39, 13); c.lineTo(47, 13); c.lineTo(47, 29); c.lineTo(43, 25.5); c.lineTo(39, 29); c.closePath(); c.fill();
     c.restore();
-
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const tx = curX + iconSize + gap;
     c.font = retroFont; c.fillStyle = theme.retroCol; drawCleanText(c, 'Retro', tx, y);
@@ -3524,22 +3895,16 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   function drawSpecialPrincipeCruel(c, s, spec, showStats, showStars) {
     const b = s.singleBook || {}, art = getSpecialArtImgSync(spec);
     drawSpecialCoverFit(c, art, '#FFFFFF');
-
-    // Pílula branca/dourada de autor no topo
-    const authorTxt = (b.author || spec.author).toUpperCase();
-    const fontSize = 46, boxH = 92, boxY = 38, pillRadius = boxH / 2, sidePad = 56;
+    const authorTxt = (b.author || spec.author).toUpperCase(), fontSize = 46, boxH = 92, boxY = 38, pillRadius = boxH / 2, sidePad = 56;
     c.save();
     c.font = `800 ${fontSize}px "Cinzel", Georgia, serif`;
-    const textW = Math.min(W - 160, c.measureText(authorTxt).width);
-    const boxW = Math.min(W - 48, Math.round(textW + sidePad * 2)), boxX = (W - boxW) / 2;
+    const textW = Math.min(W - 160, c.measureText(authorTxt).width), boxW = Math.min(W - 48, Math.round(textW + sidePad * 2)), boxX = (W - boxW) / 2;
     c.shadowColor = 'rgba(0, 0, 0, 0.12)'; c.shadowBlur = 18; c.shadowOffsetY = 6;
     roundRect(c, boxX, boxY, boxW, boxH, pillRadius, 'rgba(255, 255, 255, 0.97)', '#B47B18', 2.6);
-    c.shadowColor = 'transparent';
-    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#141416';
+    c.shadowColor = 'transparent'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#141416';
     fitText(c, authorTxt, W / 2, boxY + 62, boxW - 48, fontSize, '"Cinzel", Georgia, serif', '800');
     c.restore();
 
-    // Véu branco restrito à faixa inferior livre, preservando galhos e besouro
     const fade = c.createLinearGradient(0, 1485, 0, 1565);
     fade.addColorStop(0, 'rgba(255, 255, 255, 0)'); fade.addColorStop(1, 'rgba(255, 255, 255, 0.96)');
     c.fillStyle = fade; c.fillRect(0, 1485, W, 80);
@@ -3551,9 +3916,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       : { sF: 62, sY: 1592, stF: 0, stL: 0, stY: 0, mF: 23, mY: 1666, rS: 0, rY: 0, dY: 1726, bY: 1816, bSc: 1.16 };
 
     c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    c.fillStyle = '#047857'; c.font = `900 ${ly.sF}px "Cinzel", Georgia, serif`;
-    drawCleanText(c, 'LEITURA CONCLUÍDA', W / 2, ly.sY);
-
+    c.fillStyle = '#047857'; c.font = `900 ${ly.sF}px "Cinzel", Georgia, serif`; drawCleanText(c, 'LEITURA CONCLUÍDA', W / 2, ly.sY);
     if (showStats) {
       const cols = getSpecialStatsCols(b, spec), colW = 290, startX = W / 2 - colW;
       cols.forEach((col, i) => {
@@ -3563,11 +3926,9 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
         if (i < 2) { c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, ly.stY - Math.round(ly.stF * 0.82)); c.lineTo(cx + colW / 2, ly.stY + Math.round(ly.stF * 0.72)); c.stroke(); }
       });
     }
-
     c.fillStyle = '#9A6B19'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
     drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${formatSpecialDateTag(b)}`, W / 2, ly.mY);
     if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#B47B18', 'rgba(20, 20, 22, 0.18)', 'center');
-
     c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#111115', boxBorder: '#B47B18', pagesCol: '#FFFFFF', bmCol: '#059669', retroCol: '#141417', bookCol: '#047857' }, s.readerName);
     c.restore();
@@ -3706,21 +4067,365 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     else if (spec.renderer === 'jogos-vorazes-amanhecer') drawSpecialJogosVorazesAmanhecer(c, s, spec, showStats, showStars);
     else drawSpecialJogosVorazesDark(c, s, spec, showStats, showStars);
   }
+// RENDERIZADORES ADESIVO 3:1 (1500x500 COM BORDAS ARREDONDADAS)
+  function drawStickerShell(c, bgFill, strokeCol, lw, drawInner) {
+    c.clearRect(0, 0, SW, SH);
+    const pad = 12, sx = pad, sy = pad, sw = SW - pad * 2, sh = SH - pad * 2, rad = 44;
+    c.save();
+    c.shadowColor = 'rgba(0, 0, 0, 0.22)'; c.shadowBlur = 14; c.shadowOffsetY = 5;
+    roundRect(c, sx, sy, sw, sh, rad, bgFill, null, 0);
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    c.save(); roundRect(c, sx, sy, sw, sh, rad); c.clip();
+    drawInner(sx, sy, sw, sh);
+    c.restore();
+    roundRect(c, sx, sy, sw, sh, rad, null, strokeCol, lw);
+    c.restore();
+  }
+
+  function drawStickerCardHolo(c, s, showStats, showStars) {
+    const b = s.singleBook, stampYear = String(b.year || 2026);
+    const holo = c.createLinearGradient(0, 0, SW, SH);
+    holo.addColorStop(0.00, '#F6C68E'); holo.addColorStop(0.28, '#C8D8F8'); holo.addColorStop(0.58, '#7A79EC'); holo.addColorStop(1.00, '#4338CA');
+    drawStickerShell(c, holo, 'rgba(255, 255, 255, 0.55)', 3, (sx, sy, sw, sh) => {
+      const aura = c.createRadialGradient(sx + 240, sy + 140, 30, sx + 240, sy + 140, 460);
+      aura.addColorStop(0, 'rgba(254, 215, 170, 0.65)'); aura.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = aura; c.fillRect(sx, sy, sw, sh);
+
+      const spineW = 72, spineX = sx + sw - spineW;
+      c.fillStyle = 'rgba(255,255,255,0.26)'; c.fillRect(spineX, sy, spineW, sh);
+      c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(spineX, sy); c.lineTo(spineX, sy + sh); c.stroke();
+      const scx = spineX + spineW / 2;
+      drawMiniBookBadge(c, scx, sy + 58, 38, '#14131D');
+      c.save(); c.translate(scx, sy + 240); c.rotate(Math.PI / 2); c.textAlign = 'center';
+      c.fillStyle = '#14131D'; c.font = '900 26px "Plus Jakarta Sans", sans-serif'; c.fillText(`${stampYear} • 3:1`, 0, 9); c.restore();
+      c.save(); c.translate(scx, sy + sh - 78); c.rotate(Math.PI / 2); c.textAlign = 'center';
+      c.fillStyle = 'rgba(20,19,29,0.78)'; c.font = '800 15px "JetBrains Mono", monospace'; c.fillText('100%', 0, 5); c.restore();
+
+      drawAsymmetricBookCover(c, sx + 28, sy + 28, 280, sh - 56, 88, 22, b);
+
+      const rx = sx + 340, rw = spineX - rx - 34;
+      c.textAlign = 'left';
+      roundRect(c, rx, sy + 36, 232, 32, 16, 'rgba(20,19,29,0.22)', 'rgba(255,255,255,0.35)', 1.5);
+      c.fillStyle = '#FFFFFF'; c.font = '800 14px "JetBrains Mono", monospace';
+      drawCleanText(c, `ADESIVO 3:1 • ${stampYear}`, rx + 18, sy + 57);
+
+      c.fillStyle = '#FFFFFF'; c.font = '900 42px "Fraunces", Georgia, serif';
+      const th = wrapText(c, b.title, rx, sy + 128, rw, 48, 2);
+      c.fillStyle = 'rgba(244,243,255,0.92)'; c.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      wrapText(c, b.author, rx, sy + 138 + th, rw, 26, 1);
+      if (showStars) drawStarRow(c, b.rating || 5, rx, sy + 178 + th, 26, '#FDE047', 'rgba(255,255,255,0.3)', 'left');
+
+      const ruleY = sy + sh - 122;
+      c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(rx, ruleY); c.lineTo(rx + rw, ruleY); c.stroke();
+      if (showStats) {
+        c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '800 14px "JetBrains Mono", monospace';
+        c.fillText('PÁGINAS', rx, ruleY + 30); c.fillText('CONCLUÍDO EM', rx + 190, ruleY + 30);
+        c.fillStyle = '#FFFFFF'; c.font = '900 34px "Plus Jakarta Sans", sans-serif';
+        c.fillText((b.pages || 0).toLocaleString('pt-BR'), rx, ruleY + 72); c.fillText(b.dateFormatted || stampYear, rx + 190, ruleY + 72);
+      } else {
+        c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '800 14px "JetBrains Mono", monospace';
+        c.fillText('GÊNERO', rx, ruleY + 30);
+        c.fillStyle = '#FFFFFF'; fitText(c, b.genreResolved || 'Literatura', rx, ruleY + 72, rw - 240, 30, '"Plus Jakarta Sans", sans-serif', '800');
+      }
+      drawRetroBookInlineRight(c, spineX - 30, sy + sh - 34, {
+        boxTop: '#241E42', boxBot: '#141126', boxBorder: 'rgba(255,255,255,0.45)',
+        bookFill: '#ECE9FF', spineColor: '#141126', bmTop: '#FDE047', bmBot: '#A78BFA',
+        retroColor: '#FFFFFF', bookGrad1: '#FDE047', bookGrad2: '#BAE6FD'
+      });
+    });
+  }
+
+  function drawStickerDiarioLab(c, s, showStats, showStars) {
+    const b = s.singleBook, INK = '#161616';
+    const recordCode = `NO. ${b.dateFormatted ? b.dateFormatted.replace(/\//g, '_') : (b.year || '2026')}`;
+    drawStickerShell(c, '#98C33E', INK, 5, (sx, sy, sw, sh) => {
+      roundRect(c, sx + 18, sy + 18, sw - 36, sh - 36, 28, '#FBF7EC', INK, 3.5);
+      c.save(); roundRect(c, sx + 22, sy + 22, sw - 44, sh - 44, 24); c.clip();
+      c.strokeStyle = 'rgba(130, 165, 195, 0.22)'; c.lineWidth = 1.5;
+      for (let gx = sx + 36; gx < sx + sw - 28; gx += 32) { c.beginPath(); c.moveTo(gx, sy + 24); c.lineTo(gx, sy + sh - 24); c.stroke(); }
+      for (let gy = sy + 36; gy < sy + sh - 28; gy += 32) { c.beginPath(); c.moveTo(sx + 24, gy); c.lineTo(sx + sw - 24, gy); c.stroke(); }
+      c.restore();
+
+      c.save(); c.translate(sx + 172, sy + sh / 2 + 4); c.rotate(-0.045);
+      const cw = 216, ch = 350, covW = 176, covH = 264, covX = -covW / 2, covY = -ch / 2 + 18;
+      roundRect(c, -cw / 2 + 8, -ch / 2 + 10, cw, ch, 14, 'rgba(22,22,22,0.22)', null, 0);
+      roundRect(c, -cw / 2, -ch / 2, cw, ch, 14, '#FFFDF7', INK, 3.5);
+      c.save(); roundRect(c, covX, covY, covW, covH, 8); c.clip();
+      drawBookCoverOrArt(c, b, covX, covY, covW, covH, '#2F3E75', '#172042', '#FFFDF7');
+      c.restore(); roundRect(c, covX, covY, covW, covH, 8, null, INK, 3);
+      c.fillStyle = INK; c.font = '800 15px "JetBrains Mono", monospace'; c.textAlign = 'center';
+      drawCleanText(c, showStats && b.pages ? `${b.pages.toLocaleString('pt-BR')} PÁGS` : '100% LIDO', 0, ch / 2 - 16);
+      c.save(); c.translate(covX + covW - 10, covY + 10); c.rotate(0.55);
+      roundRect(c, -36, -11, 72, 22, 4, 'rgba(251, 180, 72, 0.94)', INK, 2.2); c.restore();
+      c.restore();
+
+      const rx = sx + 322, rw = 520;
+      roundRect(c, rx, sy + 52, 290, 36, 11, '#98C33E', INK, 2.5);
+      c.fillStyle = INK; c.font = '800 14px "JetBrains Mono", monospace'; c.textAlign = 'center';
+      drawCleanText(c, '✓ LEITURA 100% CONCLUÍDA', rx + 145, sy + 75);
+
+      c.textAlign = 'left'; c.fillStyle = INK; c.font = '800 38px "Fraunces", Georgia, serif';
+      const th = wrapText(c, b.title, rx, sy + 144, rw, 44, 2);
+      c.fillStyle = '#334155'; c.font = '700 21px "Plus Jakarta Sans", sans-serif';
+      wrapText(c, `por ${b.author}`, rx, sy + 158 + th, rw, 24, 1);
+
+      if (showStars) {
+        drawStarRow(c, b.rating || 5, rx, sy + 220 + th, 26, '#E63946', 'rgba(22,22,22,0.18)', 'left');
+        c.fillStyle = INK; c.font = '800 16px "JetBrains Mono", monospace';
+        drawCleanText(c, `${(b.rating || 0).toFixed(1)} / 5.0`, rx + 154, sy + 218 + th);
+      }
+
+      const bx = sx + 876, by = sy + 52, bw = sw - 920, bh = 250;
+      roundRect(c, bx, by, bw, bh, 14, '#E0F2FE', INK, 3);
+      c.fillStyle = '#7DD3FC'; c.fillRect(bx + 2, by + 2, bw - 4, 40);
+      c.strokeStyle = INK; c.lineWidth = 2.8; c.beginPath(); c.moveTo(bx, by + 42); c.lineTo(bx + bw, by + 42); c.stroke();
+      c.fillStyle = INK; c.font = '800 14px "JetBrains Mono", monospace'; drawCleanText(c, `FICHA • ${recordCode}`, bx + 18, by + 27);
+
+      const cols = showStats
+        ? [{ k: 'PÁGINAS', v: `${b.pages ? b.pages.toLocaleString('pt-BR') + ' págs' : '—'}` }, { k: 'CONCLUÍDO', v: b.dateFormatted || String(b.year || '—') }, { k: 'GÊNERO', v: b.genreResolved }]
+        : [{ k: 'AUTOR', v: b.author }, { k: 'GÊNERO', v: b.genreResolved }, { k: 'STATUS', v: '100% Lido' }];
+      const cw3 = (bw - 32) / 3;
+      cols.forEach((col, i) => {
+        const cx = bx + 16 + i * cw3, cy = by + 90;
+        c.fillStyle = '#475569'; c.font = '700 13px "JetBrains Mono", monospace'; drawCleanText(c, col.k, cx, cy);
+        c.fillStyle = INK; c.font = '800 20px "Plus Jakarta Sans", sans-serif'; wrapText(c, col.v, cx, cy + 32, cw3 - 10, 24, 3);
+      });
+
+      drawRetroBookInlineRight(c, sx + sw - 44, sy + sh - 44, {
+        boxTop: '#161616', boxBot: '#161616', boxBorder: INK, bookFill: '#FFFDF7', spineColor: '#161616',
+        bmTop: '#98C33E', bmBot: '#98C33E', retroColor: INK, bookGrad1: '#5E8C1E', bookGrad2: '#3F634D'
+      });
+    });
+  }
+
+  function drawStickerEditorialGrid(c, s, showStats, showStars) {
+    const b = s.singleBook, BG_GREY = '#D2D2D0', PILL_GREY = '#BEBEBC', INK = '#0D0D0D', MUTED = '#4F4F4D';
+    drawStickerShell(c, BG_GREY, INK, 4, (sx, sy, sw, sh) => {
+      const pad = 22, gap = 14;
+      const leftBox = { x: sx + pad, y: sy + pad, w: 280, h: sh - pad * 2 };
+      const midBox = { x: leftBox.x + leftBox.w + gap, y: sy + pad, w: 590, h: sh - pad * 2 };
+      const rightBox = { x: midBox.x + midBox.w + gap, y: sy + pad, w: sw - leftBox.w - midBox.w - pad * 2 - gap * 2, h: sh - pad * 2 };
+      [leftBox, midBox, rightBox].forEach(box => roundRect(c, box.x, box.y, box.w, box.h, 24, BG_GREY, INK, 3.2));
+
+      const covW = 190, covH = 285;
+      drawMiniBookCover2x3(c, b, leftBox.x + (leftBox.w - covW) / 2, leftBox.y + 24, covW, covH);
+      c.save(); c.fillStyle = INK; c.font = '500 34px "Cormorant Garamond", Georgia, serif'; c.textAlign = 'center';
+      drawCleanText(c, 'Diário de leitura', leftBox.x + leftBox.w / 2, leftBox.y + 346); c.restore();
+      if (showStats && b.pages) drawPill(c, `${b.pages.toLocaleString('pt-BR')} págs`, leftBox.x + (leftBox.w - 170) / 2, leftBox.y + 368, 40, PILL_GREY, INK, '600 20px "Inter", sans-serif');
+
+      let cx = midBox.x + 28, cy = midBox.y + 62;
+      c.fillStyle = INK; c.font = '700 38px "Plus Jakarta Sans", "Inter", sans-serif';
+      const th = wrapText(c, b.title, cx, cy, midBox.w - 56, 44, 3);
+      c.fillStyle = MUTED; c.font = '500 23px "Inter", sans-serif';
+      wrapText(c, b.author, cx, cy + th + 8, midBox.w - 56, 26, 1);
+
+      const py = midBox.y + midBox.h - 148, datePill = b.dateFormatted ? b.dateFormatted.slice(0, 5) : String(b.year || 'LIDO');
+      const w1 = drawPill(c, 'concluído', cx, py, 40, PILL_GREY, INK, '500 21px "Inter", sans-serif');
+      const w2 = drawPill(c, datePill, cx + w1 + 10, py, 40, PILL_GREY, INK, '500 21px "Inter", sans-serif');
+      drawPill(c, (b.genreResolved || 'literatura').toLowerCase().slice(0, 15), cx + w1 + w2 + 20, py, 40, PILL_GREY, INK, '500 21px "Inter", sans-serif');
+      if (showStars) drawStarRow(c, b.rating || 5, cx, midBox.y + midBox.h - 38, 30, INK, 'rgba(13,13,13,0.2)', 'left');
+
+      cx = rightBox.x + 26; cy = rightBox.y + 56;
+      c.fillStyle = INK; c.font = '700 32px "Plus Jakarta Sans", "Inter", sans-serif';
+      drawCleanText(c, 'Ficha da Leitura', cx, cy);
+      const metrics = showStats
+        ? [{ label: 'páginas', value: `${b.pages ? b.pages.toLocaleString('pt-BR') + ' págs' : '—'}` }, { label: 'gênero', value: b.genreResolved }, { label: 'conclusão', value: b.dateFormatted || '100% lido' }]
+        : [{ label: 'autor', value: b.author }, { label: 'gênero', value: b.genreResolved }, { label: 'status', value: '100% lido' }];
+      metrics.forEach((m, idx) => {
+        const my = cy + 52 + idx * 78;
+        c.fillStyle = MUTED; c.font = '600 16px "JetBrains Mono", monospace'; drawCleanText(c, m.label, cx, my);
+        c.fillStyle = INK; c.font = '700 24px "Plus Jakarta Sans", "Inter", sans-serif'; wrapText(c, m.value, cx, my + 32, rightBox.w - 52, 26, 1);
+      });
+
+      drawRetroBookInlineRight(c, rightBox.x + rightBox.w - 22, rightBox.y + rightBox.h - 24, {
+        boxTop: '#1D1D1B', boxBot: '#0D0D0D', boxBorder: INK, bookFill: '#F4F4F2', spineColor: INK,
+        bmTop: '#98C33E', bmBot: '#98C33E', retroColor: INK, bookGrad1: INK, bookGrad2: '#4F4F4D'
+      });
+    });
+  }
+
+  function drawStickerBilheteHolo(c, s, showStats, showStars) {
+    const b = s.singleBook;
+    drawStickerShell(c, '#DCDDE1', '#18181B', 3, (sx, sy, sw, sh) => {
+      const splitX = sx + 345;
+      const holo = c.createLinearGradient(sx, sy, splitX, sy + sh);
+      holo.addColorStop(0, '#BCEFFF'); holo.addColorStop(0.5, '#E4D8FF'); holo.addColorStop(1, '#F5F7C6');
+      c.fillStyle = holo; c.fillRect(sx, sy, splitX - sx, sh);
+      c.fillStyle = '#DCDDE1'; c.fillRect(splitX, sy, sx + sw - splitX, sh);
+
+      c.save(); c.setLineDash([10, 8]); c.strokeStyle = '#9AA0A8'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(splitX, sy + 24); c.lineTo(splitX, sy + sh - 24); c.stroke(); c.restore();
+      c.fillStyle = '#0A0A0C';
+      c.beginPath(); c.arc(splitX, sy, 20, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(splitX, sy + sh, 20, 0, Math.PI * 2); c.fill();
+
+      const lcx = sx + (splitX - sx) / 2;
+      drawGlobeWireframe(c, lcx, sy + 72, 46, 16, '#18181B', 2.2);
+      c.textAlign = 'center'; c.fillStyle = '#18181B'; c.font = '700 15px "JetBrains Mono", monospace';
+      c.fillText('RETROBOOK • TICKET', lcx, sy + 122);
+      c.strokeStyle = '#18181B'; c.lineWidth = 3; c.beginPath(); c.ellipse(lcx, sy + 235, 138, 52, -0.1, 0, Math.PI * 2); c.stroke();
+      c.font = '800 44px "Plus Jakarta Sans", sans-serif'; c.fillText('100% LIDO', lcx, sy + 250);
+      roundRect(c, lcx - 125, sy + 322, 250, 34, 17, 'rgba(255,255,255,0.45)', '#18181B', 2);
+      c.font = '700 14px "JetBrains Mono", monospace'; c.fillText(b.genreResolved.toUpperCase().slice(0, 20), lcx, sy + 344);
+      drawChecker(c, lcx - 60, sy + sh - 76, 8, 3, 15, '#18181B', 'transparent');
+
+      const rx = splitX + 42, rw = sx + sw - rx - 38;
+      drawBookCoverOrArt(c, b, rx, sy + 44, 196, 294, '#1F1B18', '#4B475C', '#FAF9F6');
+      const tx = rx + 228, tw = rw - 228;
+      c.textAlign = 'left'; c.fillStyle = '#555A64'; c.font = '700 15px "JetBrains Mono", monospace'; c.fillText('OBRA CONCLUÍDA', tx, sy + 72);
+      c.fillStyle = '#14161A'; c.font = '800 36px "Fraunces", Georgia, serif';
+      const th = wrapText(c, b.title, tx, sy + 120, tw, 42, 2);
+      c.fillStyle = '#4B5563'; c.font = '600 22px "Plus Jakarta Sans", sans-serif'; wrapText(c, b.author, tx, sy + 132 + th, tw, 26, 1);
+      if (showStars) drawStarRow(c, b.rating || 5, tx, sy + 188 + th, 28, '#14161A', '#B4B8C0', 'left');
+
+      if (showStats) {
+        c.fillStyle = '#555A64'; c.font = '700 14px "JetBrains Mono", monospace';
+        c.fillText('PÁGINAS', tx, sy + 292); c.fillText('CONCLUÍDO EM', tx + 190, sy + 292);
+        c.fillStyle = '#14161A'; c.font = '800 30px "Plus Jakarta Sans", sans-serif';
+        c.fillText(String(b.pages || '—'), tx, sy + 334); c.fillText(b.dateFormatted || 'Concluído', tx + 190, sy + 334);
+      }
+      c.strokeStyle = '#B4B8C0'; c.lineWidth = 2; c.beginPath(); c.moveTo(rx, sy + sh - 102); c.lineTo(rx + rw, sy + sh - 102); c.stroke();
+      drawBarcode(c, rx, sy + sh - 78, 240, 44, '#14161A');
+      drawRetroBookInlineRight(c, sx + sw - 38, sy + sh - 38, {
+        boxTop: '#24262E', boxBot: '#111215', boxBorder: '#18181B', bookFill: '#F8FAFC', spineColor: '#111215',
+        bmTop: '#BCEFFF', bmBot: '#E4D8FF', retroColor: '#14161A', bookGrad1: '#14161A', bookGrad2: '#4B5563'
+      });
+    });
+  }
+
+  function drawStickerCheckpointMint(c, s, showStats, showStars) {
+    const b = s.singleBook, mint = '#74F7D8';
+    drawStickerShell(c, '#07100E', 'rgba(116, 247, 216, 0.48)', 3, (sx, sy, sw, sh) => {
+      c.fillStyle = 'rgba(110, 247, 212, 0.06)';
+      for (let y = sy + 24; y < sy + sh; y += 30) for (let x = sx + 24; x < sx + sw; x += 30) { c.beginPath(); c.arc(x, y, 2.4, 0, Math.PI * 2); c.fill(); }
+
+      c.save(); c.translate(sx + 185, sy + sh / 2); c.rotate(-0.06);
+      c.shadowColor = 'rgba(116, 247, 216, 0.25)'; c.shadowBlur = 22; roundRect(c, -135, -195, 270, 390, 18, mint); c.shadowBlur = 0;
+      c.fillStyle = '#07100E'; c.font = '800 13px "JetBrains Mono", monospace'; c.textAlign = 'left';
+      c.fillText(showStats && b.pages ? `LVL ${b.pages}` : '100% LIDO', -108, -162);
+      roundRect(c, -106, -142, 212, 250, 12, 'rgba(7,16,14,0.12)', 'rgba(7,16,14,0.2)', 2);
+      drawBookCoverOrArt(c, b, -78, -134, 156, 234, '#0F2922', '#07100E', mint);
+      c.fillStyle = '#07100E'; c.font = '800 20px "Plus Jakarta Sans", sans-serif'; wrapText(c, b.title, -106, 138, 212, 24, 1);
+      drawBarcode(c, -106, 152, 118, 22, '#07100E');
+      c.fillStyle = '#07100E'; c.font = '800 15px "JetBrains Mono", monospace'; c.fillText('100%', 58, 168);
+      c.restore();
+
+      const rx = sx + 372, rw = sw - 418;
+      c.textAlign = 'left'; c.fillStyle = mint; c.font = '700 18px "JetBrains Mono", monospace';
+      c.fillText(`⚑  CHECKPOINT • ${(b.dateFormatted || 'CONCLUÍDO').toUpperCase()}`, rx, sy + 64);
+      c.fillStyle = '#FFFFFF'; fitText(c, 'CONCLUÍDO', rx, sy + 132, rw, 66, '"Plus Jakarta Sans", sans-serif', '800');
+
+      const grid = showStats
+        ? [{ ico: '◉', k: 'OBRA', v: b.title }, { ico: '❖', k: 'AUTOR', v: b.author }, { ico: '◈', k: 'PÁGINAS', v: b.pages ? `${b.pages.toLocaleString('pt-BR')} págs` : '—' }, { ico: '✦', k: 'GÊNERO', v: b.genreResolved }]
+        : [{ ico: '◉', k: 'OBRA', v: b.title }, { ico: '❖', k: 'AUTOR', v: b.author }, { ico: '✦', k: 'GÊNERO', v: b.genreResolved }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }];
+      grid.forEach((it, idx) => {
+        const col = idx % 2, row = Math.floor(idx / 2), gx = rx + col * (rw / 2 + 10), gy = sy + 206 + row * 102;
+        c.fillStyle = mint; c.font = '700 15px "JetBrains Mono", monospace'; c.fillText(`${it.ico}  ${it.k}`, gx, gy);
+        c.fillStyle = '#FFFFFF'; c.font = '700 26px "Plus Jakarta Sans", sans-serif'; wrapText(c, it.v, gx, gy + 36, rw / 2 - 20, 30, 1);
+      });
+
+      if (showStars) drawStarRow(c, b.rating || 5, rx, sy + sh - 44, 30, mint, 'rgba(116,247,216,0.2)', 'left');
+      drawRetroBookInlineRight(c, sx + sw - 40, sy + sh - 40, {
+        boxTop: '#0F2E26', boxBot: '#07100E', boxBorder: mint, bookFill: '#ECFDF9', spineColor: '#07100E',
+        bmTop: mint, bmBot: '#2DD4BF', retroColor: '#ECFDF9', bookGrad1: mint, bookGrad2: '#34D399'
+      });
+    });
+  }
+
+  function drawStickerSpecialBook(c, s, spec, showStats, showStars) {
+    const b = s.singleBook || {}, art = getSpecialArtImgSync(spec);
+    const isLight = spec.renderer === 'principe-cruel' || spec.renderer === 'jogos-vorazes-amanhecer';
+    const isJv = spec.renderer.startsWith('jogos-vorazes');
+    const bgCol = spec.renderer === 'principe-cruel' ? '#FFFFFF' : (spec.renderer === 'jogos-vorazes-amanhecer' ? '#DFE3E0' : (spec.renderer === 'metamorfose' ? '#09090B' : '#160505'));
+    const borderCol = isLight ? '#B47B18' : (spec.renderer === 'metamorfose' ? 'rgba(255,255,255,0.4)' : 'rgba(250, 204, 21, 0.55)');
+
+    drawStickerShell(c, bgCol, borderCol, 3.5, (sx, sy, sw, sh) => {
+      if (art && art.complete && art.naturalWidth > 0) {
+        c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+        const artW = 540, scale = Math.max(artW / art.naturalWidth, sh / art.naturalHeight);
+        const dw = art.naturalWidth * scale, dh = art.naturalHeight * scale;
+        c.drawImage(art, sx + (artW - dw) / 2, sy + (sh - dh) / 2, dw, dh);
+        c.restore();
+      }
+      const fade = c.createLinearGradient(sx + 300, sy, sx + 560, sy);
+      const veilSolid = spec.renderer === 'principe-cruel' ? 'rgba(255,255,255,0.98)' : (spec.renderer === 'jogos-vorazes-amanhecer' ? 'rgba(232,236,233,0.97)' : (spec.renderer === 'metamorfose' ? 'rgba(9,9,11,0.96)' : 'rgba(16,4,4,0.95)'));
+      const veilClear = spec.renderer === 'principe-cruel' ? 'rgba(255,255,255,0)' : (spec.renderer === 'jogos-vorazes-amanhecer' ? 'rgba(232,236,233,0)' : (spec.renderer === 'metamorfose' ? 'rgba(9,9,11,0)' : 'rgba(16,4,4,0)'));
+      fade.addColorStop(0, veilClear); fade.addColorStop(1, veilSolid);
+      c.fillStyle = fade; c.fillRect(sx + 300, sy, 260, sh);
+      c.fillStyle = veilSolid; c.fillRect(sx + 560, sy, sw - 560, sh);
+
+      const rx = sx + 520, rw = sx + sw - rx - 44, cx = rx + rw / 2;
+      const titleFontFamily = isJv ? '"Orbitron", "Chakra Petch", sans-serif' : '"Cinzel", Georgia, serif';
+      const titleCol = isLight ? '#141416' : '#FFFFFF';
+      const accentCol = spec.renderer === 'principe-cruel' ? '#047857' : (spec.renderer === 'jogos-vorazes-amanhecer' ? '#8C6623' : (spec.renderer === 'metamorfose' ? '#D4D4D8' : '#FACC15'));
+      const subCol = isLight ? '#9A6B19' : (spec.renderer === 'metamorfose' ? '#A1A1AA' : '#FDE68A');
+
+      c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.fillStyle = subCol; c.font = '800 16px "JetBrains Mono", monospace';
+      drawCleanText(c, (b.author || spec.author).toUpperCase(), cx, sy + 64);
+
+      c.fillStyle = titleCol;
+      const titleTxt = (b.title || spec.title).toUpperCase();
+      c.font = `900 36px ${titleFontFamily}`;
+      const th = wrapText(c, titleTxt, cx, sy + 122, rw, 42, 2);
+
+      c.fillStyle = accentCol; c.font = `800 20px ${titleFontFamily}`;
+      drawCleanText(c, 'LEITURA CONCLUÍDA', cx, sy + 144 + th);
+
+      if (showStats) {
+        const cols = getSpecialStatsCols(b, spec), colW = rw / 3, stY = sy + 292;
+        cols.forEach((col, i) => {
+          const x0 = rx + colW * i + colW / 2;
+          c.fillStyle = titleCol; fitText(c, col.val, x0, stY, colW - 18, 30, titleFontFamily, '800');
+          c.fillStyle = subCol; c.font = '800 12px "JetBrains Mono", monospace'; drawCleanText(c, col.lbl, x0, stY + 22);
+          if (i < 2) { c.strokeStyle = isLight ? 'rgba(180,123,24,0.35)' : 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(rx + colW * (i + 1), stY - 26); c.lineTo(rx + colW * (i + 1), stY + 24); c.stroke(); }
+        });
+      }
+
+      c.fillStyle = subCol; c.font = '800 14px "JetBrains Mono", monospace';
+      drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${formatSpecialDateTag(b)}`, cx, sy + 362);
+      if (showStars) drawStarRow(c, b.rating || 5, cx, sy + 404, 28, isLight ? '#B47B18' : accentCol, isLight ? 'rgba(20,20,22,0.18)' : 'rgba(255,255,255,0.22)', 'center');
+
+      c.strokeStyle = isLight ? 'rgba(180,123,24,0.35)' : 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(rx + 60, sy + sh - 58); c.lineTo(rx + rw - 60, sy + sh - 58); c.stroke();
+      drawSpecialBrand(c, cx, sy + sh - 22, 0.92, isLight ? {
+        boxBg: '#111115', boxBorder: '#B47B18', pagesCol: '#FFFFFF', bmCol: accentCol, retroCol: '#141417', bookCol: accentCol
+      } : {
+        boxBg: '#18181B', boxBorder: accentCol, pagesCol: '#FFFFFF', bmCol: accentCol, retroCol: '#F4F4F5', bookCol: accentCol
+      }, s.readerName);
+      c.restore();
+    });
+  }
+
+  function renderSingleStickerTemplate(c, index, s, showStats, showStars, overrideSpec = null) {
+    if (overrideSpec) { drawStickerSpecialBook(c, s, overrideSpec, showStats, showStars); return; }
+    const list = getTemplatesForOccasion('single', s.singleBook), tpl = list[index];
+    if (tpl && tpl.specialSpec) drawStickerSpecialBook(c, s, tpl.specialSpec, showStats, showStars);
+    else if (index === 0) drawStickerCardHolo(c, s, showStats, showStars);
+    else if (index === 1) drawStickerDiarioLab(c, s, showStats, showStars);
+    else if (index === 2) drawStickerEditorialGrid(c, s, showStats, showStars);
+    else if (index === 3) drawStickerBilheteHolo(c, s, showStats, showStars);
+    else drawStickerCheckpointMint(c, s, showStats, showStars);
+  }
 
   // ROTEADOR DE TEMPLATES
-  function renderTemplateByOccasion(c, occasion, index, s, overrideStats = null, overrideStars = null) {
+  function renderTemplateByOccasion(c, occasion, index, s, overrideStats = null, overrideStars = null, forceSticker = false, overrideSpec = null) {
     const showStats = overrideStats !== null ? overrideStats : state.showStats;
     const showStars = overrideStars !== null ? overrideStars : state.showStars;
     if (!s || (occasion !== 'single' && s.totalBooks === 0) || (occasion === 'single' && !s.singleBook)) { drawEmptyStory(c); return; }
     c.save(); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     if (occasion === 'single') {
-      const list = getTemplatesForOccasion('single', s.singleBook), tpl = list[index];
-      if (tpl && tpl.specialSpec) renderSpecialBookTemplate(c, s, tpl.specialSpec, showStats, showStars);
-      else if (index === 0) drawSingleBookWrappedCard(c, s, showStats, showStars);
-      else if (index === 1) drawSingleLabClipboard(c, s, showStats, showStars);
-      else if (index === 2) drawEditorialGrid(c, s, 'individual', showStats, showStars);
-      else if (index === 3) drawSingleBilheteHolo(c, s, showStats, showStars);
-      else drawSingleCheckpointMint(c, s, showStats, showStars);
+      const isSticker = forceSticker || state.singleFormat === 'sticker';
+      if (isSticker) renderSingleStickerTemplate(c, index, s, showStats, showStars, overrideSpec);
+      else {
+        const list = getTemplatesForOccasion('single', s.singleBook), tpl = list[index];
+        if (tpl && tpl.specialSpec) renderSpecialBookTemplate(c, s, tpl.specialSpec, showStats, showStars);
+        else if (index === 0) drawSingleBookWrappedCard(c, s, showStats, showStars);
+        else if (index === 1) drawSingleLabClipboard(c, s, showStats, showStars);
+        else if (index === 2) drawEditorialGrid(c, s, 'individual', showStats, showStars);
+        else if (index === 3) drawSingleBilheteHolo(c, s, showStats, showStars);
+        else drawSingleCheckpointMint(c, s, showStats, showStars);
+      }
     } else {
       switch (index) {
         case 0: drawAnnualMosaico(c, s, showStats, showStars); break;
@@ -3737,7 +4442,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     c.restore();
   }
 
-  // BUSCA DE LIVRO ÚNICO POR NOME OU ISBN (COM CATÁLOGO EXCLUSIVO INTEGRADO)
+  // BUSCA DE LIVRO ÚNICO POR NOME OU ISBN
   function searchSpecialCatalog(rawQuery) {
     const qNorm = norm(rawQuery), cleanDigits = String(rawQuery || '').replace(/[-\s]/g, '').toUpperCase();
     const isIsbn = /^(97[89]\d{10}|\d{9}[\dX])$/.test(cleanDigits);
@@ -3836,7 +4541,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     });
   }
 
-  async function openSingleSearchedBook(item, statusEl = searchStatusMsg) {
+  async function openSingleSearchedBook(item, statusEl = searchStatusMsg, targetFormat = 'story') {
     if (statusEl) { statusEl.textContent = `Carregando modelo e capa para "${item.title}"...`; statusEl.classList.remove('hidden'); }
     const now = new Date(), dd = String(now.getDate()).padStart(2, '0'), mm = String(now.getMonth() + 1).padStart(2, '0'), yyyy = now.getFullYear();
     const spec = getSpecialBookForSearchItem(item);
@@ -3868,7 +4573,8 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     if (!book.explicitGenre) { const metaGenre = getBookMetaField(book, 'genre', ''); if (metaGenre) book.explicitGenre = metaGenre; }
     if (!book.pages) book.pages = getBookMetaField(book, 'pages', 0);
 
-    state.singleOnlyMode = true; state.occasion = 'single'; state.booksAll = [book]; state.selectedBookKey = book.key; state.hasAnyDate = true;
+    state.singleOnlyMode = true; state.occasion = 'single'; state.singleFormat = targetFormat || 'story';
+    state.booksAll = [book]; state.selectedBookKey = book.key; state.hasAnyDate = true;
     const activeList = getTemplatesForOccasion('single', book);
     state.activeIndex = spec ? activeList.length - 1 : 0;
 
@@ -3899,7 +4605,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     finally { if (btnEl) { btnEl.disabled = false; btnEl.textContent = oldTxt; } }
   }
 
-  // ENGINE DE ENTRADA ("RetroBook") + LEQUE CENTRALIZADO (3 ESPECIAIS + ANUAL + DIÁRIO LAB)
+  // ENGINE DE ENTRADA ("RetroBook") + LEQUE CENTRALIZADO
   const PIX = {
     plane:  ['..........','........kk','......kkbk','....kkbbk.','..kkbbbbk.','kkbbbbbk..','..kkkbbk..','....kbk...','.....kk...','..........'],
     book:   ['.kkkkkkkk.','kwwwwwwwwk','kwbbbbbbwk','kwwwwwwwwk','kwbbbbbbwk','kwwwwwwwwk','kwbbbbbbwk','kwwwwwwwwk','.kkkkkkkk.','..........'],
@@ -3926,16 +4632,10 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     return `<svg viewBox="0 0 10 10" shape-rendering="crispEdges">${rects}</svg>`;
   }
 
-  // Cards flutuantes: trocados 3 (incluindo Checkpoint Mint de livro concluído) por Príncipe Cruel, A Metamorfose e Amanhecer na Colheita
   const GF_CARDS_SPEC = [
-    { occ: 'annual', idx: 0 },
-    { occ: 'annual', idx: 1 },
-    { occ: 'annual', idx: 2 },
-    { occ: 'special', idx: 1 }, // A Metamorfose
-    { occ: 'annual', idx: 7 },
-    { occ: 'special', idx: 2 }, // Jogos Vorazes: Amanhecer na Colheita
-    { occ: 'single', idx: 1 },  // Diário Lab
-    { occ: 'special', idx: 0 }  // O Príncipe Cruel
+    { occ: 'annual', idx: 0 }, { occ: 'annual', idx: 1 }, { occ: 'annual', idx: 2 },
+    { occ: 'special', idx: 1 }, { occ: 'annual', idx: 7 }, { occ: 'special', idx: 2 },
+    { occ: 'single', idx: 1 }, { occ: 'special', idx: 0 }
   ];
   const PILE = [[-1.72, 0.99, -22], [-0.88, 0.93, -12], [0.0, 0.885, 6], [0.68, 0.955, 9], [1.42, 0.925, 18], [1.14, 1.0, 24], [0.3, 1.8, 0], [-0.3, 1.8, 0]];
   const SCATTER_WIDE = [[0.09, 0.585, -16], [0.28, 0.84, 13], [0.80, 0.25, -14], [0.70, 0.86, -9], [1.22, 0.85, 20], [0.19, 0.235, 12], [0.91, 0.58, 15], [-0.24, 0.88, -10]];
@@ -3963,7 +4663,12 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     h1Meas.innerHTML = chars.map((c, i) => `<span class="${i < 5 ? 'is-retro' : 'is-book'}${i === 5 ? ' is-gap' : ''}">${c}</span>`).join('');
     const cardsMount = document.getElementById('gfCardsMount');
     cardsMount.innerHTML = GF_CARDS_SPEC.map((sp, i) => `<figure class="gf-card" data-occ="${sp.occ}" data-idx="${sp.idx}" title="Clique para ampliar"><canvas width="270" height="480" id="gfCardCanvas-${i}"></canvas></figure>`).join('');
-    cardsMount.querySelectorAll('.gf-card').forEach(el => el.addEventListener('click', () => openTemplatePreviewModal(el.dataset.occ, Number(el.dataset.idx))));
+    cardsMount.querySelectorAll('.gf-card').forEach(el => {
+      let tx = 0, ty = 0, moved = false;
+      el.addEventListener('touchstart', (e) => { if (e.touches[0]) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; moved = false; } }, { passive: true });
+      el.addEventListener('touchmove', (e) => { if (e.touches[0] && (Math.abs(e.touches[0].clientX - tx) > 10 || Math.abs(e.touches[0].clientY - ty) > 10)) moved = true; }, { passive: true });
+      el.addEventListener('click', () => { if (!moved) openTemplatePreviewModal(el.dataset.occ, Number(el.dataset.idx)); moved = false; });
+    });
     return chars;
   }
 
@@ -3973,7 +4678,7 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     const h1 = root.querySelector('.gf-h1'), slots = Array.from(root.querySelectorAll('.gf-slot')), plane = document.getElementById('gfPlane');
     const h2 = document.getElementById('gfH2Wrap'), meas = document.getElementById('gfH1Meas');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches, intro = !reduce;
-    let W = 0, H = 0, cw = 160, ch = 285, narrow = false, ctaBottom = 0, letterEm = [];
+    let W = 0, H = 0, cw = 160, ch = 285, narrow = false, ctaBottom = 0, letterEm = [], lastMeasuredW = 0, lastMeasuredH = 0;
     const scat = [];
 
     const computeScatter = () => {
@@ -3997,11 +4702,14 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       });
     };
 
-    const measure = () => {
+    const measure = (force = false) => {
       if (root.classList.contains('hidden')) return;
+      const curW = stageA.clientWidth, curH = stageA.clientHeight;
+      if (!force && lastMeasuredW === curW && Math.abs(lastMeasuredH - curH) < 140) return;
+      lastMeasuredW = curW; lastMeasuredH = curH;
       const actions = h2.querySelector('.gf-hero-actions') || h2.querySelector('.gf-cta'), sr = stageA.getBoundingClientRect();
       ctaBottom = actions && actions.offsetHeight ? actions.getBoundingClientRect().bottom - sr.top - (parseFloat(h2.style.marginTop) || 0) : 0;
-      W = stageA.clientWidth; H = stageA.clientHeight; narrow = W < 700;
+      W = curW; H = curH; narrow = W < 700;
       cw = narrow ? Math.min(W * 0.21, H * 0.125) : Math.min(W * 0.095, H * 0.145, 154); ch = cw * (16 / 9);
       root.style.setProperty('--gf-cw', (cw * 1.15).toFixed(1) + 'px'); computeScatter();
     };
@@ -4062,16 +4770,16 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       });
     };
 
-    const onResize = () => { measure(); measureLetters(); chars.forEach((_, i) => { const s = slotState[i]; slotState[i] = -1; setSlot(i, s < 0 ? 0 : s, true); }); };
-    measure(); measureLetters();
+    const onResize = (force = false) => { measure(force); measureLetters(); chars.forEach((_, i) => { const s = slotState[i]; slotState[i] = -1; setSlot(i, s < 0 ? 0 : s, true); }); };
+    measure(true); measureLetters();
     if (!intro) { chars.forEach((_, i) => setSlot(i, 2, true)); navItems.forEach(n => n.classList.add('gf-on')); } else chars.forEach((_, i) => setSlot(i, 0, true));
     t0 = performance.now(); requestAnimationFrame(frame);
-    new ResizeObserver(onResize).observe(stageA); new IntersectionObserver(es => { running = es.some(e => e.isIntersecting); last = performance.now(); }).observe(root);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(onResize);
-    window.__rbResizeGf = onResize;
+    new ResizeObserver(() => onResize(false)).observe(stageA); new IntersectionObserver(es => { running = es.some(e => e.isIntersecting); last = performance.now(); }).observe(root);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => onResize(true));
+    window.__rbResizeGf = () => onResize(true);
   }
 
-  // PREVIEWS REAIS NA VITRINE & MODAL (COM ABA ESPECIAIS)
+  // PREVIEWS REAIS NA VITRINE & MODAL (ADESIVOS PADRÃO À FRENTE + ESPECIAIS EM ADESIVO)
   function renderIntroFanCanvases() {
     GF_CARDS_SPEC.forEach((sp, i) => {
       const cv = document.getElementById(`gfCardCanvas-${i}`); if (!cv) return;
@@ -4079,13 +4787,8 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.scale(0.25, 0.25);
       if (sp.occ === 'special') {
         const spec = SPECIAL_BOOKS_CATALOG[sp.idx];
-        if (spec) {
-          preloadSpecialArt(spec);
-          renderSpecialBookTemplate(ctx, buildSpecialPreviewStats(spec), spec, true, true);
-        }
-      } else {
-        renderTemplateByOccasion(ctx, sp.occ, sp.idx, demoLanding.statsByOccasion[sp.occ], true, true);
-      }
+        if (spec) { preloadSpecialArt(spec); renderSpecialBookTemplate(ctx, buildSpecialPreviewStats(spec), spec, true, true); }
+      } else renderTemplateByOccasion(ctx, sp.occ, sp.idx, demoLanding.statsByOccasion[sp.occ], true, true, false);
       ctx.restore();
     });
   }
@@ -4094,11 +4797,21 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     const specialItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({
       occ: 'special', idx: i, name: sp.shortTitle, title: 'Edição Especial', occLabel: 'Especial', specialSpec: sp
     }));
+    const baseStickerItems = TEMPLATES_BY_OCCASION.single.map((t, i) => ({
+      occ: 'sticker', idx: i, name: t.name, title: 'Adesivo 3:1', occLabel: 'Adesivo 3:1', isSticker: true, specialSpec: null
+    }));
+    const specialStickerItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({
+      occ: 'sticker', idx: 5 + i, name: `★ ${sp.shortTitle}`, title: 'Adesivo Especial 3:1', occLabel: 'Especial 3:1', isSticker: true, specialSpec: sp
+    }));
+    const stickerItems = [...baseStickerItems, ...specialStickerItems];
+
     if (filter === 'special') return specialItems;
+    if (filter === 'sticker') return stickerItems;
     if (filter === 'all') {
       return [
         ...TEMPLATES_BY_OCCASION.annual.map((t, i) => ({ occ: 'annual', idx: i, occLabel: 'Anual / Mensal', ...t })),
         ...TEMPLATES_BY_OCCASION.single.map((t, i) => ({ occ: 'single', idx: i, occLabel: 'Livro Único', ...t })),
+        ...stickerItems,
         ...specialItems
       ];
     }
@@ -4108,11 +4821,15 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
 
   function buildRealShowcaseGrid() {
     const items = getShowcaseItems(demoLanding.showcaseFilter);
-    realShowcaseGrid.innerHTML = items.map(it => `
-      <div class="real-template-item ${it.occ === 'special' ? 'is-special' : ''}" data-occ="${it.occ}" data-idx="${it.idx}" role="button" tabindex="0">
-        <div class="real-canvas-wrap"><canvas width="270" height="480" id="showcaseCanvas-${it.occ}-${it.idx}"></canvas></div>
+    realShowcaseGrid.innerHTML = items.map(it => {
+      const cw = it.isSticker ? 300 : 270, ch = it.isSticker ? 100 : 480;
+      const cls = it.isSticker ? (it.specialSpec ? 'is-sticker is-special' : 'is-sticker') : (it.occ === 'special' ? 'is-special' : '');
+      return `
+      <div class="real-template-item ${cls}" data-occ="${it.occ}" data-idx="${it.idx}" role="button" tabindex="0">
+        <div class="real-canvas-wrap ${it.isSticker ? 'is-sticker-wrap' : ''}"><canvas width="${cw}" height="${ch}" id="showcaseCanvas-${it.occ}-${it.idx}"></canvas></div>
         <div class="real-template-meta"><strong>${escapeHtml(it.name)}</strong><span>${escapeHtml(it.occLabel)}</span></div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     realShowcaseGrid.querySelectorAll('.real-template-item').forEach(el => {
       const openFn = () => openTemplatePreviewModal(el.dataset.occ, Number(el.dataset.idx));
       el.addEventListener('click', openFn);
@@ -4125,12 +4842,21 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     getShowcaseItems(demoLanding.showcaseFilter).forEach(it => {
       const cv = document.getElementById(`showcaseCanvas-${it.occ}-${it.idx}`); if (!cv) return;
       const ctx = cv.getContext('2d'); ctx.save(); ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.scale(0.25, 0.25);
-      if (it.occ === 'special' && it.specialSpec) {
-        preloadSpecialArt(it.specialSpec);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      if (it.isSticker) {
+        ctx.scale(0.2, 0.2);
+        if (it.specialSpec) {
+          preloadSpecialArt(it.specialSpec);
+          renderSingleStickerTemplate(ctx, 5, buildSpecialPreviewStats(it.specialSpec), true, true, it.specialSpec);
+        } else {
+          renderTemplateByOccasion(ctx, 'single', it.idx, demoLanding.statsByOccasion.single, true, true, true);
+        }
+      } else if (it.occ === 'special' && it.specialSpec) {
+        ctx.scale(0.25, 0.25); preloadSpecialArt(it.specialSpec);
         renderSpecialBookTemplate(ctx, buildSpecialPreviewStats(it.specialSpec), it.specialSpec, true, true);
       } else {
-        renderTemplateByOccasion(ctx, it.occ, it.idx, demoLanding.statsByOccasion[it.occ], true, true);
+        ctx.scale(0.25, 0.25);
+        renderTemplateByOccasion(ctx, it.occ, it.idx, demoLanding.statsByOccasion[it.occ], true, true, false);
       }
       ctx.restore();
     });
@@ -4144,43 +4870,55 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   });
 
   function openTemplatePreviewModal(occ, idx) {
+    if (occ === 'sticker') {
+      modalCanvas.width = SW; modalCanvas.height = SH; modalCanvasWrap.classList.add('is-sticker');
+      if (idx >= 5) {
+        const spec = SPECIAL_BOOKS_CATALOG[idx - 5]; if (!spec) return;
+        modalContext = { occasion: 'single', index: 5, specialSpec: spec, isSticker: true };
+        previewModalTitle.textContent = `Adesivo 3:1 — ${spec.title}`;
+        preloadSpecialArt(spec);
+        renderSingleStickerTemplate(modalCtx, 5, buildSpecialPreviewStats(spec), true, true, spec);
+      } else {
+        modalContext = { occasion: 'single', index: idx, specialSpec: null, isSticker: true };
+        const item = TEMPLATES_BY_OCCASION.single[idx];
+        previewModalTitle.textContent = `Adesivo 3:1 — ${item.name}`;
+        renderTemplateByOccasion(modalCtx, 'single', idx, demoLanding.statsByOccasion.single, true, true, true);
+      }
+      previewModal.classList.remove('hidden'); updateMobileIsland(); return;
+    }
+    modalCanvas.width = W; modalCanvas.height = H; modalCanvasWrap.classList.remove('is-sticker');
     if (occ === 'special') {
-      const spec = SPECIAL_BOOKS_CATALOG[idx];
-      if (!spec) return;
-      modalContext = { occasion: 'special', index: idx, specialSpec: spec };
+      const spec = SPECIAL_BOOKS_CATALOG[idx]; if (!spec) return;
+      modalContext = { occasion: 'special', index: idx, specialSpec: spec, isSticker: false };
       previewModalTitle.textContent = `Edição Especial — ${spec.title}`;
       preloadSpecialArt(spec);
       renderSpecialBookTemplate(modalCtx, buildSpecialPreviewStats(spec), spec, true, true);
-      previewModal.classList.remove('hidden');
-      return;
+      previewModal.classList.remove('hidden'); updateMobileIsland(); return;
     }
-    modalContext = { occasion: occ, index: idx, specialSpec: null };
+    modalContext = { occasion: occ, index: idx, specialSpec: null, isSticker: false };
     const item = TEMPLATES_BY_OCCASION[occ][idx];
     previewModalTitle.textContent = `${item.title} — ${item.name}`;
-    renderTemplateByOccasion(modalCtx, occ, idx, demoLanding.statsByOccasion[occ], true, true);
-    previewModal.classList.remove('hidden');
+    renderTemplateByOccasion(modalCtx, occ, idx, demoLanding.statsByOccasion[occ], true, true, false);
+    previewModal.classList.remove('hidden'); updateMobileIsland();
   }
 
-  closeModalBtn.addEventListener('click', () => previewModal.classList.add('hidden'));
-  previewModal.addEventListener('click', (e) => { if (e.target === previewModal) previewModal.classList.add('hidden'); });
+  function closePreviewModal() { previewModal.classList.add('hidden'); updateMobileIsland(); }
+  closeModalBtn.addEventListener('click', closePreviewModal);
+  previewModal.addEventListener('click', (e) => { if (e.target === previewModal) closePreviewModal(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!previewModal.classList.contains('hidden')) previewModal.classList.add('hidden');
+      if (!previewModal.classList.contains('hidden')) closePreviewModal();
       else if (!studioUploadModal.classList.contains('hidden')) closeStudioUploadModal(true);
     }
   });
   modalTryStudioBtn.addEventListener('click', () => {
-    previewModal.classList.add('hidden');
-    if (modalContext.occasion === 'special' && modalContext.specialSpec) {
-      const sp = modalContext.specialSpec;
-      const i13 = sp.isbns.find(x => x.length === 13) || '', i10 = sp.isbns.find(x => x.length === 10) || '';
-      openSingleSearchedBook({
-        specialId: sp.id, title: sp.title, author: sp.author, pages: sp.pages, days: sp.days,
-        genre: sp.genre, isbn10: i10, isbn13: i13, isbns: [...sp.isbns], coverUrl: sp.artUrl, source: 'Edição Especial'
-      }, null);
+    closePreviewModal();
+    if (modalContext.specialSpec) {
+      const sp = modalContext.specialSpec, i13 = sp.isbns.find(x => x.length === 13) || '', i10 = sp.isbns.find(x => x.length === 10) || '';
+      openSingleSearchedBook({ specialId: sp.id, title: sp.title, author: sp.author, pages: sp.pages, days: sp.days, genre: sp.genre, isbn10: i10, isbn13: i13, isbns: [...sp.isbns], coverUrl: sp.artUrl, source: 'Edição Especial' }, null, modalContext.isSticker ? 'sticker' : 'story');
       return;
     }
-    processRawTextWithProgress(DEMO_CSV, 'Exemplo Maratona.app (17 livros)', performance.now(), 20, modalContext.occasion, modalContext.index);
+    processRawTextWithProgress(DEMO_CSV, 'Exemplo Maratona.app (17 livros)', performance.now(), 20, modalContext.occasion, modalContext.index, modalContext.isSticker ? 'sticker' : 'story');
   });
 
   function initLandingDemos() {
@@ -4198,30 +4936,41 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   }
 
   // CONTROLES DO ESTÚDIO
-  function getActiveTemplatesList() {
-    return getTemplatesForOccasion(state.occasion, state.stats?.singleBook || null);
+  function isStickerMode() { return state.occasion === 'single' && state.singleFormat === 'sticker'; }
+  function getActiveTemplatesList() { return getTemplatesForOccasion(state.occasion, state.stats?.singleBook || null); }
+
+  function syncCanvasFormatUI() {
+    const sticker = isStickerMode();
+    const targetW = sticker ? SW : W, targetH = sticker ? SH : H;
+    if (storyCanvas.width !== targetW || storyCanvas.height !== targetH) {
+      storyCanvas.width = targetW; storyCanvas.height = targetH;
+    }
+    storyFrame.classList.toggle('is-sticker', sticker);
+    fmtStoryBtn.classList.toggle('active', !sticker);
+    fmtStickerBtn.classList.toggle('active', sticker);
+    downloadCurrentBtn.lastChild.textContent = sticker ? ' Baixar Adesivo (PNG)' : ' Baixar Story (PNG)';
   }
 
   function updateStageCounter() {
     const list = getActiveTemplatesList();
-    const cur = String(state.activeIndex + 1).padStart(2, '0');
-    const tot = String(list.length).padStart(2, '0');
-    stageCounter.textContent = `( ${cur} / ${tot} )`;
+    stageCounter.textContent = `( ${String(state.activeIndex + 1).padStart(2, '0')} / ${String(list.length).padStart(2, '0')} )`;
     downloadAllBtn.classList.toggle('hidden', list.length <= 1);
-    downloadAllBtn.textContent = `Baixar os ${list.length} modelos`;
+    downloadAllBtn.textContent = isStickerMode() ? `Baixar os ${list.length} adesivos` : `Baixar os ${list.length} modelos`;
   }
 
   function buildThumbnailsStrip() {
-    const list = getActiveTemplatesList();
+    const list = getActiveTemplatesList(), sticker = isStickerMode();
     state.activeSpecialKey = state.occasion === 'single' ? (getSpecialBookForBook(state.stats?.singleBook)?.id || null) : null;
-    galleryTitle.textContent = list[0].title;
+    galleryTitle.textContent = sticker ? 'Livro Concluído • Adesivo 3:1' : list[0].title;
     if (state.activeIndex >= list.length) state.activeIndex = 0;
     gallerySubtitle.textContent = list[state.activeIndex].sub;
+    syncCanvasFormatUI();
     updateStageCounter();
 
+    const cw = sticker ? 300 : 270, ch = sticker ? 100 : 480;
     thumbsStrip.innerHTML = list.map((v, idx) => `
       <button type="button" class="thumb-card ${v.isBonus ? 'is-bonus' : ''} ${idx === state.activeIndex ? 'active' : ''}" data-idx="${idx}">
-        <div class="thumb-frame"><canvas width="270" height="480" id="thumbCanvas-${idx}"></canvas></div>
+        <div class="thumb-frame ${sticker ? 'is-sticker' : ''}"><canvas width="${cw}" height="${ch}" id="thumbCanvas-${idx}"></canvas></div>
         <span class="thumb-label">${escapeHtml(v.name)}</span>
       </button>
     `).join('');
@@ -4239,12 +4988,13 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
 
   function renderSingleThumbnail(idx) {
     const tc = document.getElementById(`thumbCanvas-${idx}`); if (!tc) return;
-    const tctx = tc.getContext('2d'); tctx.save(); tctx.clearRect(0, 0, tc.width, tc.height);
-    tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high'; tctx.scale(0.25, 0.25);
+    const tctx = tc.getContext('2d'), sticker = isStickerMode(), sc = sticker ? 0.2 : 0.25;
+    tctx.save(); tctx.clearRect(0, 0, tc.width, tc.height);
+    tctx.imageSmoothingEnabled = true; tctx.imageSmoothingQuality = 'high'; tctx.scale(sc, sc);
     renderTemplateByOccasion(tctx, state.occasion, idx, state.stats); tctx.restore();
   }
   function renderAllThumbnails() { getActiveTemplatesList().forEach((_, idx) => renderSingleThumbnail(idx)); }
-  function renderMainStory() { renderTemplateByOccasion(mainCtx, state.occasion, state.activeIndex, state.stats); }
+  function renderMainStory() { syncCanvasFormatUI(); renderTemplateByOccasion(mainCtx, state.occasion, state.activeIndex, state.stats); }
 
   function refreshContextSelectors() {
     const readBooks = state.booksAll.filter(b => b.status === 'read');
@@ -4266,26 +5016,18 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   function updateOccasionVisibility() {
     if (state.singleOnlyMode) {
       state.occasion = 'single';
-      occAnnualBtn.classList.add('hidden');
-      occMonthlyBtn.classList.add('hidden');
-      occSingleBtn.classList.remove('hidden');
-      occSingleBtn.classList.add('active');
+      occAnnualBtn.classList.add('hidden'); occMonthlyBtn.classList.add('hidden');
+      occSingleBtn.classList.remove('hidden'); occSingleBtn.classList.add('active');
       occasionTabs.classList.add('single-only');
-      studioQuickSearchBox.classList.remove('hidden');
-      studioSingleEditBox.classList.remove('hidden');
-      yearSelect.classList.add('hidden');
-      monthSelect.classList.add('hidden');
-      bookSelect.classList.add('hidden');
-      singleStarsPicker.classList.remove('hidden');
-      return;
+      singleFormatTabs.classList.remove('hidden');
+      studioQuickSearchBox.classList.remove('hidden'); studioSingleEditBox.classList.remove('hidden');
+      yearSelect.classList.add('hidden'); monthSelect.classList.add('hidden'); bookSelect.classList.add('hidden');
+      singleStarsPicker.classList.remove('hidden'); return;
     }
-
-    occAnnualBtn.classList.remove('hidden');
-    occMonthlyBtn.classList.remove('hidden');
+    occAnnualBtn.classList.remove('hidden'); occMonthlyBtn.classList.remove('hidden');
     occasionTabs.classList.remove('single-only');
-    studioQuickSearchBox.classList.add('hidden');
-    studioSingleEditBox.classList.add('hidden');
-
+    singleFormatTabs.classList.toggle('hidden', state.occasion !== 'single');
+    studioQuickSearchBox.classList.add('hidden'); studioSingleEditBox.classList.add('hidden');
     occAnnualBtn.classList.toggle('active', state.occasion === 'annual');
     occMonthlyBtn.classList.toggle('active', state.occasion === 'monthly');
     occSingleBtn.classList.toggle('active', state.occasion === 'single');
@@ -4310,24 +5052,23 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     renderAllThumbnails(); renderMainStory();
   }
 
+  function switchSingleFormat(newFmt) {
+    if (state.singleFormat === newFmt) return;
+    state.singleFormat = newFmt;
+    buildThumbnailsStrip(); renderAllThumbnails(); renderMainStory();
+  }
+
   function setInputSourceMode(mode) {
     state.sourceType = mode;
     srcMaratonaBtn.classList.toggle('active', mode === 'maratona');
     srcGenericBtn.classList.toggle('active', mode === 'generic');
     srcSingleSearchBtn.classList.toggle('active', mode === 'single-search');
-    errorBox.classList.add('hidden');
-    loadingPanel.classList.add('hidden');
-
+    errorBox.classList.add('hidden'); loadingPanel.classList.add('hidden');
     if (mode === 'single-search') {
-      dropZone.classList.add('hidden');
-      pasteBox.classList.add('hidden');
-      singleSearchPanel.classList.remove('hidden');
-      if (!window.matchMedia('(pointer: coarse)').matches) {
-        setTimeout(() => { try { bookSearchInput.focus({ preventScroll: true }); } catch (_) {} }, 60);
-      }
+      dropZone.classList.add('hidden'); pasteBox.classList.add('hidden'); singleSearchPanel.classList.remove('hidden');
+      if (!window.matchMedia('(pointer: coarse)').matches) setTimeout(() => { try { bookSearchInput.focus({ preventScroll: true }); } catch (_) {} }, 60);
     } else {
-      singleSearchPanel.classList.add('hidden');
-      dropZone.classList.remove('hidden');
+      singleSearchPanel.classList.add('hidden'); dropZone.classList.remove('hidden');
       sourceTip.textContent = mode === 'maratona'
         ? 'Separa livros concluídos, em andamento, lista de desejos e desistências automaticamente, além de buscar capas pelo ISBN e título.'
         : 'Compatível com CSVs separados por vírgula ou ponto-e-vírgula (Excel) em português ou inglês.';
@@ -4338,40 +5079,23 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     gfStoryRoot.classList.remove('hidden'); afterStorySection.classList.remove('hidden');
     studioTopbar.classList.add('hidden'); studioGrid.classList.add('hidden');
     if (window.__rbResizeGf) window.__rbResizeGf();
-    scrollToPageTop(true);
-    updateFloatingTopBtn();
+    scrollToPageTop(true); updateFloatingTopBtn();
   });
 
   srcMaratonaBtn.addEventListener('click', () => setInputSourceMode('maratona'));
   srcGenericBtn.addEventListener('click', () => setInputSourceMode('generic'));
   srcSingleSearchBtn.addEventListener('click', () => setInputSourceMode('single-search'));
 
-  singleSearchForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    runBookSearchFlow(bookSearchInput.value, searchStatusMsg, bookSearchResults, bookSearchBtn, false);
-  });
-
+  singleSearchForm.addEventListener('submit', (e) => { e.preventDefault(); runBookSearchFlow(bookSearchInput.value, searchStatusMsg, bookSearchResults, bookSearchBtn, false); });
   manualSingleBtn.addEventListener('click', () => {
-    openSingleSearchedBook({
-      title: bookSearchInput.value.trim() || 'Meu Livro Concluído',
-      author: 'Autor(a)',
-      pages: 240,
-      genre: 'Literatura',
-      isbn10: '', isbn13: '', isbns: [],
-      coverUrl: '', source: ''
-    }, searchStatusMsg);
+    openSingleSearchedBook({ title: bookSearchInput.value.trim() || 'Meu Livro Concluído', author: 'Autor(a)', pages: 240, genre: 'Literatura', isbn10: '', isbn13: '', isbns: [], coverUrl: '', source: '' }, searchStatusMsg, 'story');
   });
-
-  studioSearchForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    runBookSearchFlow(studioSearchInput.value, studioSearchStatus, studioSearchResults, document.getElementById('studioSearchBtn'), true);
-  });
+  studioSearchForm.addEventListener('submit', (e) => { e.preventDefault(); runBookSearchFlow(studioSearchInput.value, studioSearchStatus, studioSearchResults, document.getElementById('studioSearchBtn'), true); });
 
   function updateActiveSingleBook(mutator) {
     const book = state.booksAll.find(b => b.key === state.selectedBookKey) || state.booksAll[0];
     if (!book) return;
-    mutator(book);
-    computeStatsAndRender();
+    mutator(book); computeStatsAndRender();
   }
 
   editSingleTitle.addEventListener('input', () => updateActiveSingleBook(b => { b.title = editSingleTitle.value || 'Livro Concluído'; }));
@@ -4379,10 +5103,8 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   editSinglePages.addEventListener('input', () => updateActiveSingleBook(b => { b.pages = Math.max(0, parseInt(editSinglePages.value, 10) || 0); }));
   editSingleGenre.addEventListener('input', () => updateActiveSingleBook(b => { b.explicitGenre = editSingleGenre.value.trim(); }));
   editSingleDate.addEventListener('input', () => updateActiveSingleBook(b => {
-    const val = editSingleDate.value.trim();
-    b.dateFormatted = val;
-    const parsed = parseDateFlexible(val);
-    if (parsed) { b.year = parsed.year; b.month = parsed.month; b.dayOfWeek = parsed.dayOfWeek; }
+    const val = editSingleDate.value.trim(); b.dateFormatted = val;
+    const parsed = parseDateFlexible(val); if (parsed) { b.year = parsed.year; b.month = parsed.month; b.dayOfWeek = parsed.dayOfWeek; }
   }));
 
   editSingleCoverBtn.addEventListener('click', () => editSingleCoverInput.click());
@@ -4390,21 +5112,14 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     const file = e.target.files[0]; if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const dataUrl = ev.target.result;
-      const img = new Image();
+      const dataUrl = ev.target.result, img = new Image();
       img.onload = () => {
-        updateActiveSingleBook(b => {
-          b.coverImg = img;
-          b.coverUrl = dataUrl;
-          b.coverSource = 'Capa local';
-        });
-        apiStatusLine.textContent = 'Capa local aplicada ✓';
-        apiStatusLine.classList.remove('hidden');
+        updateActiveSingleBook(b => { b.coverImg = img; b.coverUrl = dataUrl; b.coverSource = 'Capa local'; });
+        apiStatusLine.textContent = 'Capa local aplicada ✓'; apiStatusLine.classList.remove('hidden');
       };
       img.src = dataUrl;
     };
-    reader.readAsDataURL(file);
-    editSingleCoverInput.value = '';
+    reader.readAsDataURL(file); editSingleCoverInput.value = '';
   });
 
   togglePasteBtn.addEventListener('click', () => pasteBox.classList.toggle('hidden'));
@@ -4417,6 +5132,8 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
   occAnnualBtn.addEventListener('click', () => switchOccasion('annual'));
   occMonthlyBtn.addEventListener('click', () => switchOccasion('monthly'));
   occSingleBtn.addEventListener('click', () => switchOccasion('single'));
+  fmtStoryBtn.addEventListener('click', () => switchSingleFormat('story'));
+  fmtStickerBtn.addEventListener('click', () => switchSingleFormat('sticker'));
 
   yearSelect.addEventListener('change', () => { state.selectedYear = yearSelect.value === 'all' ? 'all' : Number(yearSelect.value); populateMonthsForYear(state.selectedYear); updateOccasionVisibility(); computeStatsAndRender(); });
   monthSelect.addEventListener('change', () => { state.selectedMonth = Number(monthSelect.value); computeStatsAndRender(); });
@@ -4445,14 +5162,14 @@ function drawRetroBookIconGlyph(c, x, y, iconSize, theme) {
     catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); }
   }
   downloadCurrentBtn.addEventListener('click', () => {
-    const list = getActiveTemplatesList();
-    downloadPNG(`RetroBook-${state.occasion}-${list[state.activeIndex].id}.png`);
+    const list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
+    downloadPNG(`RetroBook-${state.occasion}-${list[state.activeIndex].id}${suffix}.png`);
   });
   downloadAllBtn.addEventListener('click', async () => {
-    const prev = state.activeIndex, list = getActiveTemplatesList();
+    const prev = state.activeIndex, list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
     for (let i = 0; i < list.length; i++) {
       renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
-      downloadPNG(`RetroBook-${state.occasion}-${list[i].id}.png`);
+      downloadPNG(`RetroBook-${state.occasion}-${list[i].id}${suffix}.png`);
       await sleep(320);
     }
     renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
