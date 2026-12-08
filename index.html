@@ -332,13 +332,12 @@
     .apk-feedback { font-size: 0.8rem; font-weight: 600; color: var(--sage); background: var(--sage-soft); padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(63,99,77,0.22); }
     .apk-feedback.warn { color: #9A3412; background: #FFEDD5; border-color: #FED7AA; }
 
-    /* SEÇÃO INSTAGRAM COM EMBED REAL AO VIVO */
     .insta-showcase {
       background: #171416; color: #FAF9F6; border-radius: 28px; padding: clamp(24px, 5vw, 48px); box-shadow: var(--shadow-lg);
-      display: grid; grid-template-columns: 1fr 1.05fr; gap: clamp(24px, 4vw, 44px); align-items: center; position: relative; overflow: hidden; min-width: 0;
+      display: grid; grid-template-columns: 1.12fr 0.88fr; gap: clamp(24px, 4vw, 48px); align-items: center; position: relative; overflow: hidden; min-width: 0;
       background-image: radial-gradient(circle at 12% 14%, rgba(221, 42, 123, 0.24), transparent 44%), radial-gradient(circle at 88% 85%, rgba(245, 133, 41, 0.22), transparent 46%), radial-gradient(circle at 60% 10%, rgba(129, 52, 175, 0.22), transparent 42%);
     }
-    @media (max-width: 900px) { .insta-showcase { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .insta-showcase { grid-template-columns: 1fr; } }
     .insta-copy { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .insta-badge { display: inline-flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: #FDE68A; }
     .insta-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, #F58529, #DD2A7B); flex-shrink: 0; }
@@ -353,28 +352,22 @@
     .btn-insta-ghost { background: rgba(255,255,255,0.08); color: #FAF9F6; border: 1px solid rgba(255,255,255,0.18); }
     .btn-insta-ghost:hover { background: rgba(255,255,255,0.15); }
 
-    .insta-embed-shell {
-      background: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 22px;
-      overflow: hidden; display: flex; flex-direction: column; min-width: 0; width: 100%;
-      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.38);
-    }
-    .insta-embed-frame-wrap {
-      position: relative; width: 100%; height: 470px; overflow: hidden; background: #FFFFFF;
-    }
-    .insta-live-iframe {
-      width: 100%; height: 100%; border: 0; display: block; background: #FFFFFF;
-    }
-    .insta-embed-footer {
-      background: #1B171A; color: #E4DEE4; padding: 11px 16px;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-      font-size: 0.76rem; border-top: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    .insta-embed-footer a { color: #FDCB82; font-weight: 700; text-decoration: none; white-space: nowrap; }
-    .insta-embed-footer a:hover { text-decoration: underline; }
-    @media (max-width: 640px) {
-      .insta-actions .btn { width: 100%; }
-      .insta-embed-frame-wrap { height: 430px; }
-    }
+    .insta-phone-card { background: rgba(34, 29, 34, 0.88); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; box-shadow: 0 22px 50px rgba(0, 0, 0, 0.35); }
+    @media (min-width: 961px) { .insta-phone-card { background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); } }
+    .insta-profile-top { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .insta-ring { width: 60px; height: 60px; border-radius: 50%; padding: 3px; flex-shrink: 0; background: linear-gradient(135deg, #F58529, #DD2A7B 55%, #8134AF); display: grid; place-items: center; }
+    .insta-ring-inner { width: 100%; height: 100%; border-radius: 50%; background: #171416; display: grid; place-items: center; padding: 8px; }
+    .insta-profile-meta { min-width: 0; flex: 1; }
+    .insta-profile-meta strong { display: flex; align-items: center; gap: 6px; font-size: 1rem; color: #FFFFFF; overflow-wrap: anywhere; }
+    .insta-verified { width: 16px; height: 16px; border-radius: 50%; background: #38BDF8; color: #0F172A; display: inline-grid; place-items: center; font-size: 10px; font-weight: 900; flex-shrink: 0; }
+    .insta-profile-meta span { display: block; font-size: 0.78rem; color: #B8AFB6; }
+    .insta-profile-bio { font-size: 0.84rem; color: #E4DEE4; line-height: 1.5; background: rgba(0,0,0,0.22); border-radius: 14px; padding: 12px 14px; border: 1px solid rgba(255,255,255,0.08); }
+    .insta-story-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .insta-mini-story { aspect-ratio: 9 / 14; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid rgba(255,255,255,0.16); position: relative; overflow: hidden; text-decoration: none; color: #FFFFFF; transition: transform 0.22s var(--ease); }
+    .insta-mini-story:hover { transform: translateY(-3px); }
+    .insta-mini-story span { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; font-weight: 700; opacity: 0.85; }
+    .insta-mini-story strong { font-family: 'Fraunces', serif; font-size: 0.82rem; line-height: 1.15; }
+    @media (max-width: 640px) { .insta-actions .btn { width: 100%; } .insta-story-strip { gap: 8px; } .insta-mini-story { padding: 8px; } }
 
     .about-creator-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: clamp(22px, 5vw, 48px); box-shadow: var(--shadow-md); display: grid; grid-template-columns: 310px 1fr; gap: clamp(24px, 4vw, 48px); align-items: center; position: relative; overflow: hidden; background-image: radial-gradient(circle at 0% 100%, var(--sage-soft), transparent 45%); min-width: 0; }
     @media (max-width: 860px) { .about-creator-panel { grid-template-columns: 1fr; text-align: center; } }
@@ -864,12 +857,12 @@
       </div>
     </section>
 
-    <section id="instagram" class="insta-showcase reveal">
+<section id="instagram" class="insta-showcase reveal">
       <div class="insta-copy">
         <span class="insta-badge"><span class="insta-badge-dot" aria-hidden="true"></span> @RETROBOOK.APP • COMUNIDADE OFICIAL</span>
         <h2>Bastidores, novidades e <em>leituras reais</em> no Instagram.</h2>
         <p>
-          Acompanhe ao lado o perfil oficial do RetroBook diretamente do Instagram com os últimos posts, lançamentos de edições especiais, dicas de Adesivo 3:1 e reposts dos leitores.
+          Siga o perfil oficial do RetroBook para acompanhar lançamentos de modelos especiais, prévias dos próximos livros temáticos, dicas de Adesivo 3:1 e reposts dos leitores.
         </p>
         <div class="insta-perks">
           <span class="insta-perk-pill">✦ Novos Especiais</span>
@@ -889,20 +882,38 @@
         </div>
       </div>
 
-      <div class="insta-embed-shell">
-        <div class="insta-embed-frame-wrap" id="instaEmbedWrap">
-          <iframe
-            class="insta-live-iframe"
-            id="instaEmbedFrame"
-            src="https://www.instagram.com/retrobook.app/embed"
-            title="Feed oficial @retrobook.app no Instagram"
-            loading="lazy"
-            allowtransparency="true"
-            referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <div class="insta-phone-card">
+        <div class="insta-profile-top">
+          <div class="insta-ring">
+            <div class="insta-ring-inner">
+              <svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M12 16C20 16 27 19 32 24.5C37 19 44 16 52 16V48C44 48 37 50.5 32 55.5C27 50.5 20 48 12 48V16Z" fill="#FAF9F6"/>
+                <path d="M32 24.5V55.5" stroke="#171416" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M40 10H49V27L44.5 23.2L40 27V10Z" fill="#DD2A7B"/>
+              </svg>
+            </div>
+          </div>
+          <div class="insta-profile-meta">
+            <strong>@retrobook.app <span class="insta-verified" aria-hidden="true">✓</span></strong>
+            <span>RetroBook • Estúdio Editorial Literário</span>
+          </div>
         </div>
-        <div class="insta-embed-footer">
-          <span>Feed oficial ao vivo • @retrobook.app</span>
-          <a href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer">Abrir no Instagram ↗</a>
+        <div class="insta-profile-bio">
+          Suas leituras do Maratona.app, Skoob ou ISBN com visual de pôster, ticket e adesivo 3:1. Marque <strong>@retrobook.app</strong> nos Stories!
+        </div>
+        <div class="insta-story-strip">
+          <a class="insta-mini-story" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(155deg, #1E1B4B, #312E81);">
+            <span>STORY 01</span>
+            <strong>Edição Especial</strong>
+          </a>
+          <a class="insta-mini-story" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(155deg, #273A2F, #0F241D);">
+            <span>ADESIVO 3:1</span>
+            <strong>Para Colar</strong>
+          </a>
+          <a class="insta-mini-story" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(155deg, #4A1D24, #1C0A0A);">
+            <span>NOVIDADES</span>
+            <strong>@retrobook.app</strong>
+          </a>
         </div>
       </div>
     </section>
@@ -1193,7 +1204,12 @@
     document.body.classList.add('is-app');
   }
 
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ua = navigator.userAgent || '';
+  const isDesktopOS = /Windows NT|X11|Linux x86_64|CrOS/i.test(ua) && !/Android/i.test(ua);
+  const isIpadOS = !isDesktopOS && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && window.matchMedia('(pointer: coarse)').matches;
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || isIpadOS;
+  const isMobileDevice = /Android|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua) || isIOS;
+  const isDesktopBrowser = !isMobileDevice;
   const APK_CONFIG = {
     url: 'https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk',
     filename: 'RetroBook.apk',
@@ -1364,7 +1380,6 @@
   const mobileIsland = document.getElementById('mobileIsland');
   const miIndicator = document.getElementById('miIndicator');
   const copyInstaBtn = document.getElementById('copyInstaBtn');
-  const instaEmbedWrap = document.getElementById('instaEmbedWrap');
   const downloadApkBtn = document.getElementById('downloadApkBtn');
   const apkVersionTag = document.getElementById('apkVersionTag');
   const apkDownloadFeedback = document.getElementById('apkDownloadFeedback');
@@ -1511,18 +1526,6 @@
   } else {
     document.querySelectorAll('.reveal').forEach(el => el.classList.add('is-visible'));
   }
-
-  // Ajuste opcional de altura do embed do Instagram caso o iframe envie MEASURE
-  window.addEventListener('message', (e) => {
-    if (!instaEmbedWrap || !e.origin || !e.origin.includes('instagram.com')) return;
-    try {
-      const payload = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
-      if (payload && payload.type === 'MEASURE' && payload.details && payload.details.height) {
-        const h = Math.max(380, Math.min(540, Number(payload.details.height)));
-        instaEmbedWrap.style.height = `${h}px`;
-      }
-    } catch (_) {}
-  });
 
   if (copyInstaBtn) {
     copyInstaBtn.addEventListener('click', async () => {
@@ -6457,6 +6460,34 @@ function drawSpecialJogosVorazesAmanhecer(c, s, spec, showStats, showStars) {
     setTimeout(() => { if (link.parentNode) link.parentNode.removeChild(link); }, 1000);
     setTimeout(() => URL.revokeObjectURL(url), 45000);
   }
+  function triggerDesktopDownload(canvas, filename) {
+    return new Promise((resolve, reject) => {
+      const saveUrl = (url, shouldRevoke = false) => {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.rel = 'noopener';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => { if (link.parentNode) link.parentNode.removeChild(link); }, 1000);
+        if (shouldRevoke) setTimeout(() => URL.revokeObjectURL(url), 45000);
+        resolve();
+      };
+      try {
+        if (canvas.toBlob) {
+          canvas.toBlob((blob) => {
+            if (blob) saveUrl(URL.createObjectURL(blob), true);
+            else saveUrl(canvasToPngDataAndBlob(canvas).dataUrl, false);
+          }, 'image/png');
+        } else {
+          saveUrl(canvasToPngDataAndBlob(canvas).dataUrl, false);
+        }
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
   function openIosSaveModal(items) {
     iosSaveActiveUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
     iosSaveActiveUrls = [];
@@ -6496,10 +6527,20 @@ function drawSpecialJogosVorazesAmanhecer(c, s, spec, showStats, showStars) {
     iosSaveModal.classList.remove('hidden'); scheduleScrollSync();
   }
 
-  downloadCurrentBtn.addEventListener('click', () => {
+  downloadCurrentBtn.addEventListener('click', async () => {
     const list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
     const filename = `RetroBook-${state.occasion}-${list[state.activeIndex].id}${suffix}.png`;
     renderMainStory();
+
+    if (isDesktopBrowser) {
+      try {
+        await triggerDesktopDownload(storyCanvas, filename);
+      } catch (e) {
+        alert('Não foi possível exportar esta imagem por restrição de CORS na capa selecionada. Tente enviar a capa manualmente.');
+      }
+      return;
+    }
+
     let exported;
     try { exported = canvasToPngDataAndBlob(storyCanvas); }
     catch (e) { alert('Não foi possível exportar esta imagem por restrição de CORS na capa selecionada. Tente enviar a capa manualmente.'); return; }
@@ -6521,6 +6562,19 @@ function drawSpecialJogosVorazesAmanhecer(c, s, spec, showStats, showStars) {
 
   downloadAllBtn.addEventListener('click', async () => {
     const prev = state.activeIndex, list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
+
+    if (isDesktopBrowser) {
+      for (let i = 0; i < list.length; i++) {
+        renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
+        const filename = `RetroBook-${state.occasion}-${list[i].id}${suffix}.png`;
+        try { await triggerDesktopDownload(storyCanvas, filename); }
+        catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); break; }
+        await sleep(500);
+      }
+      renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
+      return;
+    }
+
     if (isIOS) {
       const items = [];
       try {
@@ -6535,7 +6589,7 @@ function drawSpecialJogosVorazesAmanhecer(c, s, spec, showStats, showStars) {
       return;
     }
 
-    for (let i = 0; i < list.length; i++) {
+for (let i = 0; i < list.length; i++) {
       renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
       const filename = `RetroBook-${state.occasion}-${list[i].id}${suffix}.png`;
       try { const { blob } = canvasToPngDataAndBlob(storyCanvas); triggerBlobDownload(blob, filename); }
