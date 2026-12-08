@@ -519,9 +519,7 @@
     .download-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
     .alert-warm { margin-top: 16px; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; padding: 14px 18px; border-radius: 14px; font-size: 0.88rem; text-align: center; line-height: 1.45; }
 
-    .editorial-footer { width: min(100% - 48px, 1140px); margin-inline: auto; padding: 24px 0 42px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: var(--muted); }
-    .back-top-btn { background: var(--surface-soft); border: 1px solid var(--border); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 700; padding: 8px 16px; border-radius: 999px; cursor: pointer; transition: all 0.18s var(--ease); }
-    .back-top-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .editorial-footer { width: min(100% - 48px, 1140px); margin-inline: auto; padding: 24px 0 42px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: var(--muted); }
 
     .mobile-island { display: none; }
     @media (max-width: 960px) {
@@ -1153,7 +1151,6 @@
 
 <footer class="editorial-footer">
   <span>[ RetroBook ©26 • Criado por Emanuel Cavalcante ]</span>
-  <button type="button" class="back-top-btn" id="backToTopBtn">[ Voltar ao topo ↑ ]</button>
 </footer>
 
 <nav class="mobile-island" id="mobileIsland" aria-label="Navegação rápida mobile">
@@ -1375,7 +1372,6 @@
   const studioBrandBtn = document.getElementById('studioBrandBtn');
   const changeCsvBtn = document.getElementById('changeCsvBtn');
   const studioGrid = document.getElementById('studioGrid');
-  const backToTopBtn = document.getElementById('backToTopBtn');
   const floatingTopBtn = document.getElementById('floatingTopBtn');
   const mobileIsland = document.getElementById('mobileIsland');
   const miIndicator = document.getElementById('miIndicator');
@@ -1785,7 +1781,6 @@
   }
   window.addEventListener('scroll', scheduleScrollSync, { passive: true });
   window.addEventListener('resize', scheduleScrollSync, { passive: true });
-  backToTopBtn.addEventListener('click', () => scrollToPageTop(false));
   floatingTopBtn.addEventListener('click', () => scrollToPageTop(false));
   studioBrandBtn.addEventListener('click', (e) => { e.preventDefault(); changeCsvBtn.click(); });
 
