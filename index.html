@@ -51,7 +51,7 @@
       box-shadow: 0 0 10px rgba(224, 122, 72, 0.45);
     }
 
-    /* BARRA FIXA SUPERIOR (PC & MOBILE) — FORA DO OVERFLOW DO HERO */
+    /* BARRA FIXA SUPERIOR (PC & MOBILE) */
     .gf-nav {
       --gut: clamp(14px, 2.8vw, 40px);
       position: fixed; z-index: 75; left: 0; right: 0; top: 0;
@@ -387,6 +387,15 @@
     .preview-modal-canvas-wrap.is-sticker { width: min(100%, 440px); aspect-ratio: 3 / 1; padding: 10px; background-color: #EFECE5; background-image: radial-gradient(rgba(31,27,24,0.1) 1px, transparent 1px); background-size: 12px 12px; }
     .preview-modal-canvas-wrap canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 
+    /* MODAL DE SALVAMENTO IPHONE / GALERIA DE EXPORTAÇÃO */
+    .ios-save-card { max-width: 460px; }
+    .ios-save-hint { font-size: 0.84rem; color: var(--muted); text-align: center; line-height: 1.45; }
+    .ios-save-list { width: 100%; display: flex; flex-direction: column; gap: 14px; max-height: 60dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px; }
+    .ios-save-item { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .ios-save-item img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 12px; display: block; border: 1px solid var(--border-strong); -webkit-touch-callout: default; }
+    .ios-save-item-actions { width: 100%; display: flex; gap: 8px; flex-wrap: wrap; }
+    .ios-save-item-actions .btn { flex: 1; }
+
     .studio-grid { width: min(100% - 48px, 1140px); margin: 28px auto 72px; display: grid; grid-template-columns: minmax(310px, 400px) 1fr; gap: 28px; align-items: start; overflow-anchor: none; }
     @media (max-width: 920px) { .studio-grid { grid-template-columns: 1fr; max-width: 600px; width: min(100% - 32px, 600px); } }
     .sidebar-panel { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
@@ -396,9 +405,10 @@
     .occasion-tabs button { border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.82rem; font-weight: 700; padding: 9px 6px; border-radius: 10px; cursor: pointer; transition: all 0.2s var(--ease); text-align: center; min-width: 0; }
     .occasion-tabs button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 
-    .format-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-soft); padding: 4px; border-radius: 13px; border: 1px solid var(--border); gap: 4px; width: 100%; margin-top: 10px; }
-    .format-tabs button { border: none; background: transparent; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 700; padding: 8px 6px; border-radius: 9px; cursor: pointer; transition: all 0.2s var(--ease); text-align: center; }
+    .format-tabs, .status-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-soft); padding: 4px; border-radius: 13px; border: 1px solid var(--border); gap: 4px; width: 100%; margin-top: 10px; }
+    .format-tabs button, .status-tabs button { border: none; background: transparent; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 700; padding: 8px 6px; border-radius: 9px; cursor: pointer; transition: all 0.2s var(--ease); text-align: center; }
     .format-tabs button.active { background: var(--text); color: #FAF9F6; box-shadow: var(--shadow-sm); }
+    .status-tabs button.active { background: var(--accent); color: #FFFFFF; box-shadow: var(--shadow-sm); }
 
     .fields-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .clean-select, .clean-input {
@@ -418,6 +428,20 @@
     .studio-mini-results { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
     .studio-single-edit { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; min-width: 0; }
     .studio-single-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field-mini-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .field-mini-wrap label { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; font-weight: 700; color: var(--muted); padding-left: 4px; }
+    .duration-chip { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 700; color: var(--sage); background: var(--sage-soft); border: 1px solid rgba(63,99,77,0.22); border-radius: 10px; padding: 7px 12px; text-align: center; }
+
+    /* CAIXA DE PROGRESSO (MODO LENDO AGORA) */
+    .progress-control-box {
+      background: var(--surface-warm); border: 1px solid var(--border-strong); border-radius: 14px;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .progress-control-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 700; color: var(--text); }
+    .progress-control-pct { color: var(--accent); font-size: 0.86rem; }
+    .progress-control-track { width: 100%; height: 10px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .progress-control-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--amber)); border-radius: 999px; transition: width 0.2s var(--ease); }
+
     .quick-stars { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: var(--surface-soft); padding: 9px 14px; border-radius: 12px; border: 1px solid var(--border); }
     .quick-stars span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
     .stars-row { display: flex; gap: 3px; flex-shrink: 0; }
@@ -476,7 +500,6 @@
     .back-top-btn { background: var(--surface-soft); border: 1px solid var(--border); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 700; padding: 8px 16px; border-radius: 999px; cursor: pointer; transition: all 0.18s var(--ease); }
     .back-top-btn:hover { border-color: var(--accent); color: var(--accent); }
 
-    /* ILHA FLUTUANTE MOBILE COM INDICADOR DESLIZANTE */
     .mobile-island { display: none; }
     @media (max-width: 960px) {
       .mobile-island {
@@ -645,13 +668,13 @@
       <span class="section-eyebrow" style="color: #F4B8A4;">[ HISTÓRIA • FEITO PARA LEITORES ]</span>
       <h2>Celebrando cada página lida com visual de <em>pôster, ticket e revista</em>.</h2>
       <p>
-        Sem gráficos frios ou telas genéricas: você pode enviar seu CSV do Maratona.app, Skoob ou planilha, ou simplesmente buscar um único livro concluído pelo nome ou ISBN para montar Stories 9:16 ou Adesivos 3:1 exclusivos.
+        Sem gráficos frios ou telas genéricas: você pode enviar seu CSV do Maratona.app, Skoob ou planilha, ou simplesmente buscar um único livro (concluído ou em andamento) pelo nome ou ISBN para montar Stories 9:16 ou Adesivos 3:1 exclusivos.
       </p>
       <div class="story-chips-row">
         <span class="story-chip-tag">9 Modelos Anual &amp; Mensal</span>
         <span class="story-chip-tag">Stories 9:16 &amp; Adesivos 3:1</span>
+        <span class="story-chip-tag">Concluído &amp; Lendo Agora</span>
         <span class="story-chip-tag">7 Edições Especiais</span>
-        <span class="story-chip-tag">100% no Navegador</span>
       </div>
     </section>
 
@@ -660,7 +683,7 @@
         <div>
           <span class="section-eyebrow">[ 01 / GALERIA DE TEMPLATES REAIS ]</span>
           <h2 style="font-family: 'Fraunces', serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 600;">Explore os modelos reais antes de começar</h2>
-          <p style="font-size: 0.9rem; color: var(--muted); margin-top: 4px;">Modelos para Anual e Mensal (9), Livro Concluído (5), Adesivos 3:1 (12) e Edições Especiais (7).</p>
+          <p style="font-size: 0.9rem; color: var(--muted); margin-top: 4px;">Modelos para Anual e Mensal (9), Livro Único (5), Adesivos 3:1 (12) e Edições Especiais (7).</p>
         </div>
         <div class="showcase-pills" role="tablist" aria-label="Ocasiões na galeria">
           <button type="button" class="active" data-preview="annual">Anual (9)</button>
@@ -682,7 +705,7 @@
         <div class="source-switch" role="tablist" aria-label="Origem dos dados">
           <button type="button" class="source-btn active" id="srcMaratonaBtn">01 · Maratona.app (CSV)</button>
           <button type="button" class="source-btn" id="srcGenericBtn">02 · Skoob / Goodreads / Planilha</button>
-          <button type="button" class="source-btn" id="srcSingleSearchBtn">03 · Livro Concluído (Nome/ISBN)</button>
+          <button type="button" class="source-btn" id="srcSingleSearchBtn">03 · Livro Único (Nome/ISBN)</button>
         </div>
 
         <div class="dropzone" id="dropZone">
@@ -718,7 +741,7 @@
                 <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
               </svg>
             </div>
-            <h2>Busque apenas um livro concluído</h2>
+            <h2>Busque um livro (Concluído ou Lendo agora)</h2>
             <p class="drop-sub">Pesquise pelo <strong>nome do livro</strong> ou <strong>ISBN</strong> para gerar Stories 9:16 ou Adesivos 3:1. Obras com <strong>edição especial</strong> (Jogos Vorazes, O Príncipe Cruel, A Metamorfose) liberam também um modelo bônus!</p>
           </div>
           <form id="singleSearchForm" class="single-search-bar">
@@ -786,9 +809,9 @@
         <p>Busca automática de capas e gêneros em cascata: BrasilAPI (CBL) → Google Books → Apple Books → Open Library (por ISBN e título).</p>
       </div>
       <div class="steps-grid">
-        <div class="step-card"><div class="step-circle">01</div><h3>Envie CSV ou busque</h3><p>Suba sua estante em .CSV ou pesquise diretamente pelo nome do livro ou ISBN na aba Livro Concluído.</p></div>
-        <div class="step-card"><div class="step-circle">02</div><h3>Escolha Story ou Adesivo</h3><p>Alterne entre Story vertical 9:16 ou Adesivo panorâmico 3:1 com cantos arredondados e fundo transparente.</p></div>
-        <div class="step-card"><div class="step-circle">03</div><h3>Baixe em alta definição</h3><p>Exporte o Story escolhido ou todos os modelos da ocasião direto em PNG de alta resolução.</p></div>
+        <div class="step-card"><div class="step-circle">01</div><h3>Envie CSV ou busque</h3><p>Suba sua estante em .CSV ou pesquise diretamente pelo nome do livro ou ISBN na aba Livro Único.</p></div>
+        <div class="step-card"><div class="step-circle">02</div><h3>Concluído, Lendo ou Adesivo</h3><p>Alterne entre Story 9:16 ou Adesivo 3:1, e escolha se está Lendo agora (com barra de progresso) ou já Concluído.</p></div>
+        <div class="step-card"><div class="step-circle">03</div><h3>Baixe em alta definição</h3><p>Exporte no PC, Android ou iPhone diretamente em PNG de alta resolução.</p></div>
       </div>
     </section>
 
@@ -966,6 +989,10 @@
         <button type="button" id="fmtStoryBtn" class="active">Story (9:16)</button>
         <button type="button" id="fmtStickerBtn">Adesivo (3:1)</button>
       </div>
+      <div class="status-tabs hidden" id="singleStatusTabs" role="tablist" aria-label="Status da leitura do livro">
+        <button type="button" id="statusFinishedBtn" class="active">Concluído</button>
+        <button type="button" id="statusReadingBtn">Lendo agora</button>
+      </div>
     </div>
 
     <div id="studioQuickSearchBox" class="hidden">
@@ -985,9 +1012,9 @@
       <div class="fields-stack">
         <select id="yearSelect" class="clean-select" aria-label="Selecionar ano"></select>
         <select id="monthSelect" class="clean-select hidden" aria-label="Selecionar mês"></select>
-        <select id="bookSelect" class="clean-select hidden" aria-label="Selecionar livro concluído"></select>
+        <select id="bookSelect" class="clean-select hidden" aria-label="Selecionar livro"></select>
         <div class="quick-stars hidden" id="singleStarsPicker" title="Avaliar este livro">
-          <span>Sua nota</span>
+          <span id="singleStarsLabel">Sua nota</span>
           <div class="stars-row">
             <button type="button" class="star-pick" data-val="1">★</button><button type="button" class="star-pick" data-val="2">★</button><button type="button" class="star-pick" data-val="3">★</button><button type="button" class="star-pick" data-val="4">★</button><button type="button" class="star-pick" data-val="5">★</button>
           </div>
@@ -995,13 +1022,50 @@
         <input type="text" id="readerNameInput" class="clean-input" placeholder="Assinar Story como (opcional)" />
 
         <div id="studioSingleEditBox" class="studio-single-edit hidden">
-          <input type="text" id="editSingleTitle" class="clean-input" placeholder="Título do livro" />
-          <input type="text" id="editSingleAuthor" class="clean-input" placeholder="Autor(a)" />
-          <div class="studio-single-edit-row">
-            <input type="number" id="editSinglePages" class="clean-input" placeholder="Páginas" min="0" />
-            <input type="text" id="editSingleDate" class="clean-input" placeholder="Data (DD/MM/AAAA)" />
+          <div class="field-mini-wrap">
+            <label for="editSingleTitle">Título do livro</label>
+            <input type="text" id="editSingleTitle" class="clean-input" placeholder="Título do livro" />
           </div>
-          <input type="text" id="editSingleGenre" class="clean-input" placeholder="Gênero (ex: Clássicos)" />
+          <div class="field-mini-wrap">
+            <label for="editSingleAuthor">Autor(a)</label>
+            <input type="text" id="editSingleAuthor" class="clean-input" placeholder="Autor(a)" />
+          </div>
+          <div class="studio-single-edit-row">
+            <div class="field-mini-wrap">
+              <label for="editSinglePages">Total de páginas</label>
+              <input type="number" id="editSinglePages" class="clean-input" placeholder="Ex: 320" min="0" inputmode="numeric" />
+            </div>
+            <div class="field-mini-wrap">
+              <label for="editSingleGenre">Gênero</label>
+              <input type="text" id="editSingleGenre" class="clean-input" placeholder="Ex: Clássicos" />
+            </div>
+          </div>
+
+          <div class="progress-control-box hidden" id="singleProgressControl">
+            <div class="progress-control-head">
+              <span>Progresso de leitura</span>
+              <span class="progress-control-pct" id="progressLivePct">0%</span>
+            </div>
+            <div class="field-mini-wrap">
+              <label for="editSingleCurrentPage">Página atual que você está lendo</label>
+              <input type="number" id="editSingleCurrentPage" class="clean-input" placeholder="Ex: 142" min="0" inputmode="numeric" />
+            </div>
+            <div class="progress-control-track"><div class="progress-control-fill" id="progressLiveFill"></div></div>
+            <span id="progressLiveHint" style="font-size:0.74rem; color:var(--muted);">0 de 0 páginas lidas</span>
+          </div>
+
+          <div class="studio-single-edit-row" id="singleDatesRow">
+            <div class="field-mini-wrap">
+              <label for="editSingleStartDate">Data de início</label>
+              <input type="text" id="editSingleStartDate" class="clean-input" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" />
+            </div>
+            <div class="field-mini-wrap" id="endDateFieldWrap">
+              <label for="editSingleDate">Data de término</label>
+              <input type="text" id="editSingleDate" class="clean-input" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" />
+            </div>
+          </div>
+          <div class="duration-chip hidden" id="singleDurationChip"></div>
+
           <input type="file" id="editSingleCoverInput" accept="image/*" class="hidden" />
           <button type="button" class="btn btn-ghost btn-sm" id="editSingleCoverBtn">Enviar capa do dispositivo (opcional)</button>
         </div>
@@ -1042,7 +1106,7 @@
     <div class="download-actions">
       <button type="button" class="btn btn-primary" id="downloadCurrentBtn">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Baixar Story (PNG)
+        <span id="downloadCurrentLabel">Baixar Story (PNG)</span>
       </button>
       <button type="button" class="btn btn-ghost" id="downloadAllBtn">Baixar todos os modelos</button>
     </div>
@@ -1054,6 +1118,18 @@
     <div class="preview-modal-head"><strong id="previewModalTitle">Template</strong><button type="button" class="btn btn-ghost btn-sm" id="closeModalBtn">Fechar ✕</button></div>
     <div class="preview-modal-canvas-wrap" id="modalCanvasWrap"><canvas id="modalCanvas" width="1080" height="1920"></canvas></div>
     <div style="display:flex; gap:10px; width:100%;"><button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="modalTryStudioBtn">Testar este modelo no Estúdio</button></div>
+  </div>
+</div>
+
+<!-- MODAL DE SALVAMENTO / VISUALIZAÇÃO PARA IPHONE -->
+<div class="preview-modal hidden" id="iosSaveModal" role="dialog" aria-modal="true" aria-labelledby="iosSaveModalTitle">
+  <div class="preview-modal-card ios-save-card">
+    <div class="preview-modal-head">
+      <strong id="iosSaveModalTitle">Salvar imagem (PNG)</strong>
+      <button type="button" class="btn btn-ghost btn-sm" id="closeIosSaveModalBtn">Fechar ✕</button>
+    </div>
+    <p class="ios-save-hint" id="iosSaveHint">No iPhone, toque em <strong>Compartilhar / Salvar nas Fotos</strong> ou pressione e segure a imagem abaixo e escolha <strong>Salvar em Fotos</strong>.</p>
+    <div class="ios-save-list" id="iosSaveList"></div>
   </div>
 </div>
 
@@ -1111,6 +1187,8 @@
     document.body.classList.add('is-app');
   }
 
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
   const APK_CONFIG = {
     url: 'https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk',
     filename: 'RetroBook.apk',
@@ -1139,11 +1217,11 @@
     annual: SHARED_RETRO_TEMPLATES.map(t => ({ ...t, title: 'Retrospectiva Anual' })),
     monthly: SHARED_RETRO_TEMPLATES.map(t => ({ ...t, title: 'Retrospectiva Mensal' })),
     single: [
-      { id: 'card-holografico', name: '01 Card Holográfico', title: 'Livro Concluído', sub: 'Cartão assimétrico holográfico com capa inclinada e selo' },
-      { id: 'diario-lab', name: '02 Diário Lab', title: 'Livro Concluído', sub: 'Prancheta verde-limão com pasta creme, clipe, fitas e ficha' },
-      { id: 'editorial-grid-livro', name: '03 Editorial Grid', title: 'Livro Concluído', sub: 'Diário de leitura editorial cinza com capa 2:3 e ficha' },
-      { id: 'bilhete-holo', name: '04 Bilhete Holo', title: 'Livro Concluído', sub: 'Ingresso holográfico perfurado 100% lido' },
-      { id: 'checkpoint-mint-livro', name: '05 Checkpoint Mint', title: 'Livro Concluído', sub: 'Cartas ciano-menta inclinadas + capa 2:3 + ficha da leitura' }
+      { id: 'card-holografico', name: '01 Card Holográfico', title: 'Livro Único', sub: 'Cartão assimétrico holográfico com capa inclinada e selo' },
+      { id: 'diario-lab', name: '02 Diário Lab', title: 'Livro Único', sub: 'Prancheta verde-limão com pasta creme, clipe, fitas e ficha' },
+      { id: 'editorial-grid-livro', name: '03 Editorial Grid', title: 'Livro Único', sub: 'Diário de leitura editorial cinza com capa 2:3 e ficha' },
+      { id: 'bilhete-holo', name: '04 Bilhete Holo', title: 'Livro Único', sub: 'Ingresso holográfico perfurado' },
+      { id: 'checkpoint-mint-livro', name: '05 Checkpoint Mint', title: 'Livro Único', sub: 'Cartas ciano-menta inclinadas + capa 2:3 + ficha da leitura' }
     ]
   };
 
@@ -1325,6 +1403,11 @@
   const modalTryStudioBtn = document.getElementById('modalTryStudioBtn');
   let modalContext = { occasion: 'annual', index: 0, specialSpec: null, isSticker: false };
 
+  const iosSaveModal = document.getElementById('iosSaveModal');
+  const iosSaveList = document.getElementById('iosSaveList');
+  const iosSaveHint = document.getElementById('iosSaveHint');
+  const closeIosSaveModalBtn = document.getElementById('closeIosSaveModalBtn');
+
   const srcMaratonaBtn = document.getElementById('srcMaratonaBtn');
   const srcGenericBtn = document.getElementById('srcGenericBtn');
   const srcSingleSearchBtn = document.getElementById('srcSingleSearchBtn');
@@ -1362,6 +1445,9 @@
   const singleFormatTabs = document.getElementById('singleFormatTabs');
   const fmtStoryBtn = document.getElementById('fmtStoryBtn');
   const fmtStickerBtn = document.getElementById('fmtStickerBtn');
+  const singleStatusTabs = document.getElementById('singleStatusTabs');
+  const statusFinishedBtn = document.getElementById('statusFinishedBtn');
+  const statusReadingBtn = document.getElementById('statusReadingBtn');
 
   const studioQuickSearchBox = document.getElementById('studioQuickSearchBox');
   const studioSearchForm = document.getElementById('studioSearchForm');
@@ -1373,13 +1459,22 @@
   const monthSelect = document.getElementById('monthSelect');
   const bookSelect = document.getElementById('bookSelect');
   const singleStarsPicker = document.getElementById('singleStarsPicker');
+  const singleStarsLabel = document.getElementById('singleStarsLabel');
   const readerNameInput = document.getElementById('readerNameInput');
   const studioSingleEditBox = document.getElementById('studioSingleEditBox');
   const editSingleTitle = document.getElementById('editSingleTitle');
   const editSingleAuthor = document.getElementById('editSingleAuthor');
   const editSinglePages = document.getElementById('editSinglePages');
-  const editSingleDate = document.getElementById('editSingleDate');
   const editSingleGenre = document.getElementById('editSingleGenre');
+  const singleProgressControl = document.getElementById('singleProgressControl');
+  const editSingleCurrentPage = document.getElementById('editSingleCurrentPage');
+  const progressLivePct = document.getElementById('progressLivePct');
+  const progressLiveFill = document.getElementById('progressLiveFill');
+  const progressLiveHint = document.getElementById('progressLiveHint');
+  const editSingleStartDate = document.getElementById('editSingleStartDate');
+  const endDateFieldWrap = document.getElementById('endDateFieldWrap');
+  const editSingleDate = document.getElementById('editSingleDate');
+  const singleDurationChip = document.getElementById('singleDurationChip');
   const editSingleCoverInput = document.getElementById('editSingleCoverInput');
   const editSingleCoverBtn = document.getElementById('editSingleCoverBtn');
 
@@ -1401,6 +1496,7 @@
   const toggleStatsBtn = document.getElementById('toggleStatsBtn');
   const toggleStarsBtn = document.getElementById('toggleStarsBtn');
   const downloadCurrentBtn = document.getElementById('downloadCurrentBtn');
+  const downloadCurrentLabel = document.getElementById('downloadCurrentLabel');
   const downloadAllBtn = document.getElementById('downloadAllBtn');
 
   const grainCanvas = document.createElement('canvas');
@@ -1553,7 +1649,7 @@
 
     if (!mobileIsland) return;
     const isMobile = window.innerWidth <= 960;
-    const modalOpen = !studioUploadModal.classList.contains('hidden') || !previewModal.classList.contains('hidden');
+    const modalOpen = !studioUploadModal.classList.contains('hidden') || !previewModal.classList.contains('hidden') || !iosSaveModal.classList.contains('hidden');
     const shouldShow = isMobile && inLanding && !modalOpen && y > 160;
     mobileIsland.classList.toggle('is-visible', shouldShow);
     if (!shouldShow) { lastIslandVisible = false; return; }
@@ -1701,6 +1797,48 @@
   const formatEta = (s) => (s === null || !isFinite(s)) ? 'Calculando tempo...' : s <= 0.4 ? 'Quase pronto' : s < 1.5 ? '~1 segundo restante' : s < 60 ? `~${Math.ceil(s)}s restantes` : `~${Math.floor(s/60)}min ${Math.ceil(s%60)}s`;
   const sleep = (ms) => new Promise(res => setTimeout(res, ms));
 
+  function getTodayFormatted() {
+    const now = new Date();
+    return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  }
+
+  function autoMaskDateInput(inp) {
+    const digits = inp.value.replace(/\D/g, '').slice(0, 8);
+    let out = digits;
+    if (digits.length > 4) out = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    else if (digits.length > 2) out = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    if (inp.value !== out) inp.value = out;
+  }
+
+  function computeDaysBetweenDates(startStr, endStr) {
+    const p1 = parseDateFlexible(startStr), p2 = parseDateFlexible(endStr);
+    if (!p1 || !p2) return 0;
+    const t1 = Date.UTC(p1.year, p1.month, p1.day), t2 = Date.UTC(p2.year, p2.month, p2.day);
+    if (t2 < t1) return 0;
+    const diff = Math.round((t2 - t1) / 86400000);
+    return diff === 0 ? 1 : diff;
+  }
+
+  function getSingleReadingMetrics(b) {
+    const isReading = Boolean(b && (b.readingState === 'reading' || (b.readingState === undefined && b.status === 'currently-reading')));
+    const totalPages = Math.max(0, Number(b?.pages || 0));
+    const rawCur = Math.max(0, Number(b?.currentPage || 0));
+    const currentPage = isReading ? (totalPages > 0 ? Math.min(totalPages, rawCur) : rawCur) : totalPages;
+    const pct = isReading ? (totalPages > 0 ? Math.min(100, Math.max(0, Math.round((currentPage / totalPages) * 100))) : 0) : 100;
+    const startTag = b?.startDateFormatted ? String(b.startDateFormatted).trim() : '';
+    const endTag = b?.dateFormatted ? String(b.dateFormatted).trim() : '';
+    let days = Number(b?.days || 0);
+    if (isReading && startTag) {
+      days = computeDaysBetweenDates(startTag, getTodayFormatted());
+    } else if (!isReading && startTag && endTag) {
+      const calc = computeDaysBetweenDates(startTag, endTag);
+      if (calc > 0) days = calc;
+    }
+    const statusBanner = isReading ? 'LEITURA EM ANDAMENTO' : 'LEITURA CONCLUÍDA';
+    const progressText = totalPages > 0 ? `${currentPage.toLocaleString('pt-BR')} / ${totalPages.toLocaleString('pt-BR')}` : `${currentPage.toLocaleString('pt-BR')} págs`;
+    return { isReading, totalPages, currentPage, pct, startTag, endTag, days, statusBanner, progressText };
+  }
+
   function updateLoader(percent, stageText, etaSeconds, fileLabel) {
     const pct = Math.max(0, Math.min(100, Math.round(percent)));
     loadingPanel.classList.remove('hidden');
@@ -1828,7 +1966,7 @@
       mt = dp.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
       if (mt) { const a = Number(mt[1]), b = Number(mt[2]); y = Number(mt[3]); if (b > 12) { m = a - 1; day = b; } else { day = a; m = b - 1; } }
     }
-    if (y !== undefined) {
+    if (y !== undefined && m >= 0 && m <= 11 && day >= 1 && day <= 31) {
       const cal = new Date(y, m, day);
       if (!isNaN(cal.getTime())) return { year: y, month: m, day, dayOfWeek: cal.getDay(), formatted: `${String(day).padStart(2,'0')}/${String(m+1).padStart(2,'0')}/${y}` };
     }
@@ -1873,14 +2011,19 @@
       const status = classifyShelfStatus(get(cm.exclusiveShelf), get(cm.bookshelves), readCount, dateReadObj);
       let rating = parseFloat(get(cm.rating).replace(',', '.').replace(/[^\d.]/g, '')) || 0;
       if (rating > 5) rating = Math.min(5, rating / 2);
+      const startDateFormatted = dateAddedObj ? dateAddedObj.formatted : '';
+      const dateFormatted = dateReadObj ? dateReadObj.formatted : (status === 'read' && eff ? eff.formatted : '');
+      const days = (startDateFormatted && dateFormatted) ? computeDaysBetweenDates(startDateFormatted, dateFormatted) : 0;
       list.push({
         key: `${norm(title || isbnPair.isbn13 || isbnPair.isbn10)}::${norm(author)}::${idx}`,
         bookId, title: title || (isbnPair.isbn13 ? `ISBN ${isbnPair.isbn13}` : `Edição #${bookId}`),
         hasExplicitTitle: Boolean(title), author, hasExplicitAuthor: Boolean(get(cm.author)),
         isbn10: isbnPair.isbn10, isbn13: isbnPair.isbn13, isbns: isbnPair.list,
-        pages, rating, status, bookshelves: get(cm.bookshelves), explicitGenre: get(cm.genre),
+        pages, currentPage: 0, days, rating, status,
+        readingState: status === 'currently-reading' ? 'reading' : 'finished',
+        bookshelves: get(cm.bookshelves), explicitGenre: get(cm.genre),
         year: eff ? eff.year : null, month: eff ? eff.month : 0, dayOfWeek: eff ? eff.dayOfWeek : null,
-        dateFormatted: eff ? eff.formatted : ''
+        startDateFormatted, dateFormatted
       });
     }
     return list;
@@ -1892,14 +2035,46 @@
     return rawGenre.split('/')[0].trim();
   }
 
-  function loadCorsImage(url) {
+  // Carregador CORS blindado via fetch -> Blob -> ObjectURL para evitar tainted canvas
+  async function loadCorsImage(url) {
+    if (!url) return null;
+    const httpsUrl = url.replace(/^http:\/\//i, 'https://');
+    if (httpsUrl.startsWith('data:') || httpsUrl.startsWith('blob:')) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img.naturalWidth > 10 ? img : null);
+        img.onerror = () => resolve(null);
+        img.src = httpsUrl;
+      });
+    }
+    try {
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch(httpsUrl, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        const blob = await res.blob();
+        if (blob && blob.size > 100) {
+          const objUrl = URL.createObjectURL(blob);
+          const loaded = await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve(img.naturalWidth > 10 ? img : null);
+            img.onerror = () => resolve(null);
+            img.src = objUrl;
+          });
+          if (loaded) return loaded;
+          URL.revokeObjectURL(objUrl);
+        }
+      }
+    } catch (_) {}
+
     return new Promise((resolve) => {
-      if (!url) { resolve(null); return; }
-      const img = new Image(); img.crossOrigin = 'anonymous';
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
       const timer = setTimeout(() => resolve(null), 4500);
       img.onload = () => { clearTimeout(timer); resolve(img.naturalWidth > 10 && img.naturalHeight > 10 ? img : null); };
       img.onerror = () => { clearTimeout(timer); resolve(null); };
-      img.src = url.replace(/^http:\/\//i, 'https://');
+      const sep = httpsUrl.includes('?') ? '&' : '?';
+      img.src = `${httpsUrl}${sep}rbcors=1`;
     });
   }
 
@@ -1928,7 +2103,7 @@
     return [
       ...mappedBase,
       {
-        id: `especial-${spec.id}`, name: `06 ★ ${spec.shortTitle}`, title: 'Livro Concluído',
+        id: `especial-${spec.id}`, name: `06 ★ ${spec.shortTitle}`, title: 'Livro Único',
         sub: `${isSticker ? 'Adesivo 3:1 bônus: ' : 'Modelo bônus exclusivo: '}${spec.title}`,
         isBonus: true, specialSpec: spec
       }
@@ -1939,8 +2114,9 @@
     return {
       occasion: 'single',
       singleBook: {
-        title: spec.title, author: spec.author, pages: spec.pages, days: spec.days,
-        rating: 5, genreResolved: spec.genre, dateFormatted: '06/12/2026', year: 2026, isbns: spec.isbns
+        title: spec.title, author: spec.author, pages: spec.pages, currentPage: spec.pages, days: spec.days,
+        rating: 5, genreResolved: spec.genre, startDateFormatted: '27/11/2026', dateFormatted: '06/12/2026',
+        readingState: 'finished', year: 2026, isbns: spec.isbns
       },
       readerName: ''
     };
@@ -2141,7 +2317,7 @@
       luckyPagesBadge.textContent = finalPages ? `${finalPages} págs` : 'Edição PT-BR';
       luckyBookTitle.textContent = finalTitle; luckyBookAuthor.textContent = `por ${finalAuthor}`; luckyBookSynopsis.textContent = finalSyn || chosen.synopsis;
 
-      if (coverUrl) luckyCoverBox.innerHTML = `<img src="${escapeHtml(coverUrl)}" alt="Capa de ${escapeHtml(finalTitle)}" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=\\'lucky-cover-fallback\\'><strong>${escapeHtml(finalTitle)}</strong><span>${escapeHtml(finalAuthor)}</span></div>';" />`;
+      if (coverUrl) luckyCoverBox.innerHTML = `<img src="${escapeHtml(coverUrl)}" alt="Capa de ${escapeHtml(finalTitle)}" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=\\'lucky-cover-fallback\\'><strong>${escapeHtml(finalTitle)}</strong><span>${escapeHtml(finalAuthor)}</span></div>';" />`;
       else luckyCoverBox.innerHTML = `<div class="lucky-cover-fallback"><strong>${escapeHtml(finalTitle)}</strong><span>${escapeHtml(finalAuthor)}</span></div>`;
 
       luckyStatusMsg.classList.add('hidden'); luckyResultCard.classList.remove('hidden');
@@ -2238,7 +2414,7 @@
       state.occasion = targetOccasion || 'annual'; state.activeIndex = targetIndex !== null ? targetIndex : 0;
 
       refreshContextSelectors(); updateLoader(88, 'Montando seus modelos...', 0.3, fileLabel);
-      computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI();
+      computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
 
       closeStudioUploadModal(false);
       gfStoryRoot.classList.add('hidden'); afterStorySection.classList.add('hidden');
@@ -2293,7 +2469,7 @@
     const longestBook = [...enrichedBooks].sort((a, b) => b.pages - a.pages)[0] || null;
     const shortestBook = [...enrichedBooks].filter(b => b.pages > 0).sort((a, b) => a.pages - b.pages)[0] || null;
     const favoriteBook = topBooks[0] || null;
-    const allFinished = booksAll.filter(b => b.status === 'read');
+    const allFinished = booksAll.filter(b => b.status === 'read' || b.status === 'currently-reading');
     let rawSingle = allFinished.find(b => b.key === selectedBookKey) || allFinished[0] || booksAll[0] || null;
     const singleBook = rawSingle ? { ...rawSingle, palette: BOOK_PALETTES[0], genreResolved: getBookGenre(rawSingle), coverImg: getBookMetaField(rawSingle, 'coverImg', null), coverUrl: getBookMetaField(rawSingle, 'coverUrl', ''), coverSource: getBookMetaField(rawSingle, 'coverSource', '') } : null;
 
@@ -2304,7 +2480,10 @@
 
     let periodTitle = 'Minha Jornada em Livros', periodShort = 'RetroBook', heroStamp = 'BOOK';
     if (occasion === 'single' && singleBook) {
-      periodTitle = singleBook.title; periodShort = singleBook.dateFormatted ? `Concluído em ${singleBook.dateFormatted}` : 'Livro Concluído'; heroStamp = singleBook.year ? String(singleBook.year) : 'LIDO';
+      const rm = getSingleReadingMetrics(singleBook);
+      periodTitle = singleBook.title;
+      periodShort = rm.isReading ? `Lendo • ${rm.pct}% (${rm.progressText})` : (singleBook.dateFormatted ? `Concluído em ${singleBook.dateFormatted}` : 'Livro Concluído');
+      heroStamp = rm.isReading ? `${rm.pct}%` : (singleBook.year ? String(singleBook.year) : 'LIDO');
     } else if (hasAnyDate && selectedYear !== 'all') {
       periodTitle = occasion === 'annual' ? `Meu ${selectedYear} em Livros` : `${MONTHS_PT[selectedMonth]} de ${selectedYear}`;
       periodShort = occasion === 'annual' ? `RetroBook ${selectedYear}` : `${MONTHS_PT[selectedMonth]} • ${selectedYear}`;
@@ -2333,10 +2512,14 @@
     const s = state.stats;
     if (state.occasion === 'single') {
       singleBookMetaCard.classList.remove('hidden');
-      if (!s.singleBook) { warmSummaryLine.innerHTML = 'Nenhum livro concluído encontrado.'; singleBookMetaCard.classList.add('hidden'); return; }
-      const b = s.singleBook, sp = getSpecialBookForBook(b);
+      if (!s.singleBook) { warmSummaryLine.innerHTML = 'Nenhum livro encontrado.'; singleBookMetaCard.classList.add('hidden'); return; }
+      const b = s.singleBook, sp = getSpecialBookForBook(b), rm = getSingleReadingMetrics(b);
       const bonusNote = sp ? ` · <strong>★ Bônus exclusivo desbloqueado!</strong>` : '';
-      warmSummaryLine.innerHTML = `Celebrando <strong>${escapeHtml(b.title)}</strong> (${escapeHtml(b.author)}) — <strong>${b.pages || 0} páginas</strong>${b.dateFormatted ? ` em <strong>${b.dateFormatted}</strong>` : ''}.${bonusNote}`;
+      if (rm.isReading) {
+        warmSummaryLine.innerHTML = `Lendo <strong>${escapeHtml(b.title)}</strong> (${escapeHtml(b.author)}) — progresso em <strong>${rm.progressText} (${rm.pct}%)</strong>${rm.days ? ` • <strong>${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}</strong>` : ''}.${bonusNote}`;
+      } else {
+        warmSummaryLine.innerHTML = `Celebrando <strong>${escapeHtml(b.title)}</strong> (${escapeHtml(b.author)}) — <strong>${b.pages || 0} páginas</strong>${rm.days ? ` em <strong>${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}</strong>` : (b.dateFormatted ? ` em <strong>${b.dateFormatted}</strong>` : '')}.${bonusNote}`;
+      }
       if (b.coverUrl) { singleCoverPreview.src = b.coverUrl; singleCoverPreview.classList.remove('hidden'); } else singleCoverPreview.classList.add('hidden');
       singleIsbnMetaText.innerHTML = `${b.isbn13 ? `ISBN-13: ${b.isbn13}` : 'ISBN-13: —'}<br>${b.isbn10 ? `ISBN-10: ${b.isbn10}` : 'ISBN-10: —'}<br>Capa: ${escapeHtml(b.coverSource ? `${b.coverSource} ✓` : 'Arte tipográfica')}`;
       return;
@@ -2350,8 +2533,8 @@
   function escapeHtml(str) { return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
 
   function renderGenreEditorUI() {
-    if (state.singleOnlyMode) { genreEditorDrawer.classList.add('hidden'); return; }
-    const books = state.occasion === 'single' ? (state.stats.singleBook ? [state.stats.singleBook] : []) : state.stats.readBooks;
+    if (state.occasion === 'single') { genreEditorDrawer.classList.add('hidden'); return; }
+    const books = state.stats.readBooks;
     if (!books.length) { genreEditorDrawer.classList.add('hidden'); return; }
     genreEditorDrawer.classList.remove('hidden');
     genreEditorList.innerHTML = books.map((b) => `<div class="edition-row" data-key="${escapeHtml(b.key)}"><span title="${escapeHtml(b.title)}">${escapeHtml(b.title)}</span><input type="text" class="ed-genre" placeholder="Gênero" value="${escapeHtml(b.genreResolved)}" /><input type="number" class="ed-rating" min="0" max="5" step="0.5" placeholder="Nota" value="${b.rating || ''}" /></div>`).join('');
@@ -2367,18 +2550,54 @@
   }
 
   function syncSingleStarsUI() {
-    const rating = state.stats?.singleBook ? state.stats.singleBook.rating : 0;
+    const b = state.stats?.singleBook, rating = b ? b.rating : 0;
+    const rm = getSingleReadingMetrics(b);
+    if (singleStarsLabel) singleStarsLabel.textContent = rm.isReading ? 'Sua nota até agora' : 'Sua nota';
     singleStarsPicker.querySelectorAll('.star-pick').forEach(btn => btn.classList.toggle('lit', Number(btn.dataset.val) <= Math.round(rating)));
   }
 
   function syncSingleEditInputs() {
-    if (!state.singleOnlyMode || !state.stats?.singleBook) return;
-    const b = state.stats.singleBook;
+    if (state.occasion !== 'single' || !state.stats?.singleBook) return;
+    const b = state.stats.singleBook, rm = getSingleReadingMetrics(b);
+
+    statusFinishedBtn.classList.toggle('active', !rm.isReading);
+    statusReadingBtn.classList.toggle('active', rm.isReading);
+    singleProgressControl.classList.toggle('hidden', !rm.isReading);
+    endDateFieldWrap.classList.toggle('hidden', rm.isReading);
+
     if (document.activeElement !== editSingleTitle) editSingleTitle.value = b.title || '';
     if (document.activeElement !== editSingleAuthor) editSingleAuthor.value = b.author || '';
     if (document.activeElement !== editSinglePages) editSinglePages.value = b.pages || '';
-    if (document.activeElement !== editSingleDate) editSingleDate.value = b.dateFormatted || '';
     if (document.activeElement !== editSingleGenre) editSingleGenre.value = b.explicitGenre || b.genreResolved || '';
+    if (document.activeElement !== editSingleCurrentPage) editSingleCurrentPage.value = b.currentPage || '';
+    if (document.activeElement !== editSingleStartDate) editSingleStartDate.value = b.startDateFormatted || '';
+    if (document.activeElement !== editSingleDate) editSingleDate.value = b.dateFormatted || '';
+
+    progressLivePct.textContent = `${rm.pct}%`;
+    progressLiveFill.style.width = `${rm.pct}%`;
+    progressLiveHint.textContent = rm.totalPages > 0
+      ? `${rm.currentPage.toLocaleString('pt-BR')} de ${rm.totalPages.toLocaleString('pt-BR')} páginas lidas`
+      : 'Informe o total de páginas para calcular a %';
+
+    if (rm.isReading) {
+      if (rm.days > 0) {
+        singleDurationChip.textContent = `Tempo lendo até hoje: ${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}`;
+        singleDurationChip.classList.remove('hidden');
+      } else {
+        singleDurationChip.textContent = 'Preencha a data de início para contar os dias lendo';
+        singleDurationChip.classList.remove('hidden');
+      }
+    } else if (rm.startTag && rm.endTag) {
+      if (rm.days > 0) {
+        singleDurationChip.textContent = `Duração calculada: ${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}`;
+      } else {
+        singleDurationChip.textContent = 'Data de término precisa ser igual ou após o início';
+      }
+      singleDurationChip.classList.remove('hidden');
+    } else {
+      singleDurationChip.textContent = 'Preencha início e término para calcular quantos dias levou';
+      singleDurationChip.classList.remove('hidden');
+    }
   }
 // HELPERS GRÁFICOS CANVAS
   function roundRect(c, x, y, w, h, r, fill, stroke, lw = 2) {
@@ -2389,6 +2608,17 @@
     c.lineTo(x, y + radius); c.quadraticCurveTo(x, y, x + radius, y); c.closePath();
     if (fill) { c.fillStyle = fill; c.fill(); }
     if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+  }
+  function drawCanvasProgressBar(c, x, y, w, h, pct, trackCol, fillCol, borderCol = null, lw = 0) {
+    const p = Math.max(0, Math.min(100, Number(pct) || 0)), r = h / 2;
+    roundRect(c, x, y, w, h, r, trackCol, borderCol, lw);
+    if (p > 0) {
+      const fw = Math.max(h, (w * p) / 100);
+      c.save(); roundRect(c, x, y, w, h, r); c.clip();
+      roundRect(c, x, y, Math.min(w, fw), h, r, fillCol, null, 0);
+      c.restore();
+      if (borderCol && lw > 0) roundRect(c, x, y, w, h, r, null, borderCol, lw);
+    }
   }
   function drawImageCover(c, img, x, y, w, h) {
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
@@ -2906,17 +3136,19 @@
     c.save(); c.globalAlpha = 0.24; c.fillStyle = c.createPattern(grainCanvas, 'repeat'); c.fillRect(0, 0, W, H); c.restore();
   }
 
+  // TEMPLATE INDIVIDUAL 01: CARD HOLOGRÁFICO (CONCLUÍDO & LENDO)
   function drawSingleBookWrappedCard(c, s, showStats, showStars) {
-    const book = s.singleBook, stampYear = String(book.year || 2026);
+    const book = s.singleBook, rm = getSingleReadingMetrics(book), stampYear = String(book.year || 2026);
     drawStylizedAtmosphere(c, 990);
     c.save(); c.textAlign = 'center';
-    const badgeText = `CONQUISTA LITERÁRIA • ${stampYear}`;
+    const badgeText = rm.isReading ? `EM ANDAMENTO • ${rm.pct}%` : `CONQUISTA LITERÁRIA • ${stampYear}`;
     c.font = '800 19px "JetBrains Mono", monospace';
     const badgeW = c.measureText(badgeText).width + 48;
     roundRect(c, W / 2 - badgeW / 2, 128, badgeW, 38, 19, 'rgba(139, 92, 246, 0.22)', 'rgba(196, 181, 253, 0.35)', 1.5);
     c.fillStyle = '#DDD6FE'; c.fillText(badgeText, W / 2, 153);
     c.shadowColor = 'rgba(139, 92, 246, 0.45)'; c.shadowBlur = 24;
-    c.fillStyle = '#ECE9FF'; c.font = '900 58px "Plus Jakarta Sans", sans-serif'; c.fillText('Livro Concluído', W / 2, 236);
+    c.fillStyle = '#ECE9FF'; c.font = '900 54px "Plus Jakarta Sans", sans-serif';
+    c.fillText(rm.isReading ? 'Leitura em Andamento' : 'Livro Concluído', W / 2, 236);
     c.restore();
 
     const cw = 820, ch = 1235, cx = W / 2, cy = 995, rot = -0.058, rTL = 250, rOther = 34;
@@ -2953,35 +3185,53 @@
     c.save(); c.translate(spineCenterX, -ch / 2 + 315); c.rotate(Math.PI / 2); c.textAlign = 'center';
     c.fillStyle = '#14131D'; c.font = '900 42px "Plus Jakarta Sans", sans-serif'; c.fillText(`${stampYear} RETRO`, 0, 14); c.restore();
     c.save(); c.translate(spineCenterX, 145); c.rotate(Math.PI / 2); c.textAlign = 'center';
-    c.fillStyle = 'rgba(20,19,29,0.78)'; c.font = '800 22px "JetBrains Mono", monospace'; c.fillText('100% CONCLUÍDO', 0, 8); c.restore();
+    c.fillStyle = 'rgba(20,19,29,0.78)'; c.font = '800 22px "JetBrains Mono", monospace';
+    c.fillText(rm.isReading ? `${rm.pct}% LENDO` : '100% CONCLUÍDO', 0, 8); c.restore();
     c.save(); c.translate(spineCenterX, ch / 2 - 96); c.rotate(Math.PI / 2); c.textAlign = 'center';
-    c.fillStyle = 'rgba(20,19,29,0.78)'; c.font = '800 22px "JetBrains Mono", monospace'; c.fillText(`#${book.pages || 100}`, 0, 8); c.restore();
+    c.fillStyle = 'rgba(20,19,29,0.78)'; c.font = '800 22px "JetBrains Mono", monospace';
+    c.fillText(`#${rm.isReading ? rm.currentPage : (book.pages || 100)}`, 0, 8); c.restore();
 
     const mainW = cw - spineW, leftPad = -cw / 2 + 54, rightEdge = -cw / 2 + mainW - 44, coverBoxW = rightEdge - leftPad, coverBoxH = 510;
     const coverBoxX = leftPad, coverBoxY = -ch / 2 + 54, coverRTL = Math.max(80, rTL - 54), coverROther = 26;
     drawAsymmetricBookCover(c, coverBoxX, coverBoxY, coverBoxW, coverBoxH, coverRTL, coverROther, book);
 
-    const contentMaxW = coverBoxW, ruleY = ch / 2 - 180, titleStartY = coverBoxY + coverBoxH + 108;
-    c.textAlign = 'left'; c.fillStyle = '#FFFFFF'; c.font = '900 56px "Fraunces", Georgia, serif';
-    const usedTitleH = wrapText(c, book.title, leftPad, titleStartY, contentMaxW, 62, 2);
-    const authorY = titleStartY + usedTitleH + 14;
+    const contentMaxW = coverBoxW, ruleY = rm.isReading ? (ch / 2 - 220) : (ch / 2 - 180), titleStartY = coverBoxY + coverBoxH + 100;
+    c.textAlign = 'left'; c.fillStyle = '#FFFFFF'; c.font = '900 54px "Fraunces", Georgia, serif';
+    const usedTitleH = wrapText(c, book.title, leftPad, titleStartY, contentMaxW, 60, 2);
+    const authorY = titleStartY + usedTitleH + 12;
     c.fillStyle = 'rgba(244,243,255,0.92)'; c.font = '700 28px "Plus Jakarta Sans", sans-serif';
     wrapText(c, book.author, leftPad, authorY, contentMaxW, 32, 1);
-    if (showStars) drawStarRow(c, book.rating || 5, leftPad, authorY + 52, 32, '#FDE047', 'rgba(255,255,255,0.28)');
+    if (showStars) drawStarRow(c, book.rating || 5, leftPad, authorY + 50, 32, '#FDE047', 'rgba(255,255,255,0.28)');
 
-    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(leftPad, ruleY); c.lineTo(rightEdge, ruleY); c.stroke();
-    const labelY = ruleY + 44, valY = ruleY + 108;
+    if (rm.isReading) {
+      c.fillStyle = 'rgba(255,255,255,0.92)'; c.font = '800 18px "JetBrains Mono", monospace';
+      drawCleanText(c, `PROGRESSO • ${rm.pct}%`, leftPad, ruleY - 34);
+      drawCanvasProgressBar(c, leftPad, ruleY - 22, contentMaxW, 14, rm.pct, 'rgba(255,255,255,0.24)', '#FDE047');
+    }
+
+    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(leftPad, ruleY + 6); c.lineTo(rightEdge, ruleY + 6); c.stroke();
+    const labelY = ruleY + 46, valY = ruleY + 106;
     if (showStats) {
       c.fillStyle = 'rgba(255,255,255,0.88)'; c.font = '800 20px "JetBrains Mono", monospace';
-      c.fillText('PÁGINAS', leftPad, labelY); c.fillText('CONCLUÍDO EM', leftPad + 245, labelY);
-      c.fillStyle = '#FFFFFF'; c.font = '900 50px "Plus Jakarta Sans", sans-serif';
-      c.fillText((book.pages || 0).toLocaleString('pt-BR'), leftPad, valY); c.fillText(book.dateFormatted || stampYear, leftPad + 245, valY);
+      if (rm.isReading) {
+        c.fillText('PÁGINAS', leftPad, labelY);
+        c.fillText(rm.days > 0 ? 'LENDO HÁ' : (rm.startTag ? 'INÍCIO' : 'STATUS'), leftPad + 275, labelY);
+        c.fillStyle = '#FFFFFF'; c.font = '900 44px "Plus Jakarta Sans", sans-serif';
+        c.fillText(rm.progressText, leftPad, valY);
+        c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso'), leftPad + 275, valY);
+      } else {
+        c.fillText('PÁGINAS', leftPad, labelY);
+        c.fillText(rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', leftPad + 245, labelY);
+        c.fillStyle = '#FFFFFF'; c.font = '900 48px "Plus Jakarta Sans", sans-serif';
+        c.fillText((book.pages || 0).toLocaleString('pt-BR'), leftPad, valY);
+        c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || stampYear), leftPad + 245, valY);
+      }
     } else {
       c.fillStyle = 'rgba(255,255,255,0.88)'; c.font = '800 20px "JetBrains Mono", monospace';
       c.fillText('GÊNERO', leftPad, labelY); c.fillText('STATUS', leftPad + 320, labelY);
-      c.fillStyle = '#FFFFFF'; c.font = '900 40px "Plus Jakarta Sans", sans-serif';
+      c.fillStyle = '#FFFFFF'; c.font = '900 38px "Plus Jakarta Sans", sans-serif';
       wrapText(c, book.genreResolved || 'Literatura', leftPad, valY - 4, 295, 42, 1);
-      c.fillText('100% LIDO', leftPad + 320, valY - 4);
+      c.fillText(rm.isReading ? `${rm.pct}% LENDO` : '100% LIDO', leftPad + 320, valY - 4);
     }
     const glassSheen = c.createLinearGradient(-cw / 2, -ch / 2, cw * 0.4, ch * 0.4);
     glassSheen.addColorStop(0, 'rgba(255,255,255,0.14)'); glassSheen.addColorStop(0.45, 'rgba(255,255,255,0.02)'); glassSheen.addColorStop(1, 'rgba(255,255,255,0)');
@@ -2996,7 +3246,7 @@
     vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(6,5,14,0.52)');
     c.fillStyle = vig; c.fillRect(0, 0, W, H); c.restore();
     c.save(); c.textAlign = 'left'; c.fillStyle = 'rgba(214,209,252,0.78)'; c.font = '700 22px "JetBrains Mono", monospace';
-    const footLeft = s.readerName ? `${s.readerName.toUpperCase()} • ${stampYear}` : `LEITURA CONCLUÍDA • ${stampYear}`;
+    const footLeft = s.readerName ? `${s.readerName.toUpperCase()} • ${stampYear}` : `${rm.statusBanner} • ${stampYear}`;
     c.fillText(footLeft, 72, H - 52);
     drawRetroBookBrandRight(c, W - 72, H - 50); c.restore();
     c.save(); c.globalAlpha = 0.24; c.fillStyle = c.createPattern(grainCanvas, 'repeat'); c.fillRect(0, 0, W, H); c.restore();
@@ -3053,11 +3303,7 @@
     const wPre = prefix ? c.measureText(prefix).width : 0;
     const iconSize = 46, gap = 14, totalW = wPre + iconSize + gap + wRetro + wBook, centerY = 1808;
     let curX = (W - totalW) / 2;
-    if (prefix) {
-      c.textAlign = 'left'; c.textBaseline = 'middle';
-      c.font = '600 24px "JetBrains Mono", monospace'; c.fillStyle = 'rgba(244,244,242,0.7)';
-      drawCleanText(c, prefix, curX, centerY + 1); curX += wPre;
-    }
+    if (prefix) { c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '600 24px "JetBrains Mono", monospace'; c.fillStyle = 'rgba(244,244,242,0.7)'; drawCleanText(c, prefix, curX, centerY + 1); curX += wPre; }
     const sc = iconSize / 64;
     c.save(); c.translate(curX, centerY - iconSize / 2); c.scale(sc, sc);
     roundRect(c, 0, 0, 64, 64, 15, '#1D1D1B', 'rgba(244, 244, 242, 0.22)', 2.5);
@@ -3155,10 +3401,7 @@
       s.topGenres.slice(0, 3).forEach(g => {
         c.fillStyle = INK; c.font = '600 24px "Inter", sans-serif';
         wrapText(c, `• ${g.name}`, cx, gy, c4.w - 135, 28, 1);
-        if (showStats) {
-          const pct = `${Math.round((g.count / Math.max(s.totalBooks, 1)) * 100)}%`;
-          c.fillStyle = MUTED; c.font = '700 22px "JetBrains Mono", monospace'; drawCleanText(c, pct, cx + c4.w - 115, gy);
-        }
+        if (showStats) { const pct = `${Math.round((g.count / Math.max(s.totalBooks, 1)) * 100)}%`; c.fillStyle = MUTED; c.font = '700 22px "JetBrains Mono", monospace'; drawCleanText(c, pct, cx + c4.w - 115, gy); }
         gy += 46;
       });
       drawSparkleBurstOriginalSize(c, c4.x + c4.w - 122, c4.y + c4.h - 118, -0.18, 0.72);
@@ -3216,8 +3459,8 @@
       });
       drawSparkleBurstOriginalSize(c, rightCard.x + rightCard.w - 92, rightCard.y + rightCard.h - 140, 0.14);
     } else {
-      const bk = s.singleBook;
-      drawHeroDisplayHeader(c, 'Diário de', 'leitura', 138, 82);
+      const bk = s.singleBook, rm = getSingleReadingMetrics(bk);
+      drawHeroDisplayHeader(c, rm.isReading ? 'Leitura' : 'Diário de', rm.isReading ? 'em curso' : 'leitura', 138, 82);
       const midY = 1142, splitX = 486;
       const coverCard = { x: pad, y: topY, w: splitX - pad - gap / 2, h: midY - topY - gap / 2 };
       const metaCard = { x: splitX + gap / 2, y: topY, w: W - pad - (splitX + gap / 2), h: midY - topY - gap / 2 };
@@ -3226,27 +3469,39 @@
 
       const covW = 330, covH = 495, covX = coverCard.x + (coverCard.w - covW) / 2, covY = coverCard.y + 42;
       drawMiniBookCover2x3(c, bk, covX, covY, covW, covH);
-      if (showStats && bk.pages) drawPill(c, `${bk.pages.toLocaleString('pt-BR')} págs`, coverCard.x + (coverCard.w - 220) / 2, covY + covH + 30, 48, PILL_GREY, INK);
+      if (rm.isReading) {
+        drawPill(c, `${rm.pct}% lido`, coverCard.x + (coverCard.w - 170) / 2, covY + covH + 30, 48, PILL_GREY, INK);
+      } else if (showStats && bk.pages) {
+        drawPill(c, `${bk.pages.toLocaleString('pt-BR')} págs`, coverCard.x + (coverCard.w - 220) / 2, covY + covH + 30, 48, PILL_GREY, INK);
+      }
 
       let cx = metaCard.x + 34, cy = metaCard.y + 72;
       c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
-      const usedH = wrapText(c, bk.title, cx, cy, metaCard.w - 68, 48, 4), authorY = cy + usedH + 14;
+      const usedH = wrapText(c, bk.title, cx, cy, metaCard.w - 68, 48, 3), authorY = cy + usedH + 14;
       c.fillStyle = MUTED; c.font = '500 27px "Inter", sans-serif'; wrapText(c, bk.author, cx, authorY, metaCard.w - 68, 30, 1);
 
-      const py = authorY + 42, datePill = bk.dateFormatted ? bk.dateFormatted.slice(0, 5) : String(bk.year || 'LIDO');
-      const wStatus = drawPill(c, 'concluído', cx, py, 48, PILL_GREY, INK);
-      drawPill(c, datePill, cx + wStatus + 14, py, 48, PILL_GREY, INK);
+      const py = authorY + 42;
+      const wStatus = drawPill(c, rm.isReading ? 'em andamento' : 'concluído', cx, py, 48, PILL_GREY, INK);
+      const secondTag = rm.isReading ? `${rm.pct}%` : (rm.days > 0 ? `${rm.days} dias` : (bk.dateFormatted ? bk.dateFormatted.slice(0, 5) : String(bk.year || 'LIDO')));
+      drawPill(c, secondTag, cx + wStatus + 14, py, 48, PILL_GREY, INK);
       drawPill(c, (bk.genreResolved || 'literatura').toLowerCase().slice(0, 18), cx, py + 64, 48, PILL_GREY, INK);
-      if (showStars) drawStarRow(c, bk.rating || 5, cx, py + 186, 34, INK, 'rgba(13,13,13,0.2)', 'left');
+      if (showStars) drawStarRow(c, bk.rating || 5, cx, py + 178, 34, INK, 'rgba(13,13,13,0.2)', 'left');
+      if (rm.isReading) {
+        drawCanvasProgressBar(c, cx, metaCard.y + metaCard.h - 46, metaCard.w - 68, 16, rm.pct, PILL_GREY, INK, INK, 2);
+      }
 
       cx = specCard.x + 36; cy = specCard.y + 72;
       c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
       drawCleanText(c, 'Ficha da Leitura', cx, cy);
-      drawPill(c, 'concluído', specCard.x + specCard.w - 224, cy - 34, 48, PILL_GREY, INK);
+      drawPill(c, rm.isReading ? 'em andamento' : 'concluído', specCard.x + specCard.w - 252, cy - 34, 48, PILL_GREY, INK);
 
-      const metrics = showStats
-        ? [{ label: 'páginas', value: `${bk.pages ? bk.pages.toLocaleString('pt-BR') + ' págs' : '—'}` }, { label: 'gênero', value: bk.genreResolved }, { label: 'conclusão', value: bk.dateFormatted || '100% lido' }]
-        : [{ label: 'autor', value: bk.author }, { label: 'gênero', value: bk.genreResolved }, { label: 'status', value: '100% concluído' }];
+      const metrics = rm.isReading ? [
+        { label: 'progresso', value: showStats ? `${rm.progressText} (${rm.pct}%)` : `${rm.pct}% lido` },
+        { label: 'gênero', value: bk.genreResolved },
+        { label: rm.days > 0 ? 'lendo há' : 'início', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') }
+      ] : (showStats
+        ? [{ label: 'páginas', value: `${bk.pages ? bk.pages.toLocaleString('pt-BR') + ' págs' : '—'}` }, { label: 'gênero', value: bk.genreResolved }, { label: rm.days > 0 ? 'duração' : 'conclusão', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (bk.dateFormatted || '100% lido') }]
+        : [{ label: 'autor', value: bk.author }, { label: 'gênero', value: bk.genreResolved }, { label: 'status', value: '100% concluído' }]);
       const colW = (specCard.w - 72) / 3;
       metrics.forEach((m, idx) => {
         const mx = cx + idx * colW, my = cy + 92;
@@ -3262,9 +3517,10 @@
     drawBottomArchFooter(c, s);
   }
 
+  // TEMPLATE INDIVIDUAL 02: DIÁRIO LAB (CONCLUÍDO & LENDO)
   function drawSingleLabClipboard(c, s, showStats, showStars) {
-    const b = s.singleBook, INK = '#161616';
-    const recordCode = `NO. ${b.dateFormatted ? b.dateFormatted.replace(/\//g, '_') : (b.year || '2026')}`;
+    const b = s.singleBook, rm = getSingleReadingMetrics(b), INK = '#161616';
+    const recordCode = rm.isReading ? `PROG. ${rm.pct}%` : `NO. ${b.dateFormatted ? b.dateFormatted.replace(/\//g, '_') : (b.year || '2026')}`;
     const rad = c.createRadialGradient(W * 0.48, H * 0.36, 90, W * 0.5, H * 0.45, 1180);
     rad.addColorStop(0, '#FFD88A'); rad.addColorStop(0.32, '#FBB448'); rad.addColorStop(0.68, '#F28E1C'); rad.addColorStop(1, '#DF740C');
     c.fillStyle = rad; c.fillRect(0, 0, W, H);
@@ -3343,7 +3599,7 @@
     c.restore();
 
     c.fillStyle = INK; c.font = '800 19px "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, showStats && b.pages ? `${b.pages.toLocaleString('pt-BR')} PÁGS` : '100% LIDO', 0, cardH / 2 - 22);
+    drawCleanText(c, rm.isReading ? `${rm.pct}% LIDO` : (showStats && b.pages ? `${b.pages.toLocaleString('pt-BR')} PÁGS` : '100% LIDO'), 0, cardH / 2 - 22);
     c.save(); c.translate(-14, -cardH / 2 - 4); c.rotate(-0.28);
     c.strokeStyle = INK; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 12;
     c.beginPath(); c.moveTo(-20, 48); c.lineTo(-20, -36); c.arc(0, -36, 20, Math.PI, 0, false);
@@ -3353,9 +3609,9 @@
     c.save(); c.translate(548, 818); c.rotate(-0.022);
     roundRect(c, -45, -210, 385, 44, 12, '#98C33E', INK, 3);
     c.fillStyle = INK; c.font = '800 17px "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, '✓ LEITURA 100% CONCLUÍDA', 147, -182);
+    drawCleanText(c, rm.isReading ? '◷ LEITURA EM ANDAMENTO' : '✓ LEITURA 100% CONCLUÍDA', 147, -182);
     c.fillStyle = '#64748B'; c.font = '800 15px "JetBrains Mono", monospace'; c.textAlign = 'left';
-    drawCleanText(c, 'OBRA CONCLUÍDA', -42, -132);
+    drawCleanText(c, rm.isReading ? 'STATUS: LENDO' : 'OBRA CONCLUÍDA', -42, -132);
     c.fillStyle = INK; c.font = '800 36px "Fraunces", Georgia, serif';
     const usedH = wrapText(c, b.title, -42, -92, 380, 42, 3), authorY = -92 + usedH + 14;
     c.fillStyle = '#334155'; c.font = '700 22px "Plus Jakarta Sans", sans-serif';
@@ -3381,20 +3637,35 @@
     c.fillStyle = INK; c.font = '800 17px "JetBrains Mono", monospace'; c.textAlign = 'left';
     drawCleanText(c, 'DADOS DA LEITURA', bx + 24, by + 33);
     if (showStars) drawStarRow(c, b.rating || 5, bx + boxW - 24, by + 34, 18, '#E63946', 'rgba(22,22,22,0.18)', 'right');
-    const cols = showStats
-      ? [{ k: 'PÁGINAS', v: `${b.pages ? b.pages.toLocaleString('pt-BR') + ' págs' : '—'}` }, { k: 'CONCLUÍDO EM', v: b.dateFormatted || String(b.year || '—') }, { k: 'GÊNERO', v: b.genreResolved }]
-      : [{ k: 'AUTOR', v: b.author }, { k: 'GÊNERO', v: b.genreResolved }, { k: 'CONCLUSÃO', v: '100% Concluída' }];
+
+    const cols = rm.isReading ? [
+      { k: 'PROGRESSO', v: showStats ? rm.progressText : `${rm.pct}%` },
+      { k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso') },
+      { k: 'GÊNERO', v: b.genreResolved }
+    ] : (showStats ? [
+      { k: 'PÁGINAS', v: `${b.pages ? b.pages.toLocaleString('pt-BR') + ' págs' : '—'}` },
+      { k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (b.dateFormatted || String(b.year || '—')) },
+      { k: 'GÊNERO', v: b.genreResolved }
+    ] : [
+      { k: 'AUTOR', v: b.author }, { k: 'GÊNERO', v: b.genreResolved }, { k: 'CONCLUSÃO', v: '100% Concluída' }
+    ]);
     const colW = (boxW - 48) / 3;
+    const textTopY = rm.isReading ? (by + 92) : (by + 104);
     cols.forEach((col, i) => {
-      const cx = bx + 24 + i * colW, cy = by + 104;
-      c.fillStyle = '#475569'; c.font = '700 15px "JetBrains Mono", monospace'; c.textAlign = 'left'; drawCleanText(c, col.k, cx, cy);
-      c.fillStyle = INK; c.font = '800 24px "Plus Jakarta Sans", sans-serif'; wrapText(c, col.v, cx, cy + 36, colW - 18, 29, 2);
-      if (i < cols.length - 1) { c.strokeStyle = 'rgba(22,22,22,0.14)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW - 12, by + 76); c.lineTo(cx + colW - 12, by + boxH - 24); c.stroke(); }
+      const cx = bx + 24 + i * colW;
+      c.fillStyle = '#475569'; c.font = '700 15px "JetBrains Mono", monospace'; c.textAlign = 'left'; drawCleanText(c, col.k, cx, textTopY);
+      c.fillStyle = INK; c.font = '800 24px "Plus Jakarta Sans", sans-serif'; wrapText(c, col.v, cx, textTopY + 36, colW - 18, 29, 2);
+      if (i < cols.length - 1) { c.strokeStyle = 'rgba(22,22,22,0.14)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW - 12, by + 72); c.lineTo(cx + colW - 12, rm.isReading ? (by + boxH - 64) : (by + boxH - 24)); c.stroke(); }
     });
+    if (rm.isReading) {
+      drawCanvasProgressBar(c, bx + 24, by + boxH - 42, boxW - 148, 20, rm.pct, '#FFFDF7', '#98C33E', INK, 2.5);
+      c.fillStyle = INK; c.font = '800 18px "JetBrains Mono", monospace'; c.textAlign = 'right';
+      drawCleanText(c, `${rm.pct}%`, bx + boxW - 24, by + boxH - 26);
+    }
     c.save(); c.translate(bx + 112, by); c.rotate(-0.05);
     roundRect(c, -64, -18, 128, 30, 7, '#FBB448', INK, 2.8);
     c.fillStyle = INK; c.font = '800 13px "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, 'REGISTRO #01', 0, 2); c.restore(); c.restore();
+    drawCleanText(c, rm.isReading ? `LENDO ${rm.pct}%` : 'REGISTRO #01', 0, 2); c.restore(); c.restore();
 
     c.save(); c.translate(W / 2, H / 2 + 28); c.rotate(-0.022);
     c.save(); c.translate(362, -556); c.rotate(0.42);
@@ -3435,8 +3706,9 @@
     c.restore();
   }
 
+  // CHECKPOINT MINT, TICKET, STREET MENU, WRAPPED EDITORIAL, BILHETE HOLO
   function drawCheckpointMintBase(c, cfg) {
-    const { s, book, topTag, cardSub, cardRightCode, eyebrowText, headlineWord, gridItems, starRating, showStars } = cfg;
+    const { s, book, topTag, cardSub, cardRightCode, eyebrowText, headlineWord, gridItems, starRating, showStars, progressPct } = cfg;
     c.fillStyle = '#07100E'; c.fillRect(0, 0, W, H);
     c.fillStyle = 'rgba(110, 247, 212, 0.06)';
     for (let y = 40; y < H; y += 36) for (let x = 30; x < W; x += 36) { c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill(); }
@@ -3460,10 +3732,21 @@
 
     c.textAlign = 'left'; c.fillStyle = mint; c.font = '700 26px "JetBrains Mono", monospace'; c.fillText(eyebrowText, 85, 975);
     fitText(c, headlineWord, 82, 1110, 916, 136, '"Plus Jakarta Sans", sans-serif', '800');
+
+    const hasBar = progressPct !== null && progressPct !== undefined;
+    if (hasBar) {
+      drawCanvasProgressBar(c, 85, 1142, 780, 18, progressPct, 'rgba(116, 247, 216, 0.18)', mint);
+      c.fillStyle = mint; c.font = '800 22px "JetBrains Mono", monospace'; c.textAlign = 'right';
+      drawCleanText(c, `${progressPct}%`, 995, 1158);
+      c.textAlign = 'left';
+    }
+
+    const gridStartY = hasBar ? 1222 : 1200;
+    const rowStep = hasBar ? 172 : 185;
     gridItems.forEach((it, idx) => {
-      const col = idx % 2, row = Math.floor(idx / 2), gx = 85 + col * 475, gy = 1200 + row * 185;
+      const col = idx % 2, row = Math.floor(idx / 2), gx = 85 + col * 475, gy = gridStartY + row * rowStep;
       c.fillStyle = mint; c.font = '700 22px "JetBrains Mono", monospace'; c.fillText(`${it.ico}  ${it.k}`, gx, gy);
-      c.fillStyle = '#FFFFFF'; fitText(c, it.v, gx, gy + 64, 435, 52, '"Plus Jakarta Sans", sans-serif', '700');
+      c.fillStyle = '#FFFFFF'; fitText(c, it.v, gx, gy + 62, 435, 50, '"Plus Jakarta Sans", sans-serif', '700');
     });
     if (showStars && starRating > 0) drawStarRow(c, starRating, 85, 1755, 38, mint, 'rgba(116,247,216,0.2)', 'left');
     drawRetroBookLogoPill(c, W / 2, H - 64, s.readerName, {
@@ -3484,20 +3767,37 @@
       { ico: '✦', k: 'GÊNERO #1', v: s.topGenres[0]?.name || '—' }, { ico: '❖', k: 'AUTOR #1', v: s.topAuthors[0]?.name || '—' },
       { ico: '◉', k: 'LIVRO FAVORITO', v: fav?.title || '—' }, { ico: '◈', k: 'MAIOR OBRA', v: s.longestBook?.title || '—' }
     ];
-    drawCheckpointMintBase(c, { s, book: fav, topTag: showStats ? `LVL ${s.totalPages}` : 'LVL LEITOR', cardSub: `CHECKPOINT ${s.heroStamp} • #01`, cardRightCode: `${s.totalBooks}L`, eyebrowText: `⚑  CHECKPOINT • ${s.periodShort.toUpperCase()}`, headlineWord: 'RESUMO', gridItems, starRating: fav ? fav.rating : 0, showStars });
+    drawCheckpointMintBase(c, { s, book: fav, topTag: showStats ? `LVL ${s.totalPages}` : 'LVL LEITOR', cardSub: `CHECKPOINT ${s.heroStamp} • #01`, cardRightCode: `${s.totalBooks}L`, eyebrowText: `⚑  CHECKPOINT • ${s.periodShort.toUpperCase()}`, headlineWord: 'RESUMO', gridItems, starRating: fav ? fav.rating : 0, showStars, progressPct: null });
   }
 
   function drawSingleCheckpointMint(c, s, showStats, showStars) {
-    const b = s.singleBook;
-    const gridItems = showStats ? [
+    const b = s.singleBook, rm = getSingleReadingMetrics(b);
+    const gridItems = rm.isReading ? (showStats ? [
       { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
-      { ico: '◈', k: 'PÁGINAS', v: b.pages ? `${b.pages.toLocaleString('pt-BR')} págs` : '—' }, { ico: '★', k: 'CONCLUÍDO EM', v: b.dateFormatted || String(b.year || '100% Lido') },
+      { ico: '◈', k: 'PROGRESSO', v: `${rm.progressText} (${rm.pct}%)` },
+      { ico: '★', k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') },
+      { ico: '✦', k: 'GÊNERO', v: b.genreResolved || 'Literatura' }, { ico: '⚡', k: 'STATUS', v: 'Em andamento' }
+    ] : [
+      { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
+      { ico: '✦', k: 'GÊNERO', v: b.genreResolved || 'Literatura' }, { ico: '⚡', k: 'PROGRESSO', v: `${rm.pct}% lido` }
+    ]) : (showStats ? [
+      { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
+      { ico: '◈', k: 'PÁGINAS', v: b.pages ? `${b.pages.toLocaleString('pt-BR')} págs` : '—' },
+      { ico: '★', k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (b.dateFormatted || String(b.year || '100% Lido')) },
       { ico: '✦', k: 'GÊNERO', v: b.genreResolved || 'Literatura' }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }
     ] : [
       { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
       { ico: '✦', k: 'GÊNERO', v: b.genreResolved || 'Literatura' }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }
-    ];
-    drawCheckpointMintBase(c, { s, book: b, topTag: showStats && b.pages ? `LVL ${b.pages}` : '100% LIDO', cardSub: `CHECKPOINT ${b.year || 'LIDO'} • 100%`, cardRightCode: '100%', eyebrowText: `⚑  CHECKPOINT • ${(b.dateFormatted || 'LIVRO CONCLUÍDO').toUpperCase()}`, headlineWord: 'CONCLUÍDO', gridItems, starRating: b.rating || 5, showStars });
+    ]);
+    drawCheckpointMintBase(c, {
+      s, book: b,
+      topTag: rm.isReading ? `LVL ${rm.currentPage}` : (showStats && b.pages ? `LVL ${b.pages}` : '100% LIDO'),
+      cardSub: rm.isReading ? `CHECKPOINT ${b.year || 'ATUAL'} • ${rm.pct}%` : `CHECKPOINT ${b.year || 'LIDO'} • 100%`,
+      cardRightCode: `${rm.pct}%`,
+      eyebrowText: rm.isReading ? '⚑  CHECKPOINT • LEITURA EM ANDAMENTO' : `⚑  CHECKPOINT • ${(b.dateFormatted || 'LIVRO CONCLUÍDO').toUpperCase()}`,
+      headlineWord: rm.isReading ? 'LENDO' : 'CONCLUÍDO',
+      gridItems, starRating: b.rating || 5, showStars, progressPct: rm.isReading ? rm.pct : null
+    });
   }
 
   function drawTemplateTicketHolo(c, s, isDark, showStats, showStars) {
@@ -3657,8 +3957,9 @@
     }); c.restore();
   }
 
+  // TEMPLATE INDIVIDUAL 04: BILHETE HOLO (CONCLUÍDO & LENDO)
   function drawSingleBilheteHolo(c, s, showStats, showStars) {
-    const b = s.singleBook;
+    const b = s.singleBook, rm = getSingleReadingMetrics(b);
     c.fillStyle = '#0A0A0C'; c.fillRect(0, 0, W, H);
     const tx = 130, tw = 820, topY = 175, topH = 680, botY = topY + topH, botH = 850;
     const holo = c.createLinearGradient(tx, topY, tx + tw, topY + topH);
@@ -3666,9 +3967,11 @@
     roundRect(c, tx, topY, tw, topH, 36, holo);
     [tx + 56, tx + tw - 56].forEach(hx => { c.fillStyle = '#0A0A0C'; c.beginPath(); c.arc(hx, topY + 52, 13, 0, Math.PI * 2); c.fill(); });
     drawGlobeWireframe(c, W / 2, topY + 76, 56, 20, '#18181B', 2.2);
-    c.textAlign = 'center'; c.fillStyle = '#18181B'; c.font = '700 22px "JetBrains Mono", monospace'; c.fillText('RETROBOOK • TICKET LITERÁRIO', W / 2, topY + 145);
+    c.textAlign = 'center'; c.fillStyle = '#18181B'; c.font = '700 22px "JetBrains Mono", monospace';
+    c.fillText(rm.isReading ? 'RETROBOOK • EM ANDAMENTO' : 'RETROBOOK • TICKET LITERÁRIO', W / 2, topY + 145);
     c.strokeStyle = '#18181B'; c.lineWidth = 4; c.beginPath(); c.ellipse(W / 2, topY + 335, 305, 84, -0.1, 0, Math.PI * 2); c.stroke();
-    c.font = '800 96px "Plus Jakarta Sans", sans-serif'; c.fillText('100% LIDO', W / 2, topY + 368);
+    c.font = '800 96px "Plus Jakarta Sans", sans-serif';
+    c.fillText(`${rm.pct}% LIDO`, W / 2, topY + 368);
     c.font = '700 26px "Plus Jakarta Sans", sans-serif'; c.fillText(`+  ${b.genreResolved.toUpperCase()}  +`, W / 2, topY + 515);
 
     roundRect(c, tx, botY, tw, botH, 36, '#DCDDE1');
@@ -3676,26 +3979,51 @@
     c.save(); c.setLineDash([12, 10]); c.strokeStyle = '#9AA0A8'; c.lineWidth = 3; c.beginPath(); c.moveTo(tx + 34, botY); c.lineTo(tx + tw - 34, botY); c.stroke(); c.restore();
     drawBookCoverOrArt(c, b, tx + 52, botY + 60, 260, 380, '#1F1B18', '#4B475C', '#FAF9F6');
 
-    c.textAlign = 'left'; c.fillStyle = '#555A64'; c.font = '700 18px "JetBrains Mono", monospace'; c.fillText('OBRA', tx + 345, botY + 95);
+    c.textAlign = 'left'; c.fillStyle = '#555A64'; c.font = '700 18px "JetBrains Mono", monospace';
+    c.fillText(rm.isReading ? 'LEITURA EM ANDAMENTO' : 'OBRA CONCLUÍDA', tx + 345, botY + 95);
     c.fillStyle = '#14161A'; c.font = '800 40px "Fraunces", Georgia, serif';
     const th = wrapText(c, b.title, tx + 345, botY + 150, 425, 46, 3);
     c.fillStyle = '#4B5563'; c.font = '600 26px "Plus Jakarta Sans", sans-serif'; c.fillText(b.author, tx + 345, botY + 165 + th + 12);
     if (showStars) drawStarRow(c, b.rating, tx + 345, botY + 380, 34, '#14161A', '#B4B8C0', 'left');
+
+    if (rm.isReading) {
+      drawCanvasProgressBar(c, tx + 52, botY + 478, tw - 170, 18, rm.pct, '#B7BBC2', '#14161A');
+      c.fillStyle = '#14161A'; c.font = '800 22px "JetBrains Mono", monospace'; c.textAlign = 'right';
+      drawCleanText(c, `${rm.pct}%`, tx + tw - 52, botY + 494);
+      c.textAlign = 'left';
+    }
+
     if (showStats) {
-      c.fillStyle = '#555A64'; c.font = '700 17px "JetBrains Mono", monospace'; c.fillText('PÁGINAS', tx + 52, botY + 530); c.fillText('DATA DE CONCLUSÃO', tx + 360, botY + 530);
-      c.fillStyle = '#14161A'; c.font = '800 38px "Plus Jakarta Sans", sans-serif'; c.fillText(String(b.pages || '—'), tx + 52, botY + 585); c.fillText(b.dateFormatted || 'Concluído', tx + 360, botY + 585);
+      c.fillStyle = '#555A64'; c.font = '700 17px "JetBrains Mono", monospace';
+      if (rm.isReading) {
+        c.fillText('PROGRESSO', tx + 52, botY + 550);
+        c.fillText(rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', tx + 380, botY + 550);
+        c.fillStyle = '#14161A'; c.font = '800 36px "Plus Jakarta Sans", sans-serif';
+        c.fillText(rm.progressText, tx + 52, botY + 602);
+        c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento'), tx + 380, botY + 602);
+      } else {
+        c.fillText('PÁGINAS', tx + 52, botY + 530);
+        c.fillText(rm.days > 0 ? 'DURAÇÃO' : 'DATA DE CONCLUSÃO', tx + 360, botY + 530);
+        c.fillStyle = '#14161A'; c.font = '800 38px "Plus Jakarta Sans", sans-serif';
+        c.fillText(String(b.pages || '—'), tx + 52, botY + 585);
+        c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (b.dateFormatted || 'Concluído'), tx + 360, botY + 585);
+      }
     }
     drawChecker(c, tx + 52, botY + botH - 120, 10, 4, 15, '#14161A', 'transparent'); drawBarcode(c, tx + 235, botY + botH - 120, 320, 58, '#14161A');
     c.save(); c.strokeStyle = '#14161A'; c.lineWidth = 2.5; c.beginPath(); c.arc(tx + tw - 105, botY + botH - 90, 48, 0, Math.PI * 2); c.stroke();
-    c.textAlign = 'center'; c.fillStyle = '#14161A'; c.font = '800 18px "JetBrains Mono", monospace'; c.fillText('LIDO', tx + tw - 105, botY + botH - 94); c.fillText('100%', tx + tw - 105, botY + botH - 70); c.restore();
+    c.textAlign = 'center'; c.fillStyle = '#14161A'; c.font = '800 18px "JetBrains Mono", monospace';
+    c.fillText(rm.isReading ? 'LENDO' : 'LIDO', tx + tw - 105, botY + botH - 94);
+    c.fillText(`${rm.pct}%`, tx + tw - 105, botY + botH - 70); c.restore();
     drawRetroBookLogoPill(c, W / 2, H - 76, s.readerName, {
       pillBg: '#191B20', pillBorder: 'rgba(228, 216, 255, 0.48)', nameColor: '#D1D5DB', boxTop: '#24262E', boxBot: '#111215', boxBorder: 'rgba(188, 239, 255, 0.5)',
       bookFill: '#F8FAFC', spineColor: '#111215', bmTop: '#BCEFFF', bmBot: '#E4D8FF', retroColor: '#F8FAFC', bookGrad1: '#BCEFFF', bookGrad2: '#E4D8FF'
     });
   }
 
-  // RENDERIZADORES EXCLUSIVOS (7 LIVROS ESPECIAIS 9:16)
+  // RENDERIZADORES EXCLUSIVOS (7 LIVROS ESPECIAIS 9:16 — CONCLUÍDO & LENDO)
   function formatSpecialDateTag(book) {
+    const rm = getSingleReadingMetrics(book);
+    if (rm.isReading) return rm.startTag ? `INÍCIO ${rm.startTag}` : 'EM ANDAMENTO';
     const raw = (book && book.dateFormatted) ? String(book.dateFormatted).trim() : '';
     const p = parseDateFlexible(raw);
     if (p) return `${String(p.day).padStart(2, '0')} ${MONTHS_SHORT[p.month].toUpperCase()} ${p.year}`;
@@ -3704,9 +4032,17 @@
   }
 
   function getSpecialStatsCols(book, spec) {
-    const pages = Number(book?.pages || spec?.pages || 0), days = Number(book?.days || spec?.days || 0);
-    if (days > 0 && pages > 0) {
-      return [{ val: String(pages), lbl: 'PÁGINAS' }, { val: `${days} DIAS`, lbl: 'DURAÇÃO' }, { val: `${Math.max(1, Math.round(pages / days))}/DIA`, lbl: 'RITMO' }];
+    const rm = getSingleReadingMetrics(book);
+    if (rm.isReading) {
+      return [
+        { val: rm.progressText, lbl: 'PÁGINAS' },
+        { val: `${rm.pct}%`, lbl: 'PROGRESSO' },
+        { val: rm.days > 0 ? `${rm.days} DIAS` : (rm.startTag || 'EM CURSO'), lbl: rm.days > 0 ? 'LENDO HÁ' : (rm.startTag ? 'INÍCIO' : 'STATUS') }
+      ];
+    }
+    const pages = Number(book?.pages || spec?.pages || 0);
+    if (rm.days > 0 && pages > 0) {
+      return [{ val: String(pages), lbl: 'PÁGINAS' }, { val: `${rm.days} DIAS`, lbl: 'DURAÇÃO' }, { val: `${Math.max(1, Math.round(pages / rm.days))}/DIA`, lbl: 'RITMO' }];
     }
     return [{ val: pages ? String(pages) : '—', lbl: 'PÁGINAS' }, { val: formatSpecialDateTag(book), lbl: 'CONCLUÍDO' }, { val: '100%', lbl: 'STATUS' }];
   }
@@ -3792,7 +4128,7 @@
   }
 
   function drawSpecialPrincipeCruel(c, s, spec, showStats, showStars) {
-    const b = s.singleBook || {}, art = getSpecialArtImgSync(spec, false);
+    const b = s.singleBook || {}, rm = getSingleReadingMetrics(b), art = getSpecialArtImgSync(spec, false);
     drawSpecialCoverFit(c, art, '#FFFFFF');
     const authorTxt = (b.author || spec.author).toUpperCase(), fontSize = 46, boxH = 92, boxY = 38, pillRadius = boxH / 2, sidePad = 56;
     c.save(); c.font = `800 ${fontSize}px "Cinzel", Georgia, serif`;
@@ -3807,24 +4143,31 @@
     fade.addColorStop(0, 'rgba(255, 255, 255, 0)'); fade.addColorStop(1, 'rgba(255, 255, 255, 0.96)');
     c.fillStyle = fade; c.fillRect(0, 1485, W, 80); c.fillStyle = 'rgba(255, 255, 255, 0.96)'; c.fillRect(0, 1565, W, H - 1565);
 
-    const ly = (showStats && showStars) ? { sF: 44, sY: 1552, stF: 36, stL: 14, stY: 1628, mF: 17, mY: 1704, rS: 31, rY: 1748, dY: 1782, bY: 1844, bSc: 1.04 }
-      : (showStats && !showStars) ? { sF: 52, sY: 1562, stF: 44, stL: 16, stY: 1656, mF: 20, mY: 1742, rS: 0, rY: 0, dY: 1778, bY: 1844, bSc: 1.1 }
-      : (!showStats && showStars) ? { sF: 54, sY: 1564, stF: 0, stL: 0, stY: 0, mF: 21, mY: 1632, rS: 42, rY: 1704, dY: 1756, bY: 1834, bSc: 1.12 }
-      : { sF: 62, sY: 1592, stF: 0, stL: 0, stY: 0, mF: 23, mY: 1666, rS: 0, rY: 0, dY: 1726, bY: 1816, bSc: 1.16 };
+    const ly = (showStats && showStars) ? { sF: 40, sY: 1550, stF: 36, stL: 14, stY: 1626, mF: 17, mY: 1702, rS: 31, rY: 1748, dY: 1782, bY: 1844, bSc: 1.04 }
+      : (showStats && !showStars) ? { sF: 48, sY: 1560, stF: 44, stL: 16, stY: 1656, mF: 20, mY: 1742, rS: 0, rY: 0, dY: 1778, bY: 1844, bSc: 1.1 }
+      : (!showStats && showStars) ? { sF: 50, sY: 1564, stF: 0, stL: 0, stY: 0, mF: 21, mY: 1632, rS: 42, rY: 1704, dY: 1756, bY: 1834, bSc: 1.12 }
+      : { sF: 56, sY: 1592, stF: 0, stL: 0, stY: 0, mF: 23, mY: 1666, rS: 0, rY: 0, dY: 1726, bY: 1816, bSc: 1.16 };
 
     c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    c.fillStyle = '#047857'; c.font = `900 ${ly.sF}px "Cinzel", Georgia, serif`; drawCleanText(c, 'LEITURA CONCLUÍDA', W / 2, ly.sY);
+    c.fillStyle = '#047857'; c.font = `900 ${ly.sF}px "Cinzel", Georgia, serif`;
+    drawCleanText(c, rm.statusBanner, W / 2, ly.sY);
+
+    if (rm.isReading) {
+      drawCanvasProgressBar(c, 250, ly.sY + 14, W - 500, 12, rm.pct, 'rgba(180, 123, 24, 0.18)', '#047857');
+    }
+
     if (showStats) {
       const cols = getSpecialStatsCols(b, spec), colW = 290, startX = W / 2 - colW;
+      const stBaseY = rm.isReading ? (ly.stY + 10) : ly.stY;
       cols.forEach((col, i) => {
         const cx = startX + i * colW;
-        c.fillStyle = '#141416'; fitText(c, col.val, cx, ly.stY, 260, ly.stF, '"Cinzel", Georgia, serif', '800');
-        c.fillStyle = '#9A6B19'; c.font = `800 ${ly.stL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, ly.stY + Math.round(ly.stF * 0.66));
-        if (i < 2) { c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, ly.stY - Math.round(ly.stF * 0.82)); c.lineTo(cx + colW / 2, ly.stY + Math.round(ly.stF * 0.72)); c.stroke(); }
+        c.fillStyle = '#141416'; fitText(c, col.val, cx, stBaseY, 260, ly.stF, '"Cinzel", Georgia, serif', '800');
+        c.fillStyle = '#9A6B19'; c.font = `800 ${ly.stL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, stBaseY + Math.round(ly.stF * 0.64));
+        if (i < 2) { c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, stBaseY - Math.round(ly.stF * 0.80)); c.lineTo(cx + colW / 2, stBaseY + Math.round(ly.stF * 0.68)); c.stroke(); }
       });
     }
     c.fillStyle = '#9A6B19'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
-    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${formatSpecialDateTag(b)}`, W / 2, ly.mY);
+    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
     if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#B47B18', 'rgba(20, 20, 22, 0.18)', 'center');
     c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#111115', boxBorder: '#B47B18', pagesCol: '#FFFFFF', bmCol: '#059669', retroCol: '#141417', bookCol: '#047857' }, s.readerName);
@@ -3832,7 +4175,7 @@
   }
 
   function drawSpecialMetamorfose(c, s, spec, showStats, showStars) {
-    const b = s.singleBook || {}, art = getSpecialArtImgSync(spec, false);
+    const b = s.singleBook || {}, rm = getSingleReadingMetrics(b), art = getSpecialArtImgSync(spec, false);
     drawSpecialCoverFit(c, art, '#09090B');
     c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     c.font = '800 48px "Cinzel", Georgia, serif'; c.shadowColor = 'rgba(0,0,0,0.85)'; c.shadowBlur = 16; c.shadowOffsetY = 4; c.fillStyle = '#F9FAFB';
@@ -3842,24 +4185,30 @@
     fade.addColorStop(0, 'rgba(9, 9, 11, 0)'); fade.addColorStop(1, 'rgba(9, 9, 11, 0.88)');
     c.fillStyle = fade; c.fillRect(0, 1475, W, 90); c.fillStyle = 'rgba(9, 9, 11, 0.88)'; c.fillRect(0, 1565, W, H - 1565);
 
-    const ly = (showStats && showStars) ? { sF: 44, sY: 1552, stF: 36, stL: 14, stY: 1628, mF: 17, mY: 1704, rS: 31, rY: 1748, dY: 1782, bY: 1844, bSc: 1 }
-      : (showStats && !showStars) ? { sF: 52, sY: 1562, stF: 44, stL: 16, stY: 1656, mF: 20, mY: 1742, rS: 0, rY: 0, dY: 1778, bY: 1844, bSc: 1.06 }
-      : (!showStats && showStars) ? { sF: 54, sY: 1564, stF: 0, stL: 0, stY: 0, mF: 21, mY: 1632, rS: 42, rY: 1704, dY: 1756, bY: 1834, bSc: 1.08 }
-      : { sF: 62, sY: 1592, stF: 0, stL: 0, stY: 0, mF: 23, mY: 1666, rS: 0, rY: 0, dY: 1726, bY: 1816, bSc: 1.12 };
+    const ly = (showStats && showStars) ? { sF: 40, sY: 1550, stF: 36, stL: 14, stY: 1626, mF: 17, mY: 1702, rS: 31, rY: 1748, dY: 1782, bY: 1844, bSc: 1 }
+      : (showStats && !showStars) ? { sF: 48, sY: 1560, stF: 44, stL: 16, stY: 1656, mF: 20, mY: 1742, rS: 0, rY: 0, dY: 1778, bY: 1844, bSc: 1.06 }
+      : (!showStats && showStars) ? { sF: 50, sY: 1564, stF: 0, stL: 0, stY: 0, mF: 21, mY: 1632, rS: 42, rY: 1704, dY: 1756, bY: 1834, bSc: 1.08 }
+      : { sF: 56, sY: 1592, stF: 0, stL: 0, stY: 0, mF: 23, mY: 1666, rS: 0, rY: 0, dY: 1726, bY: 1816, bSc: 1.12 };
 
     c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    c.fillStyle = '#F9FAFB'; c.font = `900 ${ly.sF}px "Cinzel", Georgia, serif`; drawCleanText(c, 'LEITURA CONCLUÍDA', W / 2, ly.sY);
+    c.fillStyle = '#F9FAFB'; c.font = `900 ${ly.sF}px "Cinzel", Georgia, serif`; drawCleanText(c, rm.statusBanner, W / 2, ly.sY);
+
+    if (rm.isReading) {
+      drawCanvasProgressBar(c, 250, ly.sY + 14, W - 500, 12, rm.pct, 'rgba(255, 255, 255, 0.16)', '#F4F4F5');
+    }
+
     if (showStats) {
       const cols = getSpecialStatsCols(b, spec), colW = 290, startX = W / 2 - colW;
+      const stBaseY = rm.isReading ? (ly.stY + 10) : ly.stY;
       cols.forEach((col, i) => {
         const cx = startX + i * colW;
-        c.fillStyle = '#FFFFFF'; fitText(c, col.val, cx, ly.stY, 260, ly.stF, '"Cinzel", Georgia, serif', '800');
-        c.fillStyle = '#A1A1AA'; c.font = `800 ${ly.stL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, ly.stY + Math.round(ly.stF * 0.66));
-        if (i < 2) { c.strokeStyle = 'rgba(255, 255, 255, 0.24)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, ly.stY - Math.round(ly.stF * 0.82)); c.lineTo(cx + colW / 2, ly.stY + Math.round(ly.stF * 0.72)); c.stroke(); }
+        c.fillStyle = '#FFFFFF'; fitText(c, col.val, cx, stBaseY, 260, ly.stF, '"Cinzel", Georgia, serif', '800');
+        c.fillStyle = '#A1A1AA'; c.font = `800 ${ly.stL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, stBaseY + Math.round(ly.stF * 0.64));
+        if (i < 2) { c.strokeStyle = 'rgba(255, 255, 255, 0.24)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, stBaseY - Math.round(ly.stF * 0.80)); c.lineTo(cx + colW / 2, stBaseY + Math.round(ly.stF * 0.68)); c.stroke(); }
       });
     }
     c.fillStyle = '#D4D4D8'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
-    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${formatSpecialDateTag(b)}`, W / 2, ly.mY);
+    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
     if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#F4F4F5', 'rgba(255, 255, 255, 0.18)', 'center');
     c.strokeStyle = 'rgba(255, 255, 255, 0.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#18181B', boxBorder: 'rgba(255,255,255,0.45)', pagesCol: '#FFFFFF', bmCol: '#E4E4E7', retroCol: '#F4F4F5', bookCol: '#A1A1AA' }, s.readerName);
@@ -3867,7 +4216,7 @@
   }
 
   function drawSpecialJogosVorazesDark(c, s, spec, showStats, showStars) {
-    const b = s.singleBook || {}, art = getSpecialArtImgSync(spec, false), is3 = spec.titleLines.length === 3;
+    const b = s.singleBook || {}, rm = getSingleReadingMetrics(b), art = getSpecialArtImgSync(spec, false), is3 = spec.titleLines.length === 3;
     drawSpecialCoverFit(c, art, '#1A0505');
     drawSpacedGeometricText(c, (b.author || spec.author).toUpperCase(), W / 2, 92, '800 44px "Orbitron", "Chakra Petch", sans-serif', 9, '#FFFFFF', 'rgba(0, 0, 0, 0.92)');
 
@@ -3878,10 +4227,10 @@
 
     let ly;
     if (is3) {
-      ly = (showStats && showStars) ? { t1: 46, s1: 9, y1: 1412, t2: 38, s2: 5, y2: 1464, t3: 38, s3: 6, y3: 1514, stF: 27, stS: 6, stY: 1570, nF: 34, nL: 13, nY: 1640, mF: 16, mY: 1708, rS: 29, rY: 1750, dY: 1786, bY: 1848, bSc: 0.98 }
-        : (showStats && !showStars) ? { t1: 50, s1: 10, y1: 1422, t2: 40, s2: 6, y2: 1478, t3: 40, s3: 7, y3: 1532, stF: 31, stS: 7, stY: 1592, nF: 40, nL: 15, nY: 1674, mF: 19, mY: 1750, rS: 0, rY: 0, dY: 1786, bY: 1848, bSc: 1.04 }
-        : (!showStats && showStars) ? { t1: 54, s1: 10, y1: 1432, t2: 42, s2: 6, y2: 1492, t3: 42, s3: 7, y3: 1550, stF: 33, stS: 7, stY: 1612, nF: 0, nL: 0, nY: 0, mF: 20, mY: 1666, rS: 38, rY: 1726, dY: 1770, bY: 1842, bSc: 1.06 }
-        : { t1: 60, s1: 11, y1: 1456, t2: 46, s2: 7, y2: 1520, t3: 46, s3: 8, y3: 1582, stF: 37, stS: 8, stY: 1650, nF: 0, nL: 0, nY: 0, mF: 22, mY: 1708, rS: 0, rY: 0, dY: 1758, bY: 1836, bSc: 1.1 };
+      ly = (showStats && showStars) ? { t1: 44, s1: 8, y1: 1408, t2: 36, s2: 5, y2: 1458, t3: 36, s3: 6, y3: 1506, stF: 25, stS: 5, stY: 1562, nF: 34, nL: 13, nY: 1638, mF: 16, mY: 1708, rS: 29, rY: 1750, dY: 1786, bY: 1848, bSc: 0.98 }
+        : (showStats && !showStars) ? { t1: 48, s1: 9, y1: 1418, t2: 38, s2: 6, y2: 1472, t3: 38, s3: 7, y3: 1524, stF: 29, stS: 6, stY: 1584, nF: 40, nL: 15, nY: 1672, mF: 19, mY: 1750, rS: 0, rY: 0, dY: 1786, bY: 1848, bSc: 1.04 }
+        : (!showStats && showStars) ? { t1: 52, s1: 10, y1: 1430, t2: 40, s2: 6, y2: 1488, t3: 40, s3: 7, y3: 1544, stF: 31, stS: 6, stY: 1606, nF: 0, nL: 0, nY: 0, mF: 20, mY: 1666, rS: 38, rY: 1726, dY: 1770, bY: 1842, bSc: 1.06 }
+        : { t1: 58, s1: 11, y1: 1452, t2: 44, s2: 7, y2: 1516, t3: 44, s3: 8, y3: 1578, stF: 35, stS: 7, stY: 1644, nF: 0, nL: 0, nY: 0, mF: 22, mY: 1708, rS: 0, rY: 0, dY: 1758, bY: 1836, bSc: 1.1 };
       drawSpacedGeometricText(c, spec.titleLines[0], W / 2, ly.y1, `900 ${ly.t1}px "Orbitron", "Chakra Petch", sans-serif`, ly.s1, '#FFFFFF', 'rgba(0,0,0,0.92)');
       drawSpacedGeometricText(c, spec.titleLines[1], W / 2, ly.y2, `800 ${ly.t2}px "Orbitron", "Chakra Petch", sans-serif`, ly.s2, '#FFFFFF', 'rgba(0,0,0,0.92)');
       drawSpacedGeometricText(c, spec.titleLines[2], W / 2, ly.y3, `800 ${ly.t3}px "Orbitron", "Chakra Petch", sans-serif`, ly.s3, '#FFFFFF', 'rgba(0,0,0,0.92)');
@@ -3889,28 +4238,33 @@
       const baseSz = spec.id === 'jogos-vorazes' ? 70 : (spec.id === 'jogos-vorazes-em-chamas' ? 58 : 56);
       const baseSp = spec.id === 'jogos-vorazes' ? 16 : (spec.id === 'jogos-vorazes-em-chamas' ? 11 : 10);
       const bump = (showStats && showStars) ? 0 : (showStats ? 5 : (!showStats && showStars ? 8 : 14));
-      ly = (showStats && showStars) ? { tF: baseSz, tS: baseSp, y1: 1446, y2: 1520, stF: 28, stS: 6, stY: 1572, nF: 34, nL: 13, nY: 1642, mF: 16, mY: 1710, rS: 29, rY: 1752, dY: 1786, bY: 1848, bSc: 0.98 }
-        : (showStats && !showStars) ? { tF: baseSz + bump, tS: baseSp + 1, y1: 1456, y2: 1536, stF: 32, stS: 7, stY: 1592, nF: 40, nL: 15, nY: 1674, mF: 19, mY: 1750, rS: 0, rY: 0, dY: 1786, bY: 1848, bSc: 1.04 }
-        : (!showStats && showStars) ? { tF: baseSz + bump, tS: baseSp + 2, y1: 1468, y2: 1552, stF: 34, stS: 7, stY: 1610, nF: 0, nL: 0, nY: 0, mF: 20, mY: 1664, rS: 38, rY: 1724, dY: 1770, bY: 1842, bSc: 1.06 }
-        : { tF: baseSz + bump, tS: baseSp + 3, y1: 1492, y2: 1582, stF: 38, stS: 8, stY: 1648, nF: 0, nL: 0, nY: 0, mF: 22, mY: 1706, rS: 0, rY: 0, dY: 1758, bY: 1836, bSc: 1.1 };
+      ly = (showStats && showStars) ? { tF: baseSz, tS: baseSp, y1: 1442, y2: 1516, stF: 26, stS: 5, stY: 1568, nF: 34, nL: 13, nY: 1642, mF: 16, mY: 1710, rS: 29, rY: 1752, dY: 1786, bY: 1848, bSc: 0.98 }
+        : (showStats && !showStars) ? { tF: baseSz + bump, tS: baseSp + 1, y1: 1452, y2: 1532, stF: 30, stS: 6, stY: 1588, nF: 40, nL: 15, nY: 1674, mF: 19, mY: 1750, rS: 0, rY: 0, dY: 1786, bY: 1848, bSc: 1.04 }
+        : (!showStats && showStars) ? { tF: baseSz + bump, tS: baseSp + 2, y1: 1464, y2: 1548, stF: 32, stS: 6, stY: 1606, nF: 0, nL: 0, nY: 0, mF: 20, mY: 1664, rS: 38, rY: 1724, dY: 1770, bY: 1842, bSc: 1.06 }
+        : { tF: baseSz + bump, tS: baseSp + 3, y1: 1488, y2: 1578, stF: 36, stS: 7, stY: 1644, nF: 0, nL: 0, nY: 0, mF: 22, mY: 1706, rS: 0, rY: 0, dY: 1758, bY: 1836, bSc: 1.1 };
       const tf = `900 ${ly.tF}px "Orbitron", "Chakra Petch", sans-serif`;
       drawSpacedGeometricText(c, spec.titleLines[0], W / 2, ly.y1, tf, ly.tS, '#FFFFFF', 'rgba(0,0,0,0.92)');
       drawSpacedGeometricText(c, spec.titleLines[1], W / 2, ly.y2, tf, ly.tS, '#FFFFFF', 'rgba(0,0,0,0.92)');
     }
 
-    drawSpacedGeometricText(c, 'LEITURA CONCLUÍDA', W / 2, ly.stY, `700 ${ly.stF}px "Chakra Petch", sans-serif`, ly.stS, '#FACC15', 'rgba(0,0,0,0.85)');
+    drawSpacedGeometricText(c, rm.statusBanner, W / 2, ly.stY, `700 ${ly.stF}px "Chakra Petch", sans-serif`, ly.stS, '#FACC15', 'rgba(0,0,0,0.85)');
+    if (rm.isReading) {
+      drawCanvasProgressBar(c, 250, ly.stY + 14, W - 500, 12, rm.pct, 'rgba(255, 255, 255, 0.18)', '#FACC15');
+    }
+
     c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     if (showStats) {
       const cols = getSpecialStatsCols(b, spec), colW = 290, startX = W / 2 - colW;
+      const nBaseY = rm.isReading ? (ly.nY + 8) : ly.nY;
       cols.forEach((col, i) => {
         const cx = startX + i * colW;
-        c.fillStyle = '#FFFFFF'; fitText(c, col.val, cx, ly.nY, 260, ly.nF, '"Chakra Petch", sans-serif', '800');
-        c.fillStyle = '#FACC15'; c.font = `800 ${ly.nL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, ly.nY + Math.round(ly.nF * 0.66));
-        if (i < 2) { c.strokeStyle = 'rgba(255, 248, 245, 0.24)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, ly.nY - Math.round(ly.nF * 0.82)); c.lineTo(cx + colW / 2, ly.nY + Math.round(ly.nF * 0.72)); c.stroke(); }
+        c.fillStyle = '#FFFFFF'; fitText(c, col.val, cx, nBaseY, 260, ly.nF, '"Chakra Petch", sans-serif', '800');
+        c.fillStyle = '#FACC15'; c.font = `800 ${ly.nL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, nBaseY + Math.round(ly.nF * 0.64));
+        if (i < 2) { c.strokeStyle = 'rgba(255, 248, 245, 0.24)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, nBaseY - Math.round(ly.nF * 0.80)); c.lineTo(cx + colW / 2, nBaseY + Math.round(ly.nF * 0.68)); c.stroke(); }
       });
     }
     c.fillStyle = '#FDE68A'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
-    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${formatSpecialDateTag(b)}`, W / 2, ly.mY);
+    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
     if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center');
     c.strokeStyle = 'rgba(255, 248, 245, 0.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#180606', boxBorder: 'rgba(250, 204, 21, 0.5)', pagesCol: '#FFF7F5', bmCol: '#FACC15', retroCol: '#FFF7F5', bookCol: '#FACC15' }, s.readerName);
@@ -3918,7 +4272,7 @@
   }
 
   function drawSpecialJogosVorazesAmanhecer(c, s, spec, showStats, showStars) {
-    const b = s.singleBook || {}, art = getSpecialArtImgSync(spec, false);
+    const b = s.singleBook || {}, rm = getSingleReadingMetrics(b), art = getSpecialArtImgSync(spec, false);
     drawSpecialCoverFit(c, art, '#DFE3E0', true);
     drawSpacedMetallicText(c, (b.author || spec.author).toUpperCase(), W / 2, 92, '800 42px "Orbitron", "Chakra Petch", sans-serif', 9, '#272D29', 'rgba(184, 146, 74, 0.75)', 1.8);
 
@@ -3926,29 +4280,34 @@
     fade.addColorStop(0, 'rgba(232, 236, 233, 0)'); fade.addColorStop(1, 'rgba(232, 236, 233, 0.94)');
     c.fillStyle = fade; c.fillRect(0, 1340, W, 140); c.fillStyle = 'rgba(232, 236, 233, 0.94)'; c.fillRect(0, 1480, W, H - 1480);
 
-    const ly = (showStats && showStars) ? { t1: 56, y1: 1446, t2: 38, s2: 6.5, y2: 1510, stF: 27, stS: 6, stY: 1568, nF: 34, nL: 13, nY: 1640, mF: 16, mY: 1708, rS: 29, rY: 1750, dY: 1786, bY: 1848, bSc: 0.98 }
-      : (showStats && !showStars) ? { t1: 60, y1: 1456, t2: 41, s2: 7, y2: 1526, stF: 31, stS: 7, stY: 1590, nF: 40, nL: 15, nY: 1674, mF: 19, mY: 1750, rS: 0, rY: 0, dY: 1786, bY: 1848, bSc: 1.04 }
-      : (!showStats && showStars) ? { t1: 64, y1: 1468, t2: 44, s2: 7.5, y2: 1544, stF: 33, stS: 7, stY: 1608, nF: 0, nL: 0, nY: 0, mF: 20, mY: 1664, rS: 38, rY: 1724, dY: 1770, bY: 1842, bSc: 1.06 }
-      : { t1: 70, y1: 1492, t2: 48, s2: 8, y2: 1574, stF: 37, stS: 8, stY: 1646, nF: 0, nL: 0, nY: 0, mF: 22, mY: 1706, rS: 0, rY: 0, dY: 1758, bY: 1836, bSc: 1.1 };
+    const ly = (showStats && showStars) ? { t1: 54, y1: 1442, t2: 37, s2: 6.5, y2: 1506, stF: 25, stS: 5, stY: 1564, nF: 34, nL: 13, nY: 1640, mF: 16, mY: 1708, rS: 29, rY: 1750, dY: 1786, bY: 1848, bSc: 0.98 }
+      : (showStats && !showStars) ? { t1: 58, y1: 1452, t2: 40, s2: 7, y2: 1522, stF: 29, stS: 6, stY: 1586, nF: 40, nL: 15, nY: 1674, mF: 19, mY: 1750, rS: 0, rY: 0, dY: 1786, bY: 1848, bSc: 1.04 }
+      : (!showStats && showStars) ? { t1: 62, y1: 1464, t2: 43, s2: 7.5, y2: 1540, stF: 31, stS: 6, stY: 1604, nF: 0, nL: 0, nY: 0, mF: 20, mY: 1664, rS: 38, rY: 1724, dY: 1770, bY: 1842, bSc: 1.06 }
+      : { t1: 68, y1: 1488, t2: 47, s2: 8, y2: 1570, stF: 35, stS: 7, stY: 1642, nF: 0, nL: 0, nY: 0, mF: 22, mY: 1706, rS: 0, rY: 0, dY: 1758, bY: 1836, bSc: 1.1 };
 
     const f1 = `900 ${ly.t1}px "Orbitron", "Chakra Petch", sans-serif`, f2 = `800 ${ly.t2}px "Orbitron", "Chakra Petch", sans-serif`;
     const subW = measureSpacedWidth(c, spec.titleLines[1], f2, ly.s2), matchedS1 = getMatchedSpacing(c, spec.titleLines[0], f1, subW);
     drawSpacedMetallicText(c, spec.titleLines[0], W / 2, ly.y1, f1, matchedS1, '#2A302C', '#B8924A', 2.6);
     drawSpacedMetallicText(c, spec.titleLines[1], W / 2, ly.y2, f2, ly.s2, '#323934', '#B8924A', 2.0);
-    drawSpacedMetallicText(c, 'LEITURA CONCLUÍDA', W / 2, ly.stY, `700 ${ly.stF}px "Chakra Petch", sans-serif`, ly.stS, '#8C6623', null, 0);
+    drawSpacedMetallicText(c, rm.statusBanner, W / 2, ly.stY, `700 ${ly.stF}px "Chakra Petch", sans-serif`, ly.stS, '#8C6623', null, 0);
+
+    if (rm.isReading) {
+      drawCanvasProgressBar(c, 250, ly.stY + 14, W - 500, 12, rm.pct, 'rgba(35, 43, 38, 0.16)', '#8C6623');
+    }
 
     c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     if (showStats) {
       const cols = getSpecialStatsCols(b, spec), colW = 290, startX = W / 2 - colW;
+      const nBaseY = rm.isReading ? (ly.nY + 8) : ly.nY;
       cols.forEach((col, i) => {
         const cx = startX + i * colW;
-        c.fillStyle = '#232B26'; fitText(c, col.val, cx, ly.nY, 260, ly.nF, '"Chakra Petch", sans-serif', '800');
-        c.fillStyle = '#8C6623'; c.font = `800 ${ly.nL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, ly.nY + Math.round(ly.nF * 0.66));
-        if (i < 2) { c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, ly.nY - Math.round(ly.nF * 0.82)); c.lineTo(cx + colW / 2, ly.nY + Math.round(ly.nF * 0.72)); c.stroke(); }
+        c.fillStyle = '#232B26'; fitText(c, col.val, cx, nBaseY, 260, ly.nF, '"Chakra Petch", sans-serif', '800');
+        c.fillStyle = '#8C6623'; c.font = `800 ${ly.nL}px "JetBrains Mono", monospace`; drawCleanText(c, col.lbl, cx, nBaseY + Math.round(ly.nF * 0.64));
+        if (i < 2) { c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW / 2, nBaseY - Math.round(ly.nF * 0.80)); c.lineTo(cx + colW / 2, nBaseY + Math.round(ly.nF * 0.68)); c.stroke(); }
       });
     }
     c.fillStyle = '#3B4840'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
-    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${formatSpecialDateTag(b)}`, W / 2, ly.mY);
+    drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
     if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#9E762F', 'rgba(35, 43, 38, 0.2)', 'center');
     c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#232B26', boxBorder: '#9E762F', pagesCol: '#F4F5F3', bmCol: '#B8924A', retroCol: '#232B26', bookCol: '#8C6623' }, s.readerName);
@@ -3962,8 +4321,40 @@
     else drawSpecialJogosVorazesDark(c, s, spec, showStats, showStars);
   }
 // =========================================================================
-  // RENDERIZADORES ADESIVO 3:1 (1500x500 — SUBSTITUÍDOS PELOS ANEXADOS)
+  // RENDERIZADORES ADESIVO 3:1 (1500x500 — CONCLUÍDO & LENDO AGORA)
   // =========================================================================
+
+  function drawRetroBookVerticalSpine(c, centerX, centerY, theme) {
+    c.save(); c.translate(centerX, centerY); c.rotate(Math.PI / 2); c.textAlign = 'left';
+    const retroFont = theme.retroFont || 'italic 600 32px "Fraunces", Georgia, serif';
+    const bookFont = theme.bookFont || '800 32px "Plus Jakarta Sans", sans-serif';
+    c.font = retroFont; const wRetro = c.measureText('Retro').width;
+    c.font = bookFont; const wBook = c.measureText('Book').width;
+    const iconSize = theme.iconSize || 36, gap = theme.gap || 11, totalW = iconSize + gap + wRetro + wBook;
+    const startX = -totalW / 2, baseY = theme.baseY !== undefined ? theme.baseY : 11;
+
+    const sc = iconSize / 64;
+    c.save(); c.translate(startX, baseY - Math.round(iconSize * 0.75)); c.scale(sc, sc);
+    const boxBg = theme.boxGrad ? (() => { const g = c.createLinearGradient(0, 0, 64, 64); g.addColorStop(0, theme.boxTop); g.addColorStop(1, theme.boxBot); return g; })() : theme.boxTop;
+    roundRect(c, 0, 0, 64, 64, 16, boxBg, theme.boxBorder, 2.4);
+    c.fillStyle = theme.bookFill;
+    c.beginPath(); c.moveTo(16, 18); c.bezierCurveTo(22, 18, 28, 20.5, 32, 25); c.bezierCurveTo(36, 20.5, 42, 18, 48, 18);
+    c.lineTo(48, 46); c.bezierCurveTo(42, 46, 36, 48, 32, 52.5); c.bezierCurveTo(28, 48, 22, 46, 16, 46); c.closePath(); c.fill();
+    if (!theme.noSpineLine) {
+      c.strokeStyle = theme.spineColor; c.lineWidth = 2.6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(32, 25); c.lineTo(32, 52.5); c.stroke();
+    }
+    const bmFill = theme.bmBot ? (() => { const g = c.createLinearGradient(39, 13, 47, 29); g.addColorStop(0, theme.bmTop); g.addColorStop(1, theme.bmBot); return g; })() : theme.bmTop;
+    c.fillStyle = bmFill; c.beginPath(); c.moveTo(39, 13); c.lineTo(47, 13); c.lineTo(47, 29); c.lineTo(43, 25.5); c.lineTo(39, 29); c.closePath(); c.fill();
+    c.restore();
+
+    const textX = startX + iconSize + gap;
+    c.font = retroFont; c.fillStyle = theme.retroColor; drawCleanText(c, 'Retro', textX, baseY, Boolean(theme.glow), theme.glowCol);
+    const bookX = textX + wRetro;
+    const bookFill = theme.bookGrad2 ? (() => { const g = c.createLinearGradient(bookX, baseY - 24, bookX + wBook, baseY); g.addColorStop(0, theme.bookGrad1); g.addColorStop(1, theme.bookGrad2); return g; })() : theme.bookGrad1;
+    c.font = bookFont; c.fillStyle = bookFill; drawCleanText(c, 'Book', bookX, baseY, Boolean(theme.glow), theme.glowCol);
+    c.restore();
+  }
 
   // 01 ADESIVO 3:1 — CARD HOLOGRÁFICO
   function drawStylizedAtmosphere3x1(c, sx, sy, sw, sh) {
@@ -4001,7 +4392,7 @@
     c.restore();
   }
 
-  function drawTiltedHoloMiniCard(c, book, cx, cy) {
+  function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
     const cw = 316, ch = 396, rot = -0.058, rTL = 96, rOther = 22;
     c.save(); c.translate(cx, cy); c.rotate(rot);
     c.shadowColor = 'rgba(5, 4, 14, 0.78)'; c.shadowBlur = 36; c.shadowOffsetY = 16;
@@ -4036,9 +4427,11 @@
     const scx = spineX + spineW / 2;
     drawMiniBookBadge(c, scx, -ch / 2 + 44, 28, '#14131D');
     c.save(); c.translate(scx, 12); c.rotate(Math.PI / 2); c.textAlign = 'center';
-    c.fillStyle = '#14131D'; c.font = '800 13px "JetBrains Mono", monospace'; drawCleanText(c, '100% CONCLUÍDO', 0, 5); c.restore();
+    c.fillStyle = '#14131D'; c.font = '800 13px "JetBrains Mono", monospace';
+    drawCleanText(c, rm.isReading ? `${rm.pct}% LENDO` : '100% CONCLUÍDO', 0, 5); c.restore();
     c.save(); c.translate(scx, ch / 2 - 44); c.rotate(Math.PI / 2); c.textAlign = 'center';
-    c.fillStyle = 'rgba(20, 19, 29, 0.78)'; c.font = '800 12px "JetBrains Mono", monospace'; drawCleanText(c, `#${book.pages || 100}`, 0, 4); c.restore();
+    c.fillStyle = 'rgba(20, 19, 29, 0.78)'; c.font = '800 12px "JetBrains Mono", monospace';
+    drawCleanText(c, `#${rm.isReading ? rm.currentPage : (book.pages || 100)}`, 0, 4); c.restore();
 
     drawAsymmetricBookCover(c, -cw / 2 + 22, -ch / 2 + 22, (cw - spineW) - 40, ch - 44, Math.max(46, rTL - 22), 18, book);
 
@@ -4052,40 +4445,8 @@
     c.restore();
   }
 
-  function drawRetroBookVerticalSpine(c, centerX, centerY, theme) {
-    c.save(); c.translate(centerX, centerY); c.rotate(Math.PI / 2); c.textAlign = 'left';
-    const retroFont = theme.retroFont || 'italic 600 32px "Fraunces", Georgia, serif';
-    const bookFont = theme.bookFont || '800 32px "Plus Jakarta Sans", sans-serif';
-    c.font = retroFont; const wRetro = c.measureText('Retro').width;
-    c.font = bookFont; const wBook = c.measureText('Book').width;
-    const iconSize = theme.iconSize || 36, gap = theme.gap || 11, totalW = iconSize + gap + wRetro + wBook;
-    const startX = -totalW / 2, baseY = theme.baseY !== undefined ? theme.baseY : 11;
-
-    const sc = iconSize / 64;
-    c.save(); c.translate(startX, baseY - Math.round(iconSize * 0.75)); c.scale(sc, sc);
-    const boxBg = theme.boxGrad ? (() => { const g = c.createLinearGradient(0, 0, 64, 64); g.addColorStop(0, theme.boxTop); g.addColorStop(1, theme.boxBot); return g; })() : theme.boxTop;
-    roundRect(c, 0, 0, 64, 64, 16, boxBg, theme.boxBorder, 2.4);
-    c.fillStyle = theme.bookFill;
-    c.beginPath(); c.moveTo(16, 18); c.bezierCurveTo(22, 18, 28, 20.5, 32, 25); c.bezierCurveTo(36, 20.5, 42, 18, 48, 18);
-    c.lineTo(48, 46); c.bezierCurveTo(42, 46, 36, 48, 32, 52.5); c.bezierCurveTo(28, 48, 22, 46, 16, 46); c.closePath(); c.fill();
-    if (!theme.noSpineLine) {
-      c.strokeStyle = theme.spineColor; c.lineWidth = 2.6; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(32, 25); c.lineTo(32, 52.5); c.stroke();
-    }
-    const bmFill = theme.bmBot ? (() => { const g = c.createLinearGradient(39, 13, 47, 29); g.addColorStop(0, theme.bmTop); g.addColorStop(1, theme.bmBot); return g; })() : theme.bmTop;
-    c.fillStyle = bmFill; c.beginPath(); c.moveTo(39, 13); c.lineTo(47, 13); c.lineTo(47, 29); c.lineTo(43, 25.5); c.lineTo(39, 29); c.closePath(); c.fill();
-    c.restore();
-
-    const textX = startX + iconSize + gap;
-    c.font = retroFont; c.fillStyle = theme.retroColor; drawCleanText(c, 'Retro', textX, baseY, Boolean(theme.glow), theme.glowCol);
-    const bookX = textX + wRetro;
-    const bookFill = theme.bookGrad2 ? (() => { const g = c.createLinearGradient(bookX, baseY - 24, bookX + wBook, baseY); g.addColorStop(0, theme.bookGrad1); g.addColorStop(1, theme.bookGrad2); return g; })() : theme.bookGrad1;
-    c.font = bookFont; c.fillStyle = bookFill; drawCleanText(c, 'Book', bookX, baseY, Boolean(theme.glow), theme.glowCol);
-    c.restore();
-  }
-
   function drawStickerCardHolo(c, s, showStats, showStars) {
-    const book = s.singleBook, stampYear = String(book.year || 2026);
+    const book = s.singleBook, rm = getSingleReadingMetrics(book), stampYear = String(book.year || 2026);
     c.clearRect(0, 0, SW, SH);
     const pad = 12, sx = pad, sy = pad, sw = SW - pad * 2, sh = SH - pad * 2, rad = 42;
 
@@ -4104,34 +4465,34 @@
       retroColor: '#ECE9FF', bookGrad1: '#C4B5FD', bookGrad2: '#7DD3FC'
     });
 
-    drawTiltedHoloMiniCard(c, book, sx + 224, sy + sh / 2 + 2);
+    drawTiltedHoloMiniCard(c, book, rm, sx + 224, sy + sh / 2 + 2);
 
-    const rx = sx + 432, rightEdge = spineX - 42, rw = rightEdge - rx, ruleY = sy + sh - 122;
-    const zoneTop = sy + 32, zoneBottom = showStats ? (ruleY - 18) : (sy + sh - 32), zoneCenterY = (zoneTop + zoneBottom) / 2;
+    const rx = sx + 432, rightEdge = spineX - 42, rw = rightEdge - rx, ruleY = rm.isReading ? (sy + sh - 144) : (sy + sh - 122);
+    const zoneTop = sy + 28, zoneBottom = (showStats || rm.isReading) ? (ruleY - 14) : (sy + sh - 28), zoneCenterY = (zoneTop + zoneBottom) / 2;
 
     const cfg = (showStats && showStars) ? {
-      eyebrowSize: 15, titleSize: 44, titleLineH: 50, authorSize: 22, starSize: 28,
-      gapEyeToTitle: 48, gapTitleToAuthor: 34, gapAuthorToStars: 44, hasBottomLine: false
+      eyebrowSize: 15, titleSize: rm.isReading ? 40 : 44, titleLineH: rm.isReading ? 46 : 50, authorSize: 22, starSize: 27,
+      gapEyeToTitle: rm.isReading ? 42 : 48, gapTitleToAuthor: 32, gapAuthorToStars: 40, hasBottomLine: false
     } : (showStats && !showStars) ? {
-      eyebrowSize: 16, titleSize: 50, titleLineH: 56, authorSize: 25, starSize: 0,
-      gapEyeToTitle: 54, gapTitleToAuthor: 40, gapAuthorToStars: 0, hasBottomLine: false
+      eyebrowSize: 16, titleSize: rm.isReading ? 46 : 50, titleLineH: rm.isReading ? 52 : 56, authorSize: 25, starSize: 0,
+      gapEyeToTitle: 48, gapTitleToAuthor: 38, gapAuthorToStars: 0, hasBottomLine: false
     } : (!showStats && showStars) ? {
-      eyebrowSize: 17, titleSize: 54, titleLineH: 60, authorSize: 26, starSize: 36,
-      gapEyeToTitle: 58, gapTitleToAuthor: 42, gapAuthorToStars: 52, hasBottomLine: true
+      eyebrowSize: 17, titleSize: 52, titleLineH: 58, authorSize: 25, starSize: 34,
+      gapEyeToTitle: 54, gapTitleToAuthor: 40, gapAuthorToStars: 48, hasBottomLine: true
     } : {
-      eyebrowSize: 18, titleSize: 60, titleLineH: 66, authorSize: 28, starSize: 0,
-      gapEyeToTitle: 64, gapTitleToAuthor: 46, gapAuthorToStars: 0, hasBottomLine: true
+      eyebrowSize: 18, titleSize: 58, titleLineH: 64, authorSize: 28, starSize: 0,
+      gapEyeToTitle: 60, gapTitleToAuthor: 44, gapAuthorToStars: 0, hasBottomLine: true
     };
 
     c.textAlign = 'left'; c.font = `900 ${cfg.titleSize}px "Fraunces", Georgia, serif`;
     const titleLines = getWrappedLines(c, book.title, rw, 2), titleSpan = (titleLines.length - 1) * cfg.titleLineH;
     let blockH = cfg.gapEyeToTitle + titleSpan + cfg.gapTitleToAuthor;
     if (showStars) blockH += cfg.gapAuthorToStars;
-    if (cfg.hasBottomLine) blockH += 56;
-    const eyebrowY = Math.max(zoneTop + 26, zoneCenterY - blockH / 2 + 12);
+    if (cfg.hasBottomLine && !rm.isReading) blockH += 54;
+    const eyebrowY = Math.max(zoneTop + 22, zoneCenterY - blockH / 2 + 10);
 
     c.fillStyle = '#C4B5FD'; c.font = `800 ${cfg.eyebrowSize}px "JetBrains Mono", monospace`;
-    drawCleanText(c, '✓  LEITURA CONCLUÍDA', rx, eyebrowY);
+    drawCleanText(c, rm.isReading ? `◷  ${rm.statusBanner}` : '✓  LEITURA CONCLUÍDA', rx, eyebrowY);
 
     const titleY = eyebrowY + cfg.gapEyeToTitle;
     c.save(); c.shadowColor = 'rgba(139, 92, 246, 0.42)'; c.shadowBlur = 20; c.fillStyle = '#ECE9FF';
@@ -4145,20 +4506,36 @@
     let curY = authorY;
     if (showStars) { curY = authorY + cfg.gapAuthorToStars; drawStarRow(c, book.rating || 5, rx, curY, cfg.starSize, '#FDE047', 'rgba(255, 255, 255, 0.24)', 'left'); }
 
+    if (rm.isReading) {
+      drawCanvasProgressBar(c, rx, ruleY - 12, rw - 92, 14, rm.pct, 'rgba(196, 181, 253, 0.22)', '#FDE047');
+      c.fillStyle = '#FDE047'; c.font = '800 20px "JetBrains Mono", monospace'; c.textAlign = 'right';
+      drawCleanText(c, `${rm.pct}%`, rightEdge, ruleY);
+      c.textAlign = 'left';
+    }
+
     if (showStats) {
-      c.strokeStyle = 'rgba(196, 181, 253, 0.34)'; c.lineWidth = 2; c.beginPath(); c.moveTo(rx, ruleY); c.lineTo(rightEdge, ruleY); c.stroke();
+      const lineTop = rm.isReading ? (ruleY + 14) : ruleY;
+      c.strokeStyle = 'rgba(196, 181, 253, 0.34)'; c.lineWidth = 2; c.beginPath(); c.moveTo(rx, lineTop); c.lineTo(rightEdge, lineTop); c.stroke();
       const colW = rw / 3;
-      const cols = [{ k: 'PÁGINAS', v: (book.pages || 0).toLocaleString('pt-BR') }, { k: 'CONCLUÍDO EM', v: book.dateFormatted || stampYear }, { k: 'GÊNERO', v: book.genreResolved || 'Literatura' }];
+      const cols = rm.isReading ? [
+        { k: 'PROGRESSO', v: rm.progressText },
+        { k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso') },
+        { k: 'GÊNERO', v: book.genreResolved || 'Literatura' }
+      ] : [
+        { k: 'PÁGINAS', v: (book.pages || 0).toLocaleString('pt-BR') },
+        { k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || stampYear) },
+        { k: 'GÊNERO', v: book.genreResolved || 'Literatura' }
+      ];
       cols.forEach((col, i) => {
         const cx = rx + i * colW;
-        c.fillStyle = '#A78BFA'; c.font = '800 15px "JetBrains Mono", monospace'; drawCleanText(c, col.k, cx, ruleY + 32);
-        c.fillStyle = '#FFFFFF'; fitText(c, col.v, cx, ruleY + 76, colW - 24, 34, '"Plus Jakarta Sans", sans-serif', '900');
+        c.fillStyle = '#A78BFA'; c.font = '800 15px "JetBrains Mono", monospace'; drawCleanText(c, col.k, cx, lineTop + 30);
+        c.fillStyle = '#FFFFFF'; fitText(c, col.v, cx, lineTop + 72, colW - 22, 32, '"Plus Jakarta Sans", sans-serif', '900');
       });
     } else {
-      const footY = curY + 52;
+      const footY = rm.isReading ? (ruleY + 54) : (curY + 52);
       c.strokeStyle = 'rgba(196, 181, 253, 0.28)'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(rx, footY - 26); c.lineTo(rightEdge, footY - 26); c.stroke();
       c.fillStyle = '#DDD6FE'; c.font = '800 17px "JetBrains Mono", monospace';
-      drawCleanText(c, `100% LIDO  •  ${(book.genreResolved || 'LITERATURA').toUpperCase()}`, rx, footY + 4);
+      drawCleanText(c, `${rm.isReading ? `${rm.pct}% LENDO` : '100% LIDO'}  •  ${(book.genreResolved || 'LITERATURA').toUpperCase()}`, rx, footY + 4);
     }
 
     const vig = c.createRadialGradient(sx + sw / 2, sy + sh / 2, 340, sx + sw / 2, sy + sh / 2, 860);
@@ -4172,8 +4549,8 @@
 
   // 02 ADESIVO 3:1 — DIÁRIO LAB
   function drawStickerDiarioLab(c, s, showStats, showStars) {
-    const b = s.singleBook, INK = '#161616';
-    const recordCode = `NO. ${b.dateFormatted ? b.dateFormatted.replace(/\//g, '_') : (b.year || '2026')}`;
+    const b = s.singleBook, rm = getSingleReadingMetrics(b), INK = '#161616';
+    const recordCode = rm.isReading ? `PROG. ${rm.pct}%` : `NO. ${b.dateFormatted ? b.dateFormatted.replace(/\//g, '_') : (b.year || '2026')}`;
     c.clearRect(0, 0, SW, SH);
     const pad = 12, sx = pad, sy = pad, sw = SW - pad * 2, sh = SH - pad * 2, rad = 42;
 
@@ -4224,7 +4601,6 @@
     c.fillStyle = '#FBB448'; c.beginPath(); c.arc(0, -30, 10.5, 0, Math.PI * 2); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(-98, 22); c.lineTo(98, 22); c.stroke(); c.restore();
 
-    // Polaroid limpa inclinada à esquerda
     c.save(); c.translate(px + 136, py + ph / 2 + 12); c.rotate(-0.048);
     const cardW = 198, cardH = 294, covW = 160, covH = 240, covX = -covW / 2, covY = -cardH / 2 + 16;
     roundRect(c, -cardW / 2 + 8, -cardH / 2 + 10, cardW, cardH, 13, 'rgba(22, 22, 22, 0.25)', null, 0);
@@ -4272,9 +4648,9 @@
       let blockH = 34 + 34 + titleSpan + 32; if (showStars) blockH += 50;
       const startY = Math.max(bodyTop + 4, bodyCenterY - blockH / 2);
 
-      roundRect(c, leftX, startY, 326, 34, 9, '#98C33E', INK, 2.6);
+      roundRect(c, leftX, startY, 344, 34, 9, '#98C33E', INK, 2.6);
       c.fillStyle = INK; c.font = '800 13.5px "JetBrains Mono", monospace'; c.textAlign = 'center';
-      drawCleanText(c, '✓ LEITURA 100% CONCLUÍDA', leftX + 163, startY + 22);
+      drawCleanText(c, rm.isReading ? '◷ LEITURA EM ANDAMENTO' : '✓ LEITURA 100% CONCLUÍDA', leftX + 172, startY + 22);
 
       const titleY = startY + 76;
       c.fillStyle = INK; c.font = `800 ${titleFont}px "Fraunces", Georgia, serif`; c.textAlign = 'left';
@@ -4300,42 +4676,59 @@
       c.fillStyle = INK; c.font = '800 14px "JetBrains Mono", monospace'; c.textAlign = 'left';
       drawCleanText(c, 'DADOS DA LEITURA', blueX + 18, by + 28);
 
-      const cols = [
+      const cols = rm.isReading ? [
+        { k: 'PROGRESSO', v: rm.progressText },
+        { k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso') },
+        { k: 'GÊNERO', v: b.genreResolved || 'Literatura' }
+      ] : [
         { k: 'PÁGINAS', v: `${b.pages ? b.pages.toLocaleString('pt-BR') + ' págs' : '—'}` },
-        b.days > 0 ? { k: 'TEMPO', v: `${b.days} dias` } : { k: 'CONCLUÍDO', v: b.dateFormatted || String(b.year || '—') },
+        rm.days > 0 ? { k: 'DURAÇÃO', v: `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` } : { k: 'CONCLUÍDO', v: b.dateFormatted || String(b.year || '—') },
         { k: 'GÊNERO', v: b.genreResolved || 'Literatura' }
       ];
-      const cw3 = (blueW - 32) / 3;
+      const cw3 = (blueW - 32) / 3, cyBase = rm.isReading ? (by + 84) : (by + 92);
       cols.forEach((col, i) => {
-        const cx = blueX + 16 + i * cw3, cy = by + 92;
-        c.fillStyle = '#475569'; c.font = '700 12.5px "JetBrains Mono", monospace'; c.textAlign = 'left'; drawCleanText(c, col.k, cx, cy);
-        c.fillStyle = INK; c.font = '800 22px "Plus Jakarta Sans", sans-serif'; wrapText(c, col.v, cx, cy + 32, cw3 - 12, 26, 2);
-        if (i < cols.length - 1) { c.strokeStyle = 'rgba(22, 22, 22, 0.14)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + cw3 - 8, by + 68); c.lineTo(cx + cw3 - 8, by + boxH - 20); c.stroke(); }
+        const cx = blueX + 16 + i * cw3;
+        c.fillStyle = '#475569'; c.font = '700 12.5px "JetBrains Mono", monospace'; c.textAlign = 'left'; drawCleanText(c, col.k, cx, cyBase);
+        c.fillStyle = INK; c.font = '800 22px "Plus Jakarta Sans", sans-serif'; wrapText(c, col.v, cx, cyBase + 32, cw3 - 12, 26, 2);
+        if (i < cols.length - 1) { c.strokeStyle = 'rgba(22, 22, 22, 0.14)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + cw3 - 8, by + 64); c.lineTo(cx + cw3 - 8, rm.isReading ? (by + boxH - 56) : (by + boxH - 20)); c.stroke(); }
       });
+
+      if (rm.isReading) {
+        drawCanvasProgressBar(c, blueX + 16, by + boxH - 38, blueW - 102, 16, rm.pct, '#FFFDF7', '#98C33E', INK, 2.2);
+        c.fillStyle = INK; c.font = '800 16px "JetBrains Mono", monospace'; c.textAlign = 'right';
+        drawCleanText(c, `${rm.pct}%`, blueX + blueW - 18, by + boxH - 24);
+      }
 
       c.save(); c.translate(blueX + 88, by); c.rotate(-0.045);
       roundRect(c, -54, -14, 108, 24, 6, '#FBB448', INK, 2.4);
       c.fillStyle = INK; c.font = '800 11.5px "JetBrains Mono", monospace'; c.textAlign = 'center';
-      drawCleanText(c, 'REGISTRO #01', 0, 2); c.restore();
+      drawCleanText(c, rm.isReading ? `LENDO ${rm.pct}%` : 'REGISTRO #01', 0, 2); c.restore();
     } else {
-      const fullW = rightEdge - leftX, titleFont = showStars ? 44 : 50, titleLH = showStars ? 50 : 56;
+      const fullW = rightEdge - leftX, titleFont = showStars ? 42 : 48, titleLH = showStars ? 48 : 54;
       c.font = `800 ${titleFont}px "Fraunces", Georgia, serif`;
       const lines = getWrappedLines(c, b.title, fullW - 12, 2), titleSpan = (lines.length - 1) * titleLH;
-      const blockH = 38 + 34 + titleSpan + 36 + 22 + 44, startY = Math.max(bodyTop + 4, bodyCenterY - blockH / 2);
+      const blockH = 38 + 34 + titleSpan + 36 + (rm.isReading ? 26 : 0) + 22 + 44, startY = Math.max(bodyTop + 4, bodyCenterY - blockH / 2);
 
-      roundRect(c, leftX, startY, 356, 38, 10, '#98C33E', INK, 2.8);
+      roundRect(c, leftX, startY, 366, 38, 10, '#98C33E', INK, 2.8);
       c.fillStyle = INK; c.font = '800 14.5px "JetBrains Mono", monospace'; c.textAlign = 'center';
-      drawCleanText(c, '✓ LEITURA 100% CONCLUÍDA', leftX + 178, startY + 24);
+      drawCleanText(c, rm.isReading ? '◷ LEITURA EM ANDAMENTO' : '✓ LEITURA 100% CONCLUÍDA', leftX + 183, startY + 24);
 
-      const titleY = startY + 86;
+      const titleY = startY + 84;
       c.fillStyle = INK; c.font = `800 ${titleFont}px "Fraunces", Georgia, serif`; c.textAlign = 'left';
       lines.forEach((ln, idx) => drawCleanText(c, ln, leftX, titleY + idx * titleLH));
 
-      const authY = titleY + titleSpan + 34;
+      const authY = titleY + titleSpan + 32;
       c.fillStyle = '#334155'; c.font = `700 ${showStars ? 23 : 26}px "Plus Jakarta Sans", sans-serif`;
       wrapText(c, `por ${b.author}`, leftX, authY, fullW - 12, 28, 1);
 
-      const divY = authY + 20;
+      let divY = authY + 20;
+      if (rm.isReading) {
+        drawCanvasProgressBar(c, leftX, authY + 14, fullW - 90, 14, rm.pct, '#E0F2FE', '#98C33E', INK, 2);
+        c.fillStyle = INK; c.font = '800 16px "JetBrains Mono", monospace'; c.textAlign = 'right';
+        drawCleanText(c, `${rm.pct}%`, rightEdge - 8, authY + 26);
+        c.textAlign = 'left';
+        divY = authY + 42;
+      }
       c.strokeStyle = 'rgba(22, 22, 22, 0.18)'; c.lineWidth = 2; c.beginPath(); c.moveTo(leftX, divY); c.lineTo(rightEdge - 8, divY); c.stroke();
 
       const footY = divY + 18; let curX = leftX;
@@ -4401,7 +4794,7 @@
   }
 
   function drawStickerEditorialGrid(c, s, showStats, showStars) {
-    const book = s.singleBook, BG_GREY = '#D2D2D0', PILL_GREY = '#BEBEBC', INK = '#0D0D0D', MUTED = '#4F4F4D';
+    const book = s.singleBook, rm = getSingleReadingMetrics(book), BG_GREY = '#D2D2D0', PILL_GREY = '#BEBEBC', INK = '#0D0D0D', MUTED = '#4F4F4D';
     c.clearRect(0, 0, SW, SH);
     const pad = 12, sx = pad, sy = pad, sw = SW - pad * 2, sh = SH - pad * 2, rad = 42;
 
@@ -4424,29 +4817,40 @@
       const midBox = { x: restX, y: boxY, w: midW, h: boxH }, specBox = { x: restX + midW + gap, y: boxY, w: specW, h: boxH };
       [midBox, specBox].forEach(b => roundRect(c, b.x, b.y, b.w, b.h, 24, BG_GREY, INK, 3.2));
 
-      const mx = midBox.x + 28, mw = midBox.w - 56, titleFont = showStars ? 38 : 44, titleLH = showStars ? 44 : 50;
+      const mx = midBox.x + 28, mw = midBox.w - 56, titleFont = showStars ? 36 : 42, titleLH = showStars ? 42 : 48;
       c.font = `700 ${titleFont}px "Plus Jakarta Sans", "Inter", sans-serif`;
       const lines = getWrappedLines(c, book.title, mw, 2), titleSpan = (lines.length - 1) * titleLH;
-      let blockH = 50 + 44 + titleSpan + 34; if (showStars) blockH += 56;
-      const startY = Math.max(midBox.y + 24, (midBox.y + midBox.h / 2) - blockH / 2);
+      let blockH = 50 + 42 + titleSpan + 34 + (rm.isReading ? 28 : 0); if (showStars) blockH += 50;
+      const startY = Math.max(midBox.y + 20, (midBox.y + midBox.h / 2) - blockH / 2);
 
-      drawPill(c, '✓ leitura concluída', mx, startY, 50, PILL_GREY, INK, '700 22px "Inter", sans-serif', 46);
-      const titleY = startY + 102;
+      drawPill(c, rm.isReading ? '◷ leitura em andamento' : '✓ leitura concluída', mx, startY, 46, PILL_GREY, INK, '700 20px "Inter", sans-serif', 40);
+      const titleY = startY + 94;
       c.fillStyle = INK; c.font = `700 ${titleFont}px "Plus Jakarta Sans", "Inter", sans-serif`; c.textAlign = 'left';
       lines.forEach((ln, idx) => drawCleanText(c, ln, mx, titleY + idx * titleLH));
-      const authY = titleY + titleSpan + 34;
+      const authY = titleY + titleSpan + 32;
       c.fillStyle = MUTED; c.font = `500 ${showStars ? 22 : 25}px "Inter", sans-serif`;
       wrapText(c, book.author, mx, authY, mw, 28, 1);
-      if (showStars) drawStarRow(c, book.rating || 5, mx, authY + 54, 30, INK, 'rgba(13, 13, 13, 0.2)', 'left');
+      if (showStars) drawStarRow(c, book.rating || 5, mx, authY + 48, 28, INK, 'rgba(13, 13, 13, 0.2)', 'left');
+      if (rm.isReading) {
+        const barY = midBox.y + midBox.h - 42;
+        drawCanvasProgressBar(c, mx, barY, mw - 72, 14, rm.pct, PILL_GREY, INK, INK, 2);
+        c.fillStyle = INK; c.font = '700 16px "JetBrains Mono", monospace'; c.textAlign = 'right';
+        drawCleanText(c, `${rm.pct}%`, mx + mw, barY + 12);
+        c.textAlign = 'left';
+      }
 
       const fx = specBox.x + 28, fw = specBox.w - 56;
       c.fillStyle = INK; c.font = '700 32px "Plus Jakarta Sans", "Inter", sans-serif'; c.textAlign = 'left';
       drawCleanText(c, 'Ficha da Leitura', fx, specBox.y + 66);
       drawSparkleBurstOriginalSize(c, specBox.x + specBox.w - 54, specBox.y + 68, -0.22, 0.17);
-      const metrics = [
+      const metrics = rm.isReading ? [
+        { label: 'progresso', value: `${rm.progressText} (${rm.pct}%)` },
+        { label: 'gênero', value: book.genreResolved || 'Literatura' },
+        { label: rm.days > 0 ? 'lendo há' : 'início', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') }
+      ] : [
         { label: 'páginas', value: book.pages ? `${book.pages.toLocaleString('pt-BR')} págs` : '—' },
         { label: 'gênero', value: book.genreResolved || 'Literatura' },
-        { label: 'conclusão', value: book.dateFormatted || String(book.year || 'Lido') }
+        { label: rm.days > 0 ? 'duração' : 'conclusão', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || String(book.year || 'Lido')) }
       ];
       metrics.forEach((m, idx) => {
         const my = specBox.y + 130 + idx * 96;
@@ -4459,28 +4863,35 @@
       roundRect(c, wideBox.x, wideBox.y, wideBox.w, wideBox.h, 24, BG_GREY, INK, 3.2);
       drawSparkleBurstOriginalSize(c, wideBox.x + wideBox.w - 68, wideBox.y + 84, -0.22, 0.24);
 
-      const wx = wideBox.x + 36, ww = wideBox.w - 150, titleFont = showStars ? 48 : 56, titleLH = showStars ? 54 : 62;
+      const wx = wideBox.x + 36, ww = wideBox.w - 150, titleFont = showStars ? 46 : 54, titleLH = showStars ? 52 : 60;
       c.font = `700 ${titleFont}px "Plus Jakarta Sans", "Inter", sans-serif`;
       const lines = getWrappedLines(c, book.title, ww, 2), titleSpan = (lines.length - 1) * titleLH;
-      let blockH = 44 + 44 + titleSpan + 36; if (showStars) blockH += 62;
-      const startY = Math.max(wideBox.y + 28, (wideBox.y + wideBox.h / 2) - blockH / 2);
+      let blockH = 44 + 44 + titleSpan + 36 + (rm.isReading ? 32 : 0); if (showStars) blockH += 56;
+      const startY = Math.max(wideBox.y + 24, (wideBox.y + wideBox.h / 2) - blockH / 2);
 
-      const w1 = drawPill(c, '✓ leitura concluída', wx, startY, 44, PILL_GREY, INK, '600 19px "Inter", sans-serif', 38);
+      const w1 = drawPill(c, rm.isReading ? '◷ leitura em andamento' : '✓ leitura concluída', wx, startY, 44, PILL_GREY, INK, '600 19px "Inter", sans-serif', 38);
       drawPill(c, (book.genreResolved || 'literatura').toLowerCase(), wx + w1 + 12, startY, 44, PILL_GREY, INK, '500 19px "Inter", sans-serif', 38);
       const titleY = startY + 100;
       c.fillStyle = INK; c.font = `700 ${titleFont}px "Plus Jakarta Sans", "Inter", sans-serif`; c.textAlign = 'left';
       lines.forEach((ln, idx) => drawCleanText(c, ln, wx, titleY + idx * titleLH));
-      const authY = titleY + titleSpan + 38;
+      const authY = titleY + titleSpan + 36;
       c.fillStyle = MUTED; c.font = `500 ${showStars ? 25 : 28}px "Inter", sans-serif`;
       wrapText(c, book.author, wx, authY, ww, 30, 1);
-      if (showStars) drawStarRow(c, book.rating || 5, wx, authY + 58, 34, INK, 'rgba(13, 13, 13, 0.2)', 'left');
+      if (showStars) drawStarRow(c, book.rating || 5, wx, authY + 54, 34, INK, 'rgba(13, 13, 13, 0.2)', 'left');
+      if (rm.isReading) {
+        const barY = wideBox.y + wideBox.h - 44;
+        drawCanvasProgressBar(c, wx, barY, wideBox.w - 154, 15, rm.pct, PILL_GREY, INK, INK, 2);
+        c.fillStyle = INK; c.font = '700 18px "JetBrains Mono", monospace'; c.textAlign = 'right';
+        drawCleanText(c, `${rm.pct}%`, wideBox.x + wideBox.w - 36, barY + 13);
+        c.textAlign = 'left';
+      }
     }
 
     c.restore();
     roundRect(c, sx, sy, sw, sh, rad, null, INK, 3.5);
   }
 
-  // 04 ADESIVO 3:1 — BILHETE HOLO (SILHUETA COM NOTCHES + FUROS TRANSPARENTES)
+  // 04 ADESIVO 3:1 — BILHETE HOLO
   function ticketSilhouettePath3x1(c, x, y, w, h, r, notchX, notchR) {
     c.beginPath(); c.moveTo(x + r, y); c.lineTo(notchX - notchR, y); c.arc(notchX, y, notchR, Math.PI, 0, true);
     c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -4491,7 +4902,7 @@
   }
 
   function drawStickerBilheteHolo(c, s, showStats, showStars) {
-    const book = s.singleBook;
+    const book = s.singleBook, rm = getSingleReadingMetrics(book);
     c.clearRect(0, 0, SW, SH);
     const pad = 12, sx = pad, sy = pad, sw = SW - pad * 2, sh = SH - pad * 2, rad = 38, splitX = sx + 358, notchR = 20;
 
@@ -4516,10 +4927,10 @@
     const lcx = sx + (splitX - sx) / 2;
     drawGlobeWireframe(c, lcx, sy + 68, 44, 16, '#18181B', 2.2);
     c.textAlign = 'center'; c.fillStyle = '#18181B'; c.font = '700 15px "JetBrains Mono", monospace';
-    drawCleanText(c, 'TICKET LITERÁRIO', lcx, sy + 114);
+    drawCleanText(c, rm.isReading ? 'LENDO AGORA' : 'TICKET LITERÁRIO', lcx, sy + 114);
 
     c.save(); c.strokeStyle = '#18181B'; c.lineWidth = 3.2; c.beginPath(); c.ellipse(lcx, sy + 226, 134, 52, -0.09, 0, Math.PI * 2); c.stroke();
-    c.font = '800 44px "Plus Jakarta Sans", sans-serif'; drawCleanText(c, '100% LIDO', lcx, sy + 242); c.restore();
+    c.font = '800 44px "Plus Jakarta Sans", sans-serif'; drawCleanText(c, `${rm.pct}% LIDO`, lcx, sy + 242); c.restore();
 
     const gTxt = `+ ${(book.genreResolved || 'LITERATURA').toUpperCase()} +`;
     c.font = '700 14px "JetBrains Mono", monospace';
@@ -4536,25 +4947,25 @@
     roundRect(c, covX, covY, covW, covH, 12, null, 'rgba(20, 22, 26, 0.28)', 2);
     drawBarcode(c, covX, sy + sh - 86, covW, 46, '#14161A');
 
-    const tx = covX + covW + 38, rightEdge = spineX - 38, tw = rightEdge - tx, ruleY = sy + sh - 122;
-    const zoneTop = sy + 30, zoneBottom = showStats ? (ruleY - 16) : (sy + sh - 30), zoneCenterY = (zoneTop + zoneBottom) / 2;
+    const tx = covX + covW + 38, rightEdge = spineX - 38, tw = rightEdge - tx, ruleY = rm.isReading ? (sy + sh - 144) : (sy + sh - 122);
+    const zoneTop = sy + 28, zoneBottom = (showStats || rm.isReading) ? (ruleY - 12) : (sy + sh - 28), zoneCenterY = (zoneTop + zoneBottom) / 2;
     const cfg = (showStats && showStars) ? {
-      eyeSize: 15, titleSize: 40, titleLH: 46, authSize: 22, starSize: 30, gapEyeToTitle: 44, gapTitleToAuth: 32, gapAuthToStars: 44
+      eyeSize: 15, titleSize: rm.isReading ? 36 : 40, titleLH: rm.isReading ? 42 : 46, authSize: 22, starSize: 28, gapEyeToTitle: 40, gapTitleToAuth: 30, gapAuthToStars: 40
     } : (showStats && !showStars) ? {
-      eyeSize: 16, titleSize: 46, titleLH: 52, authSize: 24, starSize: 0, gapEyeToTitle: 48, gapTitleToAuth: 36, gapAuthToStars: 0
+      eyeSize: 16, titleSize: rm.isReading ? 42 : 46, titleLH: rm.isReading ? 48 : 52, authSize: 24, starSize: 0, gapEyeToTitle: 46, gapTitleToAuth: 34, gapAuthToStars: 0
     } : (!showStats && showStars) ? {
-      eyeSize: 16, titleSize: 50, titleLH: 56, authSize: 25, starSize: 36, gapEyeToTitle: 54, gapTitleToAuth: 40, gapAuthToStars: 52
+      eyeSize: 16, titleSize: 48, titleLineH: 54, titleLH: 54, authSize: 25, starSize: 34, gapEyeToTitle: 50, gapTitleToAuth: 38, gapAuthToStars: 48
     } : {
-      eyeSize: 17, titleSize: 56, titleLH: 62, authSize: 28, starSize: 0, gapEyeToTitle: 58, gapTitleToAuth: 44, gapAuthToStars: 0
+      eyeSize: 17, titleSize: 54, titleLH: 60, authSize: 28, starSize: 0, gapEyeToTitle: 54, gapTitleToAuth: 42, gapAuthToStars: 0
     };
 
     c.textAlign = 'left'; c.font = `800 ${cfg.titleSize}px "Fraunces", Georgia, serif`;
     const lines = getWrappedLines(c, book.title, tw, 2), titleSpan = (lines.length - 1) * cfg.titleLH;
     let blockH = cfg.gapEyeToTitle + titleSpan + cfg.gapTitleToAuth; if (showStars) blockH += cfg.gapAuthToStars;
-    const eyeY = Math.max(zoneTop + 24, zoneCenterY - blockH / 2 + 10);
+    const eyeY = Math.max(zoneTop + 20, zoneCenterY - blockH / 2 + 8);
 
     c.fillStyle = '#555A64'; c.font = `700 ${cfg.eyeSize}px "JetBrains Mono", monospace`;
-    drawCleanText(c, '✓  LEITURA CONCLUÍDA', tx, eyeY);
+    drawCleanText(c, rm.isReading ? `◷  ${rm.statusBanner}` : '✓  LEITURA CONCLUÍDA', tx, eyeY);
 
     const titleY = eyeY + cfg.gapEyeToTitle;
     c.fillStyle = '#14161A'; c.font = `800 ${cfg.titleSize}px "Fraunces", Georgia, serif`;
@@ -4566,13 +4977,30 @@
 
     if (showStars) drawStarRow(c, book.rating || 5, tx, authY + cfg.gapAuthToStars, cfg.starSize, '#14161A', '#B4B8C0', 'left');
 
+    if (rm.isReading) {
+      drawCanvasProgressBar(c, tx, ruleY - 10, tw - 76, 13, rm.pct, '#B7BBC2', '#14161A');
+      c.fillStyle = '#14161A'; c.font = '800 18px "JetBrains Mono", monospace'; c.textAlign = 'right';
+      drawCleanText(c, `${rm.pct}%`, rightEdge, ruleY + 1);
+      c.textAlign = 'left';
+    }
+
     if (showStats) {
-      c.strokeStyle = '#B4B8C0'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ruleY); c.lineTo(rightEdge, ruleY); c.stroke();
+      const lineTop = rm.isReading ? (ruleY + 16) : ruleY;
+      c.strokeStyle = '#B4B8C0'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, lineTop); c.lineTo(rightEdge, lineTop); c.stroke();
       c.textAlign = 'left'; c.fillStyle = '#555A64'; c.font = '700 15px "JetBrains Mono", monospace';
-      drawCleanText(c, 'PÁGINAS', tx, ruleY + 32); drawCleanText(c, 'DATA DE CONCLUSÃO', tx + 240, ruleY + 32);
-      c.fillStyle = '#14161A'; c.font = '800 34px "Plus Jakarta Sans", sans-serif';
-      drawCleanText(c, (book.pages || 0).toLocaleString('pt-BR'), tx, ruleY + 76);
-      drawCleanText(c, book.dateFormatted || String(book.year || 'Concluído'), tx + 240, ruleY + 76);
+      if (rm.isReading) {
+        drawCleanText(c, 'PROGRESSO', tx, lineTop + 30);
+        drawCleanText(c, rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', tx + 270, lineTop + 30);
+        c.fillStyle = '#14161A'; c.font = '800 32px "Plus Jakarta Sans", sans-serif';
+        drawCleanText(c, rm.progressText, tx, lineTop + 72);
+        drawCleanText(c, rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento'), tx + 270, lineTop + 72);
+      } else {
+        drawCleanText(c, 'PÁGINAS', tx, lineTop + 32);
+        drawCleanText(c, rm.days > 0 ? 'DURAÇÃO' : 'DATA DE CONCLUSÃO', tx + 240, lineTop + 32);
+        c.fillStyle = '#14161A'; c.font = '800 34px "Plus Jakarta Sans", sans-serif';
+        drawCleanText(c, (book.pages || 0).toLocaleString('pt-BR'), tx, lineTop + 76);
+        drawCleanText(c, rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || String(book.year || 'Concluído')), tx + 240, lineTop + 76);
+      }
     }
 
     c.restore();
@@ -4589,7 +5017,7 @@
 
   // 05 ADESIVO 3:1 — CHECKPOINT MINT
   function drawStickerCheckpointMint(c, s, showStats, showStars) {
-    const book = s.singleBook, MINT = '#74F7D8', BG_DARK = '#07100E';
+    const book = s.singleBook, rm = getSingleReadingMetrics(book), MINT = '#74F7D8', BG_DARK = '#07100E';
     c.clearRect(0, 0, SW, SH);
     const pad = 12, sx = pad, sy = pad, sw = SW - pad * 2, sh = SH - pad * 2, rad = 42;
 
@@ -4619,67 +5047,85 @@
     c.save(); c.translate(sx + 178, sy + sh / 2); c.rotate(-0.08);
     c.shadowColor = 'rgba(116, 247, 216, 0.25)'; c.shadowBlur = 26; roundRect(c, -128, -184, 256, 368, 16, MINT); c.shadowBlur = 0;
     c.fillStyle = BG_DARK; c.font = '800 13px "JetBrains Mono", monospace'; c.textAlign = 'left';
-    drawCleanText(c, 'CHECKPOINT #01', -102, -152);
-    for (let bi = 0; bi < 10; bi++) { c.fillStyle = bi < 8 ? BG_DARK : 'rgba(7, 16, 14, 0.22)'; c.fillRect(-102 + bi * 14, -140, 9, 12); }
+    drawCleanText(c, rm.isReading ? `CHECKPOINT • ${rm.pct}%` : 'CHECKPOINT #01', -102, -152);
+    for (let bi = 0; bi < 10; bi++) { c.fillStyle = bi < (rm.isReading ? Math.round(rm.pct / 10) : 8) ? BG_DARK : 'rgba(7, 16, 14, 0.22)'; c.fillRect(-102 + bi * 14, -140, 9, 12); }
     roundRect(c, -102, -118, 204, 246, 12, 'rgba(7, 16, 14, 0.12)', 'rgba(7, 16, 14, 0.22)', 1.8);
     c.save(); c.shadowColor = 'rgba(0, 0, 0, 0.35)'; c.shadowBlur = 12; c.shadowOffsetY = 5;
     drawBookCoverOrArt(c, book, -78, -111, 156, 232, '#0F2922', BG_DARK, MINT); c.restore();
     drawGlobeWireframe(c, -82, 154, 19, 11, BG_DARK, 1.7); drawBarcode(c, -48, 142, 96, 24, BG_DARK);
-    c.fillStyle = BG_DARK; c.font = '800 15px "JetBrains Mono", monospace'; drawCleanText(c, '#01', 68, 160);
+    c.fillStyle = BG_DARK; c.font = '800 15px "JetBrains Mono", monospace'; drawCleanText(c, `${rm.pct}%`, 60, 160);
     c.restore();
 
     const rx = sx + 432, rightEdge = spineX - 42, rw = rightEdge - rx, zoneTop = sy + 28, zoneBottom = sy + sh - 28, zoneCenterY = (zoneTop + zoneBottom) / 2;
 
     if (showStats) {
-      const gridY = sy + sh - 116, upperCenterY = (zoneTop + (gridY - 22)) / 2;
-      const titleFont = showStars ? 44 : 50, titleLH = showStars ? 50 : 56;
+      const gridY = rm.isReading ? (sy + sh - 114) : (sy + sh - 116), upperCenterY = (zoneTop + (gridY - (rm.isReading ? 36 : 22))) / 2;
+      const titleFont = (showStars || rm.isReading) ? 40 : 48, titleLH = (showStars || rm.isReading) ? 46 : 54;
       c.font = `800 ${titleFont}px "Plus Jakarta Sans", sans-serif`;
       const lines = getWrappedLines(c, book.title, rw, 2), titleSpan = (lines.length - 1) * titleLH;
-      let blockH = 22 + 44 + titleSpan + 34; if (showStars) blockH += 48;
-      const eyeY = Math.max(zoneTop + 20, upperCenterY - blockH / 2 + 10);
+      let blockH = 22 + 42 + titleSpan + 32; if (showStars) blockH += 44;
+      const eyeY = Math.max(zoneTop + 18, upperCenterY - blockH / 2 + 10);
 
       c.textAlign = 'left'; c.fillStyle = MINT; c.font = '700 17px "JetBrains Mono", monospace';
-      drawCleanText(c, '⚑  CHECKPOINT • LEITURA CONCLUÍDA', rx, eyeY);
-      const titleY = eyeY + 48;
+      drawCleanText(c, `⚑  CHECKPOINT • ${rm.statusBanner}`, rx, eyeY);
+      const titleY = eyeY + 46;
       c.fillStyle = '#FFFFFF'; c.font = `800 ${titleFont}px "Plus Jakarta Sans", sans-serif`;
       lines.forEach((ln, idx) => drawCleanText(c, ln, rx, titleY + idx * titleLH));
-      const authY = titleY + titleSpan + 34;
+      const authY = titleY + titleSpan + 32;
       c.fillStyle = '#A7F3D0'; c.font = `700 ${showStars ? 22 : 25}px "Plus Jakarta Sans", sans-serif`;
       wrapText(c, `❖  ${book.author}`, rx, authY, rw, 28, 1);
-      if (showStars) drawStarRow(c, book.rating || 5, rx, authY + 46, 30, MINT, 'rgba(116, 247, 216, 0.2)', 'left');
+      if (showStars) drawStarRow(c, book.rating || 5, rx, authY + 44, 28, MINT, 'rgba(116, 247, 216, 0.2)', 'left');
 
-      c.strokeStyle = 'rgba(116, 247, 216, 0.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(rx, gridY - 18); c.lineTo(rightEdge, gridY - 18); c.stroke();
-      const gridItems = [
+      if (rm.isReading) {
+        drawCanvasProgressBar(c, rx, gridY - 38, rw - 76, 13, rm.pct, 'rgba(116, 247, 216, 0.18)', MINT);
+        c.fillStyle = MINT; c.font = '800 17px "JetBrains Mono", monospace'; c.textAlign = 'right';
+        drawCleanText(c, `${rm.pct}%`, rightEdge, gridY - 26);
+        c.textAlign = 'left';
+      }
+
+      c.strokeStyle = 'rgba(116, 247, 216, 0.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(rx, gridY - 12); c.lineTo(rightEdge, gridY - 12); c.stroke();
+      const gridItems = rm.isReading ? [
+        { ico: '◈', k: 'PROGRESSO', v: rm.progressText },
+        { ico: '★', k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') },
+        { ico: '✦', k: 'GÊNERO', v: book.genreResolved || 'Literatura' }
+      ] : [
         { ico: '◈', k: 'PÁGINAS', v: book.pages ? `${book.pages.toLocaleString('pt-BR')} págs` : '—' },
-        { ico: '★', k: 'CONCLUÍDO EM', v: book.dateFormatted || String(book.year || 'Lido') },
+        { ico: '★', k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || String(book.year || 'Lido')) },
         { ico: '✦', k: 'GÊNERO', v: book.genreResolved || 'Literatura' }
       ];
       const colW = rw / 3;
       gridItems.forEach((it, idx) => {
         const gx = rx + idx * colW;
-        c.fillStyle = MINT; c.font = '700 15px "JetBrains Mono", monospace'; drawCleanText(c, `${it.ico}  ${it.k}`, gx, gridY + 14);
-        c.fillStyle = '#FFFFFF'; fitText(c, it.v, gx, gridY + 60, colW - 22, 34, '"Plus Jakarta Sans", sans-serif', '700');
+        c.fillStyle = MINT; c.font = '700 15px "JetBrains Mono", monospace'; drawCleanText(c, `${it.ico}  ${it.k}`, gx, gridY + 18);
+        c.fillStyle = '#FFFFFF'; fitText(c, it.v, gx, gridY + 62, colW - 22, 32, '"Plus Jakarta Sans", sans-serif', '700');
       });
     } else {
-      const titleFont = showStars ? 54 : 60, titleLH = showStars ? 60 : 66;
+      const titleFont = showStars ? 50 : 56, titleLH = showStars ? 56 : 62;
       c.font = `800 ${titleFont}px "Plus Jakarta Sans", sans-serif`;
       const lines = getWrappedLines(c, book.title, rw, 2), titleSpan = (lines.length - 1) * titleLH;
-      let blockH = 24 + 54 + titleSpan + 40 + 52; if (showStars) blockH += 56;
-      const eyeY = Math.max(zoneTop + 26, zoneCenterY - blockH / 2 + 12);
+      let blockH = 24 + 52 + titleSpan + 38 + 52 + (rm.isReading ? 28 : 0); if (showStars) blockH += 54;
+      const eyeY = Math.max(zoneTop + 22, zoneCenterY - blockH / 2 + 12);
 
       c.textAlign = 'left'; c.fillStyle = MINT; c.font = '700 19px "JetBrains Mono", monospace';
-      drawCleanText(c, '⚑  CHECKPOINT • LEITURA CONCLUÍDA', rx, eyeY);
-      const titleY = eyeY + 58;
+      drawCleanText(c, `⚑  CHECKPOINT • ${rm.statusBanner}`, rx, eyeY);
+      const titleY = eyeY + 56;
       c.fillStyle = '#FFFFFF'; c.font = `800 ${titleFont}px "Plus Jakarta Sans", sans-serif`;
       lines.forEach((ln, idx) => drawCleanText(c, ln, rx, titleY + idx * titleLH));
-      const authY = titleY + titleSpan + 40;
+      const authY = titleY + titleSpan + 38;
       c.fillStyle = '#A7F3D0'; c.font = `700 ${showStars ? 26 : 28}px "Plus Jakarta Sans", sans-serif`;
       wrapText(c, `❖  ${book.author}`, rx, authY, rw, 32, 1);
 
       let curY = authY;
-      if (showStars) { curY = authY + 54; drawStarRow(c, book.rating || 5, rx, curY, 36, MINT, 'rgba(116, 247, 216, 0.2)', 'left'); }
-      const footY = curY + 52;
-      c.strokeStyle = 'rgba(116, 247, 216, 0.24)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(rx, footY - 26); c.lineTo(rightEdge, footY - 26); c.stroke();
+      if (showStars) { curY = authY + 52; drawStarRow(c, book.rating || 5, rx, curY, 34, MINT, 'rgba(116, 247, 216, 0.2)', 'left'); }
+      if (rm.isReading) {
+        drawCanvasProgressBar(c, rx, curY + 22, rw - 82, 14, rm.pct, 'rgba(116, 247, 216, 0.18)', MINT);
+        c.fillStyle = MINT; c.font = '800 18px "JetBrains Mono", monospace'; c.textAlign = 'right';
+        drawCleanText(c, `${rm.pct}%`, rightEdge, curY + 35);
+        c.textAlign = 'left';
+        curY += 32;
+      }
+      const footY = curY + 48;
+      c.strokeStyle = 'rgba(116, 247, 216, 0.24)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(rx, footY - 24); c.lineTo(rightEdge, footY - 24); c.stroke();
       c.fillStyle = MINT; c.font = '700 18px "JetBrains Mono", monospace';
       drawCleanText(c, `✦  GÊNERO:  ${(book.genreResolved || 'LITERATURA').toUpperCase()}`, rx, footY + 6);
     }
@@ -4688,7 +5134,7 @@
     roundRect(c, sx, sy, sw, sh, rad, null, 'rgba(116, 247, 216, 0.45)', 3);
   }
 
-  // 06-12 ADESIVOS 3:1 ESPECIAIS (O PRÍNCIPE CRUÉL, A METAMORFOSE E SÉRIE JOGOS VORAZES)
+  // 06-12 ADESIVOS 3:1 ESPECIAIS (CONCLUÍDO & LENDO AGORA)
   function drawSpecialStickerLeftArtwork(c, artImg, sx, sy, sw, sh, spineX, isWhiteTheme) {
     const artW = 490;
     if (artImg && artImg.complete && artImg.naturalWidth > 0) {
@@ -4748,25 +5194,20 @@
   }
 
   function drawStickerSpecialBook(c, s, spec, showStats, showStars) {
-    const b = s.singleBook || {}, art = getSpecialArtImgSync(spec, true);
+    const b = s.singleBook || {}, rm = getSingleReadingMetrics(b), art = getSpecialArtImgSync(spec, true);
     const pad = 12, sx = pad, sy = pad, sw = SW - pad * 2, sh = SH - pad * 2, rad = 42;
-    const dateTag = formatSpecialDateTag(b);
-    const genreTxt = (b.genreResolved || spec.genre).toUpperCase();
-    const authorTxt = (b.author || spec.author).toUpperCase();
-    const cols = getSpecialStatsCols(b, spec);
+    const dateTag = formatSpecialDateTag(b), genreTxt = (b.genreResolved || spec.genre).toUpperCase();
+    const authorTxt = (b.author || spec.author).toUpperCase(), cols = getSpecialStatsCols(b, spec);
+    const statusLine = rm.isReading ? `◷  ${rm.statusBanner}` : '✓  LEITURA CONCLUÍDA';
 
     c.clearRect(0, 0, SW, SH);
 
     if (spec.renderer === 'principe-cruel' || spec.renderer === 'metamorfose') {
       const isWhite = spec.renderer === 'principe-cruel';
-      const baseBg = isWhite ? '#FFFFFF' : '#09090B';
-      const borderCol = isWhite ? '#B47B18' : 'rgba(255, 255, 255, 0.40)';
-      const titleCol = isWhite ? '#141416' : '#FFFFFF';
-      const statusCol = isWhite ? '#047857' : '#D4D4D8';
-      const subCol = isWhite ? '#9A6B19' : '#A1A1AA';
-      const starLit = isWhite ? '#B47B18' : '#F4F4F5';
-      const starEmpty = isWhite ? 'rgba(20, 20, 22, 0.18)' : 'rgba(255, 255, 255, 0.18)';
-      const divCol = isWhite ? 'rgba(180, 123, 24, 0.45)' : 'rgba(255, 255, 255, 0.24)';
+      const baseBg = isWhite ? '#FFFFFF' : '#09090B', borderCol = isWhite ? '#B47B18' : 'rgba(255, 255, 255, 0.40)';
+      const titleCol = isWhite ? '#141416' : '#FFFFFF', statusCol = isWhite ? '#047857' : '#D4D4D8';
+      const subCol = isWhite ? '#9A6B19' : '#A1A1AA', starLit = isWhite ? '#B47B18' : '#F4F4F5';
+      const starEmpty = isWhite ? 'rgba(20, 20, 22, 0.18)' : 'rgba(255, 255, 255, 0.18)', divCol = isWhite ? 'rgba(180, 123, 24, 0.45)' : 'rgba(255, 255, 255, 0.24)';
 
       c.save(); c.shadowColor = isWhite ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.65)'; c.shadowBlur = isWhite ? 18 : 22; c.shadowOffsetY = isWhite ? 7 : 8;
       roundRect(c, sx, sy, sw, sh, rad, baseBg, null, 0); c.restore();
@@ -4780,11 +5221,9 @@
       c.fillStyle = isWhite ? 'rgba(180, 123, 24, 0.055)' : 'rgba(255, 255, 255, 0.035)'; c.fillRect(spineX, sy, spineW, sh);
       c.strokeStyle = divCol; c.lineWidth = 1.8; c.beginPath(); c.moveTo(spineX, sy); c.lineTo(spineX, sy + sh); c.stroke();
       drawRetroBookVerticalSpine(c, spineX + spineW / 2, sy + sh / 2, isWhite ? {
-        boxTop: '#111115', boxBorder: '#B47B18', bookFill: '#FFFFFF', noSpineLine: true,
-        bmTop: '#059669', retroColor: '#141417', bookGrad1: '#047857'
+        boxTop: '#111115', boxBorder: '#B47B18', bookFill: '#FFFFFF', noSpineLine: true, bmTop: '#059669', retroColor: '#141417', bookGrad1: '#047857'
       } : {
-        boxTop: '#18181B', boxBorder: 'rgba(255, 255, 255, 0.45)', bookFill: '#FFFFFF', spineColor: '#18181B',
-        bmTop: '#E4E4E7', retroColor: '#F4F4F5', bookGrad1: '#A1A1AA'
+        boxTop: '#18181B', boxBorder: 'rgba(255, 255, 255, 0.45)', bookFill: '#FFFFFF', spineColor: '#18181B', bmTop: '#E4E4E7', retroColor: '#F4F4F5', bookGrad1: '#A1A1AA'
       });
 
       const rx = sx + 520, rightEdge = spineX - 42, rw = rightEdge - rx, cx = rx + rw / 2;
@@ -4792,8 +5231,8 @@
       c.textAlign = 'center'; c.textBaseline = 'alphabetic';
 
       if (showStats) {
-        const statsTopY = sy + sh - 144, upperCenterY = (zoneTop + (statsTopY - 18)) / 2;
-        const cfg = showStars ? { pillH: 42, pillF: 20, titleF: 40, statusF: 23, starS: 28, g1: 50, g2: 36, g3: 40 } : { pillH: 46, pillF: 22, titleF: 46, statusF: 26, starS: 0, g1: 58, g2: 40, g3: 0 };
+        const statsTopY = sy + sh - 144, upperCenterY = (zoneTop + (statsTopY - (rm.isReading ? 26 : 18))) / 2;
+        const cfg = showStars ? { pillH: 40, pillF: 19, titleF: 38, statusF: 21, starS: 27, g1: 46, g2: 34, g3: 36 } : { pillH: 46, pillF: 22, titleF: 44, statusF: 25, starS: 0, g1: 54, g2: 38, g3: 0 };
         const blockH = cfg.pillH + cfg.g1 + cfg.g2 + (showStars ? cfg.g3 : 0), pillY = Math.max(zoneTop + 4, upperCenterY - blockH / 2);
 
         c.font = `800 ${cfg.pillF}px "Cinzel", Georgia, serif`;
@@ -4806,22 +5245,24 @@
         c.fillStyle = titleCol; fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Cinzel", Georgia, serif', '900');
 
         const statusY = titleY + cfg.g2;
-        c.fillStyle = statusCol; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY);
+        c.fillStyle = statusCol; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, statusLine, cx, statusY);
         if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, starLit, starEmpty, 'center');
 
-        c.strokeStyle = divCol; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 10); c.lineTo(rightEdge - 28, statsTopY - 10); c.stroke();
+        if (rm.isReading) drawCanvasProgressBar(c, rx + 70, statsTopY - 26, rw - 140, 10, rm.pct, isWhite ? 'rgba(180,123,24,0.18)' : 'rgba(255,255,255,0.16)', statusCol);
+
+        c.strokeStyle = divCol; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 8); c.lineTo(rightEdge - 28, statsTopY - 8); c.stroke();
         const colW = (rw - 40) / 3, startX = rx + 20 + colW / 2;
         cols.forEach((col, i) => {
           const x0 = startX + i * colW;
-          c.fillStyle = titleCol; fitText(c, col.val, x0, statsTopY + 34, colW - 20, 32, '"Cinzel", Georgia, serif', '800');
+          c.fillStyle = titleCol; fitText(c, col.val, x0, statsTopY + 34, colW - 20, 30, '"Cinzel", Georgia, serif', '800');
           c.fillStyle = subCol; c.font = '800 13px "JetBrains Mono", monospace'; drawCleanText(c, col.lbl, x0, statsTopY + 58);
           if (i < 2) { c.strokeStyle = divCol; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x0 + colW / 2, statsTopY + 4); c.lineTo(x0 + colW / 2, statsTopY + 62); c.stroke(); }
         });
         c.fillStyle = isWhite ? '#9A6B19' : '#D4D4D8'; c.font = '800 14px "JetBrains Mono", monospace';
-        drawCleanText(c, `${genreTxt}  •  ${dateTag}`, cx, sy + sh - 22);
+        drawCleanText(c, `${genreTxt}  •  ${rm.isReading ? `${rm.pct}% LIDO` : dateTag}`, cx, sy + sh - 22);
       } else {
-        const cfg = showStars ? { pillH: 48, pillF: 22, titleF: 50, statusF: 28, starS: 36, g1: 62, g2: 44, g3: 52, gFoot: 54 } : { pillH: 52, pillF: 24, titleF: 56, statusF: 32, starS: 0, g1: 68, g2: 48, g3: 0, gFoot: 56 };
-        const blockH = cfg.pillH + cfg.g1 + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot, pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
+        const cfg = showStars ? { pillH: 46, pillF: 21, titleF: 48, statusF: 26, starS: 34, g1: 58, g2: 42, g3: 48, gFoot: 50 } : { pillH: 50, pillF: 23, titleF: 54, statusF: 30, starS: 0, g1: 64, g2: 46, g3: 0, gFoot: 52 };
+        const blockH = cfg.pillH + cfg.g1 + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot + (rm.isReading ? 22 : 0), pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
 
         c.font = `800 ${cfg.pillF}px "Cinzel", Georgia, serif`;
         const pillW = Math.min(rw - 36, Math.round(c.measureText(authorTxt).width + 72));
@@ -4832,11 +5273,16 @@
         const titleY = pillY + cfg.pillH + cfg.g1;
         c.fillStyle = titleCol; fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Cinzel", Georgia, serif', '900');
         const statusY = titleY + cfg.g2;
-        c.fillStyle = statusCol; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY);
+        c.fillStyle = statusCol; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, statusLine, cx, statusY);
         let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, starLit, starEmpty, 'center'); }
+        if (rm.isReading) {
+          drawCanvasProgressBar(c, rx + 70, curY + 14, rw - 140, 12, rm.pct, isWhite ? 'rgba(180,123,24,0.18)' : 'rgba(255,255,255,0.16)', statusCol);
+          curY += 26;
+        }
         const footY = curY + cfg.gFoot;
         c.strokeStyle = divCol; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 80, footY - 28); c.lineTo(rightEdge - 80, footY - 28); c.stroke();
-        c.fillStyle = subCol; c.font = '800 17px "JetBrains Mono", monospace'; drawCleanText(c, genreTxt, cx, footY + 4);
+        c.fillStyle = subCol; c.font = '800 17px "JetBrains Mono", monospace';
+        drawCleanText(c, rm.isReading ? `${genreTxt}  •  ${rm.pct}% LIDO` : genreTxt, cx, footY + 4);
       }
       c.restore(); roundRect(c, sx, sy, sw, sh, rad, null, borderCol, 3.2);
       return;
@@ -4863,8 +5309,8 @@
       c.textAlign = 'center'; c.textBaseline = 'alphabetic';
 
       if (showStats) {
-        const statsTopY = sy + sh - 144, upperCenterY = (zoneTop + (statsTopY - 18)) / 2;
-        const cfg = showStars ? { pillH: 38, pillF: 17, t1F: 30, t2F: 44, statusF: 21, starS: 26, g1: 44, gLine: 46, g2: 34, g3: 36 } : { pillH: 42, pillF: 18, t1F: 34, t2F: 50, statusF: 24, starS: 0, g1: 50, gLine: 52, g2: 38, g3: 0 };
+        const statsTopY = sy + sh - 144, upperCenterY = (zoneTop + (statsTopY - (rm.isReading ? 26 : 18))) / 2;
+        const cfg = showStars ? { pillH: 36, pillF: 17, t1F: 28, t2F: 42, statusF: 20, starS: 25, g1: 42, gLine: 44, g2: 32, g3: 34 } : { pillH: 42, pillF: 18, t1F: 34, t2F: 50, statusF: 24, starS: 0, g1: 50, gLine: 52, g2: 38, g3: 0 };
         const blockH = cfg.pillH + cfg.g1 + cfg.gLine + cfg.g2 + (showStars ? cfg.g3 : 0), pillY = Math.max(zoneTop + 4, upperCenterY - blockH / 2);
 
         c.font = `800 ${cfg.pillF}px "Orbitron", "Chakra Petch", sans-serif`;
@@ -4875,21 +5321,23 @@
         const line1Y = pillY + cfg.pillH + cfg.g1, line2Y = line1Y + cfg.gLine, statusY = line2Y + cfg.g2;
         fitMetallicStickerText(c, spec.titleLines[0], cx, line1Y, rw, cfg.t1F, '"Orbitron", "Chakra Petch", sans-serif', '900', '#2A302C', '#B8924A', 2.0);
         fitMetallicStickerText(c, spec.titleLines[1], cx, line2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '800', '#323934', '#B8924A', 1.8);
-        c.fillStyle = '#8C6623'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY, true);
+        c.fillStyle = '#8C6623'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true);
         if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#9E762F', 'rgba(35, 43, 38, 0.20)', 'center', true, 'rgba(255,255,255,0.72)');
 
-        c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 10); c.lineTo(rightEdge - 28, statsTopY - 10); c.stroke();
+        if (rm.isReading) drawCanvasProgressBar(c, rx + 70, statsTopY - 26, rw - 140, 10, rm.pct, 'rgba(35, 43, 38, 0.16)', '#8C6623');
+
+        c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 8); c.lineTo(rightEdge - 28, statsTopY - 8); c.stroke();
         const colW = (rw - 40) / 3, startX = rx + 20 + colW / 2;
         cols.forEach((col, i) => {
           const x0 = startX + i * colW;
-          c.fillStyle = '#232B26'; fitText(c, col.val, x0, statsTopY + 34, colW - 20, 32, '"Chakra Petch", sans-serif', '800', true);
+          c.fillStyle = '#232B26'; fitText(c, col.val, x0, statsTopY + 34, colW - 20, 30, '"Chakra Petch", sans-serif', '800', true);
           c.fillStyle = '#8C6623'; c.font = '800 13px "JetBrains Mono", monospace'; drawCleanText(c, col.lbl, x0, statsTopY + 58, true);
           if (i < 2) { c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x0 + colW / 2, statsTopY + 4); c.lineTo(x0 + colW / 2, statsTopY + 62); c.stroke(); }
         });
-        c.fillStyle = '#3B4840'; c.font = '800 14px "JetBrains Mono", monospace'; drawCleanText(c, `${genreTxt}  •  ${dateTag}`, cx, sy + sh - 22, true);
+        c.fillStyle = '#3B4840'; c.font = '800 14px "JetBrains Mono", monospace'; drawCleanText(c, `${genreTxt}  •  ${rm.isReading ? `${rm.pct}% LIDO` : dateTag}`, cx, sy + sh - 22, true);
       } else {
-        const cfg = showStars ? { pillH: 44, pillF: 19, t1F: 36, t2F: 54, statusF: 26, starS: 34, g1: 56, gLine: 58, g2: 42, g3: 48, gFoot: 52 } : { pillH: 48, pillF: 20, t1F: 40, t2F: 60, statusF: 29, starS: 0, g1: 62, gLine: 64, g2: 46, g3: 0, gFoot: 54 };
-        const blockH = cfg.pillH + cfg.g1 + cfg.gLine + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot, pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
+        const cfg = showStars ? { pillH: 44, pillF: 19, t1F: 36, t2F: 52, statusF: 25, starS: 32, g1: 54, gLine: 56, g2: 40, g3: 46, gFoot: 48 } : { pillH: 48, pillF: 20, t1F: 40, t2F: 58, statusF: 28, starS: 0, g1: 60, gLine: 62, g2: 44, g3: 0, gFoot: 52 };
+        const blockH = cfg.pillH + cfg.g1 + cfg.gLine + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot + (rm.isReading ? 22 : 0), pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
 
         c.font = `800 ${cfg.pillF}px "Orbitron", "Chakra Petch", sans-serif`;
         const pillW = Math.min(rw - 36, Math.round(c.measureText(authorTxt).width + 72));
@@ -4899,11 +5347,15 @@
         const line1Y = pillY + cfg.pillH + cfg.g1, line2Y = line1Y + cfg.gLine, statusY = line2Y + cfg.g2;
         fitMetallicStickerText(c, spec.titleLines[0], cx, line1Y, rw, cfg.t1F, '"Orbitron", "Chakra Petch", sans-serif', '900', '#2A302C', '#B8924A', 2.2);
         fitMetallicStickerText(c, spec.titleLines[1], cx, line2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '800', '#323934', '#B8924A', 2.0);
-        c.fillStyle = '#8C6623'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY, true);
+        c.fillStyle = '#8C6623'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true);
         let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#9E762F', 'rgba(35, 43, 38, 0.20)', 'center', true, 'rgba(255,255,255,0.72)'); }
+        if (rm.isReading) {
+          drawCanvasProgressBar(c, rx + 70, curY + 14, rw - 140, 12, rm.pct, 'rgba(35, 43, 38, 0.16)', '#8C6623');
+          curY += 26;
+        }
         const footY = curY + cfg.gFoot;
         c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 80, footY - 28); c.lineTo(rightEdge - 80, footY - 28); c.stroke();
-        c.fillStyle = '#3B4840'; c.font = '800 17px "JetBrains Mono", monospace'; drawCleanText(c, genreTxt, cx, footY + 4, true);
+        c.fillStyle = '#3B4840'; c.font = '800 17px "JetBrains Mono", monospace'; drawCleanText(c, rm.isReading ? `${genreTxt}  •  ${rm.pct}% LIDO` : genreTxt, cx, footY + 4, true);
       }
       c.restore(); roundRect(c, sx, sy, sw, sh, rad, null, '#B8924A', 3);
       return;
@@ -4935,10 +5387,10 @@
     const shCol = 'rgba(0, 0, 0, 0.72)';
 
     if (showStats) {
-      const statsTopY = sy + sh - 144, upperCenterY = (zoneTop + (statsTopY - 18)) / 2;
+      const statsTopY = sy + sh - 144, upperCenterY = (zoneTop + (statsTopY - (rm.isReading ? 26 : 18))) / 2;
       let statusY = 0;
       if (is3Lines) {
-        const cfg = showStars ? { pillH: 34, pillF: 16, t1F: 24, t2F: 36, t3F: 34, statusF: 19, starS: 24, g1: 38, gLine1: 38, gLine2: 38, g2: 32, g3: 34 } : { pillH: 38, pillF: 17, t1F: 28, t2F: 42, t3F: 40, statusF: 22, starS: 0, g1: 44, gLine1: 44, gLine2: 44, g2: 36, g3: 0 };
+        const cfg = showStars ? { pillH: 32, pillF: 16, t1F: 23, t2F: 34, t3F: 32, statusF: 18, starS: 23, g1: 36, gLine1: 36, gLine2: 36, g2: 30, g3: 32 } : { pillH: 38, pillF: 17, t1F: 28, t2F: 42, t3F: 40, statusF: 22, starS: 0, g1: 44, gLine1: 44, gLine2: 44, g2: 36, g3: 0 };
         const blockH = cfg.pillH + cfg.g1 + cfg.gLine1 + cfg.gLine2 + cfg.g2 + (showStars ? cfg.g3 : 0), pillY = Math.max(zoneTop + 4, upperCenterY - blockH / 2);
         c.font = `800 ${cfg.pillF}px "Orbitron", "Chakra Petch", sans-serif`;
         const pillW = Math.min(rw - 40, Math.round(c.measureText(authorTxt).width + 60));
@@ -4949,10 +5401,10 @@
         fitText(c, spec.titleLines[1], cx, l2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         fitText(c, spec.titleLines[2], cx, l3Y, rw, cfg.t3F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         statusY = l3Y + cfg.g2;
-        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY, true, shCol);
+        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
         if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
       } else if (is1Line) {
-        const cfg = showStars ? { pillH: 42, pillF: 18, titleF: 48, statusF: 22, starS: 28, g1: 58, g2: 38, g3: 40 } : { pillH: 46, pillF: 20, titleF: 54, statusF: 25, starS: 0, g1: 66, g2: 42, g3: 0 };
+        const cfg = showStars ? { pillH: 40, pillF: 18, titleF: 46, statusF: 21, starS: 26, g1: 54, g2: 36, g3: 36 } : { pillH: 46, pillF: 20, titleF: 54, statusF: 25, starS: 0, g1: 66, g2: 42, g3: 0 };
         const blockH = cfg.pillH + cfg.g1 + cfg.g2 + (showStars ? cfg.g3 : 0), pillY = Math.max(zoneTop + 4, upperCenterY - blockH / 2);
         c.font = `800 ${cfg.pillF}px "Orbitron", "Chakra Petch", sans-serif`;
         const pillW = Math.min(rw - 40, Math.round(c.measureText(authorTxt).width + 64));
@@ -4961,10 +5413,10 @@
         const titleY = pillY + cfg.pillH + cfg.g1;
         fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         statusY = titleY + cfg.g2;
-        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY, true, shCol);
+        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
         if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
       } else {
-        const cfg = showStars ? { pillH: 38, pillF: 17, t1F: 30, t2F: 46, statusF: 21, starS: 26, g1: 44, gLine: 46, g2: 34, g3: 36 } : { pillH: 42, pillF: 18, t1F: 34, t2F: 52, statusF: 24, starS: 0, g1: 50, gLine: 52, g2: 38, g3: 0 };
+        const cfg = showStars ? { pillH: 36, pillF: 17, t1F: 28, t2F: 44, statusF: 20, starS: 25, g1: 42, gLine: 44, g2: 32, g3: 34 } : { pillH: 42, pillF: 18, t1F: 34, t2F: 52, statusF: 24, starS: 0, g1: 50, gLine: 52, g2: 38, g3: 0 };
         const blockH = cfg.pillH + cfg.g1 + cfg.gLine + cfg.g2 + (showStars ? cfg.g3 : 0), pillY = Math.max(zoneTop + 4, upperCenterY - blockH / 2);
         c.font = `800 ${cfg.pillF}px "Orbitron", "Chakra Petch", sans-serif`;
         const pillW = Math.min(rw - 40, Math.round(c.measureText(authorTxt).width + 64));
@@ -4974,25 +5426,27 @@
         fitText(c, spec.titleLines[0], cx, l1Y, rw, cfg.t1F, '"Orbitron", "Chakra Petch", sans-serif', '800', true, shCol);
         fitText(c, spec.titleLines[1], cx, l2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         statusY = l2Y + cfg.g2;
-        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY, true, shCol);
+        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
         if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
       }
 
-      c.strokeStyle = 'rgba(255, 248, 245, 0.26)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 10); c.lineTo(rightEdge - 28, statsTopY - 10); c.stroke();
+      if (rm.isReading) drawCanvasProgressBar(c, rx + 70, statsTopY - 26, rw - 140, 10, rm.pct, 'rgba(255, 255, 255, 0.18)', '#FACC15');
+
+      c.strokeStyle = 'rgba(255, 248, 245, 0.26)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 8); c.lineTo(rightEdge - 28, statsTopY - 8); c.stroke();
       const colW = (rw - 40) / 3, startX = rx + 20 + colW / 2;
       cols.forEach((col, i) => {
         const x0 = startX + i * colW;
-        c.fillStyle = '#FFFFFF'; fitText(c, col.val, x0, statsTopY + 34, colW - 20, 32, '"Chakra Petch", sans-serif', '800', true, shCol);
+        c.fillStyle = '#FFFFFF'; fitText(c, col.val, x0, statsTopY + 34, colW - 20, 30, '"Chakra Petch", sans-serif', '800', true, shCol);
         c.fillStyle = '#FACC15'; c.font = '800 13px "JetBrains Mono", monospace'; drawCleanText(c, col.lbl, x0, statsTopY + 58, true, shCol);
         if (i < 2) { c.strokeStyle = 'rgba(255, 248, 245, 0.26)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x0 + colW / 2, statsTopY + 4); c.lineTo(x0 + colW / 2, statsTopY + 62); c.stroke(); }
       });
-      c.fillStyle = '#FDE68A'; c.font = '800 14px "JetBrains Mono", monospace'; drawCleanText(c, `${genreTxt}  •  ${dateTag}`, cx, sy + sh - 22, true, shCol);
+      c.fillStyle = '#FDE68A'; c.font = '800 14px "JetBrains Mono", monospace'; drawCleanText(c, `${genreTxt}  •  ${rm.isReading ? `${rm.pct}% LIDO` : dateTag}`, cx, sy + sh - 22, true, shCol);
     } else {
-      let curY = 0, footGap = 52;
+      let curY = 0, footGap = 50;
       if (is3Lines) {
-        const cfg = showStars ? { pillH: 42, pillF: 18, t1F: 32, t2F: 48, t3F: 46, statusF: 25, starS: 32, g1: 50, gLine1: 50, gLine2: 50, g2: 40, g3: 46, gFoot: 50 } : { pillH: 46, pillF: 19, t1F: 36, t2F: 54, t3F: 52, statusF: 28, starS: 0, g1: 56, gLine1: 56, gLine2: 56, g2: 44, g3: 0, gFoot: 52 };
+        const cfg = showStars ? { pillH: 40, pillF: 18, t1F: 30, t2F: 46, t3F: 44, statusF: 24, starS: 30, g1: 48, gLine1: 48, gLine2: 48, g2: 38, g3: 44, gFoot: 46 } : { pillH: 46, pillF: 19, t1F: 36, t2F: 54, t3F: 52, statusF: 28, starS: 0, g1: 56, gLine1: 56, gLine2: 56, g2: 44, g3: 0, gFoot: 52 };
         footGap = cfg.gFoot;
-        const blockH = cfg.pillH + cfg.g1 + cfg.gLine1 + cfg.gLine2 + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot, pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
+        const blockH = cfg.pillH + cfg.g1 + cfg.gLine1 + cfg.gLine2 + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot + (rm.isReading ? 22 : 0), pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
         c.font = `800 ${cfg.pillF}px "Orbitron", "Chakra Petch", sans-serif`;
         const pillW = Math.min(rw - 36, Math.round(c.measureText(authorTxt).width + 68));
         roundRect(c, cx - pillW / 2, pillY, pillW, cfg.pillH, cfg.pillH / 2, null, 'rgba(250, 204, 21, 0.50)', 2.4);
@@ -5001,24 +5455,24 @@
         fitText(c, spec.titleLines[0], cx, l1Y, rw, cfg.t1F, '"Orbitron", "Chakra Petch", sans-serif', '800', true, shCol);
         fitText(c, spec.titleLines[1], cx, l2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         fitText(c, spec.titleLines[2], cx, l3Y, rw, cfg.t3F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
-        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY, true, shCol);
+        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
         curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
       } else if (is1Line) {
-        const cfg = showStars ? { pillH: 48, pillF: 20, titleF: 58, statusF: 27, starS: 36, g1: 68, g2: 46, g3: 52, gFoot: 54 } : { pillH: 52, pillF: 22, titleF: 64, statusF: 31, starS: 0, g1: 74, g2: 50, g3: 0, gFoot: 56 };
+        const cfg = showStars ? { pillH: 46, pillF: 20, titleF: 56, statusF: 26, starS: 34, g1: 64, g2: 44, g3: 48, gFoot: 50 } : { pillH: 52, pillF: 22, titleF: 64, statusF: 31, starS: 0, g1: 74, g2: 50, g3: 0, gFoot: 56 };
         footGap = cfg.gFoot;
-        const blockH = cfg.pillH + cfg.g1 + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot, pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
+        const blockH = cfg.pillH + cfg.g1 + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot + (rm.isReading ? 22 : 0), pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
         c.font = `800 ${cfg.pillF}px "Orbitron", "Chakra Petch", sans-serif`;
         const pillW = Math.min(rw - 36, Math.round(c.measureText(authorTxt).width + 72));
         roundRect(c, cx - pillW / 2, pillY, pillW, cfg.pillH, cfg.pillH / 2, null, 'rgba(250, 204, 21, 0.50)', 2.4);
         c.fillStyle = '#FFFFFF'; fitText(c, authorTxt, cx, pillY + Math.round(cfg.pillH * 0.67), pillW - 36, cfg.pillF, '"Orbitron", "Chakra Petch", sans-serif', '800', true, shCol);
         const titleY = pillY + cfg.pillH + cfg.g1, statusY = titleY + cfg.g2;
         fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
-        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY, true, shCol);
+        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
         curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
       } else {
-        const cfg = showStars ? { pillH: 44, pillF: 19, t1F: 38, t2F: 58, statusF: 26, starS: 34, g1: 56, gLine: 58, g2: 42, g3: 48, gFoot: 52 } : { pillH: 48, pillF: 20, t1F: 42, t2F: 64, statusF: 29, starS: 0, g1: 62, gLine: 64, g2: 46, g3: 0, gFoot: 54 };
+        const cfg = showStars ? { pillH: 44, pillF: 19, t1F: 36, t2F: 54, statusF: 25, starS: 32, g1: 54, gLine: 56, g2: 40, g3: 46, gFoot: 48 } : { pillH: 48, pillF: 20, t1F: 42, t2F: 64, statusF: 29, starS: 0, g1: 62, gLine: 64, g2: 46, g3: 0, gFoot: 54 };
         footGap = cfg.gFoot;
-        const blockH = cfg.pillH + cfg.g1 + cfg.gLine + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot, pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
+        const blockH = cfg.pillH + cfg.g1 + cfg.gLine + cfg.g2 + (showStars ? cfg.g3 : 0) + cfg.gFoot + (rm.isReading ? 22 : 0), pillY = Math.max(zoneTop + 8, zoneCenterY - blockH / 2);
         c.font = `800 ${cfg.pillF}px "Orbitron", "Chakra Petch", sans-serif`;
         const pillW = Math.min(rw - 36, Math.round(c.measureText(authorTxt).width + 72));
         roundRect(c, cx - pillW / 2, pillY, pillW, cfg.pillH, cfg.pillH / 2, null, 'rgba(250, 204, 21, 0.50)', 2.4);
@@ -5026,12 +5480,16 @@
         const l1Y = pillY + cfg.pillH + cfg.g1, l2Y = l1Y + cfg.gLine, statusY = l2Y + cfg.g2;
         fitText(c, spec.titleLines[0], cx, l1Y, rw, cfg.t1F, '"Orbitron", "Chakra Petch", sans-serif', '800', true, shCol);
         fitText(c, spec.titleLines[1], cx, l2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
-        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, '✓  LEITURA CONCLUÍDA', cx, statusY, true, shCol);
+        c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
         curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
+      }
+      if (rm.isReading) {
+        drawCanvasProgressBar(c, rx + 70, curY + 14, rw - 140, 12, rm.pct, 'rgba(255, 255, 255, 0.18)', '#FACC15');
+        curY += 26;
       }
       const footY = curY + footGap;
       c.strokeStyle = 'rgba(255, 248, 245, 0.26)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 80, footY - 28); c.lineTo(rightEdge - 80, footY - 28); c.stroke();
-      c.fillStyle = '#FDE68A'; c.font = '800 17px "JetBrains Mono", monospace'; drawCleanText(c, genreTxt, cx, footY + 4, true, shCol);
+      c.fillStyle = '#FDE68A'; c.font = '800 17px "JetBrains Mono", monospace'; drawCleanText(c, rm.isReading ? `${genreTxt}  •  ${rm.pct}% LIDO` : genreTxt, cx, footY + 4, true, shCol);
     }
 
     c.restore();
@@ -5082,8 +5540,7 @@
     }
     c.restore();
   }
-
-  // BUSCA DE LIVRO ÚNICO POR NOME OU ISBN
+// BUSCA DE LIVRO ÚNICO POR NOME OU ISBN
   function searchSpecialCatalog(rawQuery) {
     const qNorm = norm(rawQuery), cleanDigits = String(rawQuery || '').replace(/[-\s]/g, '').toUpperCase();
     const isIsbn = /^(97[89]\d{10}|\d{9}[\dX])$/.test(cleanDigits), pair = isIsbn ? extractIsbnPair(cleanDigits, cleanDigits) : { list: [] };
@@ -5145,7 +5602,7 @@
     statusEl.classList.remove('hidden'); containerEl.classList.remove('hidden');
     containerEl.innerHTML = items.map((it, idx) => {
       const sp = getSpecialBookForSearchItem(it);
-      return `<button type="button" class="search-result-card" data-ridx="${idx}"><div class="search-result-thumb">${it.coverUrl ? `<img src="${escapeHtml(it.coverUrl)}" alt="" loading="lazy" onerror="this.remove();" />` : '<span>CAPA</span>'}</div><div class="search-result-info"><strong>${escapeHtml(it.title)}</strong><span>${escapeHtml(it.author)}</span><div class="search-result-tags">${sp ? `<span class="search-result-tag bonus">★ Modelo Exclusivo</span>` : ''}${it.pages ? `<span class="search-result-tag">${it.pages} págs</span>` : ''}${it.genre ? `<span class="search-result-tag sage">${escapeHtml(it.genre.slice(0, 18))}</span>` : ''}${!compact && it.isbn13 ? `<span class="search-result-tag">${it.isbn13}</span>` : ''}</div></div></button>`;
+      return `<button type="button" class="search-result-card" data-ridx="${idx}"><div class="search-result-thumb">${it.coverUrl ? `<img src="${escapeHtml(it.coverUrl)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove();" />` : '<span>CAPA</span>'}</div><div class="search-result-info"><strong>${escapeHtml(it.title)}</strong><span>${escapeHtml(it.author)}</span><div class="search-result-tags">${sp ? `<span class="search-result-tag bonus">★ Modelo Exclusivo</span>` : ''}${it.pages ? `<span class="search-result-tag">${it.pages} págs</span>` : ''}${it.genre ? `<span class="search-result-tag sage">${escapeHtml(it.genre.slice(0, 18))}</span>` : ''}${!compact && it.isbn13 ? `<span class="search-result-tag">${it.isbn13}</span>` : ''}</div></div></button>`;
     }).join('');
     containerEl.querySelectorAll('.search-result-card').forEach(btn => btn.addEventListener('click', () => { const chosen = items[Number(btn.dataset.ridx)]; if (chosen) openSingleSearchedBook(chosen, statusEl); }));
   }
@@ -5159,12 +5616,17 @@
     if (spec && targetFormat !== 'sticker') preloadSpecialArt(spec, true);
     if (!coverImg && coverUrl && (!spec || coverUrl !== spec.artUrl)) { coverImg = await loadCorsImage(coverUrl); if (coverImg) coverSource = item.source || 'API'; }
 
+    const pagesNum = Number(item.pages || 0);
+    const startDateFormatted = item.startDateFormatted || '';
+    const dateFormatted = item.dateFormatted || `${dd}/${mm}/${yyyy}`;
+    const daysCalc = (startDateFormatted && dateFormatted) ? computeDaysBetweenDates(startDateFormatted, dateFormatted) : 0;
+
     const book = {
-      key: `single::${norm(item.title)}::${Date.now()}`, bookId: '', title: item.title || 'Meu Livro Concluído', hasExplicitTitle: true,
+      key: `single::${norm(item.title)}::${Date.now()}`, bookId: '', title: item.title || 'Meu Livro', hasExplicitTitle: true,
       author: item.author || 'Autor Desconhecido', hasExplicitAuthor: true, isbn10: item.isbn10 || '', isbn13: item.isbn13 || '', isbns: item.isbns || [],
-      pages: Number(item.pages || 0), days: Number(item.days || spec?.days || 0), rating: item.rating !== undefined ? item.rating : 5, status: 'read',
-      bookshelves: '', explicitGenre: item.genre || '', year: yyyy, month: now.getMonth(), dayOfWeek: now.getDay(),
-      dateFormatted: `${dd}/${mm}/${yyyy}`, coverImg, coverUrl: coverImg ? coverUrl : '', coverSource
+      pages: pagesNum, currentPage: 0, days: daysCalc, rating: item.rating !== undefined ? item.rating : 5, status: 'read',
+      readingState: 'finished', bookshelves: '', explicitGenre: item.genre || '', year: yyyy, month: now.getMonth(), dayOfWeek: now.getDay(),
+      startDateFormatted, dateFormatted, coverImg, coverUrl: coverImg ? coverUrl : '', coverSource
     };
 
     const [specImg] = await Promise.all([artPromise, !book.coverImg ? enrichBooksCascade([book], 0, 100, 'Busca', performance.now(), true) : Promise.resolve()]);
@@ -5495,9 +5957,21 @@
   function closePreviewModal() { previewModal.classList.add('hidden'); scheduleScrollSync(); }
   closeModalBtn.addEventListener('click', closePreviewModal);
   previewModal.addEventListener('click', (e) => { if (e.target === previewModal) closePreviewModal(); });
+
+  let iosSaveActiveUrls = [];
+  function closeIosSaveModal() {
+    iosSaveModal.classList.add('hidden');
+    iosSaveList.innerHTML = '';
+    setTimeout(() => { iosSaveActiveUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} }); iosSaveActiveUrls = []; }, 1500);
+    scheduleScrollSync();
+  }
+  closeIosSaveModalBtn.addEventListener('click', closeIosSaveModal);
+  iosSaveModal.addEventListener('click', (e) => { if (e.target === iosSaveModal) closeIosSaveModal(); });
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!previewModal.classList.contains('hidden')) closePreviewModal();
+      if (!iosSaveModal.classList.contains('hidden')) closeIosSaveModal();
+      else if (!previewModal.classList.contains('hidden')) closePreviewModal();
       else if (!studioUploadModal.classList.contains('hidden')) closeStudioUploadModal(true);
     }
   });
@@ -5534,7 +6008,7 @@
     if (storyCanvas.width !== targetW || storyCanvas.height !== targetH) { storyCanvas.width = targetW; storyCanvas.height = targetH; }
     storyFrame.classList.toggle('is-sticker', sticker);
     fmtStoryBtn.classList.toggle('active', !sticker); fmtStickerBtn.classList.toggle('active', sticker);
-    downloadCurrentBtn.lastChild.textContent = sticker ? ' Baixar Adesivo (PNG)' : ' Baixar Story (PNG)';
+    if (downloadCurrentLabel) downloadCurrentLabel.textContent = sticker ? 'Baixar Adesivo (PNG)' : 'Baixar Story (PNG)';
   }
 
   function updateStageCounter() {
@@ -5547,7 +6021,8 @@
   function buildThumbnailsStrip() {
     const list = getActiveTemplatesList(), sticker = isStickerMode();
     state.activeSpecialKey = state.occasion === 'single' ? (getSpecialBookForBook(state.stats?.singleBook)?.id || null) : null;
-    galleryTitle.textContent = sticker ? 'Livro Concluído • Adesivo 3:1' : list[0].title;
+    const rm = state.occasion === 'single' ? getSingleReadingMetrics(state.stats?.singleBook) : null;
+    galleryTitle.textContent = sticker ? (rm?.isReading ? 'Lendo Agora • Adesivo 3:1' : 'Livro Único • Adesivo 3:1') : (state.occasion === 'single' && rm?.isReading ? 'Leitura em Andamento' : list[0].title);
     if (state.activeIndex >= list.length) state.activeIndex = 0;
     gallerySubtitle.textContent = list[state.activeIndex].sub;
     syncCanvasFormatUI(); updateStageCounter();
@@ -5589,9 +6064,13 @@
       if (!readYears.includes(state.selectedYear)) state.selectedYear = readYears[0];
       yearSelect.value = state.selectedYear; populateMonthsForYear(state.selectedYear);
     }
-    const singlePool = readBooks.length ? readBooks : state.booksAll;
-    bookSelect.innerHTML = singlePool.map(b => `<option value="${escapeHtml(b.key)}">${escapeHtml(b.title)} — ${escapeHtml(b.author)}</option>`).join('');
-    if (!singlePool.some(b => b.key === state.selectedBookKey) && singlePool[0]) state.selectedBookKey = singlePool[0].key;
+    const singlePool = state.booksAll.filter(b => b.status === 'read' || b.status === 'currently-reading');
+    const pool = singlePool.length ? singlePool : state.booksAll;
+    bookSelect.innerHTML = pool.map(b => {
+      const tag = b.status === 'currently-reading' ? ' [Lendo]' : '';
+      return `<option value="${escapeHtml(b.key)}">${escapeHtml(b.title)} — ${escapeHtml(b.author)}${tag}</option>`;
+    }).join('');
+    if (!pool.some(b => b.key === state.selectedBookKey) && pool[0]) state.selectedBookKey = pool[0].key;
     bookSelect.value = state.selectedBookKey || ''; updateOccasionVisibility();
   }
 
@@ -5600,14 +6079,17 @@
       state.occasion = 'single';
       occAnnualBtn.classList.add('hidden'); occMonthlyBtn.classList.add('hidden');
       occSingleBtn.classList.remove('hidden'); occSingleBtn.classList.add('active');
-      occasionTabs.classList.add('single-only'); singleFormatTabs.classList.remove('hidden');
+      occasionTabs.classList.add('single-only');
+      singleFormatTabs.classList.remove('hidden'); singleStatusTabs.classList.remove('hidden');
       studioQuickSearchBox.classList.remove('hidden'); studioSingleEditBox.classList.remove('hidden');
       yearSelect.classList.add('hidden'); monthSelect.classList.add('hidden'); bookSelect.classList.add('hidden');
       singleStarsPicker.classList.remove('hidden'); return;
     }
     occAnnualBtn.classList.remove('hidden'); occMonthlyBtn.classList.remove('hidden'); occasionTabs.classList.remove('single-only');
     singleFormatTabs.classList.toggle('hidden', state.occasion !== 'single');
-    studioQuickSearchBox.classList.add('hidden'); studioSingleEditBox.classList.add('hidden');
+    singleStatusTabs.classList.toggle('hidden', state.occasion !== 'single');
+    studioQuickSearchBox.classList.add('hidden');
+    studioSingleEditBox.classList.toggle('hidden', state.occasion !== 'single');
     occAnnualBtn.classList.toggle('active', state.occasion === 'annual');
     occMonthlyBtn.classList.toggle('active', state.occasion === 'monthly');
     occSingleBtn.classList.toggle('active', state.occasion === 'single');
@@ -5668,7 +6150,7 @@
 
   singleSearchForm.addEventListener('submit', (e) => { e.preventDefault(); runBookSearchFlow(bookSearchInput.value, searchStatusMsg, bookSearchResults, bookSearchBtn, false); });
   manualSingleBtn.addEventListener('click', () => {
-    openSingleSearchedBook({ title: bookSearchInput.value.trim() || 'Meu Livro Concluído', author: 'Autor(a)', pages: 240, genre: 'Literatura', isbn10: '', isbn13: '', isbns: [], coverUrl: '', source: '' }, searchStatusMsg, 'story');
+    openSingleSearchedBook({ title: bookSearchInput.value.trim() || 'Meu Livro', author: 'Autor(a)', pages: 240, genre: 'Literatura', isbn10: '', isbn13: '', isbns: [], coverUrl: '', source: '' }, searchStatusMsg, 'story');
   });
   studioSearchForm.addEventListener('submit', (e) => { e.preventDefault(); runBookSearchFlow(studioSearchInput.value, studioSearchStatus, studioSearchResults, document.getElementById('studioSearchBtn'), true); });
 
@@ -5677,14 +6159,48 @@
     mutator(book); computeStatsAndRender();
   }
 
-  editSingleTitle.addEventListener('input', () => updateActiveSingleBook(b => { b.title = editSingleTitle.value || 'Livro Concluído'; }));
-  editSingleAuthor.addEventListener('input', () => updateActiveSingleBook(b => { b.author = editSingleAuthor.value || 'Autor Desconhecido'; }));
-  editSinglePages.addEventListener('input', () => updateActiveSingleBook(b => { b.pages = Math.max(0, parseInt(editSinglePages.value, 10) || 0); }));
-  editSingleGenre.addEventListener('input', () => updateActiveSingleBook(b => { b.explicitGenre = editSingleGenre.value.trim(); }));
-  editSingleDate.addEventListener('input', () => updateActiveSingleBook(b => {
-    const val = editSingleDate.value.trim(); b.dateFormatted = val;
-    const parsed = parseDateFlexible(val); if (parsed) { b.year = parsed.year; b.month = parsed.month; b.dayOfWeek = parsed.dayOfWeek; }
+  statusFinishedBtn.addEventListener('click', () => updateActiveSingleBook(b => {
+    b.readingState = 'finished'; b.status = 'read';
+    if (!b.dateFormatted) b.dateFormatted = getTodayFormatted();
+    b.days = (b.startDateFormatted && b.dateFormatted) ? computeDaysBetweenDates(b.startDateFormatted, b.dateFormatted) : 0;
   }));
+
+  statusReadingBtn.addEventListener('click', () => updateActiveSingleBook(b => {
+    b.readingState = 'reading'; b.status = 'currently-reading';
+    if (!b.currentPage && b.pages > 0) b.currentPage = Math.max(1, Math.round(b.pages * 0.35));
+    b.days = b.startDateFormatted ? computeDaysBetweenDates(b.startDateFormatted, getTodayFormatted()) : 0;
+  }));
+
+  editSingleTitle.addEventListener('input', () => updateActiveSingleBook(b => { b.title = editSingleTitle.value || 'Livro'; }));
+  editSingleAuthor.addEventListener('input', () => updateActiveSingleBook(b => { b.author = editSingleAuthor.value || 'Autor Desconhecido'; }));
+  editSinglePages.addEventListener('input', () => updateActiveSingleBook(b => {
+    b.pages = Math.max(0, parseInt(editSinglePages.value, 10) || 0);
+    if (b.pages > 0 && b.currentPage > b.pages) b.currentPage = b.pages;
+  }));
+  editSingleGenre.addEventListener('input', () => updateActiveSingleBook(b => { b.explicitGenre = editSingleGenre.value.trim(); }));
+  editSingleCurrentPage.addEventListener('input', () => updateActiveSingleBook(b => {
+    let val = Math.max(0, parseInt(editSingleCurrentPage.value, 10) || 0);
+    if (b.pages > 0) val = Math.min(b.pages, val);
+    b.currentPage = val;
+  }));
+
+  editSingleStartDate.addEventListener('input', () => {
+    autoMaskDateInput(editSingleStartDate);
+    updateActiveSingleBook(b => {
+      b.startDateFormatted = editSingleStartDate.value.trim();
+      const endTarget = b.readingState === 'reading' ? getTodayFormatted() : b.dateFormatted;
+      b.days = (b.startDateFormatted && endTarget) ? computeDaysBetweenDates(b.startDateFormatted, endTarget) : 0;
+    });
+  });
+
+  editSingleDate.addEventListener('input', () => {
+    autoMaskDateInput(editSingleDate);
+    updateActiveSingleBook(b => {
+      const val = editSingleDate.value.trim(); b.dateFormatted = val;
+      const parsed = parseDateFlexible(val); if (parsed) { b.year = parsed.year; b.month = parsed.month; b.dayOfWeek = parsed.dayOfWeek; }
+      b.days = (b.startDateFormatted && b.dateFormatted) ? computeDaysBetweenDates(b.startDateFormatted, b.dateFormatted) : 0;
+    });
+  });
 
   editSingleCoverBtn.addEventListener('click', () => editSingleCoverInput.click());
   editSingleCoverInput.addEventListener('change', (e) => {
@@ -5736,20 +6252,139 @@
     renderAllThumbnails(); renderMainStory();
   });
 
-  function downloadPNG(filename) {
-    try { const link = document.createElement('a'); link.download = filename; link.href = storyCanvas.toDataURL('image/png'); link.click(); }
-    catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); }
+  // SISTEMA DE EXPORTAÇÃO PNG BLINDADO (PC, ANDROID E IPHONE iOS SAFARI)
+  function canvasToPngDataAndBlob(canvas) {
+    const dataUrl = canvas.toDataURL('image/png');
+    const b64 = dataUrl.split(',')[1];
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { dataUrl, blob: new Blob([bytes], { type: 'image/png' }) };
   }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => { if (link.parentNode) link.parentNode.removeChild(link); }, 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 45000);
+  }
+
+  function openIosSaveModal(items) {
+    iosSaveActiveUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (_) {} });
+    iosSaveActiveUrls = [];
+    iosSaveList.innerHTML = '';
+    iosSaveHint.innerHTML = items.length > 1
+      ? `No iPhone, toque em <strong>Compartilhar / Salvar nas Fotos</strong> em cada modelo desejado, ou pressione e segure a imagem e escolha <strong>Salvar em Fotos</strong>.`
+      : `No iPhone, toque em <strong>Compartilhar / Salvar nas Fotos</strong> ou pressione e segure a imagem abaixo e escolha <strong>Salvar em Fotos</strong>.`;
+
+    items.forEach((it) => {
+      const blobUrl = URL.createObjectURL(it.blob);
+      iosSaveActiveUrls.push(blobUrl);
+
+      const card = document.createElement('div');
+      card.className = 'ios-save-item';
+
+      const img = document.createElement('img');
+      img.src = it.dataUrl;
+      img.alt = it.filename;
+
+      const actions = document.createElement('div');
+      actions.className = 'ios-save-item-actions';
+
+      const shareBtn = document.createElement('button');
+      shareBtn.type = 'button';
+      shareBtn.className = 'btn btn-primary btn-sm';
+      shareBtn.textContent = 'Compartilhar / Salvar nas Fotos';
+      shareBtn.addEventListener('click', async () => {
+        try {
+          const file = new File([it.blob], it.filename, { type: 'image/png' });
+          if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+            await navigator.share({ files: [file], title: it.filename });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        triggerBlobDownload(it.blob, it.filename);
+      });
+
+      const dlLink = document.createElement('a');
+      dlLink.className = 'btn btn-ghost btn-sm';
+      dlLink.href = blobUrl;
+      dlLink.download = it.filename;
+      dlLink.textContent = 'Salvar em Arquivos';
+
+      actions.appendChild(shareBtn);
+      actions.appendChild(dlLink);
+      card.appendChild(img);
+      card.appendChild(actions);
+      iosSaveList.appendChild(card);
+    });
+
+    iosSaveModal.classList.remove('hidden');
+    scheduleScrollSync();
+  }
+
   downloadCurrentBtn.addEventListener('click', () => {
     const list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
-    downloadPNG(`RetroBook-${state.occasion}-${list[state.activeIndex].id}${suffix}.png`);
+    const filename = `RetroBook-${state.occasion}-${list[state.activeIndex].id}${suffix}.png`;
+    renderMainStory();
+    let exported;
+    try { exported = canvasToPngDataAndBlob(storyCanvas); }
+    catch (e) { alert('Não foi possível exportar esta imagem por restrição de CORS na capa selecionada. Tente enviar a capa manualmente.'); return; }
+
+    if (isIOS) {
+      try {
+        const file = new File([exported.blob], filename, { type: 'image/png' });
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          navigator.share({ files: [file], title: filename }).catch((err) => {
+            if (!err || err.name !== 'AbortError') openIosSaveModal([{ filename, ...exported }]);
+          });
+          return;
+        }
+      } catch (_) {}
+      openIosSaveModal([{ filename, ...exported }]);
+      return;
+    }
+
+    triggerBlobDownload(exported.blob, filename);
   });
+
   downloadAllBtn.addEventListener('click', async () => {
     const prev = state.activeIndex, list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
+    if (isIOS) {
+      const items = [];
+      try {
+        for (let i = 0; i < list.length; i++) {
+          renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
+          const filename = `RetroBook-${state.occasion}-${list[i].id}${suffix}.png`;
+          items.push({ filename, ...canvasToPngDataAndBlob(storyCanvas) });
+        }
+      } catch (e) {
+        alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.');
+      }
+      renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
+      if (items.length) openIosSaveModal(items);
+      return;
+    }
+
     for (let i = 0; i < list.length; i++) {
       renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
-      downloadPNG(`RetroBook-${state.occasion}-${list[i].id}${suffix}.png`);
-      await sleep(320);
+      const filename = `RetroBook-${state.occasion}-${list[i].id}${suffix}.png`;
+      try {
+        const { blob } = canvasToPngDataAndBlob(storyCanvas);
+        triggerBlobDownload(blob, filename);
+      } catch (e) {
+        alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.');
+        break;
+      }
+      await sleep(500);
     }
     renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
   });
