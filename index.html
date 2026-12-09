@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F4EE" />
+  <meta name="color-scheme" content="light" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="RetroBook" />
   <title>RetroBook — Estúdio Editorial de Stories Literários</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F1B18'/%3E%3Cpath d='M16 18c6 0 12 2.5 16 7 4-4.5 10-7 16-7v28c-6 0-12 2-16 6.5C28 48 22 46 16 46V18z' fill='%23FAF9F6'/%3E%3Cpath d='M32 25v27.5' stroke='%231F1B18' stroke-width='2.5'/%3E%3Cpath d='M39 14h8v16l-4-3.5-4 3.5V14z' fill='%23B85D3B'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F1B18'/%3E%3Cpath d='M16 18c6 0 12 2.5 16 7 4-4.5 10-7 16-7v28c-6 0-12 2-16 6.5C28 48 22 46 16 46V18z' fill='%23FAF9F6'/%3E%3Cpath d='M32 25v27.5' stroke='%231F1B18' stroke-width='2.5'/%3E%3Cpath d='M39 14h8v16l-4-3.5-4 3.5V14z' fill='%23B85D3B'/%3E%3C/svg%3E" />
@@ -958,9 +964,341 @@
       .rb-splash *, .app-view, .rb-busy-ring { transition: none !important; animation: none !important; }
     }
     body.is-app [data-site-only] { display: none !important; }
+    /* =========================================================================
+       REDESIGN 2026 — CAMADA VISUAL (APP NATIVO NO CELULAR, SITE FLUIDO NO PC)
+       Mantém todas as classes/IDs usados pelo JS; só sobrescreve o visual.
+       ========================================================================= */
+    :root {
+      --bg: #F7F4EE; --surface: #FFFFFF; --surface-soft: #F2EDE4; --surface-warm: #FBF9F5;
+      --sidebar-bg: #F1ECE3;
+      --border: rgba(31,27,24,0.09); --border-strong: rgba(31,27,24,0.16);
+      --text: #1C1917; --muted: #77706A;
+      --accent: #B4552F; --accent-hover: #9A4425; --accent-soft: #FBEDE5;
+      --radius: 24px;
+      --shadow-sm: 0 1px 2px rgba(31,27,24,0.04), 0 2px 8px rgba(31,27,24,0.04);
+      --shadow-md: 0 1px 2px rgba(31,27,24,0.04), 0 10px 30px -8px rgba(31,27,24,0.10);
+      --shadow-lg: 0 2px 6px rgba(31,27,24,0.05), 0 30px 60px -18px rgba(31,27,24,0.22);
+      --sidebar-w: 268px;
+      --topbar-h: 64px;
+      --tabbar-h: 66px;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --safe-t: env(safe-area-inset-top, 0px);
+    }
+    body { background: var(--bg); letter-spacing: -0.005em; }
+    ::selection { background: rgba(180,85,47,0.18); }
+    :focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+
+    /* ---------- Botões: base comum ---------- */
+    .btn { border-radius: 14px; font-weight: 700; min-height: 44px; }
+    .btn-sm { min-height: 36px; border-radius: 11px; }
+    .btn-primary { background: linear-gradient(180deg, #C2603A 0%, var(--accent) 100%); box-shadow: 0 1px 0 rgba(255,255,255,0.25) inset, 0 8px 18px -6px rgba(180,85,47,0.55); }
+    .btn-ghost { background: var(--surface); border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+    .btn:active, .gf-pill:active, .quick-dock-item:active, .mtb-btn:active, .app-nav-item:active,
+    .real-template-item:active, .search-result-card:active, .home-mode-pill:active, .lucky-trigger-btn:active,
+    .sidebar-primary-btn:active, .thumb-card:active, .source-btn:active { transform: scale(0.97); transition-duration: 0.08s; }
+
+    /* ---------- Painéis / cartões ---------- */
+    .panel, .showcase-box, .lucky-panel, .apk-banner-card, .about-creator-panel, .studio-empty-card {
+      border: 1px solid var(--border); box-shadow: var(--shadow-md); border-radius: var(--radius);
+    }
+    .clean-select, .clean-input { background-color: var(--surface-soft); border-color: transparent; border-radius: 13px; min-height: 46px; }
+    .clean-select:focus, .clean-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(180,85,47,0.12); }
+    .occasion-tabs, .format-tabs, .status-tabs, .showcase-pills { background: var(--surface-soft); border-color: transparent; border-radius: 14px; }
+    .occasion-tabs button, .showcase-pills button { min-height: 38px; }
+    .occasion-tabs button.active, .showcase-pills button.active { box-shadow: 0 1px 2px rgba(31,27,24,0.08), 0 3px 10px rgba(31,27,24,0.06); }
+
+    /* ---------- Topbar ---------- */
+    .app-topbar {
+      background: rgba(247,244,238,0.78);
+      backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-bottom: 1px solid transparent; transition: border-color 0.2s, background 0.2s;
+    }
+    body.is-scrolled .app-topbar { border-bottom-color: var(--border); }
+    .gf-pill { border-radius: 999px; height: 40px; padding: 0 18px; box-shadow: 0 6px 16px -6px rgba(28,25,23,0.45); }
+    .gf-apk-pill { border-radius: 999px; height: 40px; border-color: var(--border-strong); }
+    .rb-scroll-progress { height: 2px; background: transparent; }
+    .m-large-title { display: none; }
+
+    /* ---------- Início ---------- */
+    .home-hero-title { letter-spacing: -0.035em; }
+    .hero-eyebrow-pill { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); }
+    .home-mode-pill { background: var(--surface); border-color: var(--border); min-height: 36px; }
+    .home-mode-pill.is-active { box-shadow: 0 6px 16px -6px rgba(28,25,23,0.5); }
+    .quick-dock-item { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); }
+    .quick-dock-ico { background: var(--accent-soft); }
+    .home-editorial-band { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: clamp(20px, 3vw, 36px); box-shadow: var(--shadow-md); }
+    .flow-step-item { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 18px; box-shadow: var(--shadow-sm); }
+    .real-template-item { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); }
+    .editorial-footer { border-top-color: var(--border); }
+
+    /* Hover só em dispositivos com mouse (evita "hover preso" no toque) */
+    @media (hover: none) {
+      .quick-dock-item:hover, .real-template-item:hover, .gf-card:hover, .btn-primary:hover, .search-result-card:hover,
+      .home-sticker-thumb:hover, .creator-polaroid:hover, .insta-mini-story:hover, .lucky-trigger-btn:hover,
+      .sidebar-primary-btn:hover, .creator-app-card:hover, .topbar-project-chip:hover, .star-pick:hover { transform: none; }
+    }
+
+    /* =========================================================================
+       DESKTOP / TABLET LARGO (≥ 961px) — SITE RESPONSIVO
+       ========================================================================= */
+    @media (min-width: 961px) {
+      .app-sidebar {
+        background: linear-gradient(180deg, #F3EEE6 0%, #EFE9DF 100%);
+        border-right: 1px solid var(--border); padding: 22px 16px 18px; gap: 20px;
+      }
+      .sidebar-primary-btn { height: 46px; border-radius: 14px; font-size: 0.9rem; background: var(--text); }
+      .sidebar-primary-btn:hover { background: var(--accent); }
+      .app-nav-item { min-height: 42px; border-radius: 12px; font-size: 0.9rem; }
+      .app-nav-item:hover { background: rgba(255,255,255,0.7); }
+      .app-nav-item.is-active { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); }
+      .app-nav-item.is-active::before {
+        content: ""; position: absolute; left: -16px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
+      }
+      .app-topbar { padding: 0 clamp(20px, 3vw, 40px); }
+      .topbar-view-meta strong { font-size: 1.15rem; }
+      .app-content { width: min(100%, 1280px); padding: 28px clamp(20px, 3vw, 40px) 56px; gap: 36px; }
+
+      .home-hero-open { padding-top: clamp(20px, 4vw, 48px); gap: 18px; }
+      .home-hero-title { font-size: clamp(2.4rem, 4.6vw, 4rem); max-width: 900px; }
+      .home-hero-cta-row .btn { height: 50px; padding: 0 26px; }
+
+      .quick-dock-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+      .quick-dock-item { flex-direction: column; align-items: flex-start; gap: 16px; padding: 18px; border-radius: 20px; }
+      .quick-dock-ico { width: 44px; height: 44px; border-radius: 14px; }
+      .quick-dock-text strong { font-size: 0.95rem; white-space: normal; }
+      .quick-dock-text span { white-space: normal; margin-top: 3px; }
+      .quick-dock-item.is-accent { background: var(--text); }
+      .quick-dock-item:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+
+      .real-gallery-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
+      .studio-grid { grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); gap: 28px; }
+      .stage-panel { position: relative; }
+    }
+    @media (min-width: 1400px) {
+      .app-content { width: min(100%, 1360px); }
+    }
+
+    /* =========================================================================
+       CELULAR / TABLET (≤ 960px) — EXPERIÊNCIA DE APP NATIVO
+       ========================================================================= */
+    @media (max-width: 960px) {
+      html, body { overscroll-behavior-y: none; }
+      body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      input, textarea, [contenteditable], .lucky-synopsis, .creator-story p, .ios-save-item img { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+      /* Barra superior estilo navegação nativa */
+      .app-topbar {
+        height: auto; min-height: calc(54px + var(--safe-t));
+        padding: var(--safe-t) 14px 0;
+        background: rgba(247,244,238,0.82);
+      }
+      .rb-scroll-progress { top: var(--safe-t); }
+      .topbar-mobile-brand svg { width: 30px; height: 30px; }
+      .topbar-mobile-brand { transition: opacity 0.2s; }
+      .topbar-view-meta {
+        display: flex; position: absolute; left: 50%; bottom: 0; height: 54px; justify-content: center; align-items: center;
+        transform: translate(-50%, 6px); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.25s var(--ease);
+        max-width: 52vw;
+      }
+      .topbar-view-meta strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1rem; font-weight: 800; letter-spacing: -0.02em; }
+      .topbar-view-meta span { display: none; }
+      body.is-scrolled:not([data-view="home"]) .topbar-view-meta { opacity: 1; transform: translate(-50%, 0); }
+      body.is-scrolled:not([data-view="home"]) .topbar-mobile-brand .brand-wordmark { opacity: 0; }
+      .topbar-mobile-brand .brand-wordmark { transition: opacity 0.2s; }
+      .gf-apk-pill#topbarApkBtn { display: none; }
+      .gf-pill { height: 36px; padding: 0 14px; font-size: 13px; background: var(--accent); }
+      .gf-pill b { display: none; }
+
+      /* Título grande (Large Title) */
+      .m-large-title { display: block; padding: 6px 4px 0; }
+      .m-large-title h1 { font-family: 'Fraunces', Georgia, serif; font-size: 2.1rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; }
+      .m-large-title p { font-size: 0.82rem; color: var(--muted); font-weight: 500; margin-top: 4px; }
+      body[data-view="home"] .m-large-title { display: none; }
+
+      .app-content { padding: 12px 14px calc(var(--tabbar-h) + 34px + var(--safe-b)); gap: 18px; }
+      .app-view { gap: 20px; }
+
+      /* Tab bar flutuante (vidro) */
+      .mobile-tabbar {
+        left: 12px; right: 12px; bottom: calc(10px + var(--safe-b)); width: auto;
+        min-height: var(--tabbar-h); padding: 8px 6px;
+        border-radius: 26px; border: 1px solid rgba(255,255,255,0.6);
+        background: rgba(255,253,250,0.78);
+        backdrop-filter: blur(24px) saturate(190%); -webkit-backdrop-filter: blur(24px) saturate(190%);
+        box-shadow: 0 1px 0 rgba(255,255,255,0.8) inset, 0 12px 36px -8px rgba(31,27,24,0.28), 0 2px 8px rgba(31,27,24,0.06);
+      }
+      .mtb-indicator { top: 8px; height: 50px; border-radius: 18px; background: var(--accent-soft); border: none; }
+      .mtb-btn { min-height: 50px; gap: 4px; -webkit-user-select: none; user-select: none; }
+      .mtb-btn svg { width: 22px; height: 22px; transition: transform 0.25s var(--ease); }
+      .mtb-btn.is-active svg { transform: translateY(-1px) scale(1.06); }
+      .mtb-btn span { font-size: 0.66rem; letter-spacing: 0.01em; }
+
+      /* Início */
+      .home-hero-open { padding-top: 10px; gap: 12px; }
+      .home-hero-title { font-size: clamp(1.9rem, 8.4vw, 2.6rem); }
+      .home-hero-sub { font-size: 0.92rem; }
+      .hero-eyebrow-pill { font-size: 0.64rem; }
+
+      /* Chips roláveis horizontais (sem quebra de linha) */
+      .home-mode-pills, .showcase-pills {
+        display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        margin-inline: -14px; padding: 2px 14px; width: calc(100% + 28px); max-width: none; scroll-snap-type: x proximity;
+        scroll-padding-inline: 14px; /* snap respeita o recuo: chips alinhados com os blocos */
+      }
+      .showcase-pills { background: transparent; padding-block: 2px; gap: 6px; }
+      .home-mode-pills::-webkit-scrollbar, .showcase-pills::-webkit-scrollbar { display: none; }
+      .home-mode-pill, .showcase-pills button { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+      .showcase-pills button { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; }
+      .showcase-pills button.active { background: var(--text); color: #FAF9F6; border-color: var(--text); }
+      .home-stage-hint { font-size: 0.64rem; }
+
+      /* Lista agrupada estilo iOS para "Comece em um toque" */
+      .quick-dock-list {
+        display: flex; flex-direction: column; gap: 0;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-sm);
+      }
+      .quick-dock-item, .quick-dock-item.is-accent {
+        flex: none; border-radius: 0; border: none; background: transparent; color: var(--text); box-shadow: none;
+        padding: 12px 16px; min-height: 64px; position: relative;
+      }
+      .quick-dock-item + .quick-dock-item::before { content: ""; position: absolute; top: 0; left: 66px; right: 0; height: 1px; background: var(--border); }
+      .quick-dock-item::after {
+        content: ""; width: 8px; height: 8px; border-right: 2px solid #C4BDB5; border-top: 2px solid #C4BDB5; transform: rotate(45deg); flex-shrink: 0; margin-right: 4px;
+      }
+      .quick-dock-item:active { background: var(--surface-soft); transform: none; }
+      .quick-dock-ico { width: 38px; height: 38px; border-radius: 11px; }
+      .quick-dock-item.is-accent .quick-dock-ico { background: var(--text); color: #F4B8A4; }
+      .quick-dock-item.is-accent .quick-dock-text span { color: var(--muted); }
+      .quick-dock-text strong { font-size: 0.92rem; }
+
+      .home-editorial-band { padding: 18px; gap: 18px; }
+      .home-flow-line { gap: 10px; }
+      .flow-step-item { padding: 14px 16px; }
+
+      /* Cartões e painéis mais "nativos" */
+      .panel, .showcase-box, .lucky-panel, .apk-banner-card, .about-creator-panel, .studio-empty-card, .insta-showcase {
+        border-radius: 22px; box-shadow: var(--shadow-sm);
+      }
+      .showcase-box { padding: 16px 14px; }
+      .showcase-bar h2 { display: none; }
+      .showcase-bar .section-eyebrow { display: none; }
+      .rb-studio-topbar { border-radius: 16px; padding: 8px 8px 8px 14px; }
+
+      /* Estúdio: barra de download fixa acima da tab bar */
+      .download-actions {
+        position: sticky; bottom: calc(var(--tabbar-h) + 18px + var(--safe-b)); z-index: 5;
+        padding: 10px; margin-inline: -4px; width: calc(100% + 8px);
+        background: rgba(255,255,255,0.86); border: 1px solid var(--border); border-radius: 20px;
+        backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        box-shadow: 0 10px 30px -10px rgba(31,27,24,0.25);
+      }
+      .download-actions .btn { min-height: 48px; }
+      .download-actions { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
+      .download-actions .btn { width: 100%; padding: 10px 12px; font-size: 0.82rem; line-height: 1.2; }
+      .rb-studio-topbar #changeCsvBtn { white-space: nowrap; flex-shrink: 0; padding: 8px 12px; font-size: 0.76rem; }
+      .showcase-box { background: transparent; border: none; box-shadow: none; padding: 0; }
+      .home-editorial-links .btn { flex: 1 1 100%; }
+      .thumbs-strip { scrollbar-width: none; }
+      .thumbs-strip::-webkit-scrollbar { display: none; }
+
+      .btn { min-height: 48px; }
+      .btn-sm { min-height: 40px; }
+    }
+
+    /* Bottom sheets com alça (grabber) */
+    @media (max-width: 640px) {
+      .studio-modal-card, .preview-modal-card {
+        position: relative; border-radius: 28px 28px 0 0; padding-bottom: calc(18px + var(--safe-b));
+        box-shadow: 0 -20px 60px rgba(0,0,0,0.25);
+      }
+      .studio-modal-card { padding-bottom: 0; }
+      .studio-modal-body { padding-bottom: calc(16px + var(--safe-b)); }
+      .studio-modal-card::before, .preview-modal-card::before {
+        content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+        width: 38px; height: 5px; border-radius: 999px; background: rgba(31,27,24,0.18); z-index: 2;
+      }
+      .preview-modal-card { padding-top: 24px; }
+      .studio-modal-head { padding-top: 20px; }
+      .studio-modal-head .btn-sm, .preview-modal-head .btn-sm { border-radius: 999px; min-height: 34px; }
+      .rb-busy-card { border-radius: 28px; }
+    }
+
+    /* ---------- Capa genérica (sem capa confiável) ---------- */
+    .lucky-cover-box { background: none; }
+    .lucky-cover-fallback {
+      position: absolute; inset: 0; padding: 14% 12%; text-align: left; gap: 10px;
+      display: flex; flex-direction: column; justify-content: flex-end; color: #FAF7F2;
+      background:
+        radial-gradient(circle at 85% 12%, color-mix(in srgb, var(--ac, #E9B872) 35%, transparent), transparent 55%),
+        linear-gradient(160deg, var(--c1, #2D231E), var(--c2, #161311));
+      box-shadow: inset 6px 0 0 rgba(0,0,0,0.25), inset 8px 0 0 rgba(255,255,255,0.06);
+    }
+    .lucky-cover-fallback .lcf-mark { position: absolute; top: 9%; left: 12%; font-family: 'JetBrains Mono', monospace; font-size: 0.58rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ac, #E9B872); opacity: 0.9; }
+    .lucky-cover-fallback strong { font-family: 'Fraunces', Georgia, serif; font-size: 1.15rem; font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+    .lucky-cover-fallback .lcf-rule { width: 32px; height: 2px; border-radius: 2px; background: var(--ac, #E9B872); }
+    .lucky-cover-fallback .lcf-author { font-size: 0.72rem; font-weight: 600; opacity: 0.8; }
+
+    /* ---------- Roleta de suspense do "Estou com sorte?" ---------- */
+    .lucky-roller { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 18px 0 6px; animation: fadeIn 0.25s ease-out; }
+    .lucky-roller-stage { position: relative; display: flex; align-items: center; justify-content: center; height: 260px; width: 100%; perspective: 900px; }
+    .lucky-roller-stage::before {
+      content: ""; position: absolute; width: 260px; height: 260px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(180,85,47,0.28), transparent 65%); animation: rbGlow 1.1s ease-in-out infinite alternate;
+    }
+    .lucky-roller-card { position: relative; z-index: 2; width: 150px; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; box-shadow: 0 24px 50px -14px rgba(31,27,24,0.55); }
+    .lucky-roller-card.is-tick { animation: rbRollIn 0.16s var(--ease); }
+    .lucky-roller-card.is-final { animation: rbLand 0.75s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .lucky-roller-ghost { position: absolute; z-index: 1; width: 118px; aspect-ratio: 2 / 3; border-radius: 10px; background: linear-gradient(160deg, #D9CFC1, #C4B8A8); box-shadow: 0 14px 30px -12px rgba(31,27,24,0.35); animation: rbWobble 0.5s ease-in-out infinite alternate; }
+    .lucky-roller-ghost.is-l { transform: translateX(-105px) rotate(-9deg); }
+    .lucky-roller-ghost.is-r { transform: translateX(105px) rotate(9deg); animation-delay: -0.25s; }
+    .lucky-roller-caption { font-family: 'Fraunces', Georgia, serif; font-size: 1.15rem; font-weight: 600; font-style: italic; color: var(--text); min-height: 1.4em; }
+    .lucky-roller-track { width: min(240px, 70%); height: 5px; border-radius: 999px; background: var(--surface-soft); overflow: hidden; }
+    .lucky-roller-bar { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, var(--accent), var(--amber)); border-radius: 999px; transition: transform 0.2s linear; }
+    @keyframes rbRollIn { from { transform: translateY(-16px) rotateX(40deg); } to { transform: none; } }
+    @keyframes rbLand { 0% { transform: scale(0.85); } 60% { transform: scale(1.12) rotate(-2deg); } 100% { transform: scale(1); } }
+    @keyframes rbGlow { from { transform: scale(0.85); opacity: 0.6; } to { transform: scale(1.1); opacity: 1; } }
+    @keyframes rbWobble { from { margin-top: -6px; } to { margin-top: 6px; } }
+    .lucky-card.is-revealed { animation: rbReveal 0.55s var(--ease); }
+    .lucky-card.is-revealed .lucky-cover-box { animation: rbLand 0.7s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes rbReveal { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+    /* ---------- Escolha Lendo / Concluída ---------- */
+    .reading-choice-modal { z-index: 120; }
+    .reading-choice-card { max-width: 420px; gap: 12px; text-align: center; }
+    .reading-choice-cover { width: 74px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: var(--surface-soft); box-shadow: var(--shadow-md); }
+    .reading-choice-cover:empty { display: none; }
+    .reading-choice-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .reading-choice-card > strong { font-family: 'Fraunces', Georgia, serif; font-size: 1.3rem; font-weight: 700; }
+    .reading-choice-book { font-size: 0.86rem; color: var(--muted); margin-top: -6px; overflow-wrap: anywhere; }
+    .reading-choice-opts { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+    .reading-opt {
+      width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px 16px; min-height: 68px;
+      border-radius: 18px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; font: inherit;
+      transition: border-color 0.18s, background 0.18s, transform 0.12s;
+    }
+    .reading-opt:hover, .reading-opt:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+    .reading-opt:active { transform: scale(0.98); }
+    .reading-opt-ico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0; background: var(--accent-soft); color: var(--accent); }
+    .reading-opt.is-done .reading-opt-ico { background: var(--sage-soft); color: var(--sage); }
+    .reading-opt.is-done:hover, .reading-opt.is-done:focus-visible { border-color: var(--sage); background: var(--sage-soft); }
+    .reading-opt-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .reading-opt-text b { font-size: 0.98rem; font-weight: 800; }
+    .reading-opt-text small { font-size: 0.78rem; color: var(--muted); }
+
+    /* Celular estreito */
+    @media (max-width: 420px) {
+      .m-large-title h1 { font-size: 1.9rem; }
+      .brand-wordmark { font-size: 1.12rem; }
+      .gf-pill { height: 34px; padding: 0 12px; }
+    }
+
+    /* Modo app instalado (PWA / standalone) */
+    @media (display-mode: standalone) and (max-width: 960px) {
+      .editorial-footer { display: none; }
+    }
   </style>
 </head>
-<body class="is-splashing">
+<body class="is-splashing" data-view="home">
 
 <!-- TELA DE CARREGAMENTO INICIAL (ANIMAÇÃO RETROBOOK + ÍCONES) -->
 <div class="rb-splash" id="rbSplash" aria-label="Carregando RetroBook">
@@ -1096,6 +1434,11 @@
     </header>
 
     <main class="app-content">
+      <!-- TÍTULO GRANDE ESTILO APP NATIVO (MOBILE) -->
+      <div class="m-large-title" aria-hidden="true">
+        <h1 id="mLargeTitle">Início</h1>
+        <p id="mLargeSub">Estúdio Editorial • Stories 9:16 &amp; Adesivos 3:1</p>
+      </div>
       <!-- ===============================================================
            VIEW 1: INÍCIO (ABERTO, INTERATIVO, FLUIDO, SEM CAIXOTES)
            =============================================================== -->
@@ -1447,6 +1790,15 @@
             </button>
           </div>
           <div id="luckyStatusMsg" class="search-status hidden" aria-live="polite"></div>
+          <div class="lucky-roller hidden" id="luckyRoller" aria-live="polite">
+            <div class="lucky-roller-stage">
+              <span class="lucky-roller-ghost is-l" aria-hidden="true"></span>
+              <div class="lucky-roller-card" id="luckyRollerSlot"></div>
+              <span class="lucky-roller-ghost is-r" aria-hidden="true"></span>
+            </div>
+            <p class="lucky-roller-caption" id="luckyRollerCaption">Embaralhando a estante...</p>
+            <div class="lucky-roller-track"><div class="lucky-roller-bar" id="luckyRollerBar"></div></div>
+          </div>
           <div id="luckyResultCard" class="lucky-card hidden">
             <div class="lucky-cover-box" id="luckyCoverBox"></div>
             <div class="lucky-details">
@@ -1715,6 +2067,26 @@
     <div class="preview-modal-head"><strong id="previewModalTitle">Template</strong><button type="button" class="btn btn-ghost btn-sm" id="closeModalBtn">Fechar ✕</button></div>
     <div class="preview-modal-canvas-wrap" id="modalCanvasWrap"><canvas id="modalCanvas" width="1080" height="1920"></canvas></div>
     <div style="display:flex; gap:10px; width:100%;"><button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="modalTryStudioBtn">Testar este modelo no Estúdio</button></div>
+  </div>
+</div>
+
+<!-- ESCOLHA: LENDO AGORA OU CONCLUÍDA (LIVRO ÚNICO) -->
+<div class="preview-modal reading-choice-modal hidden" id="readingChoiceModal" role="dialog" aria-modal="true" aria-labelledby="readingChoiceTitle">
+  <div class="preview-modal-card reading-choice-card">
+    <div class="reading-choice-cover" id="readingChoiceCover" aria-hidden="true"></div>
+    <strong id="readingChoiceTitle">Como está essa leitura?</strong>
+    <p class="reading-choice-book" id="readingChoiceBook"></p>
+    <div class="reading-choice-opts">
+      <button type="button" class="reading-opt" data-choice="reading">
+        <span class="reading-opt-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></span>
+        <span class="reading-opt-text"><b>Lendo agora</b><small>Story com barra de progresso da leitura</small></span>
+      </button>
+      <button type="button" class="reading-opt is-done" data-choice="finished">
+        <span class="reading-opt-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="7.5 12.5 10.5 15.5 16.5 9"/></svg></span>
+        <span class="reading-opt-text"><b>Leitura concluída</b><small>Story com nota, duração e ficha final</small></span>
+      </button>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" data-choice="cancel" style="width:100%;">Cancelar</button>
   </div>
 </div>
 
@@ -2216,6 +2588,10 @@
     const meta = VIEW_META[viewKey] || VIEW_META.home;
     if (topbarTitle) topbarTitle.textContent = meta.title;
     if (topbarSubtitle) topbarSubtitle.textContent = meta.sub;
+    document.body.dataset.view = viewKey;
+    const mLT = document.getElementById('mLargeTitle'), mLS = document.getElementById('mLargeSub');
+    if (mLT) mLT.textContent = meta.title;
+    if (mLS) mLS.textContent = meta.sub;
 
     refreshStudioProjectUI();
 
@@ -2358,6 +2734,7 @@
     const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
     const progress = maxScroll <= 2 ? 0 : Math.max(0, Math.min(1, y / maxScroll));
     if (scrollProgressFill) scrollProgressFill.style.transform = `scaleX(${progress.toFixed(4)})`;
+    document.body.classList.toggle('is-scrolled', y > 24);
     positionMobileTabIndicator(true);
   }
   window.addEventListener('scroll', scheduleScrollSync, { passive: true });
@@ -2879,15 +3256,32 @@ function getTodayFormatted() {
       }).filter(b => b.title);
     } catch (_) { return []; }
   }
+  // Congruência: um resultado só vale se o título for o mesmo livro (evita capa de outro livro do mesmo autor)
+  const TITLE_STOPWORDS = new Set(['o','a','os','as','de','do','da','dos','das','e','um','uma','the','of','and','em','no','na','to','livro','volume','vol','edicao','ed']);
+  function titleTokens(str) {
+    return String(str || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/\s*[:\-–—(].*$/, '') // ignora subtítulo
+      .split(/[^a-z0-9]+/).filter(w => w && !TITLE_STOPWORDS.has(w));
+  }
+  function titlesMatch(a, b) {
+    const ta = titleTokens(a), tb = titleTokens(b);
+    if (!ta.length || !tb.length) return false;
+    const ja = ta.join(''), jb = tb.join('');
+    if (ja === jb || ja.includes(jb) || jb.includes(ja)) return true;
+    const setB = new Set(tb), common = ta.filter(w => setB.has(w)).length;
+    return common / Math.min(ta.length, tb.length) >= 0.75;
+  }
+
   async function findCoverByTitleFallback(title, author) {
     if (!title) return null;
     const cleanTitle = title.replace(/\s*\([^)]*\)/g, '').trim(), authorClean = author && author !== 'Autor Desconhecido' ? author.trim() : '';
     const q = authorClean ? `${cleanTitle} ${authorClean}` : cleanTitle;
+    const sameBook = (c) => c.coverUrl && titlesMatch(c.title, cleanTitle);
     const [gb, ap, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchAppleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
-    let candidates = [...gb, ...ap, ...ol].filter(c => c.coverUrl);
+    let candidates = [...gb, ...ap, ...ol].filter(sameBook);
     if (!candidates.length && authorClean) {
       const [gb2, ol2] = await Promise.all([searchGoogleBooksByTitle(cleanTitle), searchOpenLibraryByTitle(cleanTitle)]);
-      candidates = [...gb2, ...ol2].filter(c => c.coverUrl);
+      candidates = [...gb2, ...ol2].filter(sameBook);
     }
     for (const cand of candidates.slice(0, 5)) {
       const img = await loadCorsImage(cand.coverUrl);
@@ -2896,42 +3290,108 @@ function getTodayFormatted() {
     return null;
   }
 
+  // Capa genérica elegante (cor estável derivada do título) — usada quando não há capa confiável
+  const GENERIC_COVER_PALETTES = [
+    ['#2D231E', '#161311', '#E9B872'], ['#1E2A44', '#0E1526', '#9FC3F0'], ['#3B1F2B', '#1A0C12', '#F2A7B8'],
+    ['#1F3A2E', '#0C1C15', '#A8DCC0'], ['#43301B', '#1E140A', '#F0C987'], ['#2A2140', '#120D1E', '#C9B6F2']
+  ];
+  function genericCoverHTML(title, author) {
+    let h = 0; for (const ch of String(title)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const [c1, c2, ac] = GENERIC_COVER_PALETTES[h % GENERIC_COVER_PALETTES.length];
+    return `<div class="lucky-cover-fallback" style="--c1:${c1};--c2:${c2};--ac:${ac}"><span class="lcf-mark">RetroBook</span><strong>${escapeHtml(title)}</strong><span class="lcf-rule"></span><span class="lcf-author">${escapeHtml(author || '')}</span></div>`;
+  }
+  function setLuckyCover(url, title, author) {
+    luckyCoverBox.innerHTML = genericCoverHTML(title, author);
+    if (!url) return;
+    const img = new Image();
+    img.alt = `Capa de ${title}`; img.referrerPolicy = 'no-referrer';
+    img.onload = () => { if (img.naturalWidth > 40) { luckyCoverBox.innerHTML = ''; luckyCoverBox.appendChild(img); } };
+    img.src = url;
+  }
+
+  // Busca dados do livro sorteado aceitando só fontes que descrevem o MESMO livro do catálogo
+  async function fetchLuckyData(chosen) {
+    const settled = await Promise.allSettled([tryBrasilAPI(chosen.isbn), tryGoogleBooks(chosen.isbn, true), tryOpenLibrary(chosen.isbn)]);
+    const sameBook = (s) => s && (s.title ? titlesMatch(s.title, chosen.title) : true);
+    const srcs = settled.map(r => (r.status === 'fulfilled' ? r.value : null)).filter(sameBook);
+    const coverSrc = srcs.find(s => s.coverUrl && s.coverImg);
+    let coverUrl = coverSrc?.coverUrl || '', coverImg = coverSrc?.coverImg || null, source = coverSrc?.source || '';
+    if (!coverUrl) {
+      const fb = await findCoverByTitleFallback(chosen.title, chosen.author);
+      if (fb) { coverUrl = fb.coverUrl; coverImg = fb.coverImg; source = fb.coverSource; }
+    }
+    const rawSyn = srcs.find(s => s.synopsis)?.synopsis || chosen.synopsis;
+    const cleanSyn = String(rawSyn || '').replace(/<[^>]+>/g, '').trim();
+    return {
+      pages: srcs.find(s => s.pages)?.pages || chosen.pages,
+      genre: srcs.find(s => s.genre)?.genre || chosen.genre,
+      synopsis: cleanSyn.length > 340 ? cleanSyn.slice(0, 337).trimEnd() + '...' : cleanSyn,
+      coverUrl, coverImg, source: source || 'Catálogo RetroBook'
+    };
+  }
+
+  // Animação de suspense: capas "giram" e desaceleram até parar no livro sorteado
+  function spinLuckyRoller(dataPromise, finalTitle, finalAuthor) {
+    const slot = document.getElementById('luckyRollerSlot'), cap = document.getElementById('luckyRollerCaption');
+    const bar = document.getElementById('luckyRollerBar');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const total = reduce ? 400 : 2800, t0 = performance.now();
+    let done = false, result = null, failed = null, lastIdx = -1;
+    dataPromise.then(r => { result = r; done = true; }, e => { failed = e || new Error('falha'); done = true; });
+    return new Promise((resolve, reject) => {
+      const tick = () => {
+        const p = Math.min(1, (performance.now() - t0) / total);
+        if (bar) bar.style.transform = `scaleX(${done ? p : Math.min(p, 0.92)})`;
+        if (p >= 1 && done) {
+          if (failed) return reject(failed);
+          slot.innerHTML = genericCoverHTML(finalTitle, finalAuthor);
+          slot.classList.remove('is-tick'); void slot.offsetWidth; slot.classList.add('is-final');
+          cap.textContent = 'Seu próximo livro é...';
+          return setTimeout(() => { slot.classList.remove('is-final'); resolve(result); }, reduce ? 0 : 750);
+        }
+        let idx; do { idx = Math.floor(Math.random() * PT_LUCKY_CATALOG.length); } while (idx === lastIdx && PT_LUCKY_CATALOG.length > 1);
+        lastIdx = idx;
+        const pick = PT_LUCKY_CATALOG[idx];
+        slot.innerHTML = genericCoverHTML(pick.title, pick.author);
+        slot.classList.remove('is-tick'); void slot.offsetWidth; slot.classList.add('is-tick');
+        cap.textContent = p < 0.35 ? 'Embaralhando a estante...' : p < 0.7 ? 'Folheando os capítulos...' : (done ? 'Quase lá...' : 'Consultando o ISBN...');
+        setTimeout(tick, 55 + 380 * p * p);
+      };
+      tick();
+    });
+  }
+
   async function drawRandomPortugueseBook() {
     if (!luckyDrawBtn) return;
+    const roller = document.getElementById('luckyRoller');
     luckyDrawBtn.disabled = true; if (luckyAnotherBtn) luckyAnotherBtn.disabled = true;
-    luckyStatusMsg.textContent = 'Sorteando um livro aleatório por ISBN...'; luckyStatusMsg.classList.remove('hidden');
+    luckyStatusMsg.classList.add('hidden'); luckyResultCard.classList.add('hidden');
+    if (roller) { roller.classList.remove('hidden'); roller.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 
     const chosen = pickRandomCatalogEntry(lastLuckyIsbn);
     lastLuckyIsbn = chosen.isbn;
 
     try {
-      const [brRes, gbRes, olRes] = await Promise.allSettled([tryBrasilAPI(chosen.isbn), tryGoogleBooks(chosen.isbn, true), tryOpenLibrary(chosen.isbn)]);
-      const br = brRes.status === 'fulfilled' ? brRes.value : null, gb = gbRes.status === 'fulfilled' ? gbRes.value : null, ol = olRes.status === 'fulfilled' ? olRes.value : null;
-      let coverUrl = br?.coverUrl || gb?.coverUrl || ol?.coverUrl || '', coverImg = br?.coverImg || gb?.coverImg || ol?.coverImg || null;
-      if (!coverUrl) { const fb = await findCoverByTitleFallback(chosen.title, chosen.author); if (fb) { coverUrl = fb.coverUrl; coverImg = fb.coverImg; } }
-
-      const finalTitle = br?.title || gb?.title || chosen.title, finalAuthor = br?.author || gb?.author || chosen.author;
-      const finalPages = br?.pages || gb?.pages || ol?.pages || chosen.pages, finalGenre = br?.genre || gb?.genre || chosen.genre;
-      const rawSyn = br?.synopsis || gb?.synopsis || chosen.synopsis, cleanSyn = String(rawSyn || '').replace(/<[^>]+>/g, '').trim();
-      const finalSyn = cleanSyn.length > 340 ? cleanSyn.slice(0, 337).trimEnd() + '...' : cleanSyn;
+      const data = roller ? await spinLuckyRoller(fetchLuckyData(chosen), chosen.title, chosen.author) : await fetchLuckyData(chosen);
       const pair = extractIsbnPair('', chosen.isbn);
-
       currentLuckyBook = {
-        title: finalTitle, author: finalAuthor, pages: finalPages, genre: finalGenre,
+        title: chosen.title, author: chosen.author, pages: data.pages, genre: data.genre,
         isbn10: pair.isbn10, isbn13: pair.isbn13 || chosen.isbn, isbns: pair.list.length ? pair.list : [chosen.isbn],
-        coverUrl, coverImg, source: br?.coverUrl ? 'BrasilAPI (CBL)' : (gb?.coverUrl ? 'Google Books' : 'Catálogo RetroBook')
+        coverUrl: data.coverUrl, coverImg: data.coverImg, source: data.source
       };
 
-      luckyIsbnBadge.textContent = `ISBN ${currentLuckyBook.isbn13}`; luckyGenreBadge.textContent = finalGenre || 'Literatura';
-      luckyPagesBadge.textContent = finalPages ? `${finalPages} págs` : 'ISBN catalogado';
-      luckyBookTitle.textContent = finalTitle; luckyBookAuthor.textContent = `por ${finalAuthor}`; luckyBookSynopsis.textContent = finalSyn || chosen.synopsis;
+      luckyIsbnBadge.textContent = `ISBN ${currentLuckyBook.isbn13}`; luckyGenreBadge.textContent = data.genre || 'Literatura';
+      luckyPagesBadge.textContent = data.pages ? `${data.pages} págs` : 'ISBN catalogado';
+      luckyBookTitle.textContent = chosen.title; luckyBookAuthor.textContent = `por ${chosen.author}`; luckyBookSynopsis.textContent = data.synopsis || chosen.synopsis;
+      setLuckyCover(data.coverUrl, chosen.title, chosen.author);
 
-      if (coverUrl) luckyCoverBox.innerHTML = `<img src="${escapeHtml(coverUrl)}" alt="Capa de ${escapeHtml(finalTitle)}" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=\\'lucky-cover-fallback\\'><strong>${escapeHtml(finalTitle)}</strong><span>${escapeHtml(finalAuthor)}</span></div>';" />`;
-      else luckyCoverBox.innerHTML = `<div class="lucky-cover-fallback"><strong>${escapeHtml(finalTitle)}</strong><span>${escapeHtml(finalAuthor)}</span></div>`;
-
-      luckyStatusMsg.classList.add('hidden'); luckyResultCard.classList.remove('hidden');
-    } catch (_) { luckyStatusMsg.textContent = 'Não foi possível consultar agora. Tente sortear novamente!'; }
-    finally { luckyDrawBtn.disabled = false; if (luckyAnotherBtn) luckyAnotherBtn.disabled = false; }
+      luckyResultCard.classList.remove('hidden', 'is-revealed'); void luckyResultCard.offsetWidth; luckyResultCard.classList.add('is-revealed');
+    } catch (_) {
+      luckyStatusMsg.textContent = 'Não foi possível consultar agora. Tente sortear novamente!'; luckyStatusMsg.classList.remove('hidden');
+    } finally {
+      if (roller) roller.classList.add('hidden');
+      luckyDrawBtn.disabled = false; if (luckyAnotherBtn) luckyAnotherBtn.disabled = false;
+    }
   }
   if (luckyDrawBtn) luckyDrawBtn.addEventListener('click', drawRandomPortugueseBook);
   if (luckyAnotherBtn) luckyAnotherBtn.addEventListener('click', drawRandomPortugueseBook);
@@ -6243,7 +6703,8 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     if (!s || (occasion !== 'single' && s.totalBooks === 0) || (occasion === 'single' && !s.singleBook)) { drawEmptyStory(c); return; }
     c.save(); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     if (occasion === 'single') {
-      const isSticker = forceSticker || state.singleFormat === 'sticker';
+      // Prévias da vitrine (overrideStats definido) nunca herdam o formato Adesivo do Estúdio
+      const isSticker = forceSticker || (overrideStats === null && state.singleFormat === 'sticker');
       if (isSticker) renderSingleStickerTemplate(c, index, s, showStats, showStars, overrideSpec);
       else {
         const list = getTemplatesForOccasion('single', s.singleBook), tpl = list[index];
@@ -6335,7 +6796,33 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       const sp = getSpecialBookForSearchItem(it);
       return `<button type="button" class="search-result-card" data-ridx="${idx}"><div class="search-result-thumb">${it.coverUrl ? `<img src="${escapeHtml(it.coverUrl)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove();" />` : '<span>CAPA</span>'}</div><div class="search-result-info"><strong>${escapeHtml(it.title)}</strong><span>${escapeHtml(it.author)}</span><div class="search-result-tags">${sp ? `<span class="search-result-tag bonus">★ Modelo Exclusivo</span>` : ''}${it.pages ? `<span class="search-result-tag">${it.pages} págs</span>` : ''}${it.genre ? `<span class="search-result-tag sage">${escapeHtml(it.genre.slice(0, 18))}</span>` : ''}${!compact && it.isbn13 ? `<span class="search-result-tag">${it.isbn13}</span>` : ''}</div></div></button>`;
     }).join('');
-    containerEl.querySelectorAll('.search-result-card').forEach(btn => btn.addEventListener('click', () => { const chosen = items[Number(btn.dataset.ridx)]; if (chosen) openSingleSearchedBook(chosen, statusEl); }));
+    containerEl.querySelectorAll('.search-result-card').forEach(btn => btn.addEventListener('click', async () => {
+      const chosen = items[Number(btn.dataset.ridx)]; if (!chosen) return;
+      const choice = await askReadingState(chosen);
+      if (!choice) return;
+      await openSingleSearchedBook(chosen, statusEl);
+      if (choice === 'reading') statusReadingBtn.click();
+    }));
+  }
+
+  // Pergunta "Lendo agora" ou "Concluída" antes de abrir um Livro Único
+  function askReadingState(item) {
+    const modal = document.getElementById('readingChoiceModal');
+    if (!modal) return Promise.resolve('finished');
+    document.getElementById('readingChoiceBook').textContent = `${item.title}${item.author ? ' — ' + item.author : ''}`;
+    const coverBox = document.getElementById('readingChoiceCover');
+    coverBox.innerHTML = item.coverUrl ? `<img src="${escapeHtml(item.coverUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove();" />` : '';
+    modal.classList.remove('hidden');
+    return new Promise(resolve => {
+      const done = (val) => { modal.classList.add('hidden'); modal.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); resolve(val); };
+      const onClick = (e) => {
+        if (e.target === modal) return done(null);
+        const b = e.target.closest('[data-choice]'); if (b) done(b.dataset.choice === 'cancel' ? null : b.dataset.choice);
+      };
+      const onKey = (e) => { if (e.key === 'Escape') done(null); };
+      modal.addEventListener('click', onClick); document.addEventListener('keydown', onKey);
+      setTimeout(() => modal.querySelector('[data-choice="reading"]')?.focus(), 50);
+    });
   }
 
   async function openSingleSearchedBook(item, statusEl = searchStatusMsg, targetFormat = 'story', overrideIndex = null) {
