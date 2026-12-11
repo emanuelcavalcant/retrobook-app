@@ -994,7 +994,7 @@
   // Livros do seu perfil: os do CSV aberto neste aparelho ou, sem CSV, a cópia salva na conta (com as páginas corrigidas).
   function myBooks() {
     const local = window.rbGetShelf ? window.rbGetShelf() : [];
-    if (local.length || !myLibrary) return local;
+    if ((local.length && window.rbShelfFromCsv) || !myLibrary) return local; // o Estúdio pode ter só uma parte da estante: o perfil usa a da conta
     return myLibrary.map(b => {
       const e = window.rbBookEdits.get(bookKey(b)); if (!e) return b;
       const cover0 = b.cover0 || (String(b.coverUrl || '').startsWith('/api/img') ? '' : b.coverUrl || ''); // capa original, para poder voltar
@@ -1022,6 +1022,14 @@
     }, 600);
   };
 
+  // Abas do perfil: só ícone; a escolhida mostra também o nome.
+  const PROFILE_TABS = [
+    ['shelf', 'Estante', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M9 19V5M14 19l-1.5-13.5 4-.5L18 19"/><path d="M3 19h18"/></svg>'],
+    ['reviews', 'Resenhas', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z"/></svg>'],
+    ['mine', 'Postagens', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="13" rx="3"/><path d="M8 21l4-4h0M8 9h8M8 12.5h5"/></svg>'],
+    ['reposts', 'Republicados', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>'],
+    ['stats', 'Estatísticas', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>']
+  ];
   function renderProfile() {
     if (!me && !other) return;
     const P = other || me;
@@ -1070,13 +1078,11 @@
         </div>
       </section>
       <div class="rbp-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected="${activeTab === 'shelf'}" data-rbp-tab="shelf">Estante</button>
-        <button type="button" role="tab" aria-selected="${activeTab === 'reviews'}" data-rbp-tab="reviews">Resenhas${revs && revs.size ? ` <small>${revs.size}</small>` : ''}</button>
-        <button type="button" role="tab" aria-selected="${activeTab === 'reposts'}" data-rbp-tab="reposts">Republicados</button>
-        <button type="button" role="tab" aria-selected="${activeTab === 'stats'}" data-rbp-tab="stats">Estatísticas</button>
+        ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}">${icon}<span>${label}</span></button>`).join('')}
       </div>
-      <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + '<div id="rbpShelves" class="rbf-list"></div>' : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : statsPanel(books, read)}</div>`;
+      <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + '<div id="rbpShelves" class="rbf-list"></div>' : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`;
     if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'), other?.handle);
+    if (activeTab === 'mine' && window.rbMountMine) window.rbMountMine($('rbpMine'), other?.handle);
     if (activeTab === 'shelf' && other && window.rbShowShelvesOf) window.rbShowShelvesOf($('rbpShelves'), other.shelves, first());
     else if (activeTab === 'shelf' && window.rbMountShelves) window.rbMountShelves($('rbpShelves'));
     if (activeTab === 'stats') fillCountries(statsYear === 'all' ? read : read.filter(b => b.year === Number(statsYear)));

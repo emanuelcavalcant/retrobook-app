@@ -59,10 +59,10 @@ export async function onRequestGet({ request, env }) {
     const ranked = rankForYou(results.filter(r => !seen.has(r.id)), genres);
     rows = ranked.slice(0, PAGE);
     more = ranked.length > PAGE;
-  } else if (tab === 'reposts') {
+  } else if (tab === 'reposts' || tab === 'mine') { // mine: os posts da pessoa (sem os reposts), na aba Postagens do perfil
     const who = q.get('handle') ? await userIdByHandle(env, q.get('handle'), request) : user.id;
     if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
-    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind IN ('repost', 'quote') AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind ${tab === 'mine' ? 'NOT ' : ''}IN ('repost', 'quote') AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
     more = rows.length === PAGE;
   } else if (tab === 'rings') {
     // Da estante de cada pessoa (o livro marcado como "lendo"), mesmo sem ela ter postado; quem não tem estante salva usa o último post de leitura.

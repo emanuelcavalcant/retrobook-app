@@ -459,8 +459,10 @@
     .rbp-logout:hover { color: var(--accent); border-color: var(--accent); }
 
     .rbp-tabs { display: flex; justify-content: space-around; gap: 16px; border-bottom: 1px solid var(--border); }
-    .rbp-tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 4px; font: inherit; font-weight: 700; font-size: 15px; white-space: nowrap; color: var(--muted); cursor: pointer; }
-    @media (max-width: 600px) { .rbp-tabs { justify-content: space-between; gap: 14px; padding-inline: 8px; } .rbp-tabs button { font-size: 13.5px; padding-inline: 2px; } }
+    .rbp-tabs button { display: inline-flex; align-items: center; gap: 7px; background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 8px; font: inherit; font-weight: 700; font-size: 15px; white-space: nowrap; color: var(--muted); cursor: pointer; }
+    .rbp-tabs button svg { flex-shrink: 0; display: block; }
+    .rbp-tabs button:not([aria-selected="true"]) span { display: none; } /* só a aba escolhida mostra o nome */
+    @media (max-width: 600px) { .rbp-tabs { justify-content: space-between; gap: 6px; padding-inline: 8px; } .rbp-tabs button { font-size: 14px; } }
     .rbp-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
     .rbp-panel { display: flex; flex-direction: column; gap: 16px; }
     .rbp-panel[hidden] { display: none; }
@@ -1042,6 +1044,7 @@
     .creator-app-ext { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-left: 2px; }
 
     /* MODAIS DE PREVIEW & SALVAMENTO IPHONE */
+    html:has(#previewModal:not(.hidden)), html:has(#previewModal:not(.hidden)) body { overflow: hidden; overscroll-behavior: none; } /* com o exemplo aberto, a página de trás não rola */
     .preview-modal { position: fixed; inset: 0; z-index: 96; background: rgba(20,17,15,0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 14px; overscroll-behavior: contain; animation: fadeIn 0.2s ease-out; }
     .preview-modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 18px; max-width: 480px; width: 100%; max-height: 94dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; align-items: center; gap: 14px; animation: rbModalPop 0.28s var(--ease); }
     .preview-modal-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -1970,6 +1973,22 @@
     .rbs-sources.hidden { display: grid !important; }
     /* Com login, o Estúdio usa a estante da conta; sem login, as fontes de sempre */
     body.is-member .rbs-src:not(.rbs-acc), body:not(.is-member) .rbs-acc, body.is-member .rbs-guest, body:not(.is-member) .rbs-member { display: none !important; }
+    body.is-member #readerNameInput { display: none !important; } /* com login, a assinatura é o seu @ */
+    .rbs-pick { padding: 22px; display: flex; flex-direction: column; gap: 6px; }
+    .rbs-pick .rbp-hint { margin: 6px 0; }
+    .rbs-pick-q { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-soft); font: inherit; color: var(--text); margin: 4px 0 10px; }
+    .rbs-pick-books { display: grid; gap: 6px; max-height: min(60vh, 520px); overflow-y: auto; }
+    .rbs-pick-books button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 6px; border-radius: 12px; }
+    .rbs-pick-books button:hover, .rbs-pick-books button:focus-visible { background: var(--surface-soft); }
+    .rbs-pick-books button[hidden] { display: none; }
+    .rbs-pick-books .c { width: 42px; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: var(--surface-soft); flex-shrink: 0; }
+    .rbs-pick-books .c img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .rbs-pick-books .t { min-width: 0; display: grid; } .rbs-pick-books b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rbs-pick-books small { font-size: 12px; color: var(--muted); }
+    .rbs-pick-y { font-size: 13px; color: var(--muted); margin: 12px 0 6px; letter-spacing: .04em; }
+    .rbs-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+    .rbs-pick-grid button { all: unset; cursor: pointer; display: grid; gap: 2px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface-soft); }
+    .rbs-pick-grid button:hover, .rbs-pick-grid button:focus-visible { border-color: var(--accent); }
+    .rbs-pick-grid b { font-size: 15px; } .rbs-pick-grid small { font-size: 12px; color: var(--muted); }
     .rbs-src { all: unset; cursor: pointer; display: grid; gap: 4px; padding: 14px; border-radius: 16px; border: 1.5px solid var(--border); background: var(--surface-soft); }
     .rbs-src b { font-size: 14px; color: var(--text); } .rbs-src small { font-size: 12px; color: var(--muted); }
     .rbs-src:hover { border-color: var(--accent); background: var(--accent-soft); }
@@ -2038,6 +2057,11 @@
     .rbf-book .rbf-cover { cursor: pointer; }
     .rbf-more, .rbf-end { text-align: center; color: var(--muted); font-size: 13.5px; padding: 18px 12px 8px; }
     .rbf-sticker { display: block; width: 100%; height: auto; aspect-ratio: 3 / 1; border-radius: 14px; margin-top: 4px; }
+    .rbf-share { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+    .rbf-share-pv { display: grid; place-items: center; min-height: 200px; }
+    .rbf-share-pv img { width: min(100%, 280px); aspect-ratio: 9 / 16; border-radius: 16px; box-shadow: 0 14px 34px rgba(0,0,0,.25); display: block; }
+    .rbf-share-acts { display: flex; gap: 10px; justify-content: flex-end; }
+    .rbf-share-acts button[disabled] { opacity: .5; cursor: default; }
     .rbf-st-dlg { width: min(94vw, 400px); background: #14110F; color: #fff; overflow: hidden; }
     .rbf-st { position: relative; min-height: min(78vh, 680px); display: grid; }
     .rbf-st-bg { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--accent-base) 55%, #1F1B18), #14110F); }
@@ -3046,5 +3070,6 @@
 <script defer src="/assets/js/app-2.js"></script>
 <script defer src="/assets/js/app-3.js"></script>
 <script defer src="/assets/js/app-4.js"></script>
+<script defer src="/assets/js/app-5.js"></script>
 </body>
 </html>

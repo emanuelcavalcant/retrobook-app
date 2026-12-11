@@ -12,6 +12,7 @@
     trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
     save: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
     comment: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg>',
+    share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
     down: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
   };
   function toast(msg) {
@@ -71,9 +72,40 @@
       <button type="button" data-like aria-pressed="${t.liked}" aria-label="Curtir">${ICON.heart}<span>${t.likes}</span></button>
       <button type="button" data-comments aria-label="Comentários">${ICON.comment}<span>${t.comments || 0}</span></button>
       <button type="button" data-repost aria-pressed="${t.reposted}" aria-haspopup="menu" aria-label="Repostar">${ICON.repost}<span>${t.reposts}</span></button>
+      <button type="button" data-share aria-label="Compartilhar em formato story" title="Compartilhar">${ICON.share}</button>
       ${t.title ? `<button type="button" data-save aria-label="Salvar ${esc(t.title)} numa estante" title="Salvar em Quero ler">${ICON.save}</button>` : ''}
       ${t.mine && t.kind !== 'repost' ? `<button type="button" data-del style="margin-left:auto" aria-label="Apagar post">${ICON.trash}</button>` : ''}
     </div>`;
+
+  // ---------- Compartilhar um post como story (9:16) ----------
+  async function sharePostStory(t, quoted, by) {
+    if (!window.rbPostStory) return;
+    let blob, url;
+    window.rbOpenDialog('Compartilhar post', `<div class="rbf-share">
+      <div class="rbp-dlg-head"><h3>Compartilhar como story</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbf-share-pv"><p class="rbp-hint">Montando o story…</p></div>
+      <div class="rbf-share-acts"><button type="button" class="gf-apk-pill" data-dl disabled>Baixar</button><button type="button" class="gf-pill" data-go disabled>Compartilhar</button></div></div>`, async d => {
+      d.addEventListener('close', () => url && URL.revokeObjectURL(url));
+      const name = `retrobook-post-${t.id}.png`;
+      d.addEventListener('click', async e => {
+        if (!blob) return;
+        if (e.target.closest('[data-dl]')) return window.rbDownloadFile(blob, name);
+        if (e.target.closest('[data-go]')) {
+          const file = new File([blob], name, { type: 'image/png' });
+          try {
+            if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'RetroBook' });
+            else { window.rbDownloadFile(blob, name); toast('Story salvo. Abra o Instagram e escolha a imagem.'); }
+          } catch (ex) { if (ex.name !== 'AbortError') toast('Não foi possível compartilhar. Use Baixar.'); }
+        }
+      });
+      try {
+        blob = await window.rbPostStory(t, quoted, by);
+        url = URL.createObjectURL(blob);
+        d.querySelector('.rbf-share-pv').innerHTML = `<img src="${url}" alt="Prévia do story do post">`;
+        d.querySelectorAll('[data-dl], [data-go]').forEach(b => { b.disabled = false; });
+      } catch { d.querySelector('.rbf-share-pv').innerHTML = '<p class="rbp-hint">Não foi possível montar o story. Tente de novo.</p>'; }
+    });
+  }
 
   // ---------- Lista de posts (Feed e aba Republicados do Perfil usam a mesma) ----------
   const lists = new Set();
@@ -85,7 +117,7 @@
       const o = p.refId ? L.refs.get(p.refId) : null;
       if (p.kind === 'repost') {
         if (!o) return '';
-        return `<article class="rbf-card rbf-post" data-id="${o.id}"><div class="rbf-tag">${ICON.repost.replace(/18/g, '14')}${p.mine ? 'Você repostou' : `${esc(p.name)} repostou`} • ${ago(p.createdAt)}</div>${head(o)}${body(o)}${foot(o)}</article>`;
+        return `<article class="rbf-card rbf-post" data-id="${o.id}" data-by="${esc(p.mine ? 'Você' : p.name)}"><div class="rbf-tag">${ICON.repost.replace(/18/g, '14')}${p.mine ? 'Você repostou' : `${esc(p.name)} repostou`} • ${ago(p.createdAt)}</div>${head(o)}${body(o)}${foot(o)}</article>`;
       }
       const inner = p.kind === 'quote'
         ? `${head(p)}<p class="rbf-text">${esc(p.body)}</p>${o ? `<div class="rbf-quoted">${head(o, true)}${body(o)}</div>` : '<div class="rbf-quoted rbf-empty" style="padding:14px">Esse post foi apagado.</div>'}`
@@ -125,6 +157,7 @@
         return;
       }
       if (e.target.closest('[data-comments]')) return openComments(t, n => { t.comments = n; L.render(); });
+      if (e.target.closest('[data-share]')) return sharePostStory(t, t.refId ? L.refs.get(t.refId) : null, art.dataset.by || '');
       if (e.target.closest('[data-del]')) {
         if (!confirm('Apagar este post? Não dá para desfazer.')) return;
         try { await call('DELETE', `/api/posts?id=${t.id}`); toast('Post apagado'); reloadAll(); } catch (ex) { toast(ex.message); }
@@ -360,6 +393,13 @@
     if (handle && !signedIn()) { el.innerHTML = '<div class="rbf-card rbf-empty">Entre com o Google para ver os republicados.</div>'; return; }
     const L = makeList(el, last => `/api/posts?tab=reposts${handle ? `&handle=${encodeURIComponent(handle)}` : ''}${last ? `&before=${last}` : ''}`,
       () => handle ? 'Nada republicado ainda.' : 'Você ainda não repostou nada. Os reposts e reposts com comentário que você fizer no feed aparecem aqui.');
+    L.load(true);
+  };
+
+  window.rbMountMine = (el, handle) => {
+    if (handle && !signedIn()) { el.innerHTML = '<div class="rbf-card rbf-empty">Entre com o Google para ver as postagens.</div>'; return; }
+    const L = makeList(el, last => `/api/posts?tab=mine${handle ? `&handle=${encodeURIComponent(handle)}` : ''}${last ? `&before=${last}` : ''}`,
+      () => handle ? 'Nenhuma postagem ainda.' : 'Você ainda não postou nada. O que você publicar no feed aparece aqui.');
     L.load(true);
   };
 

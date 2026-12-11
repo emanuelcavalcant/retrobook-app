@@ -1566,7 +1566,37 @@ function getTodayFormatted() {
     }
   }
   window.rbRefreshStats = () => { applyBookEdits(); if (state.stats) computeStatsAndRender(); };
+  // Com login, o story vai assinado com o seu @ e a sua foto (o campo "Assinar Story como" some).
+  function applyMemberSignature() {
+    const me = window.rbMe; state.signOn = Boolean(me);
+    if (!me) return;
+    state.readerName = '@' + me.handle; state.signInitial = (me.name || me.handle || '?').trim()[0].toUpperCase();
+    if (me.avatar && state.signAvatarUrl !== me.avatar) {
+      state.signAvatarUrl = me.avatar; state.signAvatar = null;
+      loadCorsImage(me.avatar).then(img => { if (img && state.signAvatarUrl === me.avatar) { state.signAvatar = img; if (state.stats) { renderAllThumbnails(); renderMainStory(); } } });
+    }
+  }
+  function drawSignAvatar(c, x, cy, size) {
+    c.save(); c.beginPath(); c.arc(x + size / 2, cy, size / 2, 0, Math.PI * 2); c.closePath();
+    const img = state.signAvatar;
+    if (img) {
+      c.clip(); const k = Math.max(size / img.naturalWidth, size / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+      c.drawImage(img, x + (size - w) / 2, cy - h / 2, w, h);
+    } else {
+      c.fillStyle = '#B4552F'; c.fill(); c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = `700 ${Math.round(size * 0.46)}px "Plus Jakarta Sans", sans-serif`; c.fillText(state.signInitial || '?', x + size / 2, cy + 1);
+    }
+    c.restore();
+  }
+  const signW = (on, size) => (on && state.signOn ? size + Math.round(size * 0.3) : 0); // espaço da foto antes do @
+  // Assinatura no rodapé, alinhada à esquerda: foto + texto.
+  function drawSignFooter(c, text, x, y, size, useClean = true) {
+    const w = signW(true, size);
+    if (w && state.readerName) { drawSignAvatar(c, x, y - Math.round(size * 0.26), size); x += w; }
+    if (useClean) drawCleanText(c, text, x, y); else c.fillText(text, x, y);
+  }
   function computeStatsDataOnly() {
+    applyMemberSignature();
     applyBookEdits();
     state.stats =buildStatsObject(state.booksAll, state.occasion, state.selectedYear, state.selectedMonth, state.selectedBookKey, state.readerName, state.hasAnyDate);
     refreshStudioProjectUI();
@@ -1843,10 +1873,11 @@ function getTodayFormatted() {
     const prefix = customName ? `${customName} • ` : '';
     c.font = '600 22px "Plus Jakarta Sans", sans-serif';
     const wPre = prefix ? c.measureText(prefix).width : 0;
-    const iconSize = 34, gap = 11, contentW = wPre + iconSize + gap + wRetro + wBook;
+    const wAv = signW(prefix, 34), iconSize = 34, gap = 11, contentW = wAv + wPre + iconSize + gap + wRetro + wBook;
     const pillW = contentW + 64, pillH = 58, pillX = centerX - pillW / 2, pillY = baselineY - 39;
     roundRect(c, pillX, pillY, pillW, pillH, 29, theme.pillBg, theme.pillBorder, 1.5);
     let curX = centerX - contentW / 2;
+    if (wAv) { drawSignAvatar(c, curX, baselineY - 10, 34); curX += wAv; }
     if (prefix) { c.font = '600 22px "Plus Jakarta Sans", sans-serif'; c.fillStyle = theme.nameColor; drawCleanText(c, prefix, curX, baselineY - 2); curX += wPre; }
     drawRetroBookIconGlyph(c, curX, baselineY - 26, iconSize, theme);
     const textX = curX + iconSize + gap;
@@ -2213,7 +2244,7 @@ function getTodayFormatted() {
     c.fillStyle = vig; c.fillRect(0, 0, W, H); c.restore();
     c.save(); c.textAlign = 'left'; c.fillStyle = 'rgba(214, 209, 252, 0.78)'; c.font = '700 22px "JetBrains Mono", monospace';
     const footLeft = s.readerName ? `${s.readerName.toUpperCase()} • ${stampYear}` : (isMonthly ? `${monthName.toUpperCase()} • ${stampYear}` : `EDIÇÃO ANUAL • ${stampYear}`);
-    c.fillText(footLeft, 72, H - 52);
+    if (s.readerName) drawSignFooter(c, footLeft, 72, H - 52, 34, false); else c.fillText(footLeft, 72, H - 52);
     drawRetroBookBrandRight(c, W - 72, H - 50); c.restore();
     c.save(); c.globalAlpha = 0.24; c.fillStyle = c.createPattern(grainCanvas, 'repeat'); c.fillRect(0, 0, W, H); c.restore();
   }
@@ -2328,7 +2359,7 @@ function getTodayFormatted() {
     c.fillStyle = vig; c.fillRect(0, 0, W, H); c.restore();
     c.save(); c.textAlign = 'left'; c.fillStyle = 'rgba(214,209,252,0.78)'; c.font = '700 22px "JetBrains Mono", monospace';
     const footLeft = s.readerName ? `${s.readerName.toUpperCase()} • ${stampYear}` : `${rm.statusBanner} • ${stampYear}`;
-    c.fillText(footLeft, 72, H - 52);
+    if (s.readerName) drawSignFooter(c, footLeft, 72, H - 52, 34, false); else c.fillText(footLeft, 72, H - 52);
     drawRetroBookBrandRight(c, W - 72, H - 50); c.restore();
     c.save(); c.globalAlpha = 0.24; c.fillStyle = c.createPattern(grainCanvas, 'repeat'); c.fillRect(0, 0, W, H); c.restore();
   }
@@ -2377,9 +2408,10 @@ function getTodayFormatted() {
     c.font = bookFont; const wBook = c.measureText('Book').width;
     const prefix = s.readerName ? `${s.readerName} • ` : '';
     c.font = '600 24px "JetBrains Mono", monospace';
-    const wPre = prefix ? c.measureText(prefix).width : 0;
-    const iconSize = 46, gap = 14, totalW = wPre + iconSize + gap + wRetro + wBook, centerY = 1808;
+    const wPre = prefix ? c.measureText(prefix).width : 0, wAv = signW(prefix, 38);
+    const iconSize = 46, gap = 14, totalW = wAv + wPre + iconSize + gap + wRetro + wBook, centerY = 1808;
     let curX = (W - totalW) / 2;
+    if (wAv) { drawSignAvatar(c, curX, centerY, 38); curX += wAv; }
     if (prefix) { c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '600 24px "JetBrains Mono", monospace'; c.fillStyle = 'rgba(244,244,242,0.7)'; drawCleanText(c, prefix, curX, centerY + 1); curX += wPre; }
     const sc = iconSize / 64;
     c.save(); c.translate(curX, centerY - iconSize / 2); c.scale(sc, sc);
@@ -2754,8 +2786,9 @@ function getTodayFormatted() {
     c.font = bookFont; const wBook = c.measureText('Book').width;
     const prefix = s.readerName ? `${s.readerName} • ` : '';
     c.font = '600 20px "Plus Jakarta Sans", sans-serif';
-    const wPre = prefix ? c.measureText(prefix).width : 0, iconSize = 32, gap = 10, totalW = wPre + iconSize + gap + wRetro + wBook;
+    const wPre = prefix ? c.measureText(prefix).width : 0, wAv = signW(prefix, 30), iconSize = 32, gap = 10, totalW = wAv + wPre + iconSize + gap + wRetro + wBook;
     let curX = -totalW / 2;
+    if (wAv) { drawSignAvatar(c, curX, -8, 30); curX += wAv; }
     if (prefix) { c.textAlign = 'left'; c.fillStyle = '#475569'; c.font = '600 20px "Plus Jakarta Sans", sans-serif'; drawCleanText(c, prefix, curX, -1); curX += wPre; }
     c.save(); c.translate(curX, -24); c.scale(iconSize / 64, iconSize / 64);
     roundRect(c, 0, 0, 64, 64, 16, '#161616', INK, 3);
@@ -2965,7 +2998,8 @@ function getTodayFormatted() {
     c.fillText(`* DIA MAIS ATIVO: ${s.bestWeekday.toUpperCase()}`, 70, 1695);
     roundRect(c, 845, 1615, 165, 165, 16, '#FFFFFF'); drawChecker(c, 862, 1632, 7, 7, 18, '#14161A', '#FFFFFF');
     c.save(); c.textAlign = 'left'; c.fillStyle = 'rgba(234,234,234,0.72)'; c.font = '700 22px "JetBrains Mono", monospace';
-    drawCleanText(c, s.readerName ? `${s.readerName.toUpperCase()} • ${s.periodShort.toUpperCase()}` : s.periodShort.toUpperCase(), 70, H - 52);
+    if (s.readerName) drawSignFooter(c, `${s.readerName.toUpperCase()} • ${s.periodShort.toUpperCase()}`, 70, H - 52, 34);
+    else drawCleanText(c, s.periodShort.toUpperCase(), 70, H - 52);
     drawRetroBookInlineRight(c, W - 70, H - 50, { boxTop: '#1C1E22', boxBot: '#0D0E10', boxBorder: 'rgba(234, 234, 234, 0.55)', bookFill: '#EAEAEA', spineColor: '#0D0E10', bmTop: '#EA580C', bmBot: '#C81E2B', retroColor: '#EAEAEA', bookGrad1: '#F9E7B2', bookGrad2: '#EA580C' });
     c.restore();
   }
@@ -2979,7 +3013,7 @@ function getTodayFormatted() {
     c.save(); c.strokeStyle = fg; c.lineWidth = 3;
     for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(40, 260 + i * 150); c.bezierCurveTo(220, 180 + i * 120, 320, 480 + i * 90, 520, 340 + i * 110); c.stroke(); } c.restore();
 
-    const fx = 330, fy = 225, fw = 454, fh = 680, feat = s.favoriteBook || s.longestBook;
+    const fx = 330, fy = 225, fw = 454, fh = 680, feat = [s.favoriteBook, ...(s.topBooks || [])].find(b => b && b.coverImg) || s.favoriteBook || s.longestBook; // destaque com capa sempre que houver uma
     roundRect(c, fx, fy, fw, fh, 14, isDark ? '#242422' : '#D63E28', fg, 4);
     if (feat && feat.coverImg) { c.save(); roundRect(c, fx + 8, fy + 8, fw - 16, fh - 16, 10); c.clip(); drawImageCover(c, feat.coverImg, fx + 8, fy + 8, fw - 16, fh - 16); c.restore(); }
     else if (feat) {
@@ -3008,7 +3042,8 @@ function getTodayFormatted() {
     else { c.fillStyle = muted; c.font = '600 24px "Plus Jakarta Sans", sans-serif'; c.fillText(s.occasion === 'monthly' ? `Dia mais ativo: ${s.bestWeekday}` : `Dia mais ativo: ${s.bestWeekday} • Mês top: ${s.bestMonth}`, col1X, 1615); }
 
     c.save(); c.textAlign = 'left'; c.fillStyle = muted; c.font = '700 24px "JetBrains Mono", monospace';
-    drawCleanText(c, s.readerName ? `${s.readerName.toUpperCase()} • ${s.heroStamp}` : s.periodShort.toUpperCase(), 95, 1755);
+    if (s.readerName) drawSignFooter(c, `${s.readerName.toUpperCase()} • ${s.heroStamp}`, 95, 1755, 36);
+    else drawCleanText(c, s.periodShort.toUpperCase(), 95, 1755);
     drawRetroBookInlineRight(c, W - 95, 1757, isDark ? {
       boxTop: '#242422', boxBot: '#141413', boxBorder: 'rgba(245, 245, 240, 0.35)', bookFill: '#F5F5F0', spineColor: '#141413', bmTop: '#E8FF5A', bmBot: '#A3E635', retroColor: '#F5F5F0', bookGrad1: '#E8FF5A', bookGrad2: '#D9F99D'
     } : {
@@ -3118,8 +3153,10 @@ function getTodayFormatted() {
     c.font = bookFont; const wBook = c.measureText('Book').width;
     const prefix = readerName ? `${readerName} • ` : '';
     c.font = `700 ${Math.round(18 * scaleFactor)}px "JetBrains Mono", monospace`;
-    const wPre = prefix ? c.measureText(prefix).width : 0, iconSize = Math.round(26 * scaleFactor), gap = Math.round(8 * scaleFactor), totalW = wPre + iconSize + gap + wRetro + wBook;
+    const avSz = Math.round(26 * scaleFactor), wAv = signW(prefix, avSz);
+    const wPre = prefix ? c.measureText(prefix).width : 0, iconSize = Math.round(26 * scaleFactor), gap = Math.round(8 * scaleFactor), totalW = wAv + wPre + iconSize + gap + wRetro + wBook;
     let curX = x - totalW / 2;
+    if (wAv) { drawSignAvatar(c, curX, y - Math.round(6 * scaleFactor), avSz); curX += wAv; }
     if (prefix) { c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = theme.retroCol; drawCleanText(c, prefix, curX, y - Math.round(1 * scaleFactor)); curX += wPre; }
     const sc = iconSize / 64;
     c.save(); c.translate(curX, y - Math.round(18 * scaleFactor)); c.scale(sc, sc);
@@ -4994,12 +5031,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       errorBox.textContent = 'Sua conta ainda não tem leituras. Importe sua estante ou registre uma leitura no Perfil.';
       errorBox.classList.remove('hidden'); return;
     }
-    showBusyModal('Montando sua retrospectiva...', 'Usando as leituras da sua conta...', 10);
-    try {
-      const startTime = performance.now(), fileLabel = 'Leituras da sua conta';
-      state.singleOnlyMode = false; state.singleFormat = 'story';
-      errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
-      const books = mine.map((b, idx) => {
+    const all = mine.map((b, idx) => {
         const reading = b.status === 'reading', d = parseDateFlexible(reading ? b.start : b.date) || parseDateFlexible(b.start);
         const pair = extractIsbnPair('', b.isbn || ''), pages = Number(b.pages) || 0;
         return {
@@ -5015,21 +5047,27 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
           coverUrl: b.coverUrl || '', origCover: b.cover0 || b.coverUrl || ''
         };
       });
-      updateLoader(14, 'Carregando as capas da sua estante...', 1, fileLabel);
+    // Primeiro a pessoa escolhe o ano, o mês ou o livro; só depois carrega as capas do que entrou.
+    const pick = await chooseAccountScope(occasion, all);
+    if (!pick) return;
+    showBusyModal('Montando sua retrospectiva...', 'Usando as leituras da sua conta...', 10);
+    try {
+      const startTime = performance.now(), fileLabel = 'Leituras da sua conta';
+      state.singleOnlyMode = false; state.singleFormat = 'story';
+      errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
+      const books = pick.books;
+      updateLoader(14, 'Carregando as capas...', 1, fileLabel);
       for (let i = 0; i < books.length; i += 8) {
         await Promise.all(books.slice(i, i + 8).map(async b => { if (b.coverUrl) b.coverImg = await loadCorsImage(b.coverUrl); }));
       }
       state.booksAll = books; window.rbShelfFromCsv = false;
       await enrichBooksCascade(books, 30, 86, fileLabel, startTime, false); // só busca o que faltar (capa ou gênero)
 
-      // Ano e mês mais recentes com leitura; no livro único, o que está lendo ou o último lido.
-      const reads = books.filter(b => b.status === 'read' && b.year), byDate = b => (b.year || 0) * 400 + (b.month || 0) * 32 + (parseDateFlexible(b.dateFormatted)?.day || 0);
-      const last = [...reads].sort((a, b) => byDate(b) - byDate(a))[0];
       state.occasion = occasion; state.activeIndex = 0;
-      if (last) state.selectedYear = last.year;
-      state.selectedBookKey = (books.find(b => b.status === 'currently-reading') || last || books[0]).key;
+      if (pick.year) state.selectedYear = pick.year;
+      state.selectedBookKey = (pick.book || books[0]).key;
       refreshContextSelectors();
-      if (occasion === 'monthly' && last) { state.selectedMonth = last.month; monthSelect.value = last.month; }
+      if (occasion === 'monthly') { state.selectedMonth = pick.month; monthSelect.value = pick.month; }
 
       updateLoader(92, 'Montando seus modelos...', 0.2, fileLabel);
       computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
@@ -5044,6 +5082,48 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     } finally {
       hideBusyModal();
     }
+  }
+
+  // Janela de escolha do Estúdio com login -> {books, year, month, book} ou null (fechou).
+  function chooseAccountScope(occasion, all) {
+    const reads = all.filter(b => b.status === 'read' && b.year), reading = all.filter(b => b.status === 'currently-reading');
+    const years = [...new Set(reads.map(b => b.year))].sort((a, b) => b - a);
+    const dayOf = b => parseDateFlexible(b.dateFormatted)?.day || 0, recent = (a, b) => (b.year * 400 + b.month * 32 + dayOf(b)) - (a.year * 400 + a.month * 32 + dayOf(a));
+    const count = n => `${n} ${n === 1 ? 'livro' : 'livros'}`;
+    const title = { annual: 'Escolha o ano', monthly: 'Escolha o mês', single: 'Escolha o livro' }[occasion];
+    let body;
+    if (occasion === 'single') {
+      const list = [...reading, ...[...reads].sort(recent), ...all.filter(b => b.status === 'read' && !b.year)];
+      body = `<input type="search" class="rbs-pick-q" placeholder="Buscar na sua estante" aria-label="Buscar na sua estante">
+        <div class="rbs-pick-books">${list.map(b => `<button type="button" data-key="${escapeHtml(b.key)}"><span class="c">${b.coverUrl ? `<img src="${escapeHtml(window.rbThumb ? window.rbThumb(b.coverUrl) : b.coverUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span><span class="t"><b>${escapeHtml(b.title)}</b><small>${escapeHtml(b.author)}${b.status === 'currently-reading' ? ' • Lendo' : (b.dateFormatted ? ` • ${b.dateFormatted}` : '')}</small></span></button>`).join('')}</div>`;
+    } else if (!years.length) {
+      body = '<p class="rbp-hint">Suas leituras ainda não têm data de término. Use o Livro único.</p>';
+    } else if (occasion === 'annual') {
+      body = `<div class="rbs-pick-grid">${years.map(y => `<button type="button" data-year="${y}"><b>${y}</b><small>${count(reads.filter(b => b.year === y).length)}</small></button>`).join('')}</div>`;
+    } else {
+      body = years.map(y => `<h4 class="rbs-pick-y">${y}</h4><div class="rbs-pick-grid">${[...new Set(reads.filter(b => b.year === y).map(b => b.month))].sort((a, b) => b - a)
+        .map(m => `<button type="button" data-year="${y}" data-month="${m}"><b>${MONTHS_PT[m]}</b><small>${count(reads.filter(b => b.year === y && b.month === m).length)}</small></button>`).join('')}</div>`).join('');
+    }
+    return new Promise(resolve => {
+      let result = null;
+      window.rbOpenDialog(title, `<div class="rbs-pick"><div class="rbp-dlg-head"><h3>${title}</h3>${'<button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'}</div>${body}</div>`, d => {
+        d.addEventListener('close', () => resolve(result));
+        const q = d.querySelector('.rbs-pick-q');
+        q?.addEventListener('input', () => { const t = norm(q.value); d.querySelectorAll('.rbs-pick-books button').forEach(btn => { btn.hidden = Boolean(t) && !norm(btn.innerText).includes(t); }); });
+        d.addEventListener('click', e => {
+          const btn = e.target.closest('[data-key], [data-year]'); if (!btn) return;
+          if (btn.dataset.key) {
+            const book = all.find(b => b.key === btn.dataset.key);
+            result = { books: [book], book, year: book.year || null };
+          } else {
+            const year = Number(btn.dataset.year), month = btn.dataset.month != null ? Number(btn.dataset.month) : null;
+            const inScope = b => b.year === year && (month == null || b.month === month);
+            result = { books: [...all.filter(b => b.status === 'read' && inScope(b)), ...reading], year, month };
+          }
+          d.close();
+        });
+      });
+    });
   }
 
   async function runBookSearchFlow(query, statusEl, resultsEl, btnEl, compact = false) {
@@ -5709,6 +5789,7 @@ function getActiveFanSpec() {
     setTimeout(() => URL.revokeObjectURL(url), 45000);
   }
   window.rbDownloadFile = triggerBlobDownload;
+  window.rbLoadImage = loadCorsImage;
   function triggerDesktopDownload(canvas, filename) {
     return new Promise((resolve, reject) => {
       const saveUrl = (url, shouldRevoke = false) => {
