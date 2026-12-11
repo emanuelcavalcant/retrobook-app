@@ -390,7 +390,8 @@
     .rbp-bked-btn:hover { border-color: var(--accent); color: var(--accent); }
     .rbp-bked-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .rbp-bked-btns .rbp-bked-btn { margin-top: 0; padding: 8px 14px; }
     .rbp-fc { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
-    .rbp-fc .rbp-flabel { margin-top: 4px; }
+    .rbp-fc [data-list] { display: flex; flex-direction: column; gap: 12px; }
+    .rbp-fc .rbp-fc-grid + .rbp-flabel { margin-top: 12px; }
     .rbp-fc-wait { text-align: center; padding: 28px 0; }
     .rbp-fc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
     .rbp-fc-item { border: 0; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; }
