@@ -1897,7 +1897,6 @@
     .rbf-retro .covers { display: flex; gap: 6px; }
     .rbf-retro .covers .rbf-cover { width: 44px; }
     .rbf-bell { position: relative; border: 0; background: none; color: var(--text); width: 52px; display: grid; place-items: center; cursor: pointer; }
-    .rbf-bell:hover { background: var(--surface-soft); }
     .rbf-bell b { position: absolute; top: 7px; right: 8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #E0453A; color: #fff; font-size: 11px; line-height: 18px; text-align: center; border: 2px solid var(--bg); }
     .rbf-notes { display: flex; flex-direction: column; max-height: 70vh; overflow: auto; margin: 4px -8px 0; }
     .rbf-note { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 0; background: none; padding: 12px 10px; border-radius: 14px; font: inherit; color: var(--text); cursor: pointer; }
@@ -1995,16 +1994,14 @@
     .rbf-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .rbf-tabs { position: sticky; top: var(--rbf-tabs-top, 0px); z-index: 6; display: grid; grid-template-columns: 1fr 1fr auto; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); }
     .rbf-tabs button { border: 0; background: none; padding: 14px 6px; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; position: relative; }
-    .rbf-tabs button:hover { background: var(--surface-soft); }
     .rbf-tabs button[aria-selected="true"] { color: var(--text); }
     .rbf-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 56px; height: 4px; border-radius: 4px; transform: translateX(-50%); background: var(--accent); }
     .rbf-rings { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; }
     .rbf-rings:empty { display: none; }
     .rbf-ring { flex-shrink: 0; width: 72px; display: grid; justify-items: center; gap: 6px; border: 0; background: none; padding: 0; cursor: pointer; color: var(--text); font-size: 11.5px; font-weight: 600; }
-    .rbf-ring .r { position: relative; width: 68px; height: 68px; border-radius: 50%; padding: 3px; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--border-strong) 0); }
+    .rbf-ring .r { position: relative; width: 68px; height: 68px; border-radius: 50%; padding: 3px; background: conic-gradient(#EA580C calc(var(--p) * 1%), var(--border-strong) 0); }
+    .rbf-ring .r.off { background: none; } /* não está lendo nada: só a foto, sem círculo */
     .rbf-ring .r > .rbf-av { width: 100%; height: 100%; border: 3px solid var(--bg); font-size: 19px; }
-    .rbf-ring .plus { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent, #fff); border: 2px solid var(--bg); display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 14px; line-height: 0; }
-    .rbf-ring .plus svg { display: block; }
     .rbf-ring .n { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rbf-who { all: unset; cursor: pointer; }
     .rbf-who:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
@@ -9830,6 +9827,7 @@ function getActiveFanSpec() {
       return { ...b, pages, coverUrl, cover0, currentPage: cur, pct: b.status === 'reading' && pages ? Math.round(cur / pages * 100) : b.pct };
     });
   }
+  window.rbMyBooks = () => myBooks();
   // Envia sua estante para a conta: é o que os outros veem no seu perfil. Nunca envia o exemplo nem uma estante vazia.
   let syncTimer;
   window.rbSyncLibrary = () => {
@@ -10382,13 +10380,13 @@ function getActiveFanSpec() {
     renderRings();
   }
   function renderRings() {
-    const me = window.rbMe, now = (window.rbGetShelf ? window.rbGetShelf() : []).find(b => b.status === 'reading');
-    $('rbfRings').innerHTML = (me ? `<button type="button" class="rbf-ring" data-ring-me title="Sua leitura"><span class="r" style="--p:${now?.pct ?? 0}">${av({ name: me.name, handle: me.handle, avatar: me.avatar })}${now ? '' : '<i class="plus" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 2v8M2 6h8"/></svg></i>'}</span><span class="n">${now ? `Você • ${now.pct ?? 0}%` : 'Sua leitura'}</span></button>` : '')
+    const me = window.rbMe, now = (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
+    $('rbfRings').innerHTML = (me ? `<button type="button" class="rbf-ring" data-ring-me title="Sua leitura"><span class="r${now ? '' : ' off'}" style="--p:${now?.pct ?? 0}">${av({ name: me.name, handle: me.handle, avatar: me.avatar })}</span><span class="n">${now ? `Você • ${now.pct ?? 0}%` : 'Sua leitura'}</span></button>` : '')
       + rings.map((p, i) => `<button type="button" class="rbf-ring" data-ring="${i}" title="${esc(p.name)} • ${esc(p.title)} • ${p.pct}%"><span class="r" style="--p:${p.pct ?? 0}">${av(p)}</span><span class="n">${esc(p.name.split(' ')[0])}</span></button>`).join('');
   }
   $('rbfRings').addEventListener('click', e => {
     if (e.target.closest('[data-ring-me]')) {
-      const now = (window.rbGetShelf ? window.rbGetShelf() : []).find(b => b.status === 'reading');
+      const now = (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
       if (now && window.rbOpenPages) window.rbOpenPages(now);
       else document.querySelector('.app-nav-item[data-view="books"]')?.click();
       return;
