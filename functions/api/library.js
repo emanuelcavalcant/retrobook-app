@@ -1,0 +1,43 @@
+import { currentUser, json, userIdByHandle } from '../_auth.js';
+
+// Cópia da estante de leituras (lidos e lendo) que o aparelho da pessoa envia depois de importar o CSV.
+// É o que outras pessoas veem no perfil dela: estante, resenhas para fazer e estatísticas.
+const MAX_BYTES = 1_500_000, MAX_BOOKS = 5000;
+
+// GET /api/library?handle=<@> -> {books, days}. Público, como o cartão do perfil. Sem handle: a sua.
+export async function onRequestGet({ request, env }) {
+  const handle = new URL(request.url).searchParams.get('handle');
+  const id = handle ? await userIdByHandle(env, handle) : (await currentUser(env, request))?.id;
+  if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
+  const lib = await env.DB.prepare('SELECT data FROM user_library WHERE user_id = ?').bind(id).first();
+  const days = (await env.DB.prepare('SELECT day FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(id).all()).results.map(r => r.day);
+  return json({ books: lib ? JSON.parse(lib.data) : [], days });
+}
+
+const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
+const int = (v, max) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
+export function cleanBook(b) {
+  if (!b || typeof b !== 'object' || !str(b.title, 300) || !['read', 'reading'].includes(b.status)) return null;
+  let coverUrl = str(b.coverUrl, 600); if (!coverUrl.startsWith('https://')) coverUrl = '';
+  const pages = int(b.pages, 20000), currentPage = Math.min(int(b.currentPage, 20000), pages);
+  return {
+    title: str(b.title, 300), author: str(b.author, 200), coverUrl, pages, rating: Math.min(5, Math.max(0, Number(b.rating) || 0)),
+    genre: str(b.genre, 80), year: int(b.year, 3000) || null, month: int(b.month, 12) || null, date: str(b.date, 10), series: str(b.series, 120),
+    status: b.status, currentPage, pct: b.status === 'reading' && pages ? Math.round(currentPage / pages * 100) : null
+  };
+}
+
+// PUT /api/library [books] -> substitui a cópia da própria estante.
+export async function onRequestPut({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) return json({ error: 'json' }, 415);
+  const raw = await request.text();
+  if (raw.length > MAX_BYTES) return json({ error: 'Estante grande demais.' }, 413);
+  let list; try { list = JSON.parse(raw); } catch { return json({ error: 'json' }, 400); }
+  if (!Array.isArray(list)) return json({ error: 'json' }, 400);
+  const books = list.slice(0, MAX_BOOKS).map(cleanBook).filter(Boolean);
+  await env.DB.prepare(`INSERT INTO user_library (user_id, data, updated_at) VALUES (?1, ?2, ?3)
+    ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, JSON.stringify(books), Date.now()).run();
+  return json({ ok: true, count: books.length });
+}

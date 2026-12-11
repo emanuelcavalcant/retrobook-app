@@ -368,6 +368,15 @@
     .rbp-id .rb-profile-ring { box-shadow: var(--shadow-md); }
     .rbp-id h2 { margin: 10px 0 0; font-size: clamp(1.35rem, 3.4vw, 1.75rem); }
     .rbp-handle { margin: 0; color: var(--muted); font-size: 14px; }
+    /* Perfil de outra pessoa (aberto pelo feed ou pelo link compartilhado) */
+    body.rb-viewing-other #viewAbout > :not(#rbProfile) { display: none !important; }
+    .rbp-back { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 6px 2px; margin-bottom: 10px; font: inherit; font-weight: 700; font-size: 15px; color: var(--text); cursor: pointer; }
+    .rbp-follows { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .rbp-follows b { color: var(--text); }
+    .rbp-chipbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .rbp.is-other .rbp-cover { cursor: pointer; }
+    button.rbf-shelf-book { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    .rbf-lock { font-size: .8em; margin-left: 4px; }
     .rbp-now { margin: 6px 0 0; font-size: 14px; color: var(--text); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 999px; padding: 5px 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rbp-now b { color: var(--accent); }
     .rbp-stats { display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 420px); margin-top: 14px; }
@@ -1914,7 +1923,8 @@
     .rbf-user-stats span { font-size: 12px; color: var(--muted); }
     .rbf-shelves-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 8px; }
     .rbf-shelf { display: grid; gap: 12px; }
-    .rbf-shelf-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .rbf-shelf-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .rbf-shelf-h > div:first-child { flex: 1 1 150px; min-width: 0; }
     .rbf-shelf-h h4 { font-family: 'Fraunces', Georgia, serif; font-size: 1.12rem; font-weight: 600; }
     .rbf-shelf-h small { color: var(--muted); font-size: 12.5px; }
     .rbf-shelf-tools { display: flex; gap: 6px; flex-shrink: 0; }
@@ -4294,12 +4304,13 @@ function getTodayFormatted() {
       const parsed = parseRowsToBooks(rows);
       if (!parsed.length) { loadingPanel.classList.add('hidden'); errorBox.innerHTML = `<strong>Não foi possível ler os livros deste CSV.</strong>`; errorBox.classList.remove('hidden'); return; }
 
-      state.booksAll = parsed;
+      state.booksAll = parsed; window.rbShelfFromCsv = true;
       await enrichBooksCascade(parsed, 40, 84, fileLabel, startTime, false);
       state.occasion = targetOccasion || 'annual'; state.activeIndex = targetIndex !== null ? targetIndex : 0;
 
       refreshContextSelectors(); updateLoader(88, 'Montando seus modelos...', 0.3, fileLabel);
       computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
+      window.rbSyncLibrary && window.rbSyncLibrary();
 
       closeStudioUploadModal(false);
       switchAppView('studio');
@@ -7774,7 +7785,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       await sleep(60);
 
       const { books, highlightMonth } = createRandom2026Books(16);
-      state.booksAll = books;
+      state.booksAll = books; window.rbShelfFromCsv = false;
       await enrichBooksCascade(books, 18, 86, fileLabel, startTime, false);
 
       state.occasion = targetOccasion || 'annual';
@@ -8611,6 +8622,7 @@ function getActiveFanSpec() {
   const $ = id => document.getElementById(id);
   const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
   let me = null, showAllRead = false, activeTab = 'shelf', statsYear = 'all', readingDays = [];
+  let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
 
@@ -8644,6 +8656,7 @@ function getActiveFanSpec() {
       $('rbProfile').hidden = false;
       renderProfile();
       loadBookEdits();
+      fetch('/api/library', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => { if (d?.books?.length) { myLibrary = d.books; renderProfile(); } }).catch(() => {});
       window.rbOnLogin && window.rbOnLogin();
       if (sessionStorage.getItem('rb_after_login')) { sessionStorage.removeItem('rb_after_login'); openProfile(); }
       // Primeiro acesso: pede o @ uma vez por visita até a pessoa escolher.
@@ -8665,7 +8678,7 @@ function getActiveFanSpec() {
   const COLORS = ['var(--accent)', 'var(--sage)', 'var(--amber)', '#7A5C8E', '#4F7CA0'];
   const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-  const cover = (b, extra = '') => `<div class="rbp-cover">${b.coverUrl
+  const cover = (b, extra = '') => `<div class="rbp-cover" data-key="${esc(bookKey(b))}">${b.coverUrl
     ? `<img src="${esc(b.coverUrl)}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer">`
     : `<div class="ph"><b>${esc(b.title)}</b>${esc(b.author)}</div>`}${extra}</div>`;
   const countBy = (list, fn) => {
@@ -8677,8 +8690,15 @@ function getActiveFanSpec() {
     <div class="rbp-hbar"><strong>${esc(name)}</strong><small>${n} • ${Math.round(n / total * 100)}%</small>
       <div class="rbp-bar"><i style="width:${Math.max(4, n / rows[0][1] * 100)}%;background:${COLORS[i % COLORS.length]}"></i></div></div>`).join('');
   const card = (label, title, body) => `<section class="rbp-card"><p class="rbp-label">${label}</p><h3 class="rbp-title">${title}</h3>${body}</section>`;
+  // Texto do seu perfil ou do perfil de outra pessoa.
+  const T = (mine, theirs) => other ? theirs : mine;
+  const first = () => esc((other?.name || '').split(' ')[0]);
 
   function shelfPanel(books, read, reading) {
+    if (!books.length && other) {
+      return `<section class="rbp-card rbp-empty"><p class="rbp-label">Estante</p><h3 class="rbp-title">Estante vazia</h3>
+        <p class="rbp-sub">${first()} ainda não importou as leituras.</p></section>`;
+    }
     if (!books.length) {
       return `<section class="rbp-card rbp-empty">
         <p class="rbp-label">Sua estante</p>
@@ -8691,25 +8711,25 @@ function getActiveFanSpec() {
     }
     let html = '';
     if (reading.length) {
-      html += card('Lendo agora', `${reading.length === 1 ? 'Sua leitura atual' : `${reading.length} leituras em andamento`}`,
+      html += card('Lendo agora', `${reading.length === 1 ? T('Sua leitura atual', 'Leitura atual') : `${reading.length} leituras em andamento`}`,
         reading.slice(0, 3).map(b => `<div class="rbp-reading">${cover(b)}<div>
           <h4>${esc(b.title)}</h4><p>${esc(b.author)}</p>
           ${b.pct !== null
             ? `<div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>
                <p class="rbp-pages">${fmt(b.currentPage)} de ${fmt(b.pages)} páginas</p>`
             : `<p class="rbp-pages">Lendo • informe o total de páginas da sua edição</p>`}
-          <button type="button" class="rbp-chipbtn rbp-upd" data-rbp-action="pages" data-key="${esc(bookKey(b))}">Atualizar progresso</button>
+          ${other ? '' : `<button type="button" class="rbp-chipbtn rbp-upd" data-rbp-action="pages" data-key="${esc(bookKey(b))}">Atualizar progresso</button>`}
         </div></div>`).join(''));
     }
     const top = read.filter(b => b.rating > 0).sort((a, b) => b.rating - a.rating).slice(0, 3);
     if (top.length) {
-      html += card('Top 3 livros', 'Suas leituras mais bem avaliadas',
+      html += card('Top 3 livros', T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas'),
         `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span><span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>`)).join('')}</div>`);
     }
     if (read.length) {
       const shown = showAllRead ? read : read.slice(0, 12);
       html += card('Lidos', `${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}`,
-        `<p class="rbp-sub">Toque num livro para corrigir as páginas da sua edição.</p>
+        `<p class="rbp-sub">${T('Toque num livro para corrigir as páginas da sua edição.', 'Toque num livro para salvar numa estante sua.')}</p>
          <div class="rbp-shelf">${shown.map(b => `<button type="button" class="rbp-shelf-btn" data-rbp-action="pages" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b)}</button>`).join('')}</div>
          ${read.length > 12 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${read.length})`}</button>` : ''}`);
     }
@@ -8733,6 +8753,15 @@ function getActiveFanSpec() {
   }
 
   function reviewsPanel(read) {
+    if (other) {
+      const list = [...other.reviews.values()];
+      return list.length
+        ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, list.map(r => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
+            <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating)}
+            ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
+            <div class="meta"><span>${new Date(r.updatedAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div></div></article>`).join(''))
+        : `<section class="rbp-card rbp-empty"><p class="rbp-label">Resenhas</p><h3 class="rbp-title">Nenhuma resenha ainda</h3><p class="rbp-sub">${first()} ainda não escreveu resenhas.</p></section>`;
+    }
     if (reviewsError) return card('Resenhas', 'Não foi possível carregar suas resenhas', `<button type="button" class="rbp-more" data-rbp-action="reload-reviews">Tentar de novo</button>`);
     if (!reviews) { loadReviews(); return card('Resenhas', 'Carregando suas resenhas…', ''); }
     let html = '';
@@ -9091,7 +9120,7 @@ function getActiveFanSpec() {
           if (form.share?.checked && window.rbPost && body.currentPage !== null) {
             window.rbPost({ kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || '', pct: Math.min(100, Math.round(body.currentPage / body.pages * 100)), body: `Página ${body.currentPage} de ${body.pages}.` });
           }
-          d.close(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail();
+          d.close(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
       });
@@ -9139,7 +9168,7 @@ function getActiveFanSpec() {
     const el = $('rbpCountries'); if (!el) return;
     const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
     if (!authors.length) return;
-    el.innerHTML = card('Mapa de leituras', 'De onde vêm seus autores', '<p class="rbp-sub">Procurando o país de cada autor…</p>');
+    el.innerHTML = card('Mapa de leituras', T('De onde vêm seus autores', 'De onde vêm os autores'), '<p class="rbp-sub">Procurando o país de cada autor…</p>');
     const map = await authorCountries(authors.map(a => a[0])).catch(() => ({}));
     if (!el.isConnected) return;
     const tally = new Map();
@@ -9152,14 +9181,14 @@ function getActiveFanSpec() {
   }
 
   function statsPanel(books, allRead) {
-    if (!allRead.length) return shelfPanel([], [], []).replace('Sua estante ainda está vazia', 'Ainda sem estatísticas');
+    if (!allRead.length) return other ? card('Estatísticas', 'Ainda sem estatísticas', `<p class="rbp-sub">${first()} ainda não tem livros lidos.</p>`) : shelfPanel([], [], []).replace('Sua estante ainda está vazia', 'Ainda sem estatísticas');
     const yearList = [...new Set(allRead.map(b => b.year).filter(Boolean))].sort((a, b) => b - a);
     if (statsYear !== 'all' && !yearList.includes(Number(statsYear))) statsYear = 'all';
     const read = statsYear === 'all' ? allRead : allRead.filter(b => b.year === Number(statsYear));
     const chips = `<div class="rbp-years" role="group" aria-label="Período">${[['all', 'Geral'], ...yearList.map(y => [String(y), String(y)])]
       .map(([v, l]) => `<button type="button" data-rbp-action="stats-year" data-year="${v}" aria-pressed="${statsYear === v}">${l}</button>`).join('')}</div>`;
 
-    const streak = streakOf(readingDays);
+    const streak = streakOf(other ? other.days : readingDays);
     const dates = read.map(b => dateOf(b.date)).filter(Boolean).sort((a, b) => a - b);
     let pace = '';
     if (dates.length >= 2 || statsYear !== 'all') {
@@ -9168,11 +9197,11 @@ function getActiveFanSpec() {
       const end = statsYear === 'all' ? now : (y === now.getFullYear() ? now : new Date(y, 11, 31));
       const span = Math.max(1, Math.round((end - start) / 864e5) + 1), every = span / read.length;
       const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-      pace = card('Ritmo', `Você lê um livro a cada <em>${n1(every < 10 ? every : Math.round(every))} ${every === 1 ? 'dia' : 'dias'}</em>`,
+      pace = card('Ritmo', `${T('Você', first())} lê um livro a cada <em>${n1(every < 10 ? every : Math.round(every))} ${every === 1 ? 'dia' : 'dias'}</em>`,
         `<p class="rbp-sub">Isso dá cerca de <b>${n1(30.44 / every)}</b> por mês e <b>${n1(365 / every)}</b> por ano.</p>`);
     }
-    const streakCard = card('Sequência', streak ? `Você está há <em>${streak} ${streak === 1 ? 'dia' : 'dias'}</em> lendo sem parar` : 'Sua sequência começa hoje',
-      `<p class="rbp-sub">${streak ? 'Conta cada dia em que você atualiza a página da sua leitura atual.' : 'Atualize a página em que você está todo dia para manter a sequência.'}</p>`);
+    const streakCard = card('Sequência', streak ? `${T('Você', first())} está há <em>${streak} ${streak === 1 ? 'dia' : 'dias'}</em> lendo sem parar` : T('Sua sequência começa hoje', 'Nenhuma sequência ativa agora'),
+      `<p class="rbp-sub">${streak ? T('Conta cada dia em que você atualiza a página da sua leitura atual.', 'Conta cada dia em que a página da leitura atual foi atualizada.') : T('Atualize a página em que você está todo dia para manter a sequência.', 'A sequência conta os dias seguidos com a página da leitura atualizada.')}</p>`);
     let html = chips + `<div class="rbp-grid2">${streakCard}${pace}</div>`;
 
     const pages = read.reduce((s, b) => s + b.pages, 0);
@@ -9186,7 +9215,7 @@ function getActiveFanSpec() {
     const sagas = countBy(read, b => b.series || seriesOf(b.title));
     if (sagas.length && sagas[0][1] > 1) {
       const [name, n] = sagas[0];
-      html += card('Maior saga', `Sua maior saga é <em>${esc(name)}</em>, com ${n} livros lidos`,
+      html += card('Maior saga', `${T('Sua', 'A')} maior saga é <em>${esc(name)}</em>, com ${n} livros lidos`,
         `<div class="rbp-authorrow">${read.filter(b => (b.series || seriesOf(b.title)) === name).slice(0, 6).map(b => cover(b)).join('')}</div>`);
     }
     html += '<div id="rbpCountries"></div>';
@@ -9198,7 +9227,7 @@ function getActiveFanSpec() {
       const on = new Set(inYear.map(b => b.month).filter(Boolean));
       let best = 0, run = 0;
       for (let m = 1; m <= 12; m++) { run = on.has(m) ? run + 1 : 0; best = Math.max(best, run); }
-      html += card('Constância', `Você leu em <em>${on.size} de 12 meses</em> em ${year}`,
+      html += card('Constância', `${T('Você', first())} leu em <em>${on.size} de 12 meses</em> em ${year}`,
         `<div class="rbp-months">${MONTHS.map((n, i) => `<span class="${on.has(i + 1) ? 'on' : ''}">${n}</span>`).join('')}</div>
          <p class="rbp-sub" style="margin-top:12px">Melhor sequência: ${best} ${best === 1 ? 'mês' : 'meses'} seguidos</p>`);
     }
@@ -9206,13 +9235,13 @@ function getActiveFanSpec() {
     const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
     if (authors.length && authors[0][1] > 1) {
       const [name, n] = authors[0];
-      html += card('Autor favorito', `Seu autor favorito é <em>${esc(name)}</em>, com ${n} livros lidos`,
+      html += card('Autor favorito', `${T('Seu', 'O')} autor favorito é <em>${esc(name)}</em>, com ${n} livros lidos`,
         `<div class="rbp-authorrow">${read.filter(b => b.author === name).slice(0, 4).map(b => cover(b)).join('')}</div>`);
     }
 
     const genres = countBy(read, b => b.genre);
     if (genres.length) {
-      html += card('Gêneros', `Você lê principalmente <em>${esc(genres[0][0])}</em>`, hbars(genres.slice(0, 5), genres.reduce((s, g) => s + g[1], 0)));
+      html += card('Gêneros', `${T('Você', first())} lê principalmente <em>${esc(genres[0][0])}</em>`, hbars(genres.slice(0, 5), genres.reduce((s, g) => s + g[1], 0)));
     }
 
     const rated = read.filter(b => b.rating > 0);
@@ -9220,82 +9249,145 @@ function getActiveFanSpec() {
       const avg = rated.reduce((s, b) => s + b.rating, 0) / rated.length;
       const dist = [1, 2, 3, 4, 5].map(s => rated.filter(b => Math.round(b.rating) === s).length);
       const max = Math.max(...dist, 1);
-      html += card('Avaliações', `Sua nota média é <em>★ ${avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</em>`,
+      html += card('Avaliações', `${T('Sua', 'A')} nota média é <em>★ ${avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</em>`,
         `<div class="rbp-cols">${dist.map((n, i) => `<div><span>${n || ''}</span><i style="height:${Math.max(3, n / max * 100)}%;background:${COLORS[i]}"></i>${i + 1}★</div>`).join('')}</div>`);
     }
 
     if (years.length > 1 && statsYear === 'all') {
       const ys = [...years].sort((a, b) => a[0] - b[0]).slice(-6), max = Math.max(...ys.map(y => y[1]));
       const topYear = [...years].sort((a, b) => b[1] - a[1])[0];
-      html += card('Por ano', `Seu ano mais intenso foi <em>${topYear[0]}</em>, com ${topYear[1]} livros`,
+      html += card('Por ano', `${T('Seu', 'O')} ano mais intenso foi <em>${topYear[0]}</em>, com ${topYear[1]} livros`,
         `<div class="rbp-cols">${ys.map(([y, n], i) => `<div><span>${n}</span><i style="height:${n / max * 100}%;background:${COLORS[i % COLORS.length]}"></i>${y}</div>`).join('')}</div>`);
     }
 
     const longest = withPages.sort((a, b) => b.pages - a.pages)[0];
     if (longest) {
-      html += card('Livro mais longo', 'O maior livro que você encarou',
+      html += card('Livro mais longo', `O maior livro que ${T('você', first())} encarou`,
         `<div class="rbp-long">${cover(longest)}<div><h4>${esc(longest.title)}</h4><p class="rbp-sub">${esc(longest.author)}<br>${fmt(longest.pages)} páginas</p></div></div>`);
     }
     return html;
   }
 
+  // Livros do seu perfil: os do CSV aberto neste aparelho ou, sem CSV, a cópia salva na conta (com as páginas corrigidas).
+  function myBooks() {
+    const local = window.rbGetShelf ? window.rbGetShelf() : [];
+    if (local.length || !myLibrary) return local;
+    return myLibrary.map(b => {
+      const e = window.rbBookEdits.get(bookKey(b)); if (!e) return b;
+      const cur = b.status === 'reading' && e.currentPage != null ? Math.min(e.currentPage, e.pages) : b.currentPage;
+      return { ...b, pages: e.pages, currentPage: cur, pct: b.status === 'reading' ? Math.round(cur / e.pages * 100) : b.pct };
+    });
+  }
+  // Envia sua estante para a conta: é o que os outros veem no seu perfil. Nunca envia o exemplo nem uma estante vazia.
+  let syncTimer;
+  window.rbSyncLibrary = () => {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      const local = window.rbGetShelf ? window.rbGetShelf() : [];
+      if (!me || (local.length ? !window.rbShelfFromCsv : !myLibrary)) return;
+      const books = myBooks(); if (!books.length) return;
+      myLibrary = books;
+      fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) }).catch(() => {});
+    }, 600);
+  };
+
   function renderProfile() {
-    if (!me) return;
-    const books = window.rbGetShelf ? window.rbGetShelf() : [];
-    shelfByKey = new Map(books.map(b => [bookKey(b), b]));
+    if (!me && !other) return;
+    const P = other || me;
+    const books = other ? other.books : myBooks();
+    shelfByKey = new Map([...(other ? [...other.reviews.values()].map(r => [bookKey(r), { title: r.title, author: r.author, coverUrl: r.coverUrl }]) : []), ...books.map(b => [bookKey(b), b])]);
+    const revs = other ? other.reviews : reviews;
     const read = books.filter(b => b.status === 'read');
     const reading = books.filter(b => b.status === 'reading');
     const now = reading[0];
     const rated = read.filter(b => b.rating > 0);
     const avg = rated.length ? (rated.reduce((s, b) => s + b.rating, 0) / rated.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '–';
-    const preset = (me.banner || '').startsWith('preset:') ? me.banner.slice(7) : '';
-    const bannerImg = preset ? '' : (/^(https:\/\/|\/api\/img)/.test(me.banner || '') ? me.banner : (now || read[0] || {}).coverUrl);
+    const preset = (P.banner || '').startsWith('preset:') ? P.banner.slice(7) : '';
+    const bannerImg = preset ? '' : (/^(https:\/\/|\/api\/img)/.test(P.banner || '') ? P.banner : (now || read[0] || {}).coverUrl);
+    const followBtn = !me ? '<a class="rbp-chipbtn on" href="/api/auth/login" data-site-only>Entrar com Google para seguir</a>'
+      : `<button type="button" class="rbp-chipbtn${other?.followed ? '' : ' on'}" data-rbp-action="follow">${other?.followed ? 'Deixar de seguir' : 'Seguir'}</button>`;
 
+    $('rbProfile').classList.toggle('is-other', !!other);
     $('rbProfile').innerHTML = `
+      ${other ? '<button type="button" class="rbp-back" data-rbp-action="back"><span aria-hidden="true">←</span> Voltar</button>' : ''}
       <section class="rbp-head">
         <div class="rbp-banner${preset ? ` preset-${esc(preset)}` : ''}">${bannerImg ? `<img src="${esc(bannerImg)}" alt="" referrerpolicy="no-referrer">` : ''}
-          <button type="button" class="rbp-banner-edit" data-rbp-action="edit-profile" data-focus="banner" aria-label="Editar capa do perfil" title="Editar capa">
+          ${other ? '' : `<button type="button" class="rbp-banner-edit" data-rbp-action="edit-profile" data-focus="banner" aria-label="Editar capa do perfil" title="Editar capa">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
-          </button>
+          </button>`}
         </div>
         <div class="rbp-id">
-          <div class="rb-profile-ring"><div class="rb-profile-avatar">${me.avatar
-            ? `<img src="${esc(me.avatar)}" alt="" referrerpolicy="no-referrer">`
+          <div class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
+            ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
             : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></div>
-          <h2>${esc(me.name || 'Minha conta')}</h2>
-          ${me.handle ? `<p class="rbp-handle">@${esc(me.handle)}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
+          <h2>${esc(P.name || 'Minha conta')}</h2>
+          ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
+          ${other ? `<p class="rbp-follows"><b>${fmt(other.followers)}</b> ${other.followers === 1 ? 'seguidor' : 'seguidores'} · <b>${fmt(other.following)}</b> seguindo</p>` : ''}
           ${now ? `<p class="rbp-now">lendo: <b>${esc(now.title)}</b>${now.pct !== null ? ` (${now.pct}%)` : ''}</p>` : ''}
           <div class="rbp-stats">
             <div><b>${fmt(read.length)}</b><span>lidos</span></div>
             <div><b>${fmt(read.reduce((s, b) => s + b.pages, 0))}</b><span>páginas</span></div>
             <div><b>${avg}${avg !== '–' ? '<small style="font-size:.7em;color:var(--amber)"> ★</small>' : ''}</b><span>nota média</span></div>
           </div>
-          <div class="rbp-actions">
+          <div class="rbp-actions">${other ? `${followBtn}<button type="button" class="rbp-chipbtn" data-rbp-action="share">Compartilhar perfil</button>` : `
             <button type="button" class="rbp-chipbtn" data-rbp-action="edit-profile">Editar perfil</button>
             ${me.handle ? '<button type="button" class="rbp-chipbtn" data-rbp-action="share">Compartilhar perfil</button>' : ''}
-            <button type="button" class="rbp-chipbtn rbp-settings-in" data-rbp-action="settings" aria-label="Configurações" title="Configurações"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+            <button type="button" class="rbp-chipbtn rbp-settings-in" data-rbp-action="settings" aria-label="Configurações" title="Configurações"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>`}
           </div>
         </div>
       </section>
       <div class="rbp-tabs" role="tablist">
         <button type="button" role="tab" aria-selected="${activeTab === 'shelf'}" data-rbp-tab="shelf">Estante</button>
-        <button type="button" role="tab" aria-selected="${activeTab === 'reviews'}" data-rbp-tab="reviews">Resenhas${reviews && reviews.size ? ` <small>${reviews.size}</small>` : ''}</button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'reviews'}" data-rbp-tab="reviews">Resenhas${revs && revs.size ? ` <small>${revs.size}</small>` : ''}</button>
         <button type="button" role="tab" aria-selected="${activeTab === 'reposts'}" data-rbp-tab="reposts">Republicados</button>
         <button type="button" role="tab" aria-selected="${activeTab === 'stats'}" data-rbp-tab="stats">Estatísticas</button>
       </div>
       <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + '<div id="rbpShelves" class="rbf-list"></div>' : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : statsPanel(books, read)}</div>`;
-    if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'));
-    if (activeTab === 'shelf' && window.rbMountShelves) window.rbMountShelves($('rbpShelves'));
+    if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'), other?.handle);
+    if (activeTab === 'shelf' && other && window.rbShowShelvesOf) window.rbShowShelvesOf($('rbpShelves'), other.shelves, first());
+    else if (activeTab === 'shelf' && window.rbMountShelves) window.rbMountShelves($('rbpShelves'));
     if (activeTab === 'stats') fillCountries(statsYear === 'all' ? read : read.filter(b => b.year === Number(statsYear)));
   }
   window.rbRenderProfile = renderProfile;
   async function shareProfile() {
-    const url = `${location.origin}/?u=${encodeURIComponent(me.handle)}`;
+    const P = other || me, url = `${location.origin}/?u=${encodeURIComponent(P.handle)}`;
     try {
-      if (navigator.share) await navigator.share({ title: `${me.name} no RetroBook`, text: `Veja o que @${me.handle} está lendo no RetroBook`, url });
+      if (navigator.share) await navigator.share({ title: `${P.name} no RetroBook`, text: `Veja o que @${P.handle} está lendo no RetroBook`, url });
       else { await navigator.clipboard.writeText(url); alert(`Link do perfil copiado:\n${url}`); }
     } catch (e) { if (e.name !== 'AbortError') prompt('Copie o link do seu perfil:', url); }
   }
+  // ---------- Perfil de outra pessoa: o mesmo perfil, só para ver (e seguir) ----------
+  let opening = false, otherFrom = 'feed', ownState = null;
+  window.rbOpenProfileOf = async handle => {
+    const q = encodeURIComponent(handle), get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(r));
+    let card, lib, sh, rv;
+    try { [card, lib, sh, rv] = await Promise.all([get(`/api/follows?handle=${q}`), get(`/api/library?handle=${q}`), get(`/api/shelves?handle=${q}`), get(`/api/reviews?handle=${q}`)]); }
+    catch { return alert('Não foi possível abrir este perfil. Tente de novo.'); }
+    if (card.user.me) { if (other) closeOther(false); return openProfile(); }
+    if (!other) { ownState = { activeTab, statsYear, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
+    other = { ...card.user, books: lib.books, days: lib.days, shelves: sh.shelves, reviews: new Map(rv.reviews.map(r => [r.bookKey, r])) };
+    activeTab = 'shelf'; statsYear = 'all'; showAllRead = false;
+    document.body.classList.add('rb-viewing-other');
+    $('rbProfile').hidden = false;
+    opening = true; openProfile(); opening = false;
+    renderProfile(); scrollTo({ top: 0 });
+  };
+  function closeOther(goBack) {
+    other = null;
+    if (ownState) ({ activeTab, statsYear, showAllRead } = ownState);
+    document.body.classList.remove('rb-viewing-other');
+    $('rbProfile').classList.remove('is-other');
+    if (!me) $('rbProfile').hidden = true;
+    if (goBack) document.querySelector(`.app-nav-item[data-view="${otherFrom === 'about' ? 'feed' : otherFrom}"]`)?.click();
+    else renderProfile();
+  }
+  // Tocar em qualquer item do menu sai do perfil da outra pessoa (o Perfil volta a ser o seu).
+  document.addEventListener('click', e => { if (other && !opening && e.target.closest('.app-nav-item[data-view], .mtb-btn[data-view]')) closeOther(false); }, true);
+  async function toggleFollow() {
+    const u = window.rbFollow && await window.rbFollow(other.handle, !other.followed);
+    if (u && other) { other.followed = u.followed; other.followers = u.followers; renderProfile(); }
+  }
+
   window.rbOpenDialog = openDialog;
   window.rbOpenPages = b => openPagesDialog(b);
   window.rbOpenReview = b => openReviewDialog(b, reviews?.get(bookKey(b)) || null);
@@ -9304,6 +9396,16 @@ function getActiveFanSpec() {
     const tab = e.target.closest('[data-rbp-tab]');
     if (tab) { activeTab = tab.dataset.rbpTab; return renderProfile(); }
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
+    if (other) { // perfil de outra pessoa: só ver, seguir e salvar livros numa estante sua
+      if (action === 'back') return closeOther(true);
+      if (action === 'follow') return toggleFollow();
+      if (action === 'share') return shareProfile();
+      if (action === 'more') { showAllRead = !showAllRead; return renderProfile(); }
+      if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; return renderProfile(); }
+      const b = shelfByKey.get(e.target.closest('[data-key]')?.dataset.key);
+      if (b && window.rbSaveBook) window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.coverUrl || '' }, true);
+      return;
+    }
     if (action === 'logout') logout();
     if (action === 'more') { showAllRead = !showAllRead; renderProfile(); }
     if (action === 'import') $('launchMaratonaBtn')?.click();
@@ -9532,23 +9634,8 @@ function getActiveFanSpec() {
     try { const d = await call('PUT', '/api/follows', { handle, on }); toast(on ? `Agora você segue @${handle}` : `Você deixou de seguir @${handle}`); reloadAll(); loadRings(); return d.user; }
     catch (ex) { toast(ex.message); return null; }
   }
-  async function openUser(handle) {
-    let u;
-    try { u = (await call('GET', `/api/follows?handle=${encodeURIComponent(handle)}`)).user; } catch (ex) { return toast(ex.message); }
-    const btn = u => u.me ? '' : !document.body.classList.contains('is-member') ? '<a class="rbf-btn primary" href="/api/auth/login" data-site-only>Entrar com Google para seguir</a>' : `<button type="button" class="rbf-btn ${u.followed ? '' : 'primary'}" data-toggle-follow>${u.followed ? 'Deixar de seguir' : 'Seguir'}</button>`;
-    window.rbOpenDialog(`Perfil de ${u.name}`, `<div class="rbf-user">
-      <button type="button" class="rbp-x" data-close aria-label="Fechar" style="position:absolute;top:14px;right:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      ${av(u, 'lg')}<h3>${esc(u.name)}</h3><p class="rbf-legal">@${esc(u.handle)}</p>
-      <div class="rbf-user-stats"><div><b>${fmt(u.posts)}</b><span>posts</span></div><div><b data-n>${fmt(u.followers)}</b><span>seguidores</span></div><div><b>${fmt(u.following)}</b><span>seguindo</span></div></div>
-      <div data-btn>${btn(u)}</div></div>`, d => {
-      d.style.position = 'relative';
-      d.addEventListener('click', async e => {
-        if (!e.target.closest('[data-toggle-follow]')) return;
-        const nu = await follow(u.handle, !u.followed); if (!nu) return;
-        u = nu; d.querySelector('[data-n]').textContent = fmt(u.followers); d.querySelector('[data-btn]').innerHTML = btn(u);
-      });
-    });
-  }
+  window.rbFollow = follow;
+  const openUser = handle => window.rbOpenProfileOf(handle);
   document.addEventListener('click', e => {
     const f = e.target.closest('[data-follow]'); if (f) { f.disabled = true; follow(f.dataset.follow, true); return; }
     const w = e.target.closest('.rbf-who[data-user]'); if (w && w.dataset.user) openUser(w.dataset.user);
@@ -9640,9 +9727,10 @@ function getActiveFanSpec() {
   };
 
   // Aba "Republicados" do Perfil.
-  window.rbMountReposts = el => {
-    const L = makeList(el, last => `/api/posts?tab=reposts${last ? `&before=${last}` : ''}`,
-      () => 'Você ainda não repostou nada. Os reposts e reposts com comentário que você fizer no feed aparecem aqui.');
+  window.rbMountReposts = (el, handle) => { // handle: perfil de outra pessoa
+    if (handle && !signedIn()) { el.innerHTML = '<div class="rbf-card rbf-empty">Entre com o Google para ver os republicados.</div>'; return; }
+    const L = makeList(el, last => `/api/posts?tab=reposts${handle ? `&handle=${encodeURIComponent(handle)}` : ''}${last ? `&before=${last}` : ''}`,
+      () => handle ? 'Nada republicado ainda.' : 'Você ainda não repostou nada. Os reposts e reposts com comentário que você fizer no feed aparecem aqui.');
     L.load(true);
   };
 
@@ -9666,7 +9754,7 @@ function getActiveFanSpec() {
       window.rbOpenDialog('Salvar livro', `<div class="rbf-pad">
         <div class="rbp-dlg-head"><h3>Salvar em qual estante?</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <p class="rbf-legal" style="margin:4px 0 14px">${esc(book.title)}${book.author ? ` • ${esc(book.author)}` : ''}</p>
-        <div style="display:grid;gap:8px">${shelves.map(s => `<button type="button" class="rbf-btn" data-pick="${s.id}" style="justify-content:space-between">${esc(s.name)}<small class="rbf-legal">${s.books.length}</small></button>`).join('')}</div></div>`, d => {
+        <div style="display:grid;gap:8px">${shelves.map(s => `<button type="button" class="rbf-btn" data-pick="${s.id}" style="justify-content:space-between">${esc(s.name)}${s.private ? ' 🔒' : ''}<small class="rbf-legal">${s.books.length}</small></button>`).join('')}</div></div>`, d => {
         d.addEventListener('click', async e => {
           const b = e.target.closest('[data-pick]'); if (!b) return;
           d.close();
@@ -9675,6 +9763,16 @@ function getActiveFanSpec() {
         });
       });
     } catch (ex) { toast(ex.message); }
+  };
+  // Estantes de outra pessoa (a API já tira as privadas): só ver e salvar o livro numa estante sua.
+  window.rbShowShelvesOf = (el, list, name) => {
+    const books = [];
+    el.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Estantes</p><h3 class="rbp-title" style="margin:0">Listas de ${name}</h3></div></div>`
+      + list.map(s => `<section class="rbf-card rbf-pad rbf-shelf">
+        <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}</small></div></div>
+        ${s.books.length ? `<div class="rbf-shelf-row">${s.books.map(b => `<button type="button" class="rbf-shelf-book" data-save-i="${books.push(b) - 1}" title="Salvar ${esc(b.title)} numa estante sua">${cover(b)}</button>`).join('')}</div>` : '<p class="rbf-legal">Estante vazia.</p>'}
+      </section>`).join('');
+    el.onclick = e => { const b = books[e.target.closest('[data-save-i]')?.dataset.saveI]; if (b) window.rbSaveBook({ title: b.title, author: b.author, cover: b.cover }, true); };
   };
   window.rbMountShelves = async el => {
     shelvesEl = el;
@@ -9688,8 +9786,9 @@ function getActiveFanSpec() {
     shelvesEl.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Minhas estantes</p><h3 class="rbp-title" style="margin:0">Quero ler e suas listas</h3></div>
         <button type="button" class="rbf-btn sm primary" data-sh="new">+ Nova estante</button></div>`
       + shelves.map((s, i) => `<section class="rbf-card rbf-pad rbf-shelf" data-sid="${s.id}">
-        <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}</small></div>
+        <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}${s.private ? '<span class="rbf-lock" title="Estante privada: só você vê" aria-label="privada">🔒</span>' : ''}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}${s.private ? ' • só você vê' : ''}</small></div>
           <div class="rbf-shelf-tools">
+            <button type="button" data-sh="edit" aria-label="Editar estante ${esc(s.name)}" title="Renomear ou deixar privada">Editar</button>
             <button type="button" data-sh="up" ${i === 0 ? 'disabled' : ''} aria-label="Mover estante para cima" title="Subir">↑</button>
             <button type="button" data-sh="down" ${i === last ? 'disabled' : ''} aria-label="Mover estante para baixo" title="Descer">↓</button>
             <button type="button" data-sh="org" class="${organizing === s.id ? 'on' : ''}">${organizing === s.id ? 'Concluir' : 'Organizar'}</button>
@@ -9699,7 +9798,7 @@ function getActiveFanSpec() {
               <button type="button" data-bk="up" data-j="${j}" ${j === 0 ? 'disabled' : ''} aria-label="Subir ${esc(b.title)}">↑</button>
               <button type="button" data-bk="down" data-j="${j}" ${j === s.books.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(b.title)}">↓</button>
               <button type="button" data-bk="del" data-j="${j}" aria-label="Tirar ${esc(b.title)} da estante">✕</button></li>`).join('') || '<li class="rbf-legal">Nenhum livro nesta estante.</li>'}</ol>
-             ${s.kind === 'custom' ? '<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="rbf-btn sm" data-sh="rename">Renomear</button><button type="button" class="rbf-btn sm" data-sh="delete">Apagar estante</button></div>' : ''}`
+`
           : s.books.length
             ? `<div class="rbf-shelf-row">${s.books.map(b => `<div class="rbf-shelf-book" title="${esc(b.title)}">${cover(b)}</div>`).join('')}</div>`
             : `<p class="rbf-legal">${s.kind === 'want' ? 'Viu um livro legal no feed? Toque no marcador do post para salvar aqui.' : 'Estante vazia. Salve livros do feed nela.'}</p>`}
@@ -9717,8 +9816,7 @@ function getActiveFanSpec() {
         [ids[i], ids[j]] = [ids[j], ids[i]]; await shelvesCall({ action: 'order', ids });
       }
       if (sh === 'org') { organizing = organizing === s.id ? null : s.id; renderShelves(); }
-      if (sh === 'rename') { const name = prompt('Novo nome da estante:', s.name); if (name && name.trim()) await shelvesCall({ action: 'rename', id: s.id, name }); }
-      if (sh === 'delete' && confirm(`Apagar a estante “${s.name}”? Os livros dela saem só desta lista.`)) { organizing = null; await shelvesCall({ action: 'delete', id: s.id }); }
+      if (sh === 'edit') editShelf(s);
       if (bk) {
         const j = Number(bk.dataset.j), keys = s.books.map(b => b.key);
         if (bk.dataset.bk === 'del') await shelvesCall({ action: 'remove', shelfId: s.id, key: keys[j] });
@@ -9726,6 +9824,30 @@ function getActiveFanSpec() {
       }
     } catch (ex) { toast(ex.message); }
   });
+
+  function editShelf(s) {
+    window.rbOpenDialog('Editar estante', `<form>
+      <div class="rbp-dlg-head"><h3>Editar estante</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <label class="rbp-flabel" for="rbfShName">Nome</label>
+      <div class="rbp-input"><input id="rbfShName" name="name" maxlength="40" required value="${esc(s.name)}"></div>
+      <label class="rbf-share" style="margin-top:16px"><input type="checkbox" name="priv" ${s.private ? 'checked' : ''}> Estante privada 🔒</label>
+      <p class="rbp-hint">Privada: só você vê, quando entra na sua conta. Ninguém mais, nem quem segue você.</p>
+      <p class="rbp-err" hidden></p>
+      <div class="actions">${s.kind === 'custom' ? '<button type="button" class="gf-apk-pill" data-del-shelf style="margin-right:auto">Apagar</button>' : ''}<button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      const run = async fn => { err.hidden = true; try { await fn(); d.close(); } catch (ex) { err.textContent = ex.message; err.hidden = false; } };
+      f.addEventListener('submit', e => { e.preventDefault(); run(async () => {
+        const name = f.elements.name.value.trim();
+        if (name !== s.name) await shelvesCall({ action: 'rename', id: s.id, name });
+        if (f.elements.priv.checked !== s.private) await shelvesCall({ action: 'private', id: s.id, on: f.elements.priv.checked });
+        toast(f.elements.priv.checked ? 'Estante salva • só você vê' : 'Estante salva');
+      }); });
+      d.querySelector('[data-del-shelf]')?.addEventListener('click', () => {
+        if (confirm(`Apagar a estante “${s.name}”? Os livros dela saem só desta lista.`)) run(async () => { organizing = null; await shelvesCall({ action: 'delete', id: s.id }); toast('Estante apagada'); });
+      });
+    });
+  }
 
   // ---------- Livros: Open Library + Google Books + Project Gutenberg ----------
   const isISBN = q => /^(97[89])?\d{9}[\dX]$/i.test(q.replace(/[-\s]/g, ''));

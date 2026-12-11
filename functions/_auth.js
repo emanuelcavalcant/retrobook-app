@@ -62,3 +62,9 @@ export function json(data, status = 200) {
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
   });
 }
+
+// id de quem tem esse @ (perfil público), ou null.
+export async function userIdByHandle(env, handle) {
+  const h = String(handle || '').toLowerCase().slice(0, 40);
+  return h ? (await env.DB.prepare('SELECT id FROM users WHERE handle = ?').bind(h).first())?.id ?? null : null;
+}

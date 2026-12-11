@@ -1,4 +1,4 @@
-import { currentUser, json, readJson } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle } from '../_auth.js';
 
 // Estantes da pessoa: "Quero ler" (sempre existe) + estantes criadas por ela, cada uma com sua ordem.
 const MAX_SHELVES = 30, MAX_BOOKS = 1000;
@@ -9,24 +9,32 @@ async function ensureWant(env, userId) {
   if (want) return want.id;
   return (await env.DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at) VALUES (?, 'Quero ler', 'want', 0, ?) RETURNING id`).bind(userId, Date.now()).first()).id;
 }
-async function list(env, userId) {
-  await ensureWant(env, userId);
-  const shelves = (await env.DB.prepare('SELECT id, name, kind, position FROM shelves WHERE user_id = ? ORDER BY position, id').bind(userId).all()).results;
+// Estante privada (private = 1) só aparece para a dona; para os outros, só as públicas.
+async function list(env, userId, onlyPublic = false) {
+  if (!onlyPublic) await ensureWant(env, userId);
+  const shelves = (await env.DB.prepare(`SELECT id, name, kind, position, private FROM shelves WHERE user_id = ? ${onlyPublic ? 'AND private = 0' : ''} ORDER BY position, id`).bind(userId).all()).results;
   const books = (await env.DB.prepare(
     `SELECT b.shelf_id AS shelfId, b.book_key AS key, b.title, b.author, b.cover, b.position FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id
       WHERE s.user_id = ? ORDER BY b.position, b.added_at DESC`).bind(userId).all()).results;
-  return shelves.map(s => ({ ...s, books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }));
+  return shelves.map(s => ({ ...s, private: !!s.private, books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }));
 }
 const own = (env, userId, id) => env.DB.prepare('SELECT id, kind FROM shelves WHERE id = ? AND user_id = ?').bind(id, userId).first();
 
+// GET /api/shelves -> as suas. GET /api/shelves?handle=<@> -> as públicas dessa pessoa (todas, se for você).
 export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
+  const handle = new URL(request.url).searchParams.get('handle');
+  if (handle) {
+    const id = await userIdByHandle(env, handle);
+    if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
+    return json({ shelves: await list(env, id, id !== user?.id) });
+  }
   if (!user) return json({ error: 'login' }, 401);
   return json({ shelves: await list(env, user.id) });
 }
 
 // POST /api/shelves {action, ...}
-//   create {name} | rename {id, name} | delete {id} | order {ids:[...]}
+//   create {name} | rename {id, name} | private {id, on} | delete {id} | order {ids:[...]}
 //   add {shelfId?, book:{title, author, cover}} (sem shelfId = Quero ler) | remove {shelfId, key} | sort {shelfId, keys:[...]}
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
@@ -47,6 +55,9 @@ export async function onRequestPost({ request, env }) {
       if (!(await own(env, user.id, Number(d.id)))) return json({ error: 'Estante não encontrada.' }, 404);
       await DB.prepare('UPDATE shelves SET name = ? WHERE id = ?').bind(name, Number(d.id)).run();
     }
+  } else if (d.action === 'private') {
+    if (!(await own(env, user.id, Number(d.id)))) return json({ error: 'Estante não encontrada.' }, 404);
+    await DB.prepare('UPDATE shelves SET private = ? WHERE id = ?').bind(d.on ? 1 : 0, Number(d.id)).run();
   } else if (d.action === 'delete') {
     const s = await own(env, user.id, Number(d.id));
     if (!s) return json({ error: 'Estante não encontrada.' }, 404);

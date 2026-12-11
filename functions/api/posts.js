@@ -1,11 +1,11 @@
-import { currentUser, json, readJson } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle } from '../_auth.js';
 import { today } from './books.js';
 
 // Feed da rede social (só para quem entrou na conta).
 // GET /api/posts?tab=following|foryou|reposts|rings
 //   following: você + quem você segue, do mais novo para o mais antigo (?before=<id> pagina).
 //   foryou:    posts de todo mundo, embaralhados a cada carga, com peso para os gêneros que você lê (?genres=a,b; ?exclude=ids já mostrados).
-//   reposts:   seus reposts e reposts com comentário.
+//   reposts:   seus reposts e reposts com comentário (?handle=<@> -> os dessa pessoa).
 //   rings:     a leitura mais recente de cada pessoa que você segue (as "rodinhas").
 
 const KINDS = ['review', 'reading', 'retro', 'text', 'repost', 'quote']; // 'sticker' só pelo envio de imagem abaixo
@@ -57,7 +57,9 @@ export async function onRequestGet({ request, env }) {
     rows = ranked.slice(0, PAGE);
     more = ranked.length > PAGE;
   } else if (tab === 'reposts') {
-    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?1 AND p.kind IN ('repost', 'quote') AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before).all()).results;
+    const who = q.get('handle') ? await userIdByHandle(env, q.get('handle')) : user.id;
+    if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind IN ('repost', 'quote') AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
     more = rows.length === PAGE;
   } else if (tab === 'rings') {
     rows = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results;
