@@ -517,7 +517,7 @@
     });
   }
 
-  // ---------- Livros: busca por nome/ISBN (Open Library + Google Books) ----------
+  // ---------- Livros: busca por nome/ISBN (Hardcover pelo site; se falhar, Open Library + Google Books) ----------
   const isISBN = q => /^(97[89])?\d{9}[\dX]$/i.test(q.replace(/[-\s]/g, ''));
   const getJSON = (url, ms = 9000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal, referrerPolicy: 'no-referrer' }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t)); };
   let results = [], seq = 0;
@@ -526,8 +526,11 @@
     const my = ++seq, out = $('rbfResults');
     out.innerHTML = `<p class="rbf-status">Buscando “${esc(q)}”…</p>`;
     const clean = q.replace(/[-\s]/g, ''), isbn = isISBN(q);
+    const hc = await window.rbSearchHardcover(q);
+    if (my !== seq) return;
+    if (hc.length) return showResults(q, hc.map(b => ({ title: b.title, author: b.author, year: b.year, pages: b.pages, genre: b.genre, isbn: b.isbn13 || b.isbn10, cover: b.coverUrl, publisher: b.publisher })));
     const [ol, gb] = await Promise.all([
-      getJSON(`https://openlibrary.org/search.json?${isbn ? `isbn=${clean}` : `q=${encodeURIComponent(q)}`}&limit=18&fields=key,title,author_name,first_publish_year,isbn,cover_i,number_of_pages_median,subject`),
+      getJSON(`https://openlibrary.org/search.json?${isbn ? `isbn=${clean}` : `title=${encodeURIComponent(q)}`}&limit=18&fields=key,title,author_name,first_publish_year,isbn,cover_i,number_of_pages_median,subject`),
       getJSON(`https://www.googleapis.com/books/v1/volumes?q=${isbn ? `isbn:${clean}` : encodeURIComponent(q)}&maxResults=18&langRestrict=pt&printType=books`),
     ]);
     if (my !== seq) return;
@@ -541,6 +544,10 @@
     });
     (ol?.docs || []).forEach(d => add({ title: d.title, author: (d.author_name || []).slice(0, 2).join(', '), year: d.first_publish_year, pages: d.number_of_pages_median, genre: (d.subject || [])[0] || '',
       isbn: (d.isbn || []).find(i => i.length === 13) || (d.isbn || [])[0], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '' }));
+    showResults(q, list);
+  }
+  function showResults(q, list) {
+    const out = $('rbfResults');
     results = list.slice(0, 24);
     out.innerHTML = results.length
       ? `<p class="rbf-eyebrow" style="margin-bottom:14px">${results.length} resultados para “${esc(q)}”</p><div class="rbf-results">${results.map((b, i) => `<button type="button" class="rbf-result" data-i="${i}">${cover(b)}<b>${esc(b.title)}</b><span>${esc(b.author || 'Autor desconhecido')}${b.year ? ` • ${esc(b.year)}` : ''}</span>${b.publicDomain || b.ebook === 'public' ? '<span class="rbf-free">⬇ Grátis</span>' : ''}</button>`).join('')}</div>`

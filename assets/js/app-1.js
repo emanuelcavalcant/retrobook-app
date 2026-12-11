@@ -1205,7 +1205,11 @@ function getTodayFormatted() {
     return common / Math.min(ta.length, tb.length) >= 0.75;
   }
 
+  // Busca de livros: primeiro a do site (Hardcover, edição em português); se não achar, Google Books + Open Library.
+  window.rbSearchHardcover = q => fetch(`/api/search?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => d?.books || []).catch(() => []);
   window.rbSearchBooks = async q => {
+    const hc = await window.rbSearchHardcover(q);
+    if (hc.length) return hc.slice(0, 8);
     const [gb, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
     const seen = new Set();
     return [...gb, ...ol].filter(b => { const k = norm(b.title) + '::' + norm(b.author); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
