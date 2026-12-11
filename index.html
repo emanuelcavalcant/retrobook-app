@@ -388,6 +388,15 @@
     .rbp-bked-side span { color: var(--muted); font-size: 13.5px; }
     .rbp-bked-btn { margin-top: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
     .rbp-bked-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .rbp-bked-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .rbp-bked-btns .rbp-bked-btn { margin-top: 0; padding: 8px 14px; }
+    .rbp-fc { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+    .rbp-fc .rbp-flabel { margin-top: 4px; }
+    .rbp-fc-wait { text-align: center; padding: 28px 0; }
+    .rbp-fc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .rbp-fc-item { border: 0; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; }
+    .rbp-fc-item img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-soft); box-shadow: var(--shadow-sm); transition: transform .15s, outline-color .15s; outline: 3px solid transparent; outline-offset: 2px; }
+    .rbp-fc-item:hover img, .rbp-fc-item:focus-visible img { transform: translateY(-2px); outline-color: var(--accent); }
+    .rbp-fc-item span { font-size: 11px; color: var(--muted); text-align: center; }
     .rbp-bked-link { margin-top: 6px; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; color: var(--muted); text-decoration: underline; cursor: pointer; }
     .rbp-bked .rbp-hint { margin: -4px 2px 0; }
     .rbp-bked-fields { display: flex; flex-direction: column; gap: 12px; }
@@ -4144,6 +4153,29 @@ function getTodayFormatted() {
     const setB = new Set(tb), common = ta.filter(w => setB.has(w)).length;
     return common / Math.min(ta.length, tb.length) >= 0.75;
   }
+
+  // Para o lápis do perfil: todas as capas achadas pelo ISBN (exact) e, depois, as de outras edições pelo título.
+  window.rbFindCovers = async (isbn, title, author) => {
+    const out = [], seen = new Set();
+    const add = (url, source, exact) => { if (url && !seen.has(url)) { seen.add(url); out.push({ url, source, exact }); } };
+    const d = String(isbn || '').replace(/[^0-9X]/gi, ''), isbns = d ? extractIsbnPair(d.length === 10 ? d : '', d.length === 13 ? d : '').list : [];
+    for (const i of isbns) (await Promise.all([tryBrasilAPI(i), tryGoogleBooks(i), tryOpenLibrary(i), tryAppleBooks(i)])).forEach(r => add(r?.coverUrl, r?.source, true));
+    if (title) {
+      const clean = title.replace(/\s*\([^)]*\)/g, '').trim(), q = author ? `${clean} ${author}` : clean;
+      const [gb, ol, ap] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q), searchAppleBooksByTitle(q)]);
+      [...gb, ...ol, ...ap].filter(c => c.coverUrl && titlesMatch(c.title, clean)).slice(0, 15)
+        .forEach(c => add(c.coverUrl, c.source, isbns.some(i => (c.isbns || []).includes(i))));
+    }
+    return out.sort((a, b) => b.exact - a.exact);
+  };
+  // Capa escolhida na busca -> JPEG 400 × 600 (preenchendo), pronto para salvar como capa trocada.
+  window.rbCoverBlob = async url => {
+    const img = await loadCorsImage(url); if (!img) return null;
+    const c = document.createElement('canvas'); c.width = 400; c.height = 600;
+    const k = Math.max(400 / img.naturalWidth, 600 / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    c.getContext('2d').drawImage(img, (400 - w) / 2, (600 - h) / 2, w, h);
+    return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  };
 
   async function findCoverByTitleFallback(title, author) {
     if (!title) return null;
@@ -9274,6 +9306,27 @@ function getActiveFanSpec() {
       d.addEventListener('click', e => { if (e.target.closest('[data-edit]')) { d.close(); openBookEdit(b); } });
     });
   }
+  // Grade com as capas achadas: primeiro as do ISBN do livro, depois as de outras edições. Devolve a URL escolhida.
+  function pickFoundCover(b) {
+    return new Promise(resolve => {
+      let chosen = null;
+      const dlg = openDialog('Buscar capa', `<div class="rbp-fc">
+        <div class="rbp-dlg-head"><h3>Escolha a capa</h3>${X_BTN}</div>
+        <p class="rbp-hint"><b>${esc(b.title)}</b>${b.isbn ? ` • ISBN ${esc(b.isbn)}` : ''}</p>
+        <div data-list><p class="rbp-hint rbp-fc-wait">Buscando capas…</p></div></div>`, d => {
+        d.addEventListener('click', e => { const u = e.target.closest('[data-url]')?.dataset.url; if (u) { chosen = u; d.close(); } });
+        d.addEventListener('close', () => resolve(chosen));
+      });
+      const grid = list => list.map(c => `<button type="button" class="rbp-fc-item" data-url="${esc(c.url)}" title="${esc(c.source || '')}"><img src="${esc(c.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><span>${esc(c.source || '')}</span></button>`).join('');
+      (window.rbFindCovers ? window.rbFindCovers(b.isbn, b.title, b.author) : Promise.resolve([])).then(list => {
+        const box = dlg.querySelector('[data-list]'); if (!box) return;
+        const ex = list.filter(c => c.exact), other = list.filter(c => !c.exact);
+        box.innerHTML = !list.length ? '<p class="rbp-hint rbp-fc-wait">Não achamos capas para este livro. Use "Enviar foto".</p>'
+          : `${ex.length ? `<p class="rbp-flabel">Desta edição (ISBN)</p><div class="rbp-fc-grid">${grid(ex)}</div>` : ''}
+             ${other.length ? `<p class="rbp-flabel">${ex.length ? 'Outras edições' : 'Edições encontradas pelo título'}</p><div class="rbp-fc-grid">${grid(other)}</div>` : ''}`;
+      });
+    });
+  }
   function openBookEdit(b) {
     const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading';
     let blob = null, reset = false;
@@ -9281,7 +9334,7 @@ function getActiveFanSpec() {
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
       <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
         <div class="rbp-bked-side"><strong>${esc(b.title)}</strong>${b.author ? `<span>${esc(b.author)}</span>` : ''}
-          <button type="button" class="rbp-bked-btn" data-pick>Trocar capa</button>
+          <div class="rbp-bked-btns"><button type="button" class="rbp-bked-btn" data-find>Buscar capa</button><button type="button" class="rbp-bked-btn" data-pick>Enviar foto</button></div>
           ${edit.cover ? '<button type="button" class="rbp-bked-link" data-reset>Voltar à capa original</button>' : ''}</div></div>
       <p class="rbp-hint">A capa nova aparece no seu perfil e nos seus posts sobre este livro.</p>
       <div class="rbp-bked-fields">
@@ -9298,6 +9351,12 @@ function getActiveFanSpec() {
         if (e.target.closest('[data-pick]')) {
           const out = await pickAndCrop({ aspect: 2 / 3, w: 400, h: 600, title: 'Ajustar capa do livro' });
           if (out) { blob = out; reset = false; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
+        }
+        if (e.target.closest('[data-find]')) {
+          const url = await pickFoundCover(b);
+          const out = url && await window.rbCoverBlob(url);
+          if (url && !out) { err.textContent = 'Não foi possível usar essa capa. Tente outra.'; err.hidden = false; }
+          if (out) { blob = out; reset = false; err.hidden = true; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
         }
         if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); e.target.closest('[data-reset]').hidden = true; }
       });
