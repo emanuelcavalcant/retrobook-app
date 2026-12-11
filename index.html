@@ -4261,13 +4261,20 @@ function getTodayFormatted() {
     }
     return out.sort((a, b) => b.exact - a.exact);
   };
-  // Capa escolhida na busca -> JPEG 400 × 600 (preenchendo), pronto para salvar como capa trocada.
+  // Imagem do canvas em WebP (bem mais leve); navegador sem WebP no canvas (Safari antigo) cai para JPEG.
+  window.rbWebp = (c, q = 0.82) => new Promise(r => c.toBlob(b => b && b.type === 'image/webp' ? r(b) : c.toBlob(r, 'image/jpeg', 0.86), 'image/webp', q));
+  // Versão pequena da capa para mostrar em listas (a grande fica para os stories). Goodreads/Amazon: 286 KB -> ~21 KB.
+  window.rbThumb = url => !url ? url : url
+    .replace(/^(https:\/\/(?:m\.media-amazon\.com|i\.gr-assets\.com|images-na\.ssl-images-amazon\.com)\/images\/.*\/\d+)\.(jpe?g|png)$/i, '$1._SY300_.$2')
+    .replace(/^(https:\/\/covers\.openlibrary\.org\/b\/\w+\/[^/?]+)-L\.jpg/, '$1-M.jpg')
+    .replace(/\/600x600bb\./, '/300x300bb.');
+  // Capa escolhida na busca -> 400 × 600 (preenchendo), pronto para salvar como capa trocada.
   window.rbCoverBlob = async url => {
     const img = await loadCorsImage(url); if (!img) return null;
     const c = document.createElement('canvas'); c.width = 400; c.height = 600;
     const k = Math.max(400 / img.naturalWidth, 600 / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
     c.getContext('2d').drawImage(img, (400 - w) / 2, (600 - h) / 2, w, h);
-    return new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+    return window.rbWebp(c);
   };
 
   async function findCoverByTitleFallback(title, author) {
@@ -7857,7 +7864,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     statusEl.classList.remove('hidden'); containerEl.classList.remove('hidden');
     containerEl.innerHTML = items.map((it, idx) => {
       const sp = getSpecialBookForSearchItem(it);
-      return `<button type="button" class="search-result-card" data-ridx="${idx}"><div class="search-result-thumb">${it.coverUrl ? `<img src="${escapeHtml(it.coverUrl)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove();" />` : '<span>CAPA</span>'}</div><div class="search-result-info"><strong>${escapeHtml(it.title)}</strong><span>${escapeHtml(it.author)}</span><div class="search-result-tags">${sp ? `<span class="search-result-tag bonus">★ Modelo Exclusivo</span>` : ''}${it.pages ? `<span class="search-result-tag">${it.pages} págs</span>` : ''}${it.genre ? `<span class="search-result-tag sage">${escapeHtml(it.genre.slice(0, 18))}</span>` : ''}${!compact && it.isbn13 ? `<span class="search-result-tag">${it.isbn13}</span>` : ''}</div></div></button>`;
+      return `<button type="button" class="search-result-card" data-ridx="${idx}"><div class="search-result-thumb">${it.coverUrl ? `<img src="${escapeHtml(window.rbThumb(it.coverUrl))}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove();" />` : '<span>CAPA</span>'}</div><div class="search-result-info"><strong>${escapeHtml(it.title)}</strong><span>${escapeHtml(it.author)}</span><div class="search-result-tags">${sp ? `<span class="search-result-tag bonus">★ Modelo Exclusivo</span>` : ''}${it.pages ? `<span class="search-result-tag">${it.pages} págs</span>` : ''}${it.genre ? `<span class="search-result-tag sage">${escapeHtml(it.genre.slice(0, 18))}</span>` : ''}${!compact && it.isbn13 ? `<span class="search-result-tag">${it.isbn13}</span>` : ''}</div></div></button>`;
     }).join('');
     containerEl.querySelectorAll('.search-result-card').forEach(btn => btn.addEventListener('click', async () => {
       const chosen = items[Number(btn.dataset.ridx)]; if (!chosen) return;
@@ -8897,7 +8904,7 @@ function getActiveFanSpec() {
   const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
   const cover = (b, extra = '') => `<div class="rbp-cover" data-key="${esc(bookKey(b))}">${b.coverUrl
-    ? `<img src="${esc(b.coverUrl)}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer">`
+    ? `<img src="${esc(window.rbThumb(b.coverUrl))}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer">`
     : `<div class="ph"><b>${esc(b.title)}</b>${esc(b.author)}</div>`}${extra}</div>`;
   const countBy = (list, fn) => {
     const m = new Map();
@@ -9296,7 +9303,7 @@ function getActiveFanSpec() {
                 }
               }
               if (lum) { ctx.fillStyle = veil(); ctx.fillRect(0, 0, o.w, o.h); }
-              c.toBlob(b => { done = true; d.close(); resolve(b); }, 'image/jpeg', 0.86);
+              window.rbWebp(c).then(b => { done = true; d.close(); resolve(b); });
             });
           });
         };
@@ -9466,7 +9473,7 @@ function getActiveFanSpec() {
         try {
           const next = { ...(window.rbBookEdits.get(key) || { bookKey: key }) };
           if (blob) {
-            const r = await fetch(`/api/img?k=cover&book=${encodeURIComponent(key)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+            const r = await fetch(`/api/img?k=cover&book=${encodeURIComponent(key)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob });
             const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Não foi possível salvar a capa.');
             next.cover = j.cover;
           } else if (reset) {
@@ -10087,7 +10094,7 @@ function getActiveFanSpec() {
   }
   function cover(b, w) {
     const [c1, c2] = PAL[hash(b.title || '') % PAL.length];
-    return `<div class="rbf-cover"${w ? ` style="width:${w}px"` : ''}><div class="ph" style="--c1:${c1};--c2:${c2}">${esc(b.title)}</div>${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>`;
+    return `<div class="rbf-cover"${w ? ` style="width:${w}px"` : ''}><div class="ph" style="--c1:${c1};--c2:${c2}">${esc(b.title)}</div>${b.cover ? `<img src="${esc(window.rbThumb(b.cover))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>`;
   }
   const stars = n => `<span class="rbf-stars" aria-label="${n} de 5 estrelas">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
   const initials = n => (n || '?').split(/\s+/).filter(w => /\p{L}/u.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
