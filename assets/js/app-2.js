@@ -1,0 +1,1235 @@
+// Login com Google (Cloudflare Pages Functions + D1). Só chama o servidor quando há alguém logado.
+(() => {
+  const $ = id => document.getElementById(id);
+  const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
+  let myCounts = null; // seus seguidores/seguindo (do /api/follows)
+  let me = null, showAllRead = false, activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {};
+  let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
+  let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
+  const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
+
+  // shortcut: Google bloqueia login dentro do WebView do APK; no app mostramos um aviso até ter navegador externo + deep link.
+  // Roda no fim do script (boot()), depois de todas as funções e constantes existirem.
+  // No app Android o Google não deixa entrar pela página: usamos a escolha de conta do próprio celular
+  // (plugin SocialLogin) e o servidor confere o idToken em /api/auth/app.
+  const SocialLogin = window.Capacitor?.Plugins?.SocialLogin;
+  async function appLogin() {
+    const note = $('profileNote');
+    try {
+      const { clientId } = await (await fetch('/api/auth/app')).json();
+      await SocialLogin.initialize({ google: { webClientId: clientId } });
+      const r = await SocialLogin.login({ provider: 'google', options: {} });
+      const res = await fetch('/api/auth/app', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: r?.result?.idToken }) });
+      if (!res.ok) throw new Error('server');
+      sessionStorage.setItem('rb_after_login', '1');
+      location.reload();
+    } catch (e) {
+      if (/cancel/i.test(String(e?.message || e))) return; // a pessoa fechou a escolha de conta
+      openProfile(); note.textContent = 'Não foi possível entrar com o Google. Tente de novo.';
+    }
+  }
+  function boot() {
+  if (document.body.classList.contains('is-app')) {
+    if (!SocialLogin) { // APK antigo, sem o login nativo
+      loginBtn.hidden = true;
+      $('profileNote').textContent = 'Atualize o aplicativo para entrar com o Google.';
+      return;
+    }
+    document.body.classList.add('app-login');
+    document.addEventListener('click', e => { if (e.target.closest('a[href="/api/auth/login"]')) { e.preventDefault(); appLogin(); } }, true);
+  }
+  loginBtn.addEventListener('click', () => sessionStorage.setItem('rb_after_login', '1'));
+  if (new URLSearchParams(location.search).get('login') === 'erro') {
+    history.replaceState(null, '', location.pathname + location.hash);
+    openProfile();
+    $('profileNote').textContent = 'Não foi possível entrar com o Google. Tente novamente.';
+  }
+  if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return;
+
+  fetch('/api/me', { credentials: 'same-origin' })
+    .then(r => r.ok ? r.json() : { user: null })
+    .then(({ user }) => {
+      if (!user) { document.body.classList.remove('is-member'); window.rbStartView && window.rbStartView(); return; }
+      if (user.avatar) {
+        $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
+        $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
+        $('profileIcon').style.display = $('mtbProfileIcon').style.display = 'none';
+      }
+      me = user; window.rbMe = user;
+      document.querySelector('.rb-profile-card').hidden = true;
+      $('rbProfile').hidden = false;
+      renderProfile();
+      loadBookEdits();
+      fetch('/api/library', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => { if (d?.books?.length) { myLibrary = d.books; renderProfile(); } }).catch(() => {});
+      window.rbOnLogin && window.rbOnLogin();
+      if (sessionStorage.getItem('rb_after_login')) { sessionStorage.removeItem('rb_after_login'); openProfile(); }
+      // Primeiro acesso: pede o @ uma vez por visita até a pessoa escolher.
+      if (!user.handle && !sessionStorage.getItem('rb_handle_asked')) { sessionStorage.setItem('rb_handle_asked', '1'); openPickHandle(); }
+    })
+    .catch(() => {});
+  }
+
+  async function logout() {
+    if (!confirm('Sair da sua conta do RetroBook?')) return;
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    location.reload();
+  }
+  logoutBtn.addEventListener('click', logout);
+
+  // ---------- Perfil do leitor ----------
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const fmt = n => Number(n).toLocaleString('pt-BR');
+  const COLORS = ['var(--accent)', 'var(--sage)', 'var(--amber)', '#7A5C8E', '#4F7CA0'];
+  const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+  const cover = (b, extra = '') => `<div class="rbp-cover" data-key="${esc(bookKey(b))}">${b.coverUrl
+    ? `<img src="${esc(window.rbThumb(b.coverUrl))}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer">`
+    : `<div class="ph"><b>${esc(b.title)}</b>${esc(b.author)}</div>`}${extra}</div>`;
+  const countBy = (list, fn) => {
+    const m = new Map();
+    list.forEach(b => { const k = fn(b); if (k) m.set(k, (m.get(k) || 0) + 1); });
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const hbars = (rows, total) => rows.map(([name, n], i) => `
+    <div class="rbp-hbar"><strong>${esc(name)}</strong><small>${n} • ${Math.round(n / total * 100)}%</small>
+      <div class="rbp-bar"><i style="width:${Math.max(4, n / rows[0][1] * 100)}%;background:${COLORS[i % COLORS.length]}"></i></div></div>`).join('');
+  const card = (label, title, body) => `<section class="rbp-card"><p class="rbp-label">${label}</p><h3 class="rbp-title">${title}</h3>${body}</section>`;
+  // Texto do seu perfil ou do perfil de outra pessoa.
+  const T = (mine, theirs) => other ? theirs : mine;
+  const first = () => esc((other?.name || '').split(' ')[0]);
+
+  function shelfPanel(books, read, reading) {
+    if (!books.length && other) {
+      return `<section class="rbp-card rbp-empty"><p class="rbp-label">Estante</p><h3 class="rbp-title">Estante vazia</h3>
+        <p class="rbp-sub">${first()} ainda não importou as leituras.</p></section>`;
+    }
+    if (!books.length) {
+      return `<section class="rbp-card rbp-empty">
+        <p class="rbp-label">Sua estante</p>
+        <h3 class="rbp-title">Sua estante ainda está vazia</h3>
+        <p class="rbp-sub">Importe o CSV do Maratona.app ou do Skoob e seu perfil se monta sozinho: livros lidos, leituras atuais e estatísticas.</p>
+        <p class="rbp-sub" style="margin-top:8px">Não usa nenhum desses? Registre sua primeira leitura.</p>
+        <div class="rbp-empty-actions">
+          <button type="button" class="gf-pill" data-rbp-action="import">Importar minha estante <b aria-hidden="true">→</b></button>
+          <button type="button" class="gf-apk-pill" data-rbp-action="register">Registrar primeira leitura</button>
+        </div></section>`;
+    }
+    let html = '';
+    if (reading.length) {
+      html += card('Lendo agora', `${reading.length === 1 ? T('Sua leitura atual', 'Leitura atual') : `${reading.length} leituras em andamento`}`,
+        reading.slice(0, 3).map(b => `<div class="rbp-reading">${cover(b)}<div>
+          <h4>${esc(b.title)}</h4><p>${esc(b.author)}</p>
+          ${b.pct !== null
+            ? `<div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>
+               <p class="rbp-pages">${fmt(b.currentPage)} de ${fmt(b.pages)} páginas</p>`
+            : `<p class="rbp-pages">Lendo • informe o total de páginas da sua edição</p>`}
+          ${other ? '' : `<button type="button" class="rbp-chipbtn rbp-upd" data-rbp-action="pages" data-key="${esc(bookKey(b))}">Atualizar progresso</button>`}
+        </div></div>`).join(''));
+    }
+    const top = read.filter(b => b.rating > 0).sort((a, b) => b.rating - a.rating).slice(0, 3);
+    if (top.length) {
+      html += card('Top 3 livros', T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas'),
+        `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span><span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>`)).join('')}</div>`);
+    }
+    if (read.length) {
+      // Primeiro o que está lendo agora; depois os lidos por data, do mais recente ao mais antigo (sem data vão no fim).
+      const when = b => dateOf(b.date)?.getTime() ?? -Infinity;
+      const shelf = [...reading.map(b => ({ ...b, now: true })), ...[...read].sort((x, y) => when(y) - when(x))];
+      const shown = showAllRead ? shelf : shelf.slice(0, 12);
+      html += card('Lidos', `${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}`,
+        `${T('', '<p class="rbp-sub">Toque num livro para salvar numa estante sua.</p>')}
+         <div class="rbp-shelf">${shown.map(b => `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
+         ${shelf.length > 12 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}`);
+    }
+    return html;
+  }
+
+  const bookKey = b => `${b.title}::${b.author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
+  const starsHtml = r => `<span class="stars" aria-label="${r} de 5 estrelas">${'★'.repeat(r)}<s>${'★'.repeat(5 - r)}</s></span>`;
+
+  let reviewsLoading = false;
+  async function loadReviews() {
+    if (reviewsLoading) return;
+    reviewsLoading = true; reviewsError = false;
+    try {
+      const r = await fetch('/api/reviews', { credentials: 'same-origin' });
+      if (!r.ok) throw new Error(r.status);
+      reviews = new Map((await r.json()).reviews.map(x => [x.bookKey, x]));
+    } catch { reviewsError = true; reviews = null; }
+    reviewsLoading = false;
+    if (activeTab === 'reviews') renderProfile();
+  }
+
+  function reviewsPanel(read) {
+    if (other) {
+      const list = [...other.reviews.values()];
+      return list.length
+        ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, list.map(r => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
+            <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating)}
+            ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
+            <div class="meta"><span>${new Date(r.updatedAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div></div></article>`).join(''))
+        : `<section class="rbp-card rbp-empty"><p class="rbp-label">Resenhas</p><h3 class="rbp-title">Nenhuma resenha ainda</h3><p class="rbp-sub">${first()} ainda não escreveu resenhas.</p></section>`;
+    }
+    if (reviewsError) return card('Resenhas', 'Não foi possível carregar suas resenhas', `<button type="button" class="rbp-more" data-rbp-action="reload-reviews">Tentar de novo</button>`);
+    if (!reviews) { loadReviews(); return card('Resenhas', 'Carregando suas resenhas…', ''); }
+    let html = '';
+    const todo = read.filter(b => !reviews.has(bookKey(b)));
+    if (todo.length) {
+      html += card('Para resenhar', `Você terminou <em>${todo.length} ${todo.length === 1 ? 'livro' : 'livros'}</em> sem resenha`,
+        `<div class="rbp-todo">${todo.map(b => `<button type="button" data-rbp-action="review" data-key="${esc(bookKey(b))}">${cover(b)}<span>+ Escrever</span></button>`).join('')}</div>`);
+    }
+    const list = [...reviews.values()];
+    if (list.length) {
+      html += card('Suas resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`,
+        list.map(r => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
+          <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating)}
+          ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
+          <div class="meta"><span>${new Date(r.updatedAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <button type="button" data-rbp-action="edit" data-key="${esc(r.bookKey)}">Editar</button>
+            <button type="button" data-rbp-action="delete" data-key="${esc(r.bookKey)}">Apagar</button></div>
+        </div></article>`).join(''));
+    } else if (!todo.length) {
+      html += `<section class="rbp-card rbp-empty"><p class="rbp-label">Resenhas</p><h3 class="rbp-title">Nenhuma resenha ainda</h3>
+        <p class="rbp-sub">Quando terminar um livro, ele aparece aqui para você dar sua nota e escrever o que achou. Importe sua estante para começar.</p>
+        <div class="rbp-empty-actions"><button type="button" class="gf-pill" data-rbp-action="import">Importar minha estante <b aria-hidden="true">→</b></button></div></section>`;
+    }
+    return html;
+  }
+
+  // Janela de escrever/editar resenha (um <dialog> só, reaproveitado).
+  let dlg, editing = null;
+  function openReviewDialog(book, existing) {
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.className = 'rbp-dialog';
+      dlg.setAttribute('aria-labelledby', 'rbpDlgTitle');
+      dlg.innerHTML = `<form method="dialog">
+        <header><div id="rbpDlgCover"></div><div><h3 id="rbpDlgTitle"></h3><p id="rbpDlgAuthor"></p></div></header>
+        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota</legend>${[1, 2, 3, 4, 5].map(n =>
+          `<label title="${n} ${n === 1 ? 'estrela' : 'estrelas'}"><input type="radio" name="rating" value="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}"><span aria-hidden="true">★</span></label>`).join('')}</fieldset>
+        <textarea name="body" maxlength="2000" placeholder="O que você achou do livro? Personagens, final, o que ficou com você…" aria-label="Sua resenha"></textarea>
+        <span class="rbp-count" id="rbpDlgCount">0/2000</span>
+        <label class="rbf-share"><input type="checkbox" name="share"> Postar no feed</label>
+        <p class="rbp-err" id="rbpDlgErr" hidden></p>
+        <div class="actions"><button type="button" class="gf-apk-pill" value="cancel" id="rbpDlgCancel">Cancelar</button><button type="submit" class="gf-pill" id="rbpDlgSave">Publicar resenha</button></div>
+      </form>`;
+      document.body.appendChild(dlg);
+      const form = dlg.querySelector('form'), stars = dlg.querySelector('#rbpDlgStars');
+      const paint = () => { const v = Number(form.rating.value || 0); stars.querySelectorAll('label').forEach((l, i) => l.classList.toggle('on', i < v)); };
+      stars.addEventListener('change', paint);
+      form.body.addEventListener('input', () => { $('rbpDlgCount').textContent = `${form.body.value.length}/2000`; });
+      $('rbpDlgCancel').addEventListener('click', () => dlg.close());
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const rating = Number(form.rating.value || 0), err = $('rbpDlgErr');
+        if (!rating) { err.textContent = 'Escolha uma nota de 1 a 5 estrelas.'; err.hidden = false; return; }
+        const payload = { ...editing, rating, body: form.body.value.trim() };
+        $('rbpDlgSave').disabled = true;
+        try {
+          const r = await fetch('/api/reviews', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (!r.ok) throw new Error(r.status);
+          const { updatedAt } = await r.json();
+          if (reviews) {
+            const prev = reviews.get(payload.bookKey);
+            reviews.delete(payload.bookKey); // reinsere no topo da lista
+            reviews = new Map([[payload.bookKey, { ...payload, createdAt: prev?.createdAt || updatedAt, updatedAt }], ...reviews]);
+          }
+          if (form.share.checked && window.rbPost) window.rbPost({ kind: 'review', title: payload.title, author: payload.author, cover: payload.coverUrl, genre: editing.genre || (window.rbGenreOf && window.rbGenreOf(payload.title)) || '', rating, body: payload.body });
+          dlg.close(); renderProfile();
+        } catch { err.textContent = 'Não foi possível salvar. Verifique a internet e tente de novo.'; err.hidden = false; }
+        finally { $('rbpDlgSave').disabled = false; }
+      });
+      dlg._paint = paint;
+    }
+    const form = dlg.querySelector('form');
+    editing = { bookKey: existing?.bookKey || bookKey(book), title: book.title, author: book.author || '', coverUrl: book.coverUrl || '' };
+    Object.defineProperty(editing, 'genre', { value: book.genre || '', enumerable: false }); // vai para o post do feed, não para a resenha
+    $('rbpDlgCover').innerHTML = cover(book);
+    $('rbpDlgTitle').textContent = book.title;
+    $('rbpDlgAuthor').textContent = book.author || '';
+    form.reset();
+    const start = existing?.rating || Math.round(book.rating || 0);
+    if (start) form.rating.value = String(start);
+    form.body.value = existing?.body || '';
+    form.share.checked = !existing;
+    $('rbpDlgCount').textContent = `${form.body.value.length}/2000`;
+    $('rbpDlgErr').hidden = true;
+    $('rbpDlgSave').textContent = existing ? 'Salvar alterações' : 'Publicar resenha';
+    dlg._paint();
+    dlg.showModal();
+  }
+
+  // ---------- Janelas: configurações, editar perfil, escolher @ ----------
+  const X_BTN = '<button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  function openDialog(label, html, setup) {
+    const d = document.createElement('dialog');
+    d.className = 'rbp-dialog';
+    d.setAttribute('aria-label', label);
+    d.innerHTML = html;
+    document.body.appendChild(d);
+    d.addEventListener('close', () => d.remove());
+    d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); });
+    setup && setup(d);
+    d.showModal();
+    return d;
+  }
+  const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
+  const ACCENTS = [['', 'Padrão', '#B4552F'], ['azul', 'Azul', '#0A6EBD'], ['lilas', 'Lilás', '#A9A3F5'], ['roxo', 'Roxo', '#7C3AED'], ['esmeralda', 'Esmeralda', '#0E8A5F'],
+    ['rosa', 'Rosa', '#DB2777'], ['vermelho', 'Vermelho', '#D62828'], ['laranja', 'Laranja', '#EA580C'], ['ambar', 'Âmbar', '#F2BE22']];
+  const PALETTES = [['', 'Padrão', '#151210', '#F7F4EE'], ['suave', 'Suave', '#1D1D22', '#F3F2F6'], ['sobria', 'Sóbria', '#0E0E0F', '#ECECE9']];
+  const BANNERS = [['terracota', 'Terracota'], ['por-do-sol', 'Pôr do sol'], ['salvia', 'Sálvia'], ['oceano', 'Oceano'], ['ameixa', 'Ameixa'], ['noite', 'Noite'], ['papel', 'Papel']];
+  const dateBR = ms => new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  async function api(path, body, method = 'PUT') {
+    const r = await fetch(path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Não foi possível salvar. Tente de novo.');
+    return data;
+  }
+
+  function openSettings() {
+    const theme = lsGet('rb_theme') || 'auto', accent = lsGet('rb_accent') || '', palette = lsGet('rb_palette') || '';
+    openDialog('Configurações', `<form method="dialog">
+      <div class="rbp-dlg-head"><h3>Configurações</h3>${X_BTN}</div>
+      <div class="rbp-form-sec"><h4>Aparência</h4>
+        <fieldset class="rbp-seg"><legend class="rbp-flabel" style="position:absolute;left:-9999px">Tema</legend>
+          ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, t]) => `<label><input type="radio" name="theme" value="${v}" ${theme === v ? 'checked' : ''}>${t}</label>`).join('')}
+        </fieldset>
+        <p class="rbp-hint">Automático segue o modo claro/escuro do seu celular ou computador.</p>
+      </div>
+      <div class="rbp-form-sec"><h4>Paleta de cores</h4>
+        <fieldset class="rbp-palettes"><legend style="position:absolute;left:-9999px">Paleta de cores</legend>
+          ${PALETTES.map(([v, t, dk, lt]) => `<label><input type="radio" name="palette" value="${v}" ${palette === v ? 'checked' : ''}>
+            <span class="pv" style="--pv-dk:${dk};--pv-lt:${lt}"><i></i><i></i></span>${t}</label>`).join('')}
+        </fieldset>
+        <p class="rbp-hint">Padrão é o visual de sempre. Suave e Sóbria são variações, no claro e no escuro.</p>
+      </div>
+      <div class="rbp-form-sec"><h4>Cor de destaque</h4>
+        <fieldset class="rbp-accents"><legend style="position:absolute;left:-9999px">Cor de destaque</legend>
+          ${ACCENTS.map(([v, t, c]) => `<label><input type="radio" name="accent" value="${v}" ${accent === v ? 'checked' : ''}><span class="dot" style="--c:${c}"></span>${t}</label>`).join('')}
+        </fieldset>
+        <p class="rbp-hint">Troca todos os tons de destaque do app pela cor escolhida. Seus Stories exportados não mudam.</p>
+      </div>
+      ${me ? `<div class="rbp-form-sec"><h4>Conta</h4><div class="rbp-row-btns">
+        <button type="button" data-act="edit">Editar perfil, @usuário e capa</button>
+        <button type="button" data-act="blocked">Bloqueados</button>
+        <button type="button" class="danger" data-act="logout">Sair da conta</button></div></div>
+      <div class="rbp-form-sec"><h4>Seus dados</h4><div class="rbp-row-btns">
+        <button type="button" data-act="export">Exportar leituras (CSV)</button>
+        <button type="button" class="danger" data-act="clear">Limpar dados de leitura</button></div>
+        <p class="rbp-hint">O CSV sai no formato do Goodreads, que o Skoob, o Maratona e outros apps aceitam importar.</p></div>` : ''}
+      <p class="rbp-hint">Tema e cor ficam salvos neste aparelho.</p>
+    </form>`, d => {
+      d.addEventListener('change', e => {
+        if (e.target.name === 'theme') lsSet('rb_theme', e.target.value === 'auto' ? '' : e.target.value);
+        if (e.target.name === 'accent') lsSet('rb_accent', e.target.value);
+        if (e.target.name === 'palette') lsSet('rb_palette', e.target.value);
+        window.rbApplyTheme && window.rbApplyTheme();
+      });
+      d.addEventListener('click', e => {
+        const act = e.target.closest('[data-act]')?.dataset.act;
+        if (act === 'edit') { d.close(); openEditProfile(); }
+        if (act === 'logout') { d.close(); logout(); }
+        if (act === 'export') exportCsv();
+        if (act === 'blocked') { d.close(); openBlocked(); }
+        if (act === 'clear') { d.close(); openClearData(); }
+      });
+    });
+  }
+
+  function openEditProfile(focus) {
+    const locked = me.handle && me.handleChangeAt && Date.now() < me.handleChangeAt;
+    const current = (me.banner || '');
+    const covers = [...new Set((window.rbGetShelf ? window.rbGetShelf() : []).map(b => b.coverUrl).filter(u => u && u.startsWith('https://')))].slice(0, 7);
+    const opt = (val, inner, style = '') => `<label ${style}><input type="radio" name="banner" value="${esc(val)}" ${current === val ? 'checked' : ''} aria-label="${esc(inner.replace(/<[^>]+>/g, '') || 'Capa de livro')}">${inner}</label>`;
+    openDialog('Editar perfil', `<form>
+      <div class="rbp-dlg-head"><h3>Editar perfil</h3>${X_BTN}</div>
+      <div class="rbp-form-sec"><label class="rbp-flabel" for="rbpName">Nome</label>
+        <div class="rbp-input"><input id="rbpName" name="name" maxlength="50" value="${esc(me.name || '')}" autocomplete="name"></div></div>
+      <div class="rbp-form-sec"><label class="rbp-flabel" for="rbpHandle">@usuário</label>
+        <div class="rbp-input"><b>@</b><input id="rbpHandle" name="handle" maxlength="21" value="${esc(me.handle || '')}" ${locked ? 'disabled' : ''} autocapitalize="none" autocomplete="username" spellcheck="false"></div>
+        <p class="rbp-hint">${locked
+          ? `Você poderá trocar o @ a partir de <b>${dateBR(me.handleChangeAt)}</b>.`
+          : 'Único no RetroBook. Depois de escolher, só dá para trocar após 30 dias, e você não poderá voltar a um @ que já usou.'}</p></div>
+      <div class="rbp-form-sec"><span class="rbp-flabel">Foto de perfil</span>
+        <div class="rbp-photo-row"><span class="rbp-photo">${me.avatar ? `<img src="${esc(me.avatar)}" alt="" referrerpolicy="no-referrer">` : ''}</span>
+          <div style="display:grid;gap:6px;justify-items:start"><button type="button" class="rbp-chipbtn" data-upload="avatar">Trocar foto</button>
+          ${me.hasPhoto ? '<button type="button" class="rbp-linkbtn" data-remove-photo>Usar a foto do Google</button>' : ''}</div></div>
+        <p class="rbp-hint">Formato quadrado, 400 × 400 px. Você ajusta o enquadramento depois de escolher.</p></div>
+      <div class="rbp-form-sec" id="rbpBannerSec"><span class="rbp-flabel">Capa do perfil</span>
+        <button type="button" class="rbp-chipbtn" data-upload="banner" style="justify-self:start">Enviar imagem da galeria</button>
+        <p class="rbp-hint">Tamanho ideal: 1500 × 500 px (formato 3:1). Você arrasta e dá zoom para ajustar dentro do quadro.</p>
+        <fieldset class="rbp-banners"><legend style="position:absolute;left:-9999px">Capa do perfil</legend>
+          ${opt('', '<span class="none">Automática</span>')}
+          ${current.startsWith('/api/img') ? opt(current, '', `style="background-image:url('${esc(current)}')" title="Sua imagem"`) : ''}
+          ${BANNERS.map(([id, t]) => opt(`preset:${id}`, '', `class="preset-${id}" title="${t}"`).replace('aria-label="Capa de livro"', `aria-label="${t}"`)).join('')}
+          ${covers.map(u => opt(u, '', `style="background-image:url('${esc(u)}')" title="Capa de livro"`)).join('')}
+        </fieldset>
+        <p class="rbp-hint">Automática usa a capa do livro que você está lendo. Você também pode escolher uma capa da sua estante.</p></div>
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const form = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      if (focus === 'banner') setTimeout(() => d.querySelector('#rbpBannerSec').scrollIntoView({ block: 'center' }), 50);
+      d.addEventListener('click', async e => {
+        const up = e.target.closest('[data-upload]');
+        if (up) {
+          const kind = up.dataset.upload;
+          const blob = await pickAndCrop(kind === 'avatar' ? { aspect: 1, w: 400, h: 400, round: true, title: 'Ajustar foto' } : { aspect: 3, w: 1500, h: 500, title: 'Ajustar capa', fx: true });
+          if (!blob) return;
+          up.disabled = true;
+          try {
+            const r = await fetch(`/api/img?k=${kind}`, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(data.error || 'Não foi possível enviar a imagem.');
+            me = data.user; window.rbMe = me; syncAvatar(); d.close(); renderProfile(); openEditProfile(kind === 'banner' ? 'banner' : undefined);
+          } catch (ex) { err.textContent = ex.message; err.hidden = false; up.disabled = false; }
+        }
+        if (e.target.closest('[data-remove-photo]')) {
+          try {
+            const r = await fetch('/api/img?k=avatar', { method: 'DELETE', credentials: 'same-origin' });
+            me = (await r.json()).user; window.rbMe = me; syncAvatar(); d.close(); renderProfile(); openEditProfile();
+          } catch { err.textContent = 'Não foi possível remover. Tente de novo.'; err.hidden = false; }
+        }
+      });
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        err.hidden = true;
+        const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
+        try {
+          const name = form.name.value.trim(), banner = form.banner.value;
+          if (name !== me.name || banner !== (me.banner || '')) me = (await api('/api/profile', { name, banner })).user;
+          const h = form.handle && !form.handle.disabled ? form.handle.value.trim().replace(/^@+/, '').toLowerCase() : '';
+          if (h && h !== me.handle) {
+            if (me.handle && !confirm(`Trocar @${me.handle} por @${h}? Você não poderá voltar para @${me.handle} e só poderá trocar de novo em 30 dias.`)) { btn.disabled = false; return; }
+            me = (await api('/api/handle', { handle: h })).user;
+          }
+          d.close(); renderProfile();
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+        finally { btn.disabled = false; }
+      });
+    });
+  }
+
+  function syncAvatar() {
+    if (!me.avatar) return;
+    $('profileAvatar').src = $('mtbProfileAvatar').src = me.avatar;
+    $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
+    $('profileIcon').style.display = $('mtbProfileIcon').style.display = 'none';
+  }
+
+  // Escolhe uma imagem e deixa a pessoa arrastar/dar zoom dentro do quadro. Devolve um JPEG do tamanho pedido.
+  function pickAndCrop(o) {
+    return new Promise(resolve => {
+      const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+      input.addEventListener('change', () => {
+        const file = input.files[0]; if (!file) return resolve(null);
+        const img = new Image(), url = URL.createObjectURL(file);
+        img.onerror = () => { URL.revokeObjectURL(url); alert('Não foi possível abrir essa imagem.'); resolve(null); };
+        img.onload = () => {
+          let done = false;
+          openDialog(o.title, `<form>
+            <div class="rbp-dlg-head"><h3>${o.title}</h3>${X_BTN}</div>
+            <div class="rbp-crop${o.round ? ' round' : ''}" style="aspect-ratio:${o.aspect}"><img src="${url}" alt="" draggable="false"><i class="shade"></i></div>
+            <label class="rbp-flabel" for="rbpZoom">Zoom</label>
+            <input id="rbpZoom" type="range" min="1" max="4" step="0.01" value="1" style="accent-color:var(--accent)">
+            ${o.fx ? `<label class="rbp-flabel" for="rbpLight">Luz</label>
+            <div class="rbp-crop-range"><span>Escurecer</span><input id="rbpLight" type="range" min="-60" max="60" step="1" value="0"><span>Clarear</span></div>
+            <label class="rbp-flabel" for="rbpBlur">Desfoque</label>
+            <div class="rbp-crop-range"><span>Nítida</span><input id="rbpBlur" type="range" min="0" max="30" step="1" value="0"><span>Desfocada</span></div>` : ''}
+            <p class="rbp-hint">Arraste a imagem para enquadrar.</p>
+            <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Usar imagem</button></div>
+          </form>`, d => {
+            const box = d.querySelector('.rbp-crop'), el = box.querySelector('img'), zoom = d.querySelector('#rbpZoom');
+            const light = d.querySelector('#rbpLight'), blurIn = d.querySelector('#rbpBlur'), shade = box.querySelector('.shade');
+            let z = 1, x = 0, y = 0, W = 0, H = 0, base = 1, lum = 0, blur = 0;
+            // Luz: véu preto (escurecer) ou branco (clarear), igual na prévia e na imagem final. Desfoque em px da imagem final.
+            const veil = () => lum < 0 ? `rgba(0,0,0,${-lum / 100})` : `rgba(255,255,255,${lum / 100 * 0.7})`;
+            const paintFx = () => { shade.style.background = lum ? veil() : ''; el.style.filter = blur ? `blur(${blur * W / o.w}px)` : ''; };
+            light?.addEventListener('input', () => { lum = Number(light.value); paintFx(); });
+            blurIn?.addEventListener('input', () => { blur = Number(blurIn.value); paintFx(); });
+            const clamp = () => { const s = base * z; x = Math.min(0, Math.max(W - img.width * s, x)); y = Math.min(0, Math.max(H - img.height * s, y)); };
+            const paint = () => { clamp(); const s = base * z; el.style.width = `${img.width * s}px`; el.style.transform = `translate(${x}px, ${y}px)`; };
+            const fit = () => { W = box.clientWidth; H = box.clientHeight; base = Math.max(W / img.width, H / img.height); x = (W - img.width * base * z) / 2; y = (H - img.height * base * z) / 2; paint(); };
+            requestAnimationFrame(fit);
+            zoom.addEventListener('input', () => {
+              const old = base * z, cx = W / 2, cy = H / 2;
+              z = Number(zoom.value); const s = base * z;
+              x = cx - (cx - x) * s / old; y = cy - (cy - y) * s / old; paint();
+            });
+            let drag = null;
+            box.addEventListener('pointerdown', e => { drag = { px: e.clientX, py: e.clientY, x, y }; box.setPointerCapture(e.pointerId); });
+            box.addEventListener('pointermove', e => { if (!drag) return; x = drag.x + e.clientX - drag.px; y = drag.y + e.clientY - drag.py; paint(); });
+            box.addEventListener('pointerup', () => { drag = null; });
+            d.addEventListener('close', () => { URL.revokeObjectURL(url); if (!done) resolve(null); });
+            d.querySelector('form').addEventListener('submit', e => {
+              e.preventDefault();
+              const s = base * z, c = document.createElement('canvas'); c.width = o.w; c.height = o.h;
+              const ctx = c.getContext('2d'), sx = -x / s, sy = -y / s, sw = W / s, sh = H / s;
+              ctx.drawImage(img, sx, sy, sw, sh, 0, 0, o.w, o.h);
+              if (blur) {
+                if ('filter' in ctx) { // desenha com sobra nas bordas para o desfoque não escurecer os cantos
+                  const m = blur * 2, k = sw / o.w;
+                  ctx.filter = `blur(${blur}px)`;
+                  ctx.drawImage(img, sx - m * k, sy - m * k, sw + 2 * m * k, sh + 2 * m * k, -m, -m, o.w + 2 * m, o.h + 2 * m);
+                  ctx.filter = 'none';
+                } else { // navegador sem filtro no canvas (Safari antigo): reduz e amplia, que dá um desfoque parecido
+                  const t = document.createElement('canvas'), f = 1 / (1 + blur / 3);
+                  t.width = Math.max(1, Math.round(o.w * f)); t.height = Math.max(1, Math.round(o.h * f));
+                  t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+                  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(t, 0, 0, o.w, o.h);
+                }
+              }
+              if (lum) { ctx.fillStyle = veil(); ctx.fillRect(0, 0, o.w, o.h); }
+              window.rbWebp(c).then(b => { done = true; d.close(); resolve(b); });
+            });
+          });
+        };
+        img.src = url;
+      });
+      input.click();
+    });
+  }
+
+  function openPickHandle() {
+    const suggestion = (me.name || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 20);
+    openDialog('Escolha seu @usuário', `<form>
+      <div class="rbp-dlg-head"><h3>Escolha seu @usuário</h3>${X_BTN}</div>
+      <p class="rbp-hint" style="font-size:14px">É assim que as pessoas vão encontrar você no RetroBook. Ele é único: quem escolher primeiro fica com ele.</p>
+      <div class="rbp-input"><b>@</b><input name="handle" maxlength="21" value="${esc(suggestion)}" autocapitalize="none" spellcheck="false" aria-label="@usuário" required></div>
+      <p class="rbp-hint">3 a 20 caracteres: letras sem acento, números, ponto ou _. Depois de escolher, só dá para trocar após 30 dias.</p>
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Agora não</button><button type="submit" class="gf-pill">Confirmar @</button></div>
+    </form>`, d => {
+      const form = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        err.hidden = true;
+        try { me = (await api('/api/handle', { handle: form.handle.value })).user; d.close(); renderProfile(); }
+        catch (ex) { err.textContent = ex.message; err.hidden = false; }
+      });
+    });
+  }
+  $('settingsBtn').addEventListener('click', openSettings);
+
+  // ---------- Páginas da edição e progresso (salvos na conta) ----------
+  window.rbBookEdits = new Map();
+  window.rbBookKey = b => bookKey(b);
+  function loadBookEdits() {
+    fetch('/api/books', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
+      readingDays = d?.days || []; dayPages = d?.dayPages || {}; refreshMyCounts();
+      (d?.covers || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), cover: c.cover }));
+      if (!d?.books?.length && !d?.covers?.length) return renderProfile();
+      (d.books || []).forEach(e => window.rbBookEdits.set(e.bookKey, { ...(window.rbBookEdits.get(e.bookKey) || {}), ...e }));
+      window.rbRefreshStats && window.rbRefreshStats();
+      renderProfile();
+    }).catch(() => {});
+  }
+  function openPagesDialog(b) {
+    const key = bookKey(b), reading = b.status === 'reading';
+    openDialog(`Páginas de ${b.title}`, `<form>
+      <div class="rbp-dlg-head"><h3>${reading ? 'Atualizar progresso' : 'Páginas da sua edição'}</h3>${X_BTN}</div>
+      <p class="rbp-hint" style="font-size:14px"><b>${esc(b.title)}</b>${b.author ? ` • ${esc(b.author)}` : ''}</p>
+      <div class="rbp-form-sec"><label class="rbp-flabel" for="rbpPages">Total de páginas da sua edição</label>
+        <div class="rbp-input"><input id="rbpPages" name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}" required></div>
+        <p class="rbp-hint">O número do ISBN pode ser de outra edição. O que você salvar aqui vale só no seu perfil e entra nas suas estatísticas e na retrospectiva.</p></div>
+      ${reading ? `<div class="rbp-form-sec"><label class="rbp-flabel" for="rbpCur">Página em que você está</label>
+        <div class="rbp-input"><input id="rbpCur" name="cur" type="number" inputmode="numeric" min="0" step="1" value="${b.currentPage || 0}" required></div>
+        <div class="rbp-row" style="margin-top:10px"><div class="rbp-bar"><i id="rbpPctBar"></i></div><b id="rbpPct">0%</b></div></div>
+        <label class="rbf-share"><input type="checkbox" name="share" checked> Postar o progresso no feed</label>` : ''}
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const form = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      const paint = () => {
+        if (!form.cur) return;
+        const p = Number(form.pages.value) || 0, c = Number(form.cur.value) || 0;
+        form.cur.max = p || '';
+        const pct = p ? Math.min(100, Math.round(c / p * 100)) : 0;
+        d.querySelector('#rbpPct').textContent = `${pct}%`;
+        d.querySelector('#rbpPctBar').style.width = `${pct}%`;
+      };
+      form.addEventListener('input', paint); paint();
+      form.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
+        try {
+          const body = { bookKey: key, pages: Number(form.pages.value), currentPage: form.cur ? Number(form.cur.value) : null };
+          const { book } = await api('/api/books', body);
+          window.rbBookEdits.set(key, book);
+          window.rbRefreshStats && window.rbRefreshStats();
+          if (form.share?.checked && window.rbPost && body.currentPage !== null) {
+            window.rbPost({ kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || '', pct: Math.min(100, Math.round(body.currentPage / body.pages * 100)), body: `Página ${body.currentPage} de ${body.pages}.` });
+          }
+          d.close(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+        finally { btn.disabled = false; }
+      });
+    });
+  }
+
+  // ---------- Pop-up do livro: resumo, datas, dias de leitura; lápis para trocar capa e páginas ----------
+  const fmtDate = d => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
+  const PENCIL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  function openBookInfo(b) {
+    const start = dateOf(b.start), end = b.status === 'read' ? dateOf(b.date) : null;
+    const days = start ? Math.max(1, Math.round(((end || new Date()) - start) / 864e5) + 1) : null;
+    const genre = b.genre || '';
+    const facts = [
+      ['Gênero', esc(genre)], ['Páginas', b.pages ? fmt(b.pages) : ''],
+      ['Terminou', end ? fmtDate(end) : (b.status === 'reading' ? `Lendo${b.pct != null ? ` • ${b.pct}%` : ''}` : '')],
+      [end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : '']
+    ].filter(f => f[1]);
+    const stars = Math.round(b.rating || 0);
+    openDialog(b.title, `<div class="rbp-bk">
+      <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div>
+      <div class="rbp-bk-hero">${cover(b)}
+        <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
+        ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${stars} de 5">${'★'.repeat(stars)}<s>${'★'.repeat(5 - stars)}</s></div>` : ''}</div>
+      ${facts.length ? `<dl class="rbp-bk-facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+    </div>`, d => {
+      d.addEventListener('click', e => { if (e.target.closest('[data-edit]')) { d.close(); openBookEdit(b); } });
+    });
+  }
+  // Grade com as capas achadas: primeiro as do ISBN do livro, depois as de outras edições. Devolve a URL escolhida.
+  function pickFoundCover(b) {
+    return new Promise(resolve => {
+      let chosen = null;
+      const dlg = openDialog('Buscar capa', `<div class="rbp-fc">
+        <div class="rbp-dlg-head"><h3>Escolha a capa</h3>${X_BTN}</div>
+        <p class="rbp-hint"><b>${esc(b.title)}</b>${b.isbn ? ` • ISBN ${esc(b.isbn)}` : ''}</p>
+        <div data-list><p class="rbp-hint rbp-fc-wait">Buscando capas…</p></div></div>`, d => {
+        d.addEventListener('click', e => { const u = e.target.closest('[data-url]')?.dataset.url; if (u) { chosen = u; d.close(); } });
+        d.addEventListener('close', () => resolve(chosen));
+      });
+      const grid = list => list.map(c => `<button type="button" class="rbp-fc-item" data-url="${esc(c.url)}" title="${esc(c.source || '')}"><img src="${esc(c.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><span>${esc(c.source || '')}</span></button>`).join('');
+      (window.rbFindCovers ? window.rbFindCovers(b.isbn, b.title, b.author) : Promise.resolve([])).then(list => {
+        const box = dlg.querySelector('[data-list]'); if (!box) return;
+        const ex = list.filter(c => c.exact), other = list.filter(c => !c.exact);
+        box.innerHTML = !list.length ? '<p class="rbp-hint rbp-fc-wait">Não achamos capas para este livro. Use "Enviar foto".</p>'
+          : `${ex.length ? `<p class="rbp-flabel">Desta edição (ISBN)</p><div class="rbp-fc-grid">${grid(ex)}</div>` : ''}
+             ${other.length ? `<p class="rbp-flabel">${ex.length ? 'Outras edições' : 'Edições encontradas pelo título'}</p><div class="rbp-fc-grid">${grid(other)}</div>` : ''}`;
+      });
+    });
+  }
+  function openBookEdit(b) {
+    const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading';
+    let blob = null, reset = false;
+    openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
+      <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
+      <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
+        <div class="rbp-bked-side"><strong>${esc(b.title)}</strong>${b.author ? `<span>${esc(b.author)}</span>` : ''}
+          <div class="rbp-bked-btns"><button type="button" class="rbp-bked-btn" data-find>Buscar capa</button><button type="button" class="rbp-bked-btn" data-pick>Enviar foto</button></div>
+          ${edit.cover ? '<button type="button" class="rbp-bked-link" data-reset>Voltar à capa original</button>' : ''}</div></div>
+      <p class="rbp-hint">A capa nova aparece no seu perfil e nos seus posts sobre este livro.</p>
+      <div class="rbp-bked-fields">
+        <label><span class="rbp-flabel">Páginas da sua edição</span>
+          <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
+        ${reading ? `<label><span class="rbp-flabel">Página em que você está</span>
+          <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" step="1" value="${b.currentPage || 0}"></span></label>` : ''}
+      </div>
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err'), prev = d.querySelector('[data-prev]');
+      d.addEventListener('click', async e => {
+        if (e.target.closest('[data-pick]')) {
+          const out = await pickAndCrop({ aspect: 2 / 3, w: 400, h: 600, title: 'Ajustar capa do livro' });
+          if (out) { blob = out; reset = false; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
+        }
+        if (e.target.closest('[data-find]')) {
+          const url = await pickFoundCover(b);
+          const out = url && await window.rbCoverBlob(url);
+          if (url && !out) { err.textContent = 'Não foi possível usar essa capa. Tente outra.'; err.hidden = false; }
+          if (out) { blob = out; reset = false; err.hidden = true; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
+        }
+        if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); e.target.closest('[data-reset]').hidden = true; }
+      });
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try {
+          const next = { ...(window.rbBookEdits.get(key) || { bookKey: key }) };
+          if (blob) {
+            const r = await fetch(`/api/img?k=cover&book=${encodeURIComponent(key)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob });
+            const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Não foi possível salvar a capa.');
+            next.cover = j.cover;
+          } else if (reset) {
+            await fetch(`/api/img?k=cover&book=${encodeURIComponent(key)}`, { method: 'DELETE', credentials: 'same-origin' });
+            next.cover = '';
+          }
+          const pages = Number(f.elements.pages.value), cur = f.elements.cur ? Number(f.elements.cur.value) : null;
+          if (pages && (pages !== b.pages || (cur !== null && cur !== b.currentPage))) {
+            const { book } = await api('/api/books', { bookKey: key, pages, currentPage: cur });
+            Object.assign(next, book);
+          }
+          window.rbBookEdits.set(key, next);
+          window.rbRefreshStats && window.rbRefreshStats();
+          d.close(); renderProfile(); window.rbSyncLibrary();
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+        finally { btn.disabled = false; }
+      });
+    });
+  }
+
+  // ---------- Depois de importar: em qual página você está? (ponto de partida, não conta como leitura do dia) ----------
+  window.rbAskCurrentPages = () => {
+    if (!me || !window.rbShelfFromCsv) return;
+    const list = (window.rbGetShelf ? window.rbGetShelf() : []).filter(b => b.status === 'reading' && !b.csvProgress);
+    if (!list.length) return;
+    openDialog('Em qual página você está?', `<form class="rbp-bked">
+      <div class="rbp-dlg-head"><h3>Em qual página você está?</h3>${X_BTN}</div>
+      ${list.map((b, i) => `<div class="rbp-bked-book">${cover(b)}<div class="rbp-bked-side"><strong>${esc(b.title)}</strong>${b.author ? `<span>${esc(b.author)}</span>` : ''}
+        <div class="rbp-ask-in"><span class="rbp-input"><input name="cur${i}" type="number" inputmode="numeric" min="0" step="1" placeholder="Página" value="${b.currentPage || ''}" aria-label="Página atual de ${esc(b.title)}"></span>
+        <span>de</span><span class="rbp-input"><input name="pages${i}" type="number" inputmode="numeric" min="1" max="20000" step="1" placeholder="Total" value="${b.pages || ''}" aria-label="Total de páginas de ${esc(b.title)}"></span></div></div></div>`).join('')}
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Agora não</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try {
+          for (const [i, b] of list.entries()) {
+            const cur = f.elements[`cur${i}`].value, pages = Number(f.elements[`pages${i}`].value);
+            if (cur === '') continue;
+            if (!pages) throw new Error(`Informe o total de páginas de ${b.title}.`);
+            if (Number(cur) > pages) throw new Error(`A página de ${b.title} passa do total.`);
+            const { book } = await api('/api/books', { bookKey: bookKey(b), pages, currentPage: Number(cur), baseline: true });
+            window.rbBookEdits.set(book.bookKey, { ...(window.rbBookEdits.get(book.bookKey) || {}), ...book });
+          }
+          window.rbRefreshStats && window.rbRefreshStats();
+          d.close(); renderProfile(); window.rbSyncLibrary();
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
+      });
+    });
+  };
+
+  // ---------- Registrar leitura à mão (para quem não vem do Maratona/Skoob) ----------
+  // shortcut: só aparece com a estante vazia; com CSV importado, a estante do aparelho manda. Liberar depois junto com a edição da estante.
+  function openRegisterReading() {
+    let picked = null;
+    const todayIso = new Date().toLocaleDateString('sv-SE');
+    const br = iso => iso ? iso.split('-').reverse().join('/') : '';
+    openDialog('Registrar leitura', `<form class="rbp-bked rbp-reg">
+      <div class="rbp-dlg-head"><h3>Registrar leitura</h3>${X_BTN}</div>
+      <div data-step="search">
+        <label class="rbp-reg-l"><span class="rbp-flabel">Qual livro?</span><span class="rbp-input"><input name="q" type="search" placeholder="Título, autor ou ISBN" autocomplete="off"></span></label>
+        <div class="rbp-reg-res" data-res></div>
+      </div>
+      <div data-step="form" hidden>
+        <div class="rbp-bked-book" data-book></div>
+        <fieldset class="rbp-seg rbp-reg-st"><legend style="position:absolute;left:-9999px">Situação</legend>
+          <label><input type="radio" name="st" value="reading" checked>Estou lendo</label><label><input type="radio" name="st" value="read">Já li</label></fieldset>
+        <div class="rbp-bked-fields">
+          <label><span class="rbp-flabel">Páginas da sua edição</span><span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" required></span></label>
+          <label><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${todayIso}"></span></label>
+          <label data-if="reading"><span class="rbp-flabel">Página em que você está</span><span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" value="0"></span></label>
+          <label data-if="read" hidden><span class="rbp-flabel">Terminou em</span><span class="rbp-input"><input name="end" type="date" max="${todayIso}" value="${todayIso}"></span></label>
+          <label data-if="read" hidden><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rating"><option value="0">Sem nota</option>${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${'★'.repeat(n)}</option>`).join('')}</select></span></label>
+        </div>
+      </div>
+      <p class="rbp-err" hidden></p>
+      <div class="actions" data-step="form" hidden><button type="button" class="gf-apk-pill" data-back>Voltar</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err'), res = d.querySelector('[data-res]');
+      const step = n => d.querySelectorAll('[data-step]').forEach(el => { el.hidden = el.dataset.step !== n; });
+      let found = [], timer;
+      f.elements.q.addEventListener('input', () => {
+        clearTimeout(timer); const q = f.elements.q.value.trim();
+        if (q.length < 3) { res.innerHTML = ''; return; }
+        timer = setTimeout(async () => {
+          res.innerHTML = '<p class="rbp-hint">Buscando…</p>';
+          found = window.rbSearchBooks ? await window.rbSearchBooks(q) : [];
+          if (f.elements.q.value.trim() !== q) return;
+          res.innerHTML = found.length ? found.map((b, i) => `<button type="button" class="rbp-reg-item" data-i="${i}">${cover(b)}<span><strong>${esc(b.title)}</strong><small>${esc(b.author || '')}${b.pages ? ` • ${fmt(b.pages)} págs` : ''}</small></span></button>`).join('')
+            : '<p class="rbp-hint">Nenhum livro encontrado. Tente outro título.</p>';
+        }, 450);
+      });
+      f.elements.q.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+      d.addEventListener('click', e => {
+        const it = e.target.closest('[data-i]');
+        if (it) {
+          picked = found[+it.dataset.i];
+          d.querySelector('[data-book]').innerHTML = `${cover(picked)}<div class="rbp-bked-side"><strong>${esc(picked.title)}</strong><span>${esc(picked.author || '')}</span></div>`;
+          f.elements.pages.value = picked.pages || ''; step('form');
+        }
+        if (e.target.closest('[data-back]')) step('search');
+      });
+      f.addEventListener('change', e => {
+        if (e.target.name !== 'st') return;
+        d.querySelectorAll('[data-if]').forEach(el => { el.hidden = el.dataset.if !== e.target.value; });
+      });
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        if (!picked) return;
+        const st = f.elements.st.value, pages = Number(f.elements.pages.value), cur = Number(f.elements.cur.value) || 0;
+        const start = f.elements.start.value, end = f.elements.end.value;
+        if (st === 'reading' && cur > pages) { err.textContent = 'A página atual passa do total.'; err.hidden = false; return; }
+        if (st === 'read' && start && end && end < start) { err.textContent = 'A data de término é antes do início.'; err.hidden = false; return; }
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        const endD = st === 'read' && end ? new Date(end + 'T12:00') : null;
+        const book = { title: picked.title, author: picked.author || '', coverUrl: picked.coverUrl || '', pages, isbn: picked.isbn13 || picked.isbn10 || '',
+          genre: picked.genre || '', start: br(start), status: st, rating: st === 'read' ? Number(f.elements.rating.value) : 0,
+          date: endD ? br(end) : '', year: endD ? endD.getFullYear() : null, month: endD ? endD.getMonth() : null,
+          currentPage: st === 'reading' ? cur : pages, pct: st === 'reading' ? Math.round(cur / pages * 100) : null };
+        try {
+          const books = [...myBooks(), book];
+          const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
+          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
+          myLibrary = books;
+          if (st === 'reading') { // a página informada é o ponto de partida, não leitura de hoje
+            const { book: ed } = await api('/api/books', { bookKey: bookKey(book), pages, currentPage: cur, baseline: true });
+            window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed });
+          }
+          d.close(); renderProfile();
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
+      });
+      setTimeout(() => f.elements.q.focus(), 50);
+    });
+  }
+
+  // ---------- Configurações: exportar leituras (CSV no formato do Goodreads) e limpar dados ----------
+  const GR_COLS = ['Book Id', 'Title', 'Author', 'Author l-f', 'Additional Authors', 'ISBN', 'ISBN13', 'My Rating', 'Average Rating', 'Publisher', 'Binding', 'Number of Pages', 'Year Published', 'Original Publication Year', 'Date Read', 'Date Added', 'Bookshelves', 'Bookshelves with positions', 'Exclusive Shelf', 'My Review', 'Spoiler', 'Private Notes', 'Read Count', 'Owned Copies'];
+  const grDate = s => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+  const csvCell = v => /[",\n\r]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');
+  async function exportCsv() {
+    const get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    const [sh, rv] = await Promise.all([get('/api/shelves'), get('/api/reviews')]);
+    const revBy = new Map((rv.reviews || []).map(r => [r.bookKey, r])), seen = new Set(), rows = [];
+    const add = (b, x) => {
+      const k = bookKey(b); if (seen.has(k)) return; seen.add(k);
+      const isbn = String(b.isbn || '').replace(/[^0-9X]/gi, ''), r = revBy.get(k);
+      const author = b.author || '', parts = author.split(',')[0].trim().split(/\s+/), lf = parts.length > 1 ? `${parts.pop()}, ${parts.join(' ')}` : author;
+      rows.push({ 'Title': b.title, 'Author': author.split(',')[0].trim(), 'Author l-f': lf, 'Additional Authors': author.split(',').slice(1).join(',').trim(),
+        'ISBN': isbn.length === 10 ? `="${isbn}"` : '=""', 'ISBN13': isbn.length === 13 ? `="${isbn}"` : '=""',
+        'My Rating': Math.round(b.rating || r?.rating || 0), 'Average Rating': '', 'Number of Pages': b.pages || '', 'Date Read': x.read ? grDate(b.date) : '',
+        'Date Added': grDate(b.start), 'Bookshelves': x.shelves || '', 'Exclusive Shelf': x.shelf, 'My Review': r?.body || '', 'Read Count': x.read ? 1 : 0, 'Owned Copies': 0 });
+    };
+    myBooks().forEach(b => add(b, { shelf: b.status === 'read' ? 'read' : 'currently-reading', read: b.status === 'read' }));
+    (sh.shelves || []).forEach(s => s.books.forEach(b => add({ title: b.title, author: b.author }, { shelf: 'to-read', shelves: s.kind === 'want' ? '' : s.name })));
+    if (!rows.length) return alert('Você ainda não tem leituras para exportar.');
+    const csv = '\ufeff' + [GR_COLS.join(','), ...rows.map(r => GR_COLS.map(c => c.startsWith('ISBN') ? r[c] : csvCell(r[c])).join(','))].join('\r\n');
+    const name = `retrobook-leituras-${new Date().toLocaleDateString('sv-SE')}.csv`;
+    const P = window.Capacitor?.Plugins;
+    try {
+      if (P?.Filesystem && P?.Share) { // no app: salva e abre o "Compartilhar" do Android
+        const { uri } = await P.Filesystem.writeFile({ path: name, data: csv, directory: 'CACHE', encoding: 'utf8' });
+        return await P.Share.share({ title: name, files: [uri] });
+      }
+    } catch (e) { if (/cancel/i.test(String(e?.message || e))) return; }
+    window.rbDownloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), name);
+  }
+  function openClearData() {
+    openDialog('Limpar dados de leitura', `<form>
+      <div class="rbp-dlg-head"><h3>Limpar dados de leitura?</h3>${X_BTN}</div>
+      <p class="rbp-hint" style="font-size:14px">Você vai perder <b>todos os seus dados de leitura</b>, e não dá para desfazer:</p>
+      <ul class="rbp-clear-list"><li>livros lidos e lendo, e as estatísticas</li><li>páginas corrigidas e capas trocadas</li><li>resenhas</li><li>estantes, inclusive o Quero ler</li><li><b>os seus posts sobre livros</b> (resenhas, leituras, adesivos e retrospectivas)</li></ul>
+      <p class="rbp-hint">Ficam: seu perfil, foto, capa, @, quem você segue e seus posts de texto. Se quiser guardar uma cópia, exporte suas leituras antes.</p>
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill rbp-danger-pill">Sim, apagar tudo</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try { await api('/api/clear', { confirm: 'LIMPAR' }, 'POST'); sessionStorage.setItem('rb_after_login', '1'); location.reload(); }
+        catch (ex) { err.textContent = ex.message || 'Não foi possível limpar. Tente de novo.'; err.hidden = false; btn.disabled = false; }
+      });
+    });
+  }
+
+  // Sequência de dias seguidos com leitura registrada, terminando hoje ou ontem (dias em AAAA-MM-DD).
+  function streakOf(days, today = new Date()) {
+    const set = new Set(days), key = d => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const d = new Date(today);
+    if (!set.has(key(d))) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (set.has(key(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  // "Harry Potter and the Goblet of Fire (Harry Potter, #4)" -> "Harry Potter"
+  const seriesOf = t => (/\(([^()#]+?),?\s*#\s*[\d.]+\)\s*$/.exec(t || '') || [])[1]?.trim() || '';
+  const dateOf = s => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
+
+  // País de cada autor pelo Wikidata (cidadania, P27). Guardado no aparelho para não perguntar de novo.
+  const COUNTRY_KEY = 'rb_author_country';
+  async function authorCountries(names) {
+    const cache = JSON.parse(localStorage.getItem(COUNTRY_KEY) || '{}');
+    const todo = names.filter(n => !(n in cache)).slice(0, 25); // shortcut: só os 25 autores mais lidos por vez
+    if (todo.length) {
+      const wd = q => fetch(`https://www.wikidata.org/w/api.php?format=json&origin=*&${q}`).then(r => r.json());
+      const found = await Promise.all(todo.map(n => wd(`action=wbsearchentities&type=item&limit=5&language=pt&uselang=pt&search=${encodeURIComponent(n)}`)
+        .then(d => { const r = d.search || []; return (r.find(x => /escrit|autor|romanc|poet|novel|writer|author|jornal|dramat|quadrinh/i.test(x.description || '')) || r[0])?.id || null; })
+        .catch(() => undefined)));
+      const ids = found.filter(Boolean);
+      const claims = ids.length ? (await wd(`action=wbgetentities&props=claims&ids=${ids.slice(0, 50).join('|')}`).catch(() => ({}))).entities || {} : {};
+      const countryOf = id => claims[id]?.claims?.P27?.[0]?.mainsnak?.datavalue?.value?.id || null;
+      const cids = [...new Set(ids.map(countryOf).filter(Boolean))];
+      const labels = cids.length ? (await wd(`action=wbgetentities&props=labels&languages=pt|en&ids=${cids.join('|')}`).catch(() => ({}))).entities || {} : {};
+      todo.forEach((n, i) => {
+        if (found[i] === undefined) return; // falha de rede: tenta de novo outra vez
+        const c = found[i] && countryOf(found[i]);
+        cache[n] = c ? (labels[c]?.labels?.pt?.value || labels[c]?.labels?.en?.value || '') : '';
+      });
+      try { localStorage.setItem(COUNTRY_KEY, JSON.stringify(cache)); } catch {}
+    }
+    return cache;
+  }
+  async function fillCountries(read) {
+    const el = $('rbpCountries'); if (!el) return;
+    const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
+    if (!authors.length) return;
+    el.innerHTML = card('Mapa de leituras', T('De onde vêm seus autores', 'De onde vêm os autores'), '<p class="rbp-sub">Procurando o país de cada autor…</p>');
+    const map = await authorCountries(authors.map(a => a[0])).catch(() => ({}));
+    if (!el.isConnected) return;
+    const tally = new Map();
+    authors.forEach(([a, n]) => { if (map[a]) tally.set(map[a], (tally.get(map[a]) || 0) + n); });
+    const rows = [...tally.entries()].sort((a, b) => b[1] - a[1]), total = rows.reduce((s, r) => s + r[1], 0);
+    el.innerHTML = rows.length
+      ? card('Mapa de leituras', `País mais lido: <em>${esc(rows[0][0])}</em>`, hbars(rows.slice(0, 6), total)
+          + `<p class="rbp-sub" style="margin-top:10px">${rows.length} ${rows.length === 1 ? 'país' : 'países'} • base: ${fmt(total)} livros com país do autor encontrado (Wikidata)</p>`)
+      : '';
+  }
+
+  // Páginas lidas em cada dia desta semana (seg a dom), somadas a cada "Atualizar progresso".
+  function weekCard(dp = {}) {
+    const key = d => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), now = new Date(), mon = new Date(now);
+    mon.setDate(now.getDate() - (now.getDay() + 6) % 7);
+    const week = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((l, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return { l, n: dp[key(d)] || 0, today: key(d) === key(now) }; });
+    const total = week.reduce((s, w) => s + w.n, 0), max = Math.max(1, ...week.map(w => w.n));
+    return card('Esta semana', total ? `${T('Você', first())} leu <em>${fmt(total)} ${total === 1 ? 'página' : 'páginas'}</em> esta semana` : 'Nenhuma página registrada esta semana',
+      `<div class="rbp-week">${week.map(w => `<div class="${w.today ? 'today' : ''}"><b>${w.n ? fmt(w.n) : ''}</b><span class="bar"><i style="height:${Math.max(4, Math.round(w.n / max * 100))}%"></i></span><span>${w.l}</span></div>`).join('')}</div>
+       <p class="rbp-sub" style="margin-top:10px">${T('Conta as páginas que você avança ao atualizar o progresso da leitura atual.', 'Páginas avançadas na leitura atual em cada dia.')}</p>`);
+  }
+  function statsPanel(books, allRead) {
+    if (!allRead.length) return other ? card('Estatísticas', 'Ainda sem estatísticas', `<p class="rbp-sub">${first()} ainda não tem livros lidos.</p>`) : shelfPanel([], [], []).replace('Sua estante ainda está vazia', 'Ainda sem estatísticas');
+    const yearList = [...new Set(allRead.map(b => b.year).filter(Boolean))].sort((a, b) => b - a);
+    if (statsYear !== 'all' && !yearList.includes(Number(statsYear))) statsYear = 'all';
+    const read = statsYear === 'all' ? allRead : allRead.filter(b => b.year === Number(statsYear));
+    const chips = `<div class="rbp-years" role="group" aria-label="Período">${[['all', 'Geral'], ...yearList.map(y => [String(y), String(y)])]
+      .map(([v, l]) => `<button type="button" data-rbp-action="stats-year" data-year="${v}" aria-pressed="${statsYear === v}">${l}</button>`).join('')}</div>`;
+
+    const streak = streakOf(other ? other.days : readingDays);
+    const dates = read.map(b => dateOf(b.date)).filter(Boolean).sort((a, b) => a - b);
+    let pace = '';
+    if (dates.length >= 2 || statsYear !== 'all') {
+      const now = new Date(), y = Number(statsYear);
+      const start = statsYear === 'all' ? dates[0] : new Date(y, 0, 1);
+      const end = statsYear === 'all' ? now : (y === now.getFullYear() ? now : new Date(y, 11, 31));
+      const span = Math.max(1, Math.round((end - start) / 864e5) + 1), every = span / read.length;
+      const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+      pace = card('Ritmo', `${T('Você', first())} lê um livro a cada <em>${n1(every < 10 ? every : Math.round(every))} ${every === 1 ? 'dia' : 'dias'}</em>`,
+        `<p class="rbp-sub">Isso dá cerca de <b>${n1(30.44 / every)}</b> por mês e <b>${n1(365 / every)}</b> por ano.</p>`);
+    }
+    const streakCard = card('Sequência', streak ? `${T('Você', first())} está há <em>${streak} ${streak === 1 ? 'dia' : 'dias'}</em> lendo sem parar` : T('Sua sequência começa hoje', 'Nenhuma sequência ativa agora'),
+      `<p class="rbp-sub">${streak ? T('Conta cada dia em que você atualiza a página da sua leitura atual.', 'Conta cada dia em que a página da leitura atual foi atualizada.') : T('Atualize a página em que você está todo dia para manter a sequência.', 'A sequência conta os dias seguidos com a página da leitura atualizada.')}</p>`);
+    let html = chips + `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages);
+
+    const pages = read.reduce((s, b) => s + b.pages, 0);
+    const withPages = read.filter(b => b.pages > 0);
+    html += `<div class="rbp-grid2">
+      ${card('Livros lidos', `<span class="rbp-big">${fmt(read.length)}</span>`, `<p class="rbp-sub">${statsYear !== 'all' ? `em ${statsYear}` : books.length - allRead.length ? `+ ${books.length - allRead.length} em andamento` : 'Nenhuma leitura em andamento'}</p>`)}
+      ${card('Páginas lidas', `<span class="rbp-big">${fmt(pages)}</span>`, `<p class="rbp-sub">${withPages.length ? `média de ${fmt(Math.round(pages / withPages.length))} por livro` : 'sem número de páginas no CSV'}</p>`)}
+    </div>`;
+    if (!read.length) return html;
+
+    const sagas = countBy(read, b => b.series || seriesOf(b.title));
+    if (sagas.length && sagas[0][1] > 1) {
+      const [name, n] = sagas[0];
+      html += card('Maior saga', `${T('Sua', 'A')} maior saga é <em>${esc(name)}</em>, com ${n} livros lidos`,
+        `<div class="rbp-authorrow">${read.filter(b => (b.series || seriesOf(b.title)) === name).slice(0, 6).map(b => cover(b)).join('')}</div>`);
+    }
+    html += '<div id="rbpCountries"></div>';
+
+    const years = countBy(read, b => b.year);
+    if (years.length) {
+      const year = statsYear === 'all' ? Math.max(...years.map(([y]) => y)) : Number(statsYear);
+      const inYear = read.filter(b => b.year === year);
+      const on = new Set(inYear.map(b => b.month).filter(Boolean));
+      let best = 0, run = 0;
+      for (let m = 1; m <= 12; m++) { run = on.has(m) ? run + 1 : 0; best = Math.max(best, run); }
+      html += card('Constância', `${T('Você', first())} leu em <em>${on.size} de 12 meses</em> em ${year}`,
+        `<div class="rbp-months">${MONTHS.map((n, i) => `<span class="${on.has(i + 1) ? 'on' : ''}">${n}</span>`).join('')}</div>
+         <p class="rbp-sub" style="margin-top:12px">Melhor sequência: ${best} ${best === 1 ? 'mês' : 'meses'} seguidos</p>`);
+    }
+
+    const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
+    if (authors.length && authors[0][1] > 1) {
+      const [name, n] = authors[0];
+      html += card('Autor favorito', `${T('Seu', 'O')} autor favorito é <em>${esc(name)}</em>, com ${n} livros lidos`,
+        `<div class="rbp-authorrow">${read.filter(b => b.author === name).slice(0, 4).map(b => cover(b)).join('')}</div>`);
+    }
+
+    const genres = countBy(read, b => b.genre);
+    if (genres.length) {
+      html += card('Gêneros', `${T('Você', first())} lê principalmente <em>${esc(genres[0][0])}</em>`, hbars(genres.slice(0, 5), genres.reduce((s, g) => s + g[1], 0)));
+    }
+
+    const rated = read.filter(b => b.rating > 0);
+    if (rated.length) {
+      const avg = rated.reduce((s, b) => s + b.rating, 0) / rated.length;
+      const dist = [1, 2, 3, 4, 5].map(s => rated.filter(b => Math.round(b.rating) === s).length);
+      const max = Math.max(...dist, 1);
+      html += card('Avaliações', `${T('Sua', 'A')} nota média é <em>★ ${avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</em>`,
+        `<div class="rbp-cols">${dist.map((n, i) => `<div><span>${n || ''}</span><i style="height:${Math.max(3, n / max * 100)}%;background:${COLORS[i]}"></i>${i + 1}★</div>`).join('')}</div>`);
+    }
+
+    if (years.length > 1 && statsYear === 'all') {
+      const ys = [...years].sort((a, b) => a[0] - b[0]).slice(-6), max = Math.max(...ys.map(y => y[1]));
+      const topYear = [...years].sort((a, b) => b[1] - a[1])[0];
+      html += card('Por ano', `${T('Seu', 'O')} ano mais intenso foi <em>${topYear[0]}</em>, com ${topYear[1]} livros`,
+        `<div class="rbp-cols">${ys.map(([y, n], i) => `<div><span>${n}</span><i style="height:${n / max * 100}%;background:${COLORS[i % COLORS.length]}"></i>${y}</div>`).join('')}</div>`);
+    }
+
+    const longest = withPages.sort((a, b) => b.pages - a.pages)[0];
+    if (longest) {
+      html += card('Livro mais longo', `O maior livro que ${T('você', first())} encarou`,
+        `<div class="rbp-long">${cover(longest)}<div><h4>${esc(longest.title)}</h4><p class="rbp-sub">${esc(longest.author)}<br>${fmt(longest.pages)} páginas</p></div></div>`);
+    }
+    return html;
+  }
+
+  // Livros do seu perfil: os do CSV aberto neste aparelho ou, sem CSV, a cópia salva na conta (com as páginas corrigidas).
+  function myBooks() {
+    const local = window.rbGetShelf ? window.rbGetShelf() : [];
+    if (local.length || !myLibrary) return local;
+    return myLibrary.map(b => {
+      const e = window.rbBookEdits.get(bookKey(b)); if (!e) return b;
+      const cover0 = b.cover0 || (String(b.coverUrl || '').startsWith('/api/img') ? '' : b.coverUrl || ''); // capa original, para poder voltar
+      const pages = e.pages || b.pages, coverUrl = e.cover || (e.cover === '' ? cover0 : b.coverUrl);
+      const cur = b.status === 'reading' && e.currentPage != null && !b.csvProgress ? Math.min(e.currentPage, pages) : Math.min(b.currentPage || 0, pages || Infinity);
+      return { ...b, pages, coverUrl, cover0, currentPage: cur, pct: b.status === 'reading' && pages ? Math.round(cur / pages * 100) : b.pct };
+    });
+  }
+  window.rbMyBooks = () => myBooks();
+  // Envia sua estante para a conta: é o que os outros veem no seu perfil. Nunca envia o exemplo nem uma estante vazia.
+  let syncTimer;
+  window.rbSyncLibrary = () => {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      const local = window.rbGetShelf ? window.rbGetShelf() : [];
+      if (!me || (local.length ? !window.rbShelfFromCsv : !myLibrary)) return;
+      const books = myBooks(); if (!books.length) return;
+      myLibrary = books;
+      fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) })
+        .then(r => r.ok ? r.json() : null).then(j => {
+          const map = j?.series || {}; if (!Object.keys(map).length) return;
+          myLibrary = myLibrary.map(b => map[b.isbn] && !b.series ? { ...b, series: map[b.isbn] } : b);
+          window.rbApplySeries?.(map); renderProfile();
+        }).catch(() => {});
+    }, 600);
+  };
+
+  function renderProfile() {
+    if (!me && !other) return;
+    const P = other || me;
+    const books = other ? other.books : myBooks();
+    shelfByKey = new Map([...(other ? [...other.reviews.values()].map(r => [bookKey(r), { title: r.title, author: r.author, coverUrl: r.coverUrl }]) : []), ...books.map(b => [bookKey(b), b])]);
+    const revs = other ? other.reviews : reviews;
+    const read = books.filter(b => b.status === 'read');
+    const reading = books.filter(b => b.status === 'reading');
+    const now = reading[0];
+    const rated = read.filter(b => b.rating > 0);
+    const avg = rated.length ? (rated.reduce((s, b) => s + b.rating, 0) / rated.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '–';
+    const preset = (P.banner || '').startsWith('preset:') ? P.banner.slice(7) : '';
+    const ownBanner = !preset && /^(https:\/\/|\/api\/img)/.test(P.banner || '');
+    const bannerImg = preset ? '' : (ownBanner ? P.banner : (now || read[0] || {}).coverUrl);
+    const followBtn = !me ? '<a class="rbp-chipbtn on" href="/api/auth/login" data-login>Entrar com Google para seguir</a>'
+      : `<button type="button" class="rbp-chipbtn${other?.followed ? '' : ' on'}" data-rbp-action="follow">${other?.followed ? 'Deixar de seguir' : 'Seguir'}</button>`;
+
+    $('rbProfile').classList.toggle('is-other', !!other);
+    $('rbProfile').innerHTML = `
+      ${other ? '<button type="button" class="rbp-back" data-rbp-action="back"><span aria-hidden="true">←</span> Voltar</button>' : ''}
+      <section class="rbp-head">
+        <div class="rbp-banner${preset ? ` preset-${esc(preset)}` : ''}">${bannerImg ? `<img src="${esc(bannerImg)}" alt=""${ownBanner ? ' class="own"' : ''} referrerpolicy="no-referrer">` : ''}
+          ${other ? '' : `<button type="button" class="rbp-banner-edit" data-rbp-action="edit-profile" data-focus="banner" aria-label="Editar capa do perfil" title="Editar capa">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+          </button>`}
+        </div>
+        <div class="rbp-id">
+          <div class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
+            ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></div>
+          <h2>${esc(P.name || 'Minha conta')}</h2>
+          ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
+          ${(() => { const c = other || myCounts; if (!c) return '';
+            return `<p class="rbp-follows"><button type="button" data-rbp-action="people" data-list="followers"><b>${fmt(c.followers)}</b> ${c.followers === 1 ? 'seguidor' : 'seguidores'}</button> · <button type="button" data-rbp-action="people" data-list="following"><b>${fmt(c.following)}</b> seguindo</button></p>`; })()}
+          ${now ? `<p class="rbp-now">lendo: <b>${esc(now.title)}</b>${now.pct !== null ? ` (${now.pct}%)` : ''}</p>` : ''}
+          <div class="rbp-stats">
+            <div><b>${fmt(read.length)}</b><span>lidos</span></div>
+            <div><b>${fmt(read.reduce((s, b) => s + b.pages, 0))}</b><span>páginas</span></div>
+            <div><b>${avg}${avg !== '–' ? '<small style="font-size:.7em;color:var(--amber)"> ★</small>' : ''}</b><span>nota média</span></div>
+          </div>
+          <div class="rbp-actions">${other ? `${followBtn}<button type="button" class="rbp-chipbtn" data-rbp-action="share">Compartilhar perfil</button>${me ? '<button type="button" class="rbp-chipbtn" data-rbp-action="block">Bloquear</button>' : ''}` : `
+            <button type="button" class="rbp-chipbtn" data-rbp-action="edit-profile">Editar perfil</button>
+            ${me.handle ? '<button type="button" class="rbp-chipbtn" data-rbp-action="share">Compartilhar perfil</button>' : ''}
+            <button type="button" class="rbp-chipbtn rbp-settings-in" data-rbp-action="settings" aria-label="Configurações" title="Configurações"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>`}
+          </div>
+        </div>
+      </section>
+      <div class="rbp-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="${activeTab === 'shelf'}" data-rbp-tab="shelf">Estante</button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'reviews'}" data-rbp-tab="reviews">Resenhas${revs && revs.size ? ` <small>${revs.size}</small>` : ''}</button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'reposts'}" data-rbp-tab="reposts">Republicados</button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'stats'}" data-rbp-tab="stats">Estatísticas</button>
+      </div>
+      <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + '<div id="rbpShelves" class="rbf-list"></div>' : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : statsPanel(books, read)}</div>`;
+    if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'), other?.handle);
+    if (activeTab === 'shelf' && other && window.rbShowShelvesOf) window.rbShowShelvesOf($('rbpShelves'), other.shelves, first());
+    else if (activeTab === 'shelf' && window.rbMountShelves) window.rbMountShelves($('rbpShelves'));
+    if (activeTab === 'stats') fillCountries(statsYear === 'all' ? read : read.filter(b => b.year === Number(statsYear)));
+  }
+  window.rbRenderProfile = renderProfile;
+  async function shareProfile() {
+    const P = other || me, url = `${location.origin}/?u=${encodeURIComponent(P.handle)}`;
+    try {
+      if (navigator.share) await navigator.share({ title: `${P.name} no RetroBook`, text: `Veja o que @${P.handle} está lendo no RetroBook`, url });
+      else { await navigator.clipboard.writeText(url); alert(`Link do perfil copiado:\n${url}`); }
+    } catch (e) { if (e.name !== 'AbortError') prompt('Copie o link do seu perfil:', url); }
+  }
+  // ---------- Perfil de outra pessoa: o mesmo perfil, só para ver (e seguir) ----------
+  let opening = false, otherFrom = 'feed', ownState = null;
+  window.rbOpenProfileOf = async handle => {
+    const q = encodeURIComponent(handle), get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(r));
+    let card, lib, sh, rv;
+    try { [card, lib, sh, rv] = await Promise.all([get(`/api/follows?handle=${q}`), get(`/api/library?handle=${q}`), get(`/api/shelves?handle=${q}`), get(`/api/reviews?handle=${q}`)]); }
+    catch { return alert('Não foi possível abrir este perfil. Tente de novo.'); }
+    if (card.user.me) { if (other) closeOther(false); return openProfile(); }
+    if (!other) { ownState = { activeTab, statsYear, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
+    other = { ...card.user, books: lib.books, days: lib.days, dayPages: lib.dayPages || {}, shelves: sh.shelves, reviews: new Map(rv.reviews.map(r => [r.bookKey, r])) };
+    activeTab = 'shelf'; statsYear = 'all'; showAllRead = false;
+    document.body.classList.add('rb-viewing-other');
+    $('rbProfile').hidden = false;
+    opening = true; openProfile(); opening = false;
+    renderProfile(); scrollTo({ top: 0 });
+  };
+  function closeOther(goBack) {
+    other = null;
+    if (ownState) ({ activeTab, statsYear, showAllRead } = ownState);
+    document.body.classList.remove('rb-viewing-other');
+    $('rbProfile').classList.remove('is-other');
+    if (!me) $('rbProfile').hidden = true;
+    if (goBack) document.querySelector(`.app-nav-item[data-view="${otherFrom === 'about' ? 'feed' : otherFrom}"]`)?.click();
+    else renderProfile();
+  }
+  // Tocar em qualquer item do menu sai do perfil da outra pessoa (o Perfil volta a ser o seu).
+  document.addEventListener('click', e => { if (other && !opening && e.target.closest('.app-nav-item[data-view], .mtb-btn[data-view]')) closeOther(false); }, true);
+  const refreshMyCounts = () => me?.handle && fetch(`/api/follows?handle=${encodeURIComponent(me.handle)}`, { credentials: 'same-origin' })
+    .then(r => r.ok ? r.json() : null).then(d => { if (d?.user) { myCounts = d.user; if (!other) renderProfile(); } }).catch(() => {});
+  const PERSON_AV = p => p.avatar ? `<img class="rbf-av sm" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="rbf-av sm" style="background:var(--accent)" aria-hidden="true">${esc((p.name || '?')[0].toUpperCase())}</span>`;
+  // Lista de seguidores / seguindo: seguir, deixar de seguir, bloquear.
+  function openPeople(handle, list) {
+    let people = [], tab = list;
+    openDialog('Seguidores e seguindo', `<div class="rbp-ppl">
+      <div class="rbp-dlg-head"><h3>${handle === me?.handle ? 'Suas conexões' : `@${esc(handle)}`}</h3>${X_BTN}</div>
+      <div class="rbp-seg rbp-ppl-tabs" role="tablist"><button type="button" role="tab" data-t="followers">Seguidores</button><button type="button" role="tab" data-t="following">Seguindo</button></div>
+      <div class="rbp-ppl-list" data-list></div></div>`, d => {
+      const box = d.querySelector('[data-list]');
+      const draw = () => {
+        d.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
+        box.innerHTML = people.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
+            <button type="button" class="rbp-ppl-who" data-open>${PERSON_AV(p)}<span><b>${esc(p.name || '')}</b><small>@${esc(p.handle || '')}</small></span></button>
+            ${p.me ? '' : `<button type="button" class="rbp-chipbtn${p.followed ? '' : ' on'}" data-fol>${p.followed ? 'Seguindo' : 'Seguir'}</button>
+            <button type="button" class="rbp-ppl-more" data-blk aria-label="Bloquear @${esc(p.handle)}" title="Bloquear">Bloquear</button>`}</div>`).join('')
+          : `<p class="rbp-hint" style="text-align:center;padding:22px 0">${tab === 'followers' ? 'Ninguém segue ainda.' : 'Não segue ninguém ainda.'}</p>`;
+      };
+      const load = () => { box.innerHTML = '<p class="rbp-hint">Carregando…</p>';
+        fetch(`/api/social?list=${tab}&handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin' }).then(r => r.json()).then(j => { people = j.people || []; draw(); }); };
+      load();
+      d.addEventListener('click', async e => {
+        const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; return load(); }
+        const row = e.target.closest('[data-i]'); if (!row) return;
+        const p = people[+row.dataset.i];
+        if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle); }
+        if (e.target.closest('[data-fol]')) {
+          const u = window.rbFollow && await window.rbFollow(p.handle, !p.followed);
+          if (u) { p.followed = u.followed; draw(); refreshMyCounts(); }
+        }
+        if (e.target.closest('[data-blk]') && await blockUser(p.handle, true)) { people = people.filter(x => x !== p); draw(); }
+      });
+    });
+  }
+  async function blockUser(handle, on) {
+    if (on && !confirm(`Bloquear @${handle}?\n\nVocês deixam de se seguir, e essa pessoa não vai mais ver seu perfil nem seus posts. Você pode desbloquear depois em Configurações.`)) return false;
+    try {
+      await api('/api/social', { handle, block: on });
+      if (on && other?.handle === handle) closeOther(true);
+      refreshMyCounts(); window.rbReloadFeed && window.rbReloadFeed();
+      return true;
+    } catch (ex) { alert(ex.message); return false; }
+  }
+  function openBlocked() {
+    let people = [];
+    openDialog('Bloqueados', `<div class="rbp-ppl">
+      <div class="rbp-dlg-head"><h3>Bloqueados</h3>${X_BTN}</div>
+      <p class="rbp-hint">Quem está aqui não vê seu perfil nem seus posts, e você não vê os dessa pessoa.</p>
+      <div class="rbp-ppl-list" data-list><p class="rbp-hint">Carregando…</p></div></div>`, d => {
+      const box = d.querySelector('[data-list]');
+      const draw = () => { box.innerHTML = people.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
+          <span class="rbp-ppl-who">${PERSON_AV(p)}<span><b>${esc(p.name || '')}</b><small>@${esc(p.handle || '')}</small></span></span>
+          <button type="button" class="rbp-chipbtn" data-unb>Desbloquear</button></div>`).join('')
+        : '<p class="rbp-hint" style="text-align:center;padding:22px 0">Você não bloqueou ninguém.</p>'; };
+      fetch('/api/social?list=blocked', { credentials: 'same-origin' }).then(r => r.json()).then(j => { people = j.people || []; draw(); });
+      d.addEventListener('click', async e => {
+        const row = e.target.closest('[data-i]'); if (!row || !e.target.closest('[data-unb]')) return;
+        const p = people[+row.dataset.i];
+        if (await blockUser(p.handle, false)) { people = people.filter(x => x !== p); draw(); }
+      });
+    });
+  }
+  async function toggleFollow() {
+    const u = window.rbFollow && await window.rbFollow(other.handle, !other.followed);
+    if (u && other) { other.followed = u.followed; other.followers = u.followers; renderProfile(); }
+  }
+
+  window.rbOpenDialog = openDialog;
+  window.rbOpenPages = b => openPagesDialog(b);
+  window.rbOpenReview = b => openReviewDialog(b, reviews?.get(bookKey(b)) || null);
+
+  $('rbProfile').addEventListener('click', e => {
+    const tab = e.target.closest('[data-rbp-tab]');
+    if (tab) { activeTab = tab.dataset.rbpTab; return renderProfile(); }
+    const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
+    if (other) { // perfil de outra pessoa: só ver, seguir e salvar livros numa estante sua
+      if (action === 'back') return closeOther(true);
+      if (action === 'follow') return toggleFollow();
+      if (action === 'people') return me ? openPeople(other.handle, e.target.closest('[data-list]').dataset.list) : null;
+      if (action === 'block') return blockUser(other.handle, true);
+      if (action === 'share') return shareProfile();
+      if (action === 'more') { showAllRead = !showAllRead; return renderProfile(); }
+      if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; return renderProfile(); }
+      const b = shelfByKey.get(e.target.closest('[data-key]')?.dataset.key);
+      if (b && window.rbSaveBook) window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.coverUrl || '' }, true);
+      return;
+    }
+    if (action === 'logout') logout();
+    if (action === 'more') { showAllRead = !showAllRead; renderProfile(); }
+    if (action === 'import') window.rbImportForProfile ? window.rbImportForProfile() : $('launchMaratonaBtn')?.click();
+    if (action === 'register') openRegisterReading();
+    if (action === 'reload-reviews') { reviewsError = false; renderProfile(); }
+    if (action === 'settings') openSettings();
+    if (action === 'people') openPeople(me.handle, e.target.closest('[data-list]').dataset.list);
+    if (action === 'share') shareProfile();
+    if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; renderProfile(); }
+    if (action === 'edit-profile') openEditProfile(e.target.closest('[data-focus]')?.dataset.focus);
+    if (action === 'pick-handle') openPickHandle();
+    const key = e.target.closest('[data-key]')?.dataset.key;
+    if (action === 'review' && shelfByKey.has(key)) openReviewDialog(shelfByKey.get(key), null);
+    if (action === 'pages' && shelfByKey.has(key)) openPagesDialog(shelfByKey.get(key));
+    if (action === 'book' && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
+    if (!action && e.target.closest('.rbp-reading .rbp-cover, .rbp-top3 .rbp-cover') && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
+    if (action === 'edit' && reviews?.has(key)) {
+      const r = reviews.get(key);
+      openReviewDialog(shelfByKey.get(key) || { title: r.title, author: r.author, coverUrl: r.coverUrl }, r);
+    }
+    if (action === 'delete' && reviews?.has(key) && confirm('Apagar esta resenha? Não dá para desfazer.')) {
+      fetch(`/api/reviews?key=${encodeURIComponent(key)}`, { method: 'DELETE', credentials: 'same-origin' })
+        .then(r => { if (!r.ok) throw new Error(r.status); reviews.delete(key); renderProfile(); })
+        .catch(() => alert('Não foi possível apagar. Tente de novo.'));
+    }
+  });
+
+  boot();
+})();

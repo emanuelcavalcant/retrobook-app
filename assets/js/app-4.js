@@ -1,0 +1,550 @@
+// Rede social: Feed (Para você / Seguindo), rodinhas de leitura, seguir pessoas, curtir, repostar e Livros.
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const fmt = n => Number(n).toLocaleString('pt-BR');
+  const hash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const PAL = [['#6B3A2A', '#1F1B18'], ['#1F4E79', '#0E1A2B'], ['#3E7356', '#14241B'], ['#7B4BAE', '#211433'], ['#B4552F', '#3A1A0E']];
+  const AV = ['#B4552F', '#7B4BAE', '#1F4E79', '#3E7356', '#C2410C', '#DB2777', '#0E8A5F'];
+  const ICON = {
+    heart: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    repost: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 1 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 23-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+    trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+    save: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
+    comment: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg>',
+    down: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
+  };
+  function toast(msg) {
+    document.querySelectorAll('.rbf-toast').forEach(t => t.remove());
+    const t = document.createElement('div'); t.className = 'rbf-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 2800);
+  }
+  function cover(b, w) {
+    const [c1, c2] = PAL[hash(b.title || '') % PAL.length];
+    return `<div class="rbf-cover"${w ? ` style="width:${w}px"` : ''}><div class="ph" style="--c1:${c1};--c2:${c2}">${esc(b.title)}</div>${b.cover ? `<img src="${esc(window.rbThumb(b.cover))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>`;
+  }
+  const stars = n => `<span class="rbf-stars" aria-label="${n} de 5 estrelas">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
+  const initials = n => (n || '?').split(/\s+/).filter(w => /\p{L}/u.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+  const av = (p, cls = '') => p.avatar
+    ? `<img class="rbf-av ${cls}" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">`
+    : `<span class="rbf-av ${cls}" style="background:${AV[hash(p.handle || p.name) % AV.length]}" aria-hidden="true">${esc(initials(p.name))}</span>`;
+  function ago(ms) {
+    const s = (Date.now() - ms) / 1000;
+    if (s < 60) return 'agora'; if (s < 3600) return `${Math.floor(s / 60)} min`; if (s < 86400) return `${Math.floor(s / 3600)} h`;
+    if (s < 604800) return `${Math.floor(s / 86400)} d`;
+    return new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
+  }
+  const signedIn = () => Boolean(window.rbMe);
+  function needLogin() {
+    toast('Entre com o Google para participar.');
+    document.querySelector('.app-nav-item[data-view="about"]')?.click();
+  }
+  async function call(method, path, body) {
+    const r = await fetch(path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Não foi possível concluir. Verifique a internet e tente de novo.');
+    return d;
+  }
+
+  // ---------- Desenho de um post ----------
+  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', quote: 'repostou com comentário' };
+  const who = p => `data-user="${esc(p.handle || '')}"`;
+  const head = (p, sm) => `<div class="rbf-head"><button type="button" class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}">${av(p, sm ? 'sm' : '')}</button>
+    <div class="rbf-meta"><p class="rbf-line1"><button type="button" class="rbf-who rbf-name" ${who(p)}>${esc(p.name)}</button> <span class="act">${ACT[p.kind] || ''}</span></p>
+      <small>${p.handle ? `@${esc(p.handle)} · ` : ''}<time datetime="${new Date(p.createdAt).toISOString()}">${ago(p.createdAt)}</time></small></div>
+    ${!sm && !p.mine && !p.following && p.handle ? `<button type="button" class="rbf-follow" data-follow="${esc(p.handle)}">Seguir</button>` : ''}</div>`;
+  function body(p) {
+    if (p.kind === 'text') return `<p class="rbf-text">${esc(p.body)}</p>`;
+    if (p.kind === 'sticker') return `<img class="rbf-sticker" src="/api/img?p=${p.id}" alt="Adesivo de ${esc(p.title || 'livro')}" loading="lazy" width="1500" height="500">`;
+    if (p.kind === 'retro') {
+      const x = p.extra || {};
+      return `<div class="rbf-retro"><p class="rbf-eyebrow" style="color:rgba(255,255,255,.65)">Retrospectiva literária</p><h3>${esc(x.label || 'Minhas leituras')}</h3>
+        <div class="nums">${(x.nums || []).slice(0, 3).map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+        <div class="covers">${(x.covers || []).slice(0, 6).map(c => cover({ title: '', cover: c }, 44)).join('')}</div></div>${p.body ? `<p class="rbf-text">${esc(p.body)}</p>` : ''}`;
+    }
+    return `<div class="rbf-book">${cover(p)}<div><h3>${esc(p.title)}</h3>${p.author ? `<div class="au">${esc(p.author)}</div>` : ''}
+      ${p.rating ? `<div style="margin-top:6px">${stars(p.rating)}</div>` : ''}
+      ${p.pct != null ? `<div class="rbf-pct"><div class="rbf-bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso"><i style="width:${p.pct}%"></i></div><b>${p.pct}%</b></div>` : ''}
+      ${p.body ? `<p class="rbf-text">${esc(p.body)}</p>` : ''}</div></div>`;
+  }
+  const foot = t => `<div class="rbf-foot">
+      <button type="button" data-like aria-pressed="${t.liked}" aria-label="Curtir">${ICON.heart}<span>${t.likes}</span></button>
+      <button type="button" data-comments aria-label="Comentários">${ICON.comment}<span>${t.comments || 0}</span></button>
+      <button type="button" data-repost aria-pressed="${t.reposted}" aria-haspopup="menu" aria-label="Repostar">${ICON.repost}<span>${t.reposts}</span></button>
+      ${t.title ? `<button type="button" data-save aria-label="Salvar ${esc(t.title)} numa estante" title="Salvar em Quero ler">${ICON.save}</button>` : ''}
+      ${t.mine && t.kind !== 'repost' ? `<button type="button" data-del style="margin-left:auto" aria-label="Apagar post">${ICON.trash}</button>` : ''}
+    </div>`;
+
+  // ---------- Lista de posts (Feed e aba Republicados do Perfil usam a mesma) ----------
+  const lists = new Set();
+  const reloadAll = () => lists.forEach(l => l.el.isConnected && l.load(true));
+  window.rbReloadFeed = () => reloadAll();
+  function makeList(el, path, empty) {
+    const L = { el, posts: [], refs: new Map(), more: false, loading: false };
+    const postHtml = p => {
+      const o = p.refId ? L.refs.get(p.refId) : null;
+      if (p.kind === 'repost') {
+        if (!o) return '';
+        return `<article class="rbf-card rbf-post" data-id="${o.id}"><div class="rbf-tag">${ICON.repost.replace(/18/g, '14')}${p.mine ? 'Você repostou' : `${esc(p.name)} repostou`} • ${ago(p.createdAt)}</div>${head(o)}${body(o)}${foot(o)}</article>`;
+      }
+      const inner = p.kind === 'quote'
+        ? `${head(p)}<p class="rbf-text">${esc(p.body)}</p>${o ? `<div class="rbf-quoted">${head(o, true)}${body(o)}</div>` : '<div class="rbf-quoted rbf-empty" style="padding:14px">Esse post foi apagado.</div>'}`
+        : `${head(p)}${body(p)}`;
+      return `<article class="rbf-card rbf-post" data-id="${p.id}">${inner}${foot(p)}</article>`;
+    };
+    // Rolagem infinita: quando o fim da lista aparece na tela, carrega mais.
+    const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting) && L.more && !L.loading) L.load(false); }, { rootMargin: '600px 0px' });
+    L.render = () => {
+      el.innerHTML = L.posts.map(postHtml).join('') || `<div class="rbf-card rbf-empty">${empty()}</div>`;
+      if (L.more) { el.insertAdjacentHTML('beforeend', '<div class="rbf-more" aria-live="polite">Carregando mais…</div>'); io.disconnect(); io.observe(el.lastElementChild); }
+      else if (L.posts.length > 2) el.insertAdjacentHTML('beforeend', '<p class="rbf-end">Você chegou ao fim. Volte mais tarde para ver novos posts.</p>');
+    };
+    L.load = async reset => {
+      if (L.loading) return; L.loading = true;
+      if (reset && !L.posts.length) el.innerHTML = '<div class="rbf-card rbf-empty">Carregando…</div>';
+      try {
+        const last = !reset && L.posts.length ? L.posts[L.posts.length - 1].id : 0;
+        const d = await call('GET', path(last));
+        if (reset) { L.posts = []; L.refs = new Map(); }
+        L.posts = L.posts.concat(d.posts); d.refs.forEach(r => L.refs.set(r.id, r)); L.more = d.more;
+        L.render();
+      } catch (e) {
+        el.innerHTML = `<div class="rbf-card rbf-empty">${esc(e.message)}<br><button type="button" class="rbf-btn sm" data-retry style="margin-top:12px">Tentar de novo</button></div>`;
+      } finally { L.loading = false; }
+    };
+    const find = id => L.posts.find(p => p.id === id && p.kind !== 'repost') || L.refs.get(id);
+    el.addEventListener('click', async e => {
+      if (e.target.closest('[data-retry]')) return L.load(true);
+      const art = e.target.closest('article[data-id]'); if (!art) return;
+      const t = find(Number(art.dataset.id)); if (!t) return;
+      if (e.target.closest('[data-save], .rbf-book .rbf-cover')) return window.rbSaveBook({ title: t.title, author: t.author, cover: t.cover }, Boolean(e.target.closest('.rbf-cover')));
+      if (e.target.closest('[data-like]')) {
+        const on = !t.liked; t.liked = on; t.likes += on ? 1 : -1; L.render();
+        try { const d = await call('PUT', '/api/likes', { postId: t.id, on }); t.likes = d.likes; L.render(); }
+        catch (ex) { t.liked = !on; t.likes += on ? -1 : 1; L.render(); toast(ex.message); }
+        return;
+      }
+      if (e.target.closest('[data-comments]')) return openComments(t, n => { t.comments = n; L.render(); });
+      if (e.target.closest('[data-del]')) {
+        if (!confirm('Apagar este post? Não dá para desfazer.')) return;
+        try { await call('DELETE', `/api/posts?id=${t.id}`); toast('Post apagado'); reloadAll(); } catch (ex) { toast(ex.message); }
+        return;
+      }
+      const rp = e.target.closest('[data-repost]');
+      if (rp) {
+        closeMenus();
+        const m = document.createElement('div'); m.className = 'rbf-menu'; m.setAttribute('role', 'menu');
+        m.innerHTML = `${t.reposted
+          ? '<button type="button" role="menuitem" data-rp="undo">Desfazer repost<small>Tira esse post do seu perfil</small></button>'
+          : '<button type="button" role="menuitem" data-rp="plain">Repostar<small>Compartilha com quem te segue, porque você concorda</small></button>'}
+          <button type="button" role="menuitem" data-rp="quote">Repostar com comentário<small>Dê o seu ponto de vista sobre essa avaliação</small></button>`;
+        rp.parentElement.appendChild(m); m.querySelector('button').focus();
+        m.addEventListener('click', async ev => {
+          const k = ev.target.closest('[data-rp]')?.dataset.rp; closeMenus(); if (!k) return;
+          try {
+            if (k === 'plain') { await call('POST', '/api/posts', { kind: 'repost', refId: t.id }); toast('Repostado no seu perfil'); reloadAll(); }
+            if (k === 'undo') { await call('DELETE', `/api/posts?repostOf=${t.id}`); toast('Repost desfeito'); reloadAll(); }
+            if (k === 'quote') openQuote(t);
+          } catch (ex) { toast(ex.message); }
+        });
+      }
+    });
+    lists.add(L);
+    return L;
+  }
+  const closeMenus = () => document.querySelectorAll('.rbf-menu').forEach(m => m.remove());
+  document.addEventListener('click', e => { if (!e.target.closest('.rbf-menu, [data-repost]')) closeMenus(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+
+  function openQuote(o) {
+    window.rbOpenDialog('Repostar com comentário', `<form>
+      <div class="rbp-dlg-head"><h3>Repostar com comentário</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <textarea name="body" maxlength="1000" required placeholder="O que você achou dessa avaliação? Concorda, discorda?" aria-label="Seu comentário" style="width:100%;min-height:110px"></textarea>
+      <div class="rbf-quoted" style="margin-top:12px">${head(o, true)}${body(o)}</div>
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Repostar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      setTimeout(() => f.body.focus(), 50);
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try { await call('POST', '/api/posts', { kind: 'quote', refId: o.id, body: f.body.value.trim() }); d.close(); toast('Repostado com o seu comentário'); reloadAll(); }
+        catch (ex) { err.textContent = ex.message; err.hidden = false; }
+        finally { btn.disabled = false; }
+      });
+    });
+  }
+
+  // ---------- Comentários de um post ----------
+  function openComments(t, onCount) {
+    let list = [];
+    window.rbOpenDialog('Comentários', `<form>
+      <div class="rbp-dlg-head"><h3>Comentários</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbf-cm-list" data-list><p class="rbp-hint">Carregando…</p></div>
+      <p class="rbp-err" hidden></p>
+      <div class="rbf-cm-form"><textarea name="body" maxlength="500" placeholder="Escreva um comentário…" aria-label="Escrever um comentário" required></textarea>
+        <button type="submit" class="gf-pill">Enviar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), box = d.querySelector('[data-list]'), err = d.querySelector('.rbp-err');
+      const draw = () => {
+        box.innerHTML = list.length ? list.map(c => `<div class="rbf-cm" data-c="${c.id}">
+          <button type="button" class="rbf-who" data-user="${esc(c.handle || '')}" aria-label="Ver perfil de ${esc(c.name)}">${av(c, 'sm')}</button>
+          <div><div class="rbf-cm-top"><button type="button" class="rbf-who rbf-name" data-user="${esc(c.handle || '')}"><b>${esc(c.name)}</b></button><small>${ago(c.createdAt)}</small></div><p>${esc(c.body)}</p></div>
+          <div class="rbf-cm-acts"><button type="button" data-clike aria-pressed="${c.liked}" aria-label="Curtir comentário">${ICON.heart.replace(/18/g, '16')}${c.likes || ''}</button>
+            ${c.canDelete ? `<button type="button" data-cdel aria-label="Apagar comentário">${ICON.trash.replace(/17/g, '15')}</button>` : ''}</div></div>`).join('')
+          : '<p class="rbp-hint" style="text-align:center;padding:18px 0">Ninguém comentou ainda. Seja a primeira pessoa!</p>';
+        onCount && onCount(list.length);
+      };
+      const load = () => call('GET', `/api/comments?post=${t.id}`).then(r => { list = r.comments; draw(); box.scrollTop = box.scrollHeight; })
+        .catch(ex => { box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+      load();
+      d.addEventListener('click', async e => {
+        if (e.target.closest('.rbf-who[data-user]')) { d.close(); return; } // o clique abre o perfil (atalho geral)
+        const row = e.target.closest('[data-c]'); if (!row) return;
+        const c = list.find(x => x.id === Number(row.dataset.c)); if (!c) return;
+        if (e.target.closest('[data-clike]')) {
+          const on = !c.liked; c.liked = on; c.likes += on ? 1 : -1; draw();
+          try { c.likes = (await call('PUT', '/api/comments', { commentId: c.id, on })).likes; draw(); } catch (ex) { c.liked = !on; c.likes += on ? -1 : 1; draw(); toast(ex.message); }
+        }
+        if (e.target.closest('[data-cdel]') && confirm('Apagar este comentário?')) {
+          try { await call('DELETE', `/api/comments?id=${c.id}`); list = list.filter(x => x !== c); draw(); } catch (ex) { toast(ex.message); }
+        }
+      });
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        if (!signedIn()) return needLogin();
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try { await call('POST', '/api/comments', { postId: t.id, body: f.body.value.trim() }); f.body.value = ''; await load(); }
+        catch (ex) { err.textContent = ex.message; err.hidden = false; }
+        finally { btn.disabled = false; }
+      });
+    });
+  }
+
+  // ---------- Notificações (sininho do feed) ----------
+  const bell = document.getElementById('rbfBell');
+  const setBadge = n => { const b = bell?.querySelector('b'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } };
+  const refreshBell = () => signedIn() && call('GET', '/api/notifications').then(d => setBadge(d.unread)).catch(() => {});
+  setTimeout(refreshBell, 2500); setInterval(() => document.visibilityState === 'visible' && refreshBell(), 60000);
+  const snip = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  function noteText(n) {
+    const who = `<b>${esc(n.name)}</b>`, what = n.title ? `<q>${esc(snip(n.title, 50))}</q>` : n.postBody ? `<q>${esc(snip(n.postBody, 50))}</q>` : '';
+    return { follow: `${who} começou a seguir você`, like: `${who} curtiu seu post ${what}`, repost: `${who} repostou seu post ${what}`,
+      quote: `${who} repostou com comentário: <q>${esc(snip(n.text))}</q>`, comment: `${who} comentou: <q>${esc(snip(n.text))}</q>`,
+      comment_like: `${who} curtiu seu comentário <q>${esc(snip(n.text, 50))}</q>` }[n.type] || who;
+  }
+  bell?.addEventListener('click', () => {
+    if (!signedIn()) return needLogin();
+    let items = [];
+    window.rbOpenDialog('Notificações', `<div class="rbf-pad" style="padding:22px">
+      <div class="rbp-dlg-head"><h3>Notificações</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbf-notes" data-list><p class="rbp-hint">Carregando…</p></div></div>`, d => {
+      const box = d.querySelector('[data-list]');
+      call('GET', '/api/notifications').then(r => {
+        items = r.items;
+        box.innerHTML = items.length ? items.map((n, i) => `<button type="button" class="rbf-note${n.unread ? ' unread' : ''}" data-n="${i}">${av(n, 'sm')}
+          <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>`).join('')
+          : '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
+        if (r.unread) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
+      }).catch(ex => { box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+      d.addEventListener('click', e => {
+        const el = e.target.closest('[data-n]'); if (!el) return;
+        const n = items[+el.dataset.n]; d.close();
+        if (n.type === 'follow' || !n.post) openUser(n.handle); else openComments({ id: n.post });
+      });
+    });
+  });
+
+  // ---------- Seguir e cartão da pessoa ----------
+  async function follow(handle, on) {
+    try { const d = await call('PUT', '/api/follows', { handle, on }); toast(on ? `Agora você segue @${handle}` : `Você deixou de seguir @${handle}`); reloadAll(); loadRings(); return d.user; }
+    catch (ex) { toast(ex.message); return null; }
+  }
+  window.rbFollow = follow;
+  const openUser = handle => window.rbOpenProfileOf(handle);
+  document.addEventListener('click', e => {
+    const f = e.target.closest('[data-follow]'); if (f) { f.disabled = true; follow(f.dataset.follow, true); return; }
+    const w = e.target.closest('.rbf-who[data-user]'); if (w && w.dataset.user) openUser(w.dataset.user);
+  });
+
+  // ---------- Feed: Para você / Seguindo ----------
+  let tab = sessionStorage.getItem('rb_feed_tab') || 'foryou';
+  const genres = () => (window.rbTopGenres ? window.rbTopGenres() : []).slice(0, 6).join(',');
+  const feed = makeList($('rbfFeed'),
+    last => tab === 'foryou'
+      ? `/api/posts?tab=foryou&genres=${encodeURIComponent(genres())}${last ? `&exclude=${feed.posts.map(p => p.id).join(',')}` : ''}`
+      : `/api/posts?tab=following${last ? `&before=${last}` : ''}`,
+    () => tab === 'foryou'
+      ? 'Ainda não há posts de outros leitores. Volte mais tarde!'
+      : 'Aqui aparecem os seus posts e os de quem você segue, do mais novo para o mais antigo. Siga leitores na aba Para você.');
+  // Tocar no ícone do Feed quando já está nele: volta ao topo e atualiza (no Para você, embaralha de novo).
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.mtb-btn[data-view="feed"], .app-nav-item[data-view="feed"]') || document.body.dataset.view !== 'feed') return;
+    scrollTo({ top: 0, behavior: 'smooth' }); feed.load(true); loadRings();
+  }, true);
+  function paintTabs() { document.querySelectorAll('#rbfTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); }
+  $('rbfTabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    tab = b.dataset.tab; sessionStorage.setItem('rb_feed_tab', tab); paintTabs();
+    feed.posts = []; feed.load(true); // tocar de novo na aba atualiza (no Para você, embaralha)
+  });
+
+  // Rodinhas: a sua leitura atual e a de quem você segue.
+  let rings = [];
+  async function loadRings() {
+    if (!signedIn()) return;
+    try { rings = (await call('GET', '/api/posts?tab=rings')).posts; } catch { rings = []; }
+    renderRings();
+  }
+  function renderRings() {
+    const me = window.rbMe, now = (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
+    $('rbfRings').innerHTML = (me ? `<button type="button" class="rbf-ring" data-ring-me title="Sua leitura"><span class="r${now ? '' : ' off'}" style="--p:${now?.pct ?? 0}">${av({ name: me.name, handle: me.handle, avatar: me.avatar })}</span><span class="n">${now ? `Você • ${now.pct ?? 0}%` : 'Sua leitura'}</span></button>` : '')
+      + rings.map((p, i) => `<button type="button" class="rbf-ring" data-ring="${i}" title="${esc(p.name)} • ${esc(p.title)} • ${p.pct}%"><span class="r" style="--p:${p.pct ?? 0}">${av(p)}</span><span class="n">${esc(p.name.split(' ')[0])}</span></button>`).join('');
+  }
+  $('rbfRings').addEventListener('click', e => {
+    if (e.target.closest('[data-ring-me]')) {
+      const now = (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
+      if (now && window.rbOpenPages) window.rbOpenPages(now);
+      else document.querySelector('.app-nav-item[data-view="books"]')?.click();
+      return;
+    }
+    const r = e.target.closest('[data-ring]'); if (!r) return;
+    const p = rings[Number(r.dataset.ring)];
+    const pages = /Página (\d+) de (\d+)/.exec(p.body || '');
+    window.rbOpenDialog(`Leitura de ${p.name}`, `<div class="rbf-st">
+      <div class="rbf-st-bg" aria-hidden="true">${p.cover ? `<img src="${esc(p.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
+      <div class="rbf-st-in">
+        <div class="rbf-st-bar"><i style="width:${p.pct ?? 0}%"></i></div>
+        <div class="rbf-st-top">${av(p, 'sm')}<div><b>${esc(p.name)}</b><small>está lendo • ${ago(p.createdAt)}</small></div><button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <div class="rbf-st-cover">${cover(p)}</div>
+        <h3>${esc(p.title)}</h3>${p.author ? `<p class="rbf-st-au">${esc(p.author)}</p>` : ''}
+        <div class="rbf-st-ring" style="--p:${p.pct ?? 0}"><b>${p.pct ?? 0}%</b><span>lido</span></div>
+        ${pages ? `<p class="rbf-st-pg">página ${fmt(pages[1])} de ${fmt(pages[2])}</p>` : (p.body ? `<p class="rbf-st-pg">${esc(p.body)}</p>` : '')}
+        <button type="button" class="rbf-st-save" data-save-book>＋ Quero ler</button>
+      </div></div>`, d => {
+      d.classList.add('rbf-st-dlg');
+      d.addEventListener('click', e => { if (e.target.closest('[data-save-book]')) { d.close(); window.rbSaveBook && window.rbSaveBook({ title: p.title, author: p.author, cover: p.cover }); } });
+    });
+  });
+
+  // Escrever um post de texto.
+  const compose = $('rbfCompose');
+  compose.addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = compose.body.value.trim(); if (!text) return compose.body.focus();
+    const btn = compose.querySelector('[type="submit"]'); btn.disabled = true;
+    if (await window.rbPost({ kind: 'text', body: text })) compose.body.value = '';
+    btn.disabled = false;
+  });
+
+  // Usado pelo Perfil (resenha, progresso), Livros e Estúdio para publicar.
+  window.rbPost = async payload => {
+    if (!signedIn()) { needLogin(); return false; }
+    try {
+      if (payload.sticker) {
+        const s = payload.sticker, q = new URLSearchParams({ title: s.title, author: s.author, cover: s.cover, genre: s.genre });
+        const r = await fetch(`/api/posts?${q}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': s.blob.type }, body: s.blob });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível publicar.');
+      } else await call('POST', '/api/posts', payload);
+      toast('Publicado no feed');
+      tab = 'following'; sessionStorage.setItem('rb_feed_tab', tab); paintTabs(); reloadAll(); loadRings();
+      return true;
+    } catch (e) { toast(e.message); return false; }
+  };
+
+  // Aba "Republicados" do Perfil.
+  window.rbMountReposts = (el, handle) => { // handle: perfil de outra pessoa
+    if (handle && !signedIn()) { el.innerHTML = '<div class="rbf-card rbf-empty">Entre com o Google para ver os republicados.</div>'; return; }
+    const L = makeList(el, last => `/api/posts?tab=reposts${handle ? `&handle=${encodeURIComponent(handle)}` : ''}${last ? `&before=${last}` : ''}`,
+      () => handle ? 'Nada republicado ainda.' : 'Você ainda não repostou nada. Os reposts e reposts com comentário que você fizer no feed aparecem aqui.');
+    L.load(true);
+  };
+
+  window.rbFeedShow = () => { renderRings(); $('rbfComposeAv').innerHTML = window.rbMe ? av({ name: window.rbMe.name, handle: window.rbMe.handle, avatar: window.rbMe.avatar }) : ''; };
+  window.rbFeedRefreshRail = window.rbFeedShow;
+  const sharedHandle = new URLSearchParams(location.search).get('u');
+  if (sharedHandle) setTimeout(() => openUser(sharedHandle.toLowerCase()), 600);
+  window.rbOnLogin = () => { paintTabs(); window.rbFeedShow(); feed.load(true); loadRings(); };
+  paintTabs();
+
+
+  // ---------- Estantes: Quero ler + estantes da pessoa ----------
+  let shelves = null, shelvesEl = null, organizing = null;
+  async function shelvesCall(body) { shelves = (await call(body ? 'POST' : 'GET', '/api/shelves', body)).shelves; renderShelves(); return shelves; }
+  window.rbSaveBook = async (book, pick) => { // pick: sempre perguntar a estante (toque na capa)
+    if (!signedIn()) return needLogin();
+    if (!book?.title) return;
+    try {
+      if (!shelves) await shelvesCall();
+      if (shelves.length === 1 && !pick) { await shelvesCall({ action: 'add', book }); return toast(`“${book.title}” salvo em Quero ler`); }
+      window.rbOpenDialog('Salvar livro', `<div class="rbf-pad">
+        <div class="rbp-dlg-head"><h3>Salvar em qual estante?</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <p class="rbf-legal" style="margin:4px 0 14px">${esc(book.title)}${book.author ? ` • ${esc(book.author)}` : ''}</p>
+        <div style="display:grid;gap:8px">${shelves.map(s => `<button type="button" class="rbf-btn" data-pick="${s.id}" style="justify-content:space-between">${esc(s.name)}${s.private ? ' 🔒' : ''}<small class="rbf-legal">${s.books.length}</small></button>`).join('')}</div></div>`, d => {
+        d.addEventListener('click', async e => {
+          const b = e.target.closest('[data-pick]'); if (!b) return;
+          d.close();
+          try { await shelvesCall({ action: 'add', shelfId: Number(b.dataset.pick), book }); toast(`Salvo em ${shelves.find(s => s.id === Number(b.dataset.pick))?.name || 'sua estante'}`); }
+          catch (ex) { toast(ex.message); }
+        });
+      });
+    } catch (ex) { toast(ex.message); }
+  };
+  // Estantes de outra pessoa (a API já tira as privadas): só ver e salvar o livro numa estante sua.
+  window.rbShowShelvesOf = (el, list, name) => {
+    const books = [];
+    el.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Estantes</p><h3 class="rbp-title" style="margin:0">Listas de ${name}</h3></div></div>`
+      + list.map(s => `<section class="rbf-card rbf-pad rbf-shelf">
+        <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}</small></div></div>
+        ${s.books.length ? `<div class="rbf-shelf-row">${s.books.map(b => `<button type="button" class="rbf-shelf-book" data-save-i="${books.push(b) - 1}" title="Salvar ${esc(b.title)} numa estante sua">${cover(b)}</button>`).join('')}</div>` : '<p class="rbf-legal">Estante vazia.</p>'}
+      </section>`).join('');
+    el.onclick = e => { const b = books[e.target.closest('[data-save-i]')?.dataset.saveI]; if (b) window.rbSaveBook({ title: b.title, author: b.author, cover: b.cover }, true); };
+  };
+  window.rbMountShelves = async el => {
+    shelvesEl = el;
+    if (shelves) return renderShelves();
+    el.innerHTML = '<div class="rbf-card rbf-empty">Carregando suas estantes…</div>';
+    try { await shelvesCall(); } catch (ex) { el.innerHTML = `<div class="rbf-card rbf-empty">${esc(ex.message)}</div>`; }
+  };
+  function renderShelves() {
+    if (!shelvesEl || !shelvesEl.isConnected || !shelves) return;
+    const last = shelves.length - 1;
+    shelvesEl.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Minhas estantes</p><h3 class="rbp-title" style="margin:0">Quero ler e suas listas</h3></div>
+        <button type="button" class="rbf-btn sm primary" data-sh="new">+ Nova estante</button></div>`
+      + shelves.map((s, i) => `<section class="rbf-card rbf-pad rbf-shelf" data-sid="${s.id}">
+        <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}${s.private ? '<span class="rbf-lock" title="Estante privada: só você vê" aria-label="privada">🔒</span>' : ''}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}${s.private ? ' • só você vê' : ''}</small></div>
+          <div class="rbf-shelf-tools">
+            <button type="button" data-sh="edit" aria-label="Editar estante ${esc(s.name)}" title="Renomear ou deixar privada">Editar</button>
+            <button type="button" data-sh="up" ${i === 0 ? 'disabled' : ''} aria-label="Mover estante para cima" title="Subir">↑</button>
+            <button type="button" data-sh="down" ${i === last ? 'disabled' : ''} aria-label="Mover estante para baixo" title="Descer">↓</button>
+            <button type="button" data-sh="org" class="${organizing === s.id ? 'on' : ''}">${organizing === s.id ? 'Concluir' : 'Organizar'}</button>
+          </div></div>
+        ${organizing === s.id
+          ? `<ol class="rbf-org">${s.books.map((b, j) => `<li>${cover(b, 34)}<span>${esc(b.title)}<small>${esc(b.author || '')}</small></span>
+              <button type="button" data-bk="up" data-j="${j}" ${j === 0 ? 'disabled' : ''} aria-label="Subir ${esc(b.title)}">↑</button>
+              <button type="button" data-bk="down" data-j="${j}" ${j === s.books.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(b.title)}">↓</button>
+              <button type="button" data-bk="del" data-j="${j}" aria-label="Tirar ${esc(b.title)} da estante">✕</button></li>`).join('') || '<li class="rbf-legal">Nenhum livro nesta estante.</li>'}</ol>
+`
+          : s.books.length
+            ? `<div class="rbf-shelf-row">${s.books.map(b => `<div class="rbf-shelf-book" title="${esc(b.title)}">${cover(b)}</div>`).join('')}</div>`
+            : `<p class="rbf-legal">${s.kind === 'want' ? 'Viu um livro legal no feed? Toque no marcador do post para salvar aqui.' : 'Estante vazia. Salve livros do feed nela.'}</p>`}
+      </section>`).join('');
+  }
+  document.addEventListener('click', async e => {
+    if (!shelvesEl || !shelvesEl.contains(e.target)) return;
+    const sh = e.target.closest('[data-sh]')?.dataset.sh, bk = e.target.closest('[data-bk]');
+    const sec = e.target.closest('[data-sid]'), s = sec && shelves.find(x => x.id === Number(sec.dataset.sid));
+    try {
+      if (sh === 'new') { const name = prompt('Nome da nova estante:'); if (name && name.trim()) { await shelvesCall({ action: 'create', name }); toast('Estante criada'); } return; }
+      if (!s) return;
+      if (sh === 'up' || sh === 'down') {
+        const ids = shelves.map(x => x.id), i = ids.indexOf(s.id), j = sh === 'up' ? i - 1 : i + 1;
+        [ids[i], ids[j]] = [ids[j], ids[i]]; await shelvesCall({ action: 'order', ids });
+      }
+      if (sh === 'org') { organizing = organizing === s.id ? null : s.id; renderShelves(); }
+      if (sh === 'edit') editShelf(s);
+      if (bk) {
+        const j = Number(bk.dataset.j), keys = s.books.map(b => b.key);
+        if (bk.dataset.bk === 'del') await shelvesCall({ action: 'remove', shelfId: s.id, key: keys[j] });
+        else { const k = bk.dataset.bk === 'up' ? j - 1 : j + 1; [keys[j], keys[k]] = [keys[k], keys[j]]; await shelvesCall({ action: 'sort', shelfId: s.id, keys }); }
+      }
+    } catch (ex) { toast(ex.message); }
+  });
+
+  function editShelf(s) {
+    window.rbOpenDialog('Editar estante', `<form>
+      <div class="rbp-dlg-head"><h3>Editar estante</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <label class="rbp-flabel" for="rbfShName">Nome</label>
+      <div class="rbp-input"><input id="rbfShName" name="name" maxlength="40" required value="${esc(s.name)}"></div>
+      <label class="rbf-share" style="margin-top:16px"><input type="checkbox" name="priv" ${s.private ? 'checked' : ''}> Estante privada 🔒</label>
+      <p class="rbp-hint">Privada: só você vê, quando entra na sua conta. Ninguém mais, nem quem segue você.</p>
+      <p class="rbp-err" hidden></p>
+      <div class="actions">${s.kind === 'custom' ? '<button type="button" class="gf-apk-pill" data-del-shelf style="margin-right:auto">Apagar</button>' : ''}<button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      const run = async fn => { err.hidden = true; try { await fn(); d.close(); } catch (ex) { err.textContent = ex.message; err.hidden = false; } };
+      f.addEventListener('submit', e => { e.preventDefault(); run(async () => {
+        const name = f.elements.name.value.trim();
+        if (name !== s.name) await shelvesCall({ action: 'rename', id: s.id, name });
+        if (f.elements.priv.checked !== s.private) await shelvesCall({ action: 'private', id: s.id, on: f.elements.priv.checked });
+        toast(f.elements.priv.checked ? 'Estante salva • só você vê' : 'Estante salva');
+      }); });
+      d.querySelector('[data-del-shelf]')?.addEventListener('click', () => {
+        if (confirm(`Apagar a estante “${s.name}”? Os livros dela saem só desta lista.`)) run(async () => { organizing = null; await shelvesCall({ action: 'delete', id: s.id }); toast('Estante apagada'); });
+      });
+    });
+  }
+
+  // ---------- Livros: Open Library + Google Books + Project Gutenberg ----------
+  const isISBN = q => /^(97[89])?\d{9}[\dX]$/i.test(q.replace(/[-\s]/g, ''));
+  const getJSON = (url, ms = 9000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal, referrerPolicy: 'no-referrer' }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t)); };
+  let results = [], seq = 0;
+  async function search(q) {
+    $('rbfQ').value = q;
+    const my = ++seq, out = $('rbfResults');
+    out.innerHTML = `<p class="rbf-status">Buscando “${esc(q)}”…</p>`;
+    const clean = q.replace(/[-\s]/g, ''), isbn = isISBN(q);
+    const [ol, gb] = await Promise.all([
+      getJSON(`https://openlibrary.org/search.json?${isbn ? `isbn=${clean}` : `q=${encodeURIComponent(q)}`}&limit=18&fields=key,title,author_name,first_publish_year,isbn,cover_i,number_of_pages_median,ebook_access,ia,subject`),
+      getJSON(`https://www.googleapis.com/books/v1/volumes?q=${isbn ? `isbn:${clean}` : encodeURIComponent(q)}&maxResults=18&langRestrict=pt&printType=books`),
+    ]);
+    if (my !== seq) return;
+    const list = [], seen = new Set();
+    const add = b => { const k = `${b.title}|${b.author || ''}`.toLowerCase().normalize('NFD').replace(/[^a-z0-9|]/g, ''); if (b.title && !seen.has(k)) { seen.add(k); list.push(b); } };
+    (gb?.items || []).forEach(it => {
+      const v = it.volumeInfo || {}, ids = v.industryIdentifiers || [];
+      add({ title: v.title, author: (v.authors || []).join(', '), year: (v.publishedDate || '').slice(0, 4), pages: v.pageCount, genre: (v.categories || [])[0] || '',
+        isbn: (ids.find(i => i.type === 'ISBN_13') || ids.find(i => i.type === 'ISBN_10') || {}).identifier,
+        cover: v.imageLinks?.thumbnail?.replace('http://', 'https://').replace('&edge=curl', ''), desc: v.description, publisher: v.publisher,
+        publicDomain: it.accessInfo?.publicDomain, gbDownload: it.accessInfo?.epub?.downloadLink || it.accessInfo?.pdf?.downloadLink, gbLink: v.infoLink });
+    });
+    (ol?.docs || []).forEach(d => add({ title: d.title, author: (d.author_name || []).slice(0, 2).join(', '), year: d.first_publish_year, pages: d.number_of_pages_median, genre: (d.subject || [])[0] || '',
+      isbn: (d.isbn || []).find(i => i.length === 13) || (d.isbn || [])[0], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '',
+      olKey: d.key, ebook: d.ebook_access, ia: (d.ia || [])[0] }));
+    results = list.slice(0, 24);
+    out.innerHTML = results.length
+      ? `<p class="rbf-eyebrow" style="margin-bottom:14px">${results.length} resultados para “${esc(q)}”</p><div class="rbf-results">${results.map((b, i) => `<button type="button" class="rbf-result" data-i="${i}">${cover(b)}<b>${esc(b.title)}</b><span>${esc(b.author || 'Autor desconhecido')}${b.year ? ` • ${esc(b.year)}` : ''}</span>${b.publicDomain || b.ebook === 'public' ? '<span class="rbf-free">⬇ Grátis</span>' : ''}</button>`).join('')}</div>`
+      : `<p class="rbf-status">Nada encontrado para “${esc(q)}”. Tente sem acentos ou pelo ISBN.</p>`;
+  }
+  $('rbfSearch').addEventListener('submit', e => { e.preventDefault(); const q = $('rbfQ').value.trim(); if (q) search(q); });
+  $('viewBooks').addEventListener('click', e => {
+    const c = e.target.closest('[data-q]'); if (c) search(c.dataset.q);
+    const r = e.target.closest('.rbf-result'); if (r) openBook(results[r.dataset.i]);
+  });
+
+  function openBook(b) {
+    const amazon = `https://www.amazon.com.br/s?k=${encodeURIComponent(b.isbn || `${b.title} ${b.author || ''}`)}&i=stripbooks`;
+    window.rbOpenDialog(b.title, `<div>
+      <div class="rbf-sheet-top">${cover(b)}<div><h3>${esc(b.title)}</h3><div class="rbf-legal" style="font-size:14px">${esc(b.author || '')}</div>
+        <dl>${b.year ? `<dt>Ano</dt><dd>${esc(b.year)}</dd>` : ''}${b.pages ? `<dt>Páginas</dt><dd>${esc(b.pages)}</dd>` : ''}${b.publisher ? `<dt>Editora</dt><dd>${esc(b.publisher)}</dd>` : ''}${b.isbn ? `<dt>ISBN</dt><dd>${esc(b.isbn)}</dd>` : ''}</dl></div></div>
+      <button type="button" class="rbp-x" data-close aria-label="Fechar" style="position:absolute;top:14px;right:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      ${b.desc ? `<p class="rbf-desc" style="margin-top:14px">${esc(b.desc.replace(/<[^>]+>/g, ''))}</p>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button type="button" class="rbf-btn sm primary" data-act="review">Escrever resenha</button><button type="button" class="rbf-btn sm" data-act="reading">Postar que estou lendo</button></div>
+      <p class="rbf-eyebrow" style="margin-bottom:8px">Onde ler</p><div class="rbf-get" data-get><div class="rbf-get-row"><div>Procurando versões gratuitas e legais…</div></div></div>
+    </div>`, async d => {
+      d.style.position = 'relative';
+      d.addEventListener('click', e => {
+        const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+        d.close();
+        if (a === 'review') window.rbOpenReview && window.rbOpenReview({ title: b.title, author: b.author || '', coverUrl: b.cover || '', genre: b.genre || '' });
+        if (a === 'reading') window.rbPost({ kind: 'reading', title: b.title, author: b.author || '', cover: b.cover || '', genre: b.genre || '', pct: 0, body: 'Comecei a ler!' });
+      });
+      const rows = [];
+      if (b.publicDomain && b.gbDownload) rows.push(['Baixar grátis', 'Google Books • domínio público', b.gbDownload, true]);
+      if (b.ebook === 'public' && b.ia) rows.push(['Baixar grátis', 'Internet Archive • domínio público', `https://archive.org/details/${b.ia}`, true]);
+      const gt = await getJSON(`/api/gutenberg?q=${encodeURIComponent(b.title.split(/[:(]/)[0].trim())}`, 12000);
+      const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '');
+      const surname = norm((b.author || '').split(',')[0]).trim().split(' ').pop();
+      // Só aceita o Gutenberg se o sobrenome do autor bater, para não oferecer o arquivo de outro livro.
+      const g = surname ? (gt?.books || []).find(r => norm(r.author).includes(surname)) : null;
+      if (g) rows.push(['Baixar grátis (EPUB)', `Project Gutenberg • ${esc(g.title)}`, g.epub, true]);
+      if (b.ebook === 'borrowable' && b.olKey) rows.push(['Pegar emprestado', 'Open Library • empréstimo digital gratuito', `https://openlibrary.org${b.olKey}`]);
+      rows.push(['Comprar', 'Amazon Brasil', amazon]);
+      if (b.gbLink) rows.push(['Ver no Google Livros', 'Prévia e compra do e-book', b.gbLink]);
+      const list = d.querySelector('[data-get]'); if (!list) return;
+      list.innerHTML = (rows.some(r => r[3]) ? '' : '<div class="rbf-get-row"><div>Sem versão gratuita<small>Este livro ainda tem direitos autorais. Apoie o autor comprando ou pegando emprestado.</small></div></div>') +
+        rows.map(([t, sub, href, free]) => `<div class="rbf-get-row"><div>${esc(t)}<small>${sub}</small></div><a class="rbf-btn sm${free ? ' primary' : ''}" href="${esc(href)}" target="_blank" rel="noopener">${free ? `${ICON.down} Baixar` : 'Abrir'}</a></div>`).join('');
+    });
+  }
+})();
