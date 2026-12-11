@@ -8922,9 +8922,9 @@ function getActiveFanSpec() {
         `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span><span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>`)).join('')}</div>`);
     }
     if (read.length) {
-      // Primeiro o que está lendo agora; depois os lidos por data, do mais antigo ao mais recente (sem data vão no fim).
-      const when = b => dateOf(b.date)?.getTime() ?? Infinity;
-      const shelf = [...reading.map(b => ({ ...b, now: true })), ...[...read].sort((x, y) => when(x) - when(y))];
+      // Primeiro o que está lendo agora; depois os lidos por data, do mais recente ao mais antigo (sem data vão no fim).
+      const when = b => dateOf(b.date)?.getTime() ?? -Infinity;
+      const shelf = [...reading.map(b => ({ ...b, now: true })), ...[...read].sort((x, y) => when(y) - when(x))];
       const shown = showAllRead ? shelf : shelf.slice(0, 12);
       html += card('Lidos', `${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}`,
         `${T('', '<p class="rbp-sub">Toque num livro para salvar numa estante sua.</p>')}
