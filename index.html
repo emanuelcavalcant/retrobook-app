@@ -9435,7 +9435,6 @@ function getActiveFanSpec() {
     if (!list.length) return;
     openDialog('Em qual página você está?', `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Em qual página você está?</h3>${X_BTN}</div>
-      <p class="rbp-hint">O CSV não diz em que página você parou. Isso só marca de onde você parte: não conta como páginas lidas hoje.</p>
       ${list.map((b, i) => `<div class="rbp-bked-book">${cover(b)}<div class="rbp-bked-side"><strong>${esc(b.title)}</strong>${b.author ? `<span>${esc(b.author)}</span>` : ''}
         <div class="rbp-ask-in"><span class="rbp-input"><input name="cur${i}" type="number" inputmode="numeric" min="0" step="1" placeholder="Página" value="${b.currentPage || ''}" aria-label="Página atual de ${esc(b.title)}"></span>
         <span>de</span><span class="rbp-input"><input name="pages${i}" type="number" inputmode="numeric" min="1" max="20000" step="1" placeholder="Total" value="${b.pages || ''}" aria-label="Total de páginas de ${esc(b.title)}"></span></div></div></div>`).join('')}
