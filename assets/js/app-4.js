@@ -560,14 +560,14 @@
   });
 
   function openBook(b) {
-    window.rbOpenDialog(b.title, `<div>
-      <div class="rbf-sheet-top">${cover(b)}<div><h3>${esc(b.title)}</h3><div class="rbf-legal" style="font-size:14px">${esc(b.author || '')}</div>
-        <dl>${b.year ? `<dt>Ano</dt><dd>${esc(b.year)}</dd>` : ''}${b.pages ? `<dt>Páginas</dt><dd>${esc(b.pages)}</dd>` : ''}${b.publisher ? `<dt>Editora</dt><dd>${esc(b.publisher)}</dd>` : ''}${b.isbn ? `<dt>ISBN</dt><dd>${esc(b.isbn)}</dd>` : ''}</dl></div></div>
-      <button type="button" class="rbp-x" data-close aria-label="Fechar" style="position:absolute;top:14px;right:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      ${b.desc ? `<p class="rbf-desc" style="margin-top:14px">${esc(b.desc.replace(/<[^>]+>/g, ''))}</p>` : ''}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px"><button type="button" class="rbf-btn sm primary" data-act="add">Adicionar à biblioteca</button><button type="button" class="rbf-btn sm" data-act="story">Gerar story</button></div>
+    const meta = [b.year, b.pages ? `${b.pages} páginas` : '', b.publisher].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
+    window.rbOpenDialog(b.title, `<div class="rbf-bk">
+      <button type="button" class="rbp-x rbf-bk-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="rbf-bk-top">${cover(b)}<div class="rbf-bk-info"><h3>${esc(b.title)}</h3>${b.author ? `<p class="rbf-bk-au">${esc(b.author)}</p>` : ''}
+        ${meta ? `<div class="rbf-bk-meta">${meta}</div>` : ''}${b.isbn ? `<p class="rbf-bk-isbn">ISBN ${esc(b.isbn)}</p>` : ''}</div></div>
+      ${b.desc ? `<p class="rbf-desc">${esc(b.desc.replace(/<[^>]+>/g, ''))}</p>` : ''}
+      <div class="rbf-bk-acts"><button type="button" class="rbf-btn primary" data-act="add">Adicionar à biblioteca</button><button type="button" class="rbf-btn" data-act="story">Gerar story</button></div>
     </div>`, d => {
-      d.style.position = 'relative';
       d.addEventListener('click', e => {
         const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
         d.close();

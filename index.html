@@ -560,6 +560,8 @@
     .rbp-crop-range input { flex: 1; accent-color: var(--accent); }
     .rbp-crop.round { max-width: 300px; margin: 0 auto; }
     .rbp-crop.round::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0,0,0,.55); pointer-events: none; }
+    html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; } /* com uma janela aberta, a página de trás não rola */
+    .rbp-dialog { overscroll-behavior: contain; }
     .rbp-dialog::backdrop { background: rgba(31,27,24,0.45); backdrop-filter: blur(3px); }
     .rbp-dialog form { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
     .rbp-dialog header { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; }
@@ -1960,10 +1962,20 @@
     .rbf-free { justify-self: start; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent) !important; }
     .rbf-status { padding: 28px 0; text-align: center; color: var(--muted); }
     .rbf-legal { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
-    .rbf-sheet-top { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 16px; }
-    .rbf-sheet-top h3 { font-family: 'Fraunces', Georgia, serif; font-size: 1.4rem; font-weight: 600; line-height: 1.15; padding-right: 30px; }
-    .rbf-sheet-top dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 10px 0 0; font-size: 13px; }
-    .rbf-sheet-top dt { color: var(--muted); } .rbf-sheet-top dd { margin: 0; }
+    .rbf-bk { position: relative; padding: 24px 22px 22px; display: flex; flex-direction: column; gap: 18px; }
+    .rbf-bk-x { position: absolute; top: 14px; right: 14px; }
+    .rbf-bk-top { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .rbf-bk-top .rbf-cover { border-radius: 10px; box-shadow: 0 10px 26px rgba(0,0,0,.22); }
+    .rbf-bk-info { padding-right: 34px; min-width: 0; }
+    .rbf-bk-info h3 { margin: 2px 0 0; font-family: 'Fraunces', Georgia, serif; font-size: 1.45rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+    .rbf-bk-au { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; font-weight: 600; }
+    .rbf-bk-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .rbf-bk-meta span { padding: 4px 10px; border-radius: 999px; background: var(--bg, rgba(0,0,0,.05)); border: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text); }
+    .rbf-bk-isbn { margin: 10px 0 0; font: 500 12px/1.3 'JetBrains Mono', monospace; color: var(--muted); }
+    .rbf-bk .rbf-desc { margin: 0; }
+    .rbf-bk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .rbf-bk-acts .rbf-btn { justify-content: center; min-height: 46px; width: 100%; }
+    @media (max-width: 420px) { .rbf-bk-top { grid-template-columns: 92px minmax(0, 1fr); gap: 14px; } .rbf-bk-acts { grid-template-columns: 1fr; } }
     .rbf-desc { font-size: 14px; line-height: 1.6; color: var(--muted); max-height: 9.6em; overflow: auto; }
 
     /* ---------- Estúdio no fluxo de passos ---------- */
