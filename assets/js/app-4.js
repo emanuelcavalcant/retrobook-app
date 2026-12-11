@@ -13,7 +13,6 @@
     save: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
     comment: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg>',
     share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>',
-    down: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
   };
   function toast(msg) {
     document.querySelectorAll('.rbf-toast').forEach(t => t.remove());
@@ -518,7 +517,7 @@
     });
   }
 
-  // ---------- Livros: Open Library + Google Books + Project Gutenberg ----------
+  // ---------- Livros: busca por nome/ISBN (Open Library + Google Books) ----------
   const isISBN = q => /^(97[89])?\d{9}[\dX]$/i.test(q.replace(/[-\s]/g, ''));
   const getJSON = (url, ms = 9000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal, referrerPolicy: 'no-referrer' }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t)); };
   let results = [], seq = 0;
@@ -528,7 +527,7 @@
     out.innerHTML = `<p class="rbf-status">Buscando “${esc(q)}”…</p>`;
     const clean = q.replace(/[-\s]/g, ''), isbn = isISBN(q);
     const [ol, gb] = await Promise.all([
-      getJSON(`https://openlibrary.org/search.json?${isbn ? `isbn=${clean}` : `q=${encodeURIComponent(q)}`}&limit=18&fields=key,title,author_name,first_publish_year,isbn,cover_i,number_of_pages_median,ebook_access,ia,subject`),
+      getJSON(`https://openlibrary.org/search.json?${isbn ? `isbn=${clean}` : `q=${encodeURIComponent(q)}`}&limit=18&fields=key,title,author_name,first_publish_year,isbn,cover_i,number_of_pages_median,subject`),
       getJSON(`https://www.googleapis.com/books/v1/volumes?q=${isbn ? `isbn:${clean}` : encodeURIComponent(q)}&maxResults=18&langRestrict=pt&printType=books`),
     ]);
     if (my !== seq) return;
@@ -538,12 +537,10 @@
       const v = it.volumeInfo || {}, ids = v.industryIdentifiers || [];
       add({ title: v.title, author: (v.authors || []).join(', '), year: (v.publishedDate || '').slice(0, 4), pages: v.pageCount, genre: (v.categories || [])[0] || '',
         isbn: (ids.find(i => i.type === 'ISBN_13') || ids.find(i => i.type === 'ISBN_10') || {}).identifier,
-        cover: v.imageLinks?.thumbnail?.replace('http://', 'https://').replace('&edge=curl', ''), desc: v.description, publisher: v.publisher,
-        publicDomain: it.accessInfo?.publicDomain, gbDownload: it.accessInfo?.epub?.downloadLink || it.accessInfo?.pdf?.downloadLink, gbLink: v.infoLink });
+        cover: v.imageLinks?.thumbnail?.replace('http://', 'https://').replace('&edge=curl', ''), desc: v.description, publisher: v.publisher });
     });
     (ol?.docs || []).forEach(d => add({ title: d.title, author: (d.author_name || []).slice(0, 2).join(', '), year: d.first_publish_year, pages: d.number_of_pages_median, genre: (d.subject || [])[0] || '',
-      isbn: (d.isbn || []).find(i => i.length === 13) || (d.isbn || [])[0], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '',
-      olKey: d.key, ebook: d.ebook_access, ia: (d.ia || [])[0] }));
+      isbn: (d.isbn || []).find(i => i.length === 13) || (d.isbn || [])[0], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '' }));
     results = list.slice(0, 24);
     out.innerHTML = results.length
       ? `<p class="rbf-eyebrow" style="margin-bottom:14px">${results.length} resultados para “${esc(q)}”</p><div class="rbf-results">${results.map((b, i) => `<button type="button" class="rbf-result" data-i="${i}">${cover(b)}<b>${esc(b.title)}</b><span>${esc(b.author || 'Autor desconhecido')}${b.year ? ` • ${esc(b.year)}` : ''}</span>${b.publicDomain || b.ebook === 'public' ? '<span class="rbf-free">⬇ Grátis</span>' : ''}</button>`).join('')}</div>`
@@ -556,37 +553,22 @@
   });
 
   function openBook(b) {
-    const amazon = `https://www.amazon.com.br/s?k=${encodeURIComponent(b.isbn || `${b.title} ${b.author || ''}`)}&i=stripbooks`;
     window.rbOpenDialog(b.title, `<div>
       <div class="rbf-sheet-top">${cover(b)}<div><h3>${esc(b.title)}</h3><div class="rbf-legal" style="font-size:14px">${esc(b.author || '')}</div>
         <dl>${b.year ? `<dt>Ano</dt><dd>${esc(b.year)}</dd>` : ''}${b.pages ? `<dt>Páginas</dt><dd>${esc(b.pages)}</dd>` : ''}${b.publisher ? `<dt>Editora</dt><dd>${esc(b.publisher)}</dd>` : ''}${b.isbn ? `<dt>ISBN</dt><dd>${esc(b.isbn)}</dd>` : ''}</dl></div></div>
       <button type="button" class="rbp-x" data-close aria-label="Fechar" style="position:absolute;top:14px;right:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       ${b.desc ? `<p class="rbf-desc" style="margin-top:14px">${esc(b.desc.replace(/<[^>]+>/g, ''))}</p>` : ''}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button type="button" class="rbf-btn sm primary" data-act="review">Escrever resenha</button><button type="button" class="rbf-btn sm" data-act="reading">Postar que estou lendo</button></div>
-      <p class="rbf-eyebrow" style="margin-bottom:8px">Onde ler</p><div class="rbf-get" data-get><div class="rbf-get-row"><div>Procurando versões gratuitas e legais…</div></div></div>
-    </div>`, async d => {
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px"><button type="button" class="rbf-btn sm primary" data-act="add">Adicionar à biblioteca</button><button type="button" class="rbf-btn sm" data-act="story">Gerar story</button></div>
+    </div>`, d => {
       d.style.position = 'relative';
       d.addEventListener('click', e => {
         const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
         d.close();
-        if (a === 'review') window.rbOpenReview && window.rbOpenReview({ title: b.title, author: b.author || '', coverUrl: b.cover || '', genre: b.genre || '' });
-        if (a === 'reading') window.rbPost({ kind: 'reading', title: b.title, author: b.author || '', cover: b.cover || '', genre: b.genre || '', pct: 0, body: 'Comecei a ler!' });
+        if (a === 'add' && !signedIn()) return needLogin();
+        const isbn = String(b.isbn || '');
+        if (a === 'add') window.rbRegisterReading({ title: b.title, author: b.author || '', coverUrl: b.cover || '', pages: b.pages || '', genre: b.genre || '', isbn13: isbn.length === 13 ? isbn : '', isbn10: isbn.length === 10 ? isbn : '' });
+        if (a === 'story') window.rbBookStory({ title: b.title, author: b.author || '', coverUrl: b.cover || '', pages: b.pages || 0, genre: b.genre || '', isbn13: isbn.length === 13 ? isbn : '', isbn10: isbn.length === 10 ? isbn : '' });
       });
-      const rows = [];
-      if (b.publicDomain && b.gbDownload) rows.push(['Baixar grátis', 'Google Books • domínio público', b.gbDownload, true]);
-      if (b.ebook === 'public' && b.ia) rows.push(['Baixar grátis', 'Internet Archive • domínio público', `https://archive.org/details/${b.ia}`, true]);
-      const gt = await getJSON(`/api/gutenberg?q=${encodeURIComponent(b.title.split(/[:(]/)[0].trim())}`, 12000);
-      const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '');
-      const surname = norm((b.author || '').split(',')[0]).trim().split(' ').pop();
-      // Só aceita o Gutenberg se o sobrenome do autor bater, para não oferecer o arquivo de outro livro.
-      const g = surname ? (gt?.books || []).find(r => norm(r.author).includes(surname)) : null;
-      if (g) rows.push(['Baixar grátis (EPUB)', `Project Gutenberg • ${esc(g.title)}`, g.epub, true]);
-      if (b.ebook === 'borrowable' && b.olKey) rows.push(['Pegar emprestado', 'Open Library • empréstimo digital gratuito', `https://openlibrary.org${b.olKey}`]);
-      rows.push(['Comprar', 'Amazon Brasil', amazon]);
-      if (b.gbLink) rows.push(['Ver no Google Livros', 'Prévia e compra do e-book', b.gbLink]);
-      const list = d.querySelector('[data-get]'); if (!list) return;
-      list.innerHTML = (rows.some(r => r[3]) ? '' : '<div class="rbf-get-row"><div>Sem versão gratuita<small>Este livro ainda tem direitos autorais. Apoie o autor comprando ou pegando emprestado.</small></div></div>') +
-        rows.map(([t, sub, href, free]) => `<div class="rbf-get-row"><div>${esc(t)}<small>${sub}</small></div><a class="rbf-btn sm${free ? ' primary' : ''}" href="${esc(href)}" target="_blank" rel="noopener">${free ? `${ICON.down} Baixar` : 'Abrir'}</a></div>`).join('');
     });
   }
 })();

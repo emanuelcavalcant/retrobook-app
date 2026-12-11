@@ -708,7 +708,7 @@
 
   // ---------- Registrar leitura à mão (para quem não vem do Maratona/Skoob) ----------
   // shortcut: só aparece com a estante vazia; com CSV importado, a estante do aparelho manda. Liberar depois junto com a edição da estante.
-  function openRegisterReading() {
+  function openRegisterReading(pre) {
     let picked = null;
     const todayIso = new Date().toLocaleDateString('sv-SE');
     const br = iso => iso ? iso.split('-').reverse().join('/') : '';
@@ -757,6 +757,11 @@
         }
         if (e.target.closest('[data-back]')) step('search');
       });
+      if (pre) { // veio da busca de Livros: o livro já está escolhido
+        picked = pre;
+        d.querySelector('[data-book]').innerHTML = `${cover(picked)}<div class="rbp-bked-side"><strong>${esc(picked.title)}</strong><span>${esc(picked.author || '')}</span></div>`;
+        f.elements.pages.value = picked.pages || ''; step('form');
+      }
       f.addEventListener('change', e => {
         if (e.target.name !== 'st') return;
         d.querySelectorAll('[data-if]').forEach(el => { el.hidden = el.dataset.if !== e.target.value; });
@@ -1191,6 +1196,7 @@
   }
 
   window.rbOpenDialog = openDialog;
+  window.rbRegisterReading = b => openRegisterReading(b);
   window.rbOpenPages = b => openPagesDialog(b);
   let tabAnim = null; // { from, to }: anima o nome saindo da aba antiga e entrando na nova
   window.rbOpenReview = b => openReviewDialog(b, reviews?.get(bookKey(b)) || null);

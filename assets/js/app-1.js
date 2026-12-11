@@ -5790,6 +5790,7 @@ function getActiveFanSpec() {
   }
   window.rbDownloadFile = triggerBlobDownload;
   window.rbLoadImage = loadCorsImage;
+  window.rbBookStory = item => openSingleSearchedBook(item, null, 'story');
   function triggerDesktopDownload(canvas, filename) {
     return new Promise((resolve, reject) => {
       const saveUrl = (url, shouldRevoke = false) => {
