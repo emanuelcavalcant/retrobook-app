@@ -369,15 +369,31 @@
     .rbp-id .rb-profile-ring { box-shadow: var(--shadow-md); }
     .rbp-id h2 { margin: 10px 0 0; font-size: clamp(1.35rem, 3.4vw, 1.75rem); }
     .rbp-handle { margin: 0; color: var(--muted); font-size: 14px; }
-    .rbp-dlg-tools { display: flex; gap: 8px; }
-    .rbp-info-top { display: flex; gap: 16px; align-items: flex-start; }
-    .rbp-info-top .rbp-cover, .rbp-info-cover .rbp-cover { width: 96px; flex: none; }
-    .rbp-info-top h4 { margin: 0 0 4px; font-family: 'Fraunces', Georgia, serif; font-size: 1.2rem; }
-    .rbp-info-stars { color: var(--amber); letter-spacing: 2px; margin: 6px 0 0; } .rbp-info-stars s { color: var(--border-strong); text-decoration: none; }
-    .rbp-info-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 16px 0 0; font-size: 14px; }
-    .rbp-info-dl dt { color: var(--muted); } .rbp-info-dl dd { margin: 0; font-weight: 600; }
-    .rbp-info-sum { font-size: 14px; line-height: 1.55; max-height: 220px; overflow: auto; margin: 4px 0 0; color: var(--text); }
-    .rbp-info-cover { display: flex; gap: 14px; align-items: center; }
+    .rbp-bk { position: relative; padding: 26px 22px 22px; }
+    .rbp-bk-bar { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; }
+    .rbp-bk-hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 18px; }
+    .rbp-bk-hero .rbp-cover { width: 128px; border-radius: 12px; box-shadow: 0 14px 30px rgba(31,27,24,.22); }
+    .rbp-dialog .rbp-bk-hero h3 { margin: 18px 0 4px; font-family: 'Fraunces', Georgia, serif; font-size: 1.35rem; line-height: 1.2; }
+    .rbp-bk-hero p { margin: 0; color: var(--muted); font-size: 14.5px; }
+    .rbp-bk-stars { margin-top: 8px; color: var(--amber); letter-spacing: 3px; font-size: 15px; } .rbp-bk-stars s { color: var(--border-strong); text-decoration: none; }
+    .rbp-bk-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 22px 0 0; }
+    .rbp-bk-facts > div { background: var(--surface-warm); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; text-align: left; }
+    .rbp-bk-facts > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .rbp-bk-facts dt { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .rbp-bk-facts dd { margin: 4px 0 0; font-size: 15px; font-weight: 600; }
+    .rbp-bked-book { display: flex; gap: 16px; align-items: center; padding: 14px; background: var(--surface-warm); border: 1px solid var(--border); border-radius: 16px; }
+    .rbp-bked-book [data-prev] { width: 84px; flex: none; }
+    .rbp-bked-side { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+    .rbp-bked-side strong { font-family: 'Fraunces', Georgia, serif; font-size: 1.05rem; line-height: 1.25; }
+    .rbp-bked-side span { color: var(--muted); font-size: 13.5px; }
+    .rbp-bked-btn { margin-top: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .rbp-bked-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .rbp-bked-link { margin-top: 6px; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 13px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+    .rbp-bked .rbp-hint { margin: -4px 2px 0; }
+    .rbp-bked-fields { display: flex; flex-direction: column; gap: 12px; }
+    .rbp-bked-fields label { display: flex; flex-direction: column; gap: 6px; }
+    .rbp-bked .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+    .rbp-bked .actions button { width: 100%; justify-content: center; }
     .rbp-clear-list { margin: 4px 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
     .rbp-danger-pill { background: #C0392B !important; border-color: #C0392B !important; color: #fff !important; }
     /* Perfil de outra pessoa (aberto pelo feed ou pelo link compartilhado) */
@@ -9235,51 +9251,42 @@ function getActiveFanSpec() {
   // ---------- Pop-up do livro: resumo, datas, dias de leitura; lápis para trocar capa e páginas ----------
   const fmtDate = d => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
   const PENCIL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
-  async function bookSummary(b) {
-    const q = b.isbn ? `isbn:${b.isbn}` : `intitle:${b.title}${b.author ? ` inauthor:${b.author}` : ''}`;
-    try {
-      const d = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=3`, { referrerPolicy: 'no-referrer' })).json();
-      const t = ((d.items || []).map(i => i.volumeInfo?.description).find(Boolean) || '').replace(/<[^>]+>/g, '').trim();
-      if (t) return t;
-    } catch {}
-    try { // reserva: Open Library (o Google tem limite diário de buscas)
-      const s = await (await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(`${b.title} ${b.author || ''}`)}&fields=key&limit=1`)).json();
-      const w = s.docs?.[0]?.key && await (await fetch(`https://openlibrary.org${s.docs[0].key}.json`)).json();
-      return String(w?.description?.value || w?.description || '').trim();
-    } catch { return ''; }
-  }
   function openBookInfo(b) {
-    const key = bookKey(b), start = dateOf(b.start), end = b.status === 'read' ? dateOf(b.date) : null;
+    const start = dateOf(b.start), end = b.status === 'read' ? dateOf(b.date) : null;
     const days = start ? Math.max(1, Math.round(((end || new Date()) - start) / 864e5) + 1) : null;
-    const row = (t, v) => v ? `<dt>${t}</dt><dd>${v}</dd>` : '';
-    openDialog(b.title, `<div class="rbp-info">
-      <div class="rbp-dlg-head"><h3>Sobre o livro</h3><div class="rbp-dlg-tools"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div></div>
-      <div class="rbp-info-top">${cover(b)}<div><h4>${esc(b.title)}</h4><p class="rbp-sub">${esc(b.author || '')}</p>
-        ${b.rating ? `<p class="rbp-info-stars">${'★'.repeat(Math.round(b.rating))}<s>${'★'.repeat(5 - Math.round(b.rating))}</s></p>` : ''}</div></div>
-      <dl class="rbp-info-dl">${row('Autor', esc(b.author || ''))}${row('Gênero', esc(b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || ''))}
-        ${row('Páginas', b.pages ? fmt(b.pages) : '')}${row('Começou', start ? fmtDate(start) : '')}
-        ${row('Terminou', end ? fmtDate(end) : (b.status === 'reading' ? `lendo agora${b.pct != null ? ` (${b.pct}%)` : ''}` : ''))}
-        ${row(end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : '')}</dl>
-      <p class="rbp-label" style="margin-top:16px">Resumo</p><p class="rbp-info-sum" data-sum>Carregando resumo…</p>
+    const genre = b.genre || '';
+    const facts = [
+      ['Gênero', esc(genre)], ['Páginas', b.pages ? fmt(b.pages) : ''],
+      ['Terminou', end ? fmtDate(end) : (b.status === 'reading' ? `Lendo${b.pct != null ? ` • ${b.pct}%` : ''}` : '')],
+      [end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : '']
+    ].filter(f => f[1]);
+    const stars = Math.round(b.rating || 0);
+    openDialog(b.title, `<div class="rbp-bk">
+      <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div>
+      <div class="rbp-bk-hero">${cover(b)}
+        <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
+        ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${stars} de 5">${'★'.repeat(stars)}<s>${'★'.repeat(5 - stars)}</s></div>` : ''}</div>
+      ${facts.length ? `<dl class="rbp-bk-facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
     </div>`, d => {
-      bookSummary(b).then(t => { const el = d.querySelector('[data-sum]'); if (el) el.textContent = t || 'Não encontramos um resumo para este livro.'; });
       d.addEventListener('click', e => { if (e.target.closest('[data-edit]')) { d.close(); openBookEdit(b); } });
     });
   }
   function openBookEdit(b) {
     const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading';
     let blob = null, reset = false;
-    openDialog(`Editar ${b.title}`, `<form>
+    openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
-      <p class="rbp-hint" style="font-size:14px"><b>${esc(b.title)}</b>${b.author ? ` • ${esc(b.author)}` : ''}</p>
-      <div class="rbp-form-sec"><span class="rbp-flabel">Capa</span>
-        <div class="rbp-info-cover"><div data-prev>${cover(b)}</div><div class="rbp-row-btns">
-          <button type="button" data-pick>Trocar capa</button>${edit.cover ? '<button type="button" data-reset>Voltar à capa original</button>' : ''}</div></div>
-        <p class="rbp-hint">A capa nova vale só no seu perfil e nos seus posts sobre este livro. Os outros leitores veem a capa que escolherem.</p></div>
-      <div class="rbp-form-sec"><label class="rbp-flabel" for="rbpEdPages">Páginas da sua edição</label>
-        <div class="rbp-input"><input id="rbpEdPages" name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></div></div>
-      ${reading ? `<div class="rbp-form-sec"><label class="rbp-flabel" for="rbpEdCur">Página em que você está</label>
-        <div class="rbp-input"><input id="rbpEdCur" name="cur" type="number" inputmode="numeric" min="0" step="1" value="${b.currentPage || 0}"></div></div>` : ''}
+      <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
+        <div class="rbp-bked-side"><strong>${esc(b.title)}</strong>${b.author ? `<span>${esc(b.author)}</span>` : ''}
+          <button type="button" class="rbp-bked-btn" data-pick>Trocar capa</button>
+          ${edit.cover ? '<button type="button" class="rbp-bked-link" data-reset>Voltar à capa original</button>' : ''}</div></div>
+      <p class="rbp-hint">A capa nova aparece no seu perfil e nos seus posts sobre este livro.</p>
+      <div class="rbp-bked-fields">
+        <label><span class="rbp-flabel">Páginas da sua edição</span>
+          <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
+        ${reading ? `<label><span class="rbp-flabel">Página em que você está</span>
+          <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" step="1" value="${b.currentPage || 0}"></span></label>` : ''}
+      </div>
       <p class="rbp-err" hidden></p>
       <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
     </form>`, d => {
@@ -9289,7 +9296,7 @@ function getActiveFanSpec() {
           const out = await pickAndCrop({ aspect: 2 / 3, w: 400, h: 600, title: 'Ajustar capa do livro' });
           if (out) { blob = out; reset = false; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
         }
-        if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); }
+        if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); e.target.closest('[data-reset]').hidden = true; }
       });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
