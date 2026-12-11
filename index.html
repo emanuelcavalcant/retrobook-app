@@ -306,6 +306,10 @@
       cursor: pointer; text-decoration: none; transition: all 0.2s var(--ease); white-space: nowrap;
     }
     .gf-apk-pill:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .rb-auth-btn[hidden] { display: none !important; }
+    .rb-auth-btn img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; margin-left: -6px; }
+    .rb-auth-btn #authName { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 640px) { .rb-auth-btn img:not([hidden]) + #authName, .rb-auth-btn .auth-label { display: none; } }
 
     .app-content {
       flex: 1 0 auto;
@@ -1427,6 +1431,14 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>APK</span>
         </a>
+        <a class="gf-apk-pill rb-auth-btn" id="authLoginBtn" data-site-only href="/api/auth/login" aria-label="Entrar com Google" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+          <span class="auth-label">Entrar</span>
+        </a>
+        <button type="button" class="gf-apk-pill rb-auth-btn" id="authUserBtn" data-site-only title="Sair da conta" hidden>
+          <img id="authAvatar" alt="" referrerpolicy="no-referrer">
+          <span id="authName"></span>
+        </button>
         <button type="button" class="gf-pill" id="topbarOpenStudioBtn">
           Criar Story <b aria-hidden="true">→</b>
         </button>
@@ -7738,6 +7750,37 @@ function getActiveFanSpec() {
       if (state.stats) { renderAllThumbnails(); renderMainStory(); }
     });
   }
+})();
+</script>
+<script>
+// Login com Google (Cloudflare Pages Functions + D1). Só chama o servidor quando há alguém logado.
+(() => {
+  // shortcut: Google bloqueia login dentro do WebView do APK; no app o botão fica escondido até ter navegador externo + deep link.
+  if (document.body.classList.contains('is-app')) return;
+  const loginBtn = document.getElementById('authLoginBtn');
+  const userBtn = document.getElementById('authUserBtn');
+  const showLogin = () => { loginBtn.hidden = false; userBtn.hidden = true; };
+  if (new URLSearchParams(location.search).get('login') === 'erro') {
+    history.replaceState(null, '', location.pathname + location.hash);
+    setTimeout(() => alert('Não foi possível entrar com o Google. Tente novamente.'), 300);
+  }
+  if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return showLogin();
+  fetch('/api/me', { credentials: 'same-origin' })
+    .then(r => r.ok ? r.json() : { user: null })
+    .then(({ user }) => {
+      if (!user) return showLogin();
+      const avatar = document.getElementById('authAvatar');
+      if (user.avatar) avatar.src = user.avatar; else avatar.hidden = true;
+      document.getElementById('authName').textContent = (user.name || user.email || 'Minha conta').split(' ')[0];
+      userBtn.setAttribute('aria-label', `Conectado como ${user.name || user.email}. Sair da conta`);
+      loginBtn.hidden = true; userBtn.hidden = false;
+    })
+    .catch(showLogin);
+  userBtn.addEventListener('click', async () => {
+    if (!confirm('Sair da sua conta do RetroBook?')) return;
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    location.reload();
+  });
 })();
 </script>
 </body>
