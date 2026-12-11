@@ -445,7 +445,9 @@
     .rbp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .rbp-cover .ph { position: absolute; inset: 0; padding: 8px; display: flex; flex-direction: column; justify-content: center; text-align: center; gap: 4px; font-size: 11px; line-height: 1.25; color: var(--muted); }
     .rbp-cover .ph b { color: var(--text); font-size: 12px; }
-    .rbp-reading { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; }
+    .rbp-reading { display: grid; grid-template-columns: 92px 1fr; gap: 18px; align-items: center; }
+    .rbp-reading > div:last-child { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+    .rbp-reading > div:last-child > * { align-self: stretch; } .rbp-reading > div:last-child > .rbp-upd { align-self: flex-start; }
     .rbp-reading + .rbp-reading { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
     .rbp-reading h4 { margin: 0; font-size: 15.5px; }
     .rbp-reading p { margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
@@ -3819,7 +3821,8 @@ function getTodayFormatted() {
       dateRead: find(['dateread', 'historicoem', 'dataleitura', 'datatermino', 'datafim', 'data', 'date']),
       dateAdded: find(['dateadded', 'datainicio', 'datacadastro']), rating: find(['myrating', 'nota', 'avaliacao', 'rating']),
       series: find(['series', 'serie', 'saga', 'colecao']), exclusiveShelf: find(['exclusiveshelf', 'status', 'situacao', 'estado']), bookshelves: find(['bookshelves', 'estante', 'estantes']),
-      genre: find(['genero', 'generos', 'categoria', 'categorias', 'genre']), readCount: find(['readcount'])
+      genre: find(['genero', 'generos', 'categoria', 'categorias', 'genre']), readCount: find(['readcount']),
+      curPage: find(['paginaatual', 'currentpage', 'paginaslidas', 'paginalida', 'lidoate', 'progresso', 'progress', 'porcentagem', 'percentual'])
     };
   }
   function parseDateFlexible(str) {
@@ -3873,13 +3876,20 @@ function getTodayFormatted() {
     return 'Literatura & Ficção';
   }
   function parseRowsToBooks(rows, colMapOverride = null) {
-    const cm = colMapOverride || state.colMap, list = [];
+    const cm = { ...(colMapOverride || state.colMap) }, list = [];
+    if (cm.curPage == null || cm.curPage === cm.pages) cm.curPage = -1; // só "Páginas lidas" = total do livro (jeito antigo)
     for (let idx = 0; idx < rows.length; idx++) {
       const r = rows[idx], get = (c) => (c >= 0 && r[c] !== undefined ? r[c].trim() : '');
       const title = get(cm.title), bookId = get(cm.bookId), isbnPair = extractIsbnPair(get(cm.isbn), get(cm.isbn13));
       if (!title && !bookId && !isbnPair.list.length) continue;
       const author = get(cm.author) || 'Autor Desconhecido';
-      const pages = parseInt(get(cm.pages).replace(/[^\d]/g, ''), 10) || 0;
+      let pages = parseInt(get(cm.pages).replace(/[^\d]/g, ''), 10) || 0;
+      // Progresso da leitura atual: "45%", "150" ou "150/300"
+      const cpRaw = get(cm.curPage), cpOf = /^(\d+)\s*(?:\/|de)\s*(\d+)/i.exec(cpRaw);
+      let curPage = 0, progressPct = null;
+      if (/%/.test(cpRaw)) progressPct = Math.min(100, parseFloat(cpRaw.replace(',', '.')) || 0);
+      else if (cpOf) { curPage = +cpOf[1]; if (!pages) pages = +cpOf[2]; }
+      else curPage = parseInt(cpRaw.replace(/[^\d]/g, ''), 10) || 0;
       const readCount = parseInt(get(cm.readCount).replace(/[^\d]/g, ''), 10) || 0;
       const dateReadObj = parseDateFlexible(get(cm.dateRead)), dateAddedObj = parseDateFlexible(get(cm.dateAdded));
       const eff = dateReadObj || dateAddedObj;
@@ -3894,7 +3904,7 @@ function getTodayFormatted() {
         bookId, title: title || (isbnPair.isbn13 ? `ISBN ${isbnPair.isbn13}` : `Edição #${bookId}`),
         hasExplicitTitle: Boolean(title), author, hasExplicitAuthor: Boolean(get(cm.author)),
         isbn10: isbnPair.isbn10, isbn13: isbnPair.isbn13, isbns: isbnPair.list,
-        pages, hasExplicitPages: pages > 0, currentPage: 0, days, rating, status,
+        pages, hasExplicitPages: pages > 0, currentPage: curPage, progressPct, hasCsvProgress: progressPct != null || curPage > 0, days, rating, status,
         readingState: status === 'currently-reading' ? 'reading' : 'finished',
         bookshelves: get(cm.bookshelves), explicitGenre: get(cm.genre), series: get(cm.series),
         year: eff ? eff.year : null, month: eff ? eff.month : 0, dayOfWeek: eff ? eff.dayOfWeek : null,
@@ -4357,8 +4367,9 @@ function getTodayFormatted() {
         if (bestAuthor && !book.hasExplicitAuthor) book.author = bestAuthor;
         if (bestPages && !book.hasExplicitPages) book.pages = bestPages;
         if (bestGenre && !book.explicitGenre) book.explicitGenre = bestGenre;
-        if (book.readingState === 'reading' && book.pages > 0 && book.currentPage > book.pages) {
-          book.currentPage = Math.max(12, Math.round(book.pages * 0.55));
+        if (book.readingState === 'reading' && book.pages > 0) {
+          if (book.progressPct != null) book.currentPage = Math.round(book.pages * book.progressPct / 100);
+          book.currentPage = Math.min(book.currentPage, book.pages);
         }
         if (bestCover) { book.coverImg = bestCover; book.coverUrl = bestCoverUrl; book.coverSource = coverSource; }
 
@@ -4497,7 +4508,7 @@ function getTodayFormatted() {
       // Capa trocada pela pessoa (guarda a original para poder voltar).
       if (e.cover) { if (b.origCover === undefined) b.origCover = b.coverUrl || ''; b.coverUrl = e.cover; }
       else if (e.cover === '' && b.origCover !== undefined) { b.coverUrl = b.origCover; delete b.origCover; }
-      if (e.currentPage !== null && e.currentPage !== undefined) b.currentPage = e.currentPage;
+      if (e.currentPage !== null && e.currentPage !== undefined && !b.hasCsvProgress) b.currentPage = e.currentPage; // progresso do CSV é o mais novo
     }
   }
   window.rbRefreshStats = () => { applyBookEdits(); if (state.stats) computeStatsAndRender(); };
@@ -4541,7 +4552,7 @@ function getTodayFormatted() {
       title: b.title, author: b.author, coverUrl: b.coverUrl || '', pages: Number(b.pages) || 0,
       rating: Number(b.rating) || 0, genre: b.explicitGenre || b.genreResolved || '', year: b.year, month: b.month, date: b.dateFormatted || '', series: b.series || '',
       start: b.startDateFormatted || '', isbn: b.isbn13 || b.isbn10 || '', cover0: b.origCover ?? b.coverUrl ?? '',
-      status: reading ? 'reading' : (b.status === 'read' ? 'read' : 'other'),
+      status: reading ? 'reading' : (b.status === 'read' ? 'read' : 'other'), csvProgress: !!b.hasCsvProgress,
       currentPage: reading ? cur : Number(b.pages) || 0,
       pct: reading && b.pages > 0 ? Math.round(cur / b.pages * 100) : null
     };
@@ -9587,7 +9598,7 @@ function getActiveFanSpec() {
       const e = window.rbBookEdits.get(bookKey(b)); if (!e) return b;
       const cover0 = b.cover0 || (String(b.coverUrl || '').startsWith('/api/img') ? '' : b.coverUrl || ''); // capa original, para poder voltar
       const pages = e.pages || b.pages, coverUrl = e.cover || (e.cover === '' ? cover0 : b.coverUrl);
-      const cur = b.status === 'reading' && e.currentPage != null ? Math.min(e.currentPage, pages) : b.currentPage;
+      const cur = b.status === 'reading' && e.currentPage != null && !b.csvProgress ? Math.min(e.currentPage, pages) : Math.min(b.currentPage || 0, pages || Infinity);
       return { ...b, pages, coverUrl, cover0, currentPage: cur, pct: b.status === 'reading' && pages ? Math.round(cur / pages * 100) : b.pct };
     });
   }
