@@ -8816,11 +8816,14 @@ function getActiveFanSpec() {
         `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span><span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>`)).join('')}</div>`);
     }
     if (read.length) {
-      const shown = showAllRead ? read : read.slice(0, 12);
+      // Primeiro o que está lendo agora; depois os lidos por data, do mais antigo ao mais recente (sem data vão no fim).
+      const when = b => dateOf(b.date)?.getTime() ?? Infinity;
+      const shelf = [...reading.map(b => ({ ...b, now: true })), ...[...read].sort((x, y) => when(x) - when(y))];
+      const shown = showAllRead ? shelf : shelf.slice(0, 12);
       html += card('Lidos', `${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}`,
         `${T('', '<p class="rbp-sub">Toque num livro para salvar numa estante sua.</p>')}
-         <div class="rbp-shelf">${shown.map(b => `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b)}</button>`).join('')}</div>
-         ${read.length > 12 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${read.length})`}</button>` : ''}`);
+         <div class="rbp-shelf">${shown.map(b => `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
+         ${shelf.length > 12 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}`);
     }
     return html;
   }
