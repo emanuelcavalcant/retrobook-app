@@ -65,7 +65,20 @@ export async function onRequestGet({ request, env }) {
     rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind IN ('repost', 'quote') AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
     more = rows.length === PAGE;
   } else if (tab === 'rings') {
-    rows = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) AND ${NB} ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results;
+    // Da estante de cada pessoa (o livro marcado como "lendo"), mesmo sem ela ter postado; quem não tem estante salva usa o último post de leitura.
+    // shortcut: lê a estante inteira de cada pessoa seguida a cada carga do feed; se muita gente seguir estantes grandes, guardar o livro "lendo" à parte no PUT /api/library.
+    const lib = (await env.DB.prepare(`SELECT l.user_id AS uid, l.updated_at AS createdAt, u.handle, COALESCE(u.display_name, u.name) AS name,
+        CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar,
+        json_extract(j.value, '$.title') AS title, json_extract(j.value, '$.author') AS author, json_extract(j.value, '$.coverUrl') AS cover,
+        json_extract(j.value, '$.pct') AS pct, json_extract(j.value, '$.currentPage') AS cur, json_extract(j.value, '$.pages') AS pages
+      FROM user_library l JOIN users u ON u.id = l.user_id, json_each(l.data) j
+      WHERE l.user_id IN (${FOLLOWED}) AND ${NOT_BLOCKED('l.user_id')} AND json_extract(j.value, '$.status') = 'reading'
+      ORDER BY l.updated_at DESC LIMIT 200`).bind(user.id).all()).results;
+    const seen = new Set(), withLib = new Set((await env.DB.prepare(`SELECT user_id FROM user_library WHERE user_id IN (${FOLLOWED})`).bind(user.id).all()).results.map(r => r.user_id));
+    const fromLib = lib.filter(r => !seen.has(r.uid) && seen.add(r.uid)).map(({ uid, cur, pages, ...r }) => ({ ...r, kind: 'reading', pct: r.pct ?? 0, body: pages ? `Página ${cur || 0} de ${pages}` : '' }));
+    const fromPosts = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) AND ${NB} ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results
+      .filter(r => !withLib.has(r.userId)).map(r => shape(r, user.id));
+    return json({ posts: [...fromLib, ...fromPosts].slice(0, 30), refs: [], more: false });
   } else {
     rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before).all()).results;
     more = rows.length === PAGE;
