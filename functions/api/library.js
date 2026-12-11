@@ -1,4 +1,5 @@
 import { currentUser, json, userIdByHandle, safeCover } from '../_auth.js';
+import { seriesByIsbn } from '../_series.js';
 
 // Cópia da estante de leituras (lidos e lendo) que o aparelho da pessoa envia depois de importar o CSV.
 // É o que outras pessoas veem no perfil dela: estante, resenhas para fazer e estatísticas.
@@ -38,7 +39,13 @@ export async function onRequestPut({ request, env }) {
   let list; try { list = JSON.parse(raw); } catch { return json({ error: 'json' }, 400); }
   if (!Array.isArray(list)) return json({ error: 'json' }, 400);
   const books = list.slice(0, MAX_BOOKS).map(cleanBook).filter(Boolean);
+  // Livro sem série (o CSV não diz, ou foi registrado à mão): pergunta ao Hardcover pelo ISBN.
+  const ask = books.filter(b => !b.series && b.isbn), series = {};
+  if (ask.length) {
+    const found = await seriesByIsbn(env, ask.map(b => b.isbn));
+    for (const b of ask) if ((b.series = str(found.get(b.isbn), 120))) series[b.isbn] = b.series;
+  }
   await env.DB.prepare(`INSERT INTO user_library (user_id, data, updated_at) VALUES (?1, ?2, ?3)
     ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, JSON.stringify(books), Date.now()).run();
-  return json({ ok: true, count: books.length });
+  return json({ ok: true, count: books.length, series }); // séries achadas, para o aparelho mostrar já
 }

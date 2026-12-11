@@ -4648,6 +4648,12 @@ function getTodayFormatted() {
       pct: reading && b.pages > 0 ? Math.round(cur / b.pages * 100) : null
     };
   }).filter(b => b.status !== 'other');
+  // Séries que o servidor achou no Hardcover ({isbn: nome}) entram na estante deste aparelho.
+  window.rbApplySeries = map => {
+    let n = 0;
+    for (const b of state.booksAll || []) { const s = map[b.isbn13 || b.isbn10 || '']; if (s && !b.series) { b.series = s; n++; } }
+    return n;
+  };
   window.rbStudioPost = () => {
     const st = state.stats; if (!st) return null;
     if (state.occasion === 'single' && st.singleBook) {
@@ -9833,7 +9839,12 @@ function getActiveFanSpec() {
       if (!me || (local.length ? !window.rbShelfFromCsv : !myLibrary)) return;
       const books = myBooks(); if (!books.length) return;
       myLibrary = books;
-      fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) }).catch(() => {});
+      fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) })
+        .then(r => r.ok ? r.json() : null).then(j => {
+          const map = j?.series || {}; if (!Object.keys(map).length) return;
+          myLibrary = myLibrary.map(b => map[b.isbn] && !b.series ? { ...b, series: map[b.isbn] } : b);
+          window.rbApplySeries?.(map); renderProfile();
+        }).catch(() => {});
     }, 600);
   };
 
