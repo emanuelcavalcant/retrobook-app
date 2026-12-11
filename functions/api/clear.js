@@ -14,6 +14,7 @@ export async function onRequestPost({ request, env }) {
   await DB.batch([
     DB.prepare('DELETE FROM user_library WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM book_edits WHERE user_id = ?').bind(id),
+    DB.prepare('DELETE FROM book_covers WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM reading_days WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM reviews WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM shelves WHERE user_id = ?').bind(id),

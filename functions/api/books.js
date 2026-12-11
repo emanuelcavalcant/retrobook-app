@@ -23,6 +23,8 @@ export async function onRequestGet({ request, env }) {
       cursor = page.truncated ? page.cursor : null;
     } while (cursor);
   }
+  const inDb = (await env.DB.prepare('SELECT hash, book_key, updated_at FROM book_covers WHERE user_id = ?').bind(user.id).all()).results;
+  for (const c of inDb) covers.push({ bookKey: c.book_key, cover: `/api/img?u=${user.id}&k=cover&b=${c.hash}&v=${c.updated_at}` });
   return json({ books: results, days, dayPages, covers });
 }
 

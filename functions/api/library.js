@@ -7,7 +7,7 @@ const MAX_BYTES = 1_500_000, MAX_BOOKS = 5000;
 // GET /api/library?handle=<@> -> {books, days}. Público, como o cartão do perfil. Sem handle: a sua.
 export async function onRequestGet({ request, env }) {
   const handle = new URL(request.url).searchParams.get('handle');
-  const id = handle ? await userIdByHandle(env, handle) : (await currentUser(env, request))?.id;
+  const id = handle ? await userIdByHandle(env, handle, request) : (await currentUser(env, request))?.id;
   if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
   const lib = await env.DB.prepare('SELECT data FROM user_library WHERE user_id = ?').bind(id).first();
   const rows = (await env.DB.prepare('SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(id).all()).results;

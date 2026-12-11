@@ -432,6 +432,18 @@
     .rbp-back { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 6px 2px; margin-bottom: 10px; font: inherit; font-weight: 700; font-size: 15px; color: var(--text); cursor: pointer; }
     .rbp-follows { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
     .rbp-follows b { color: var(--text); }
+    .rbp-follows button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; cursor: pointer; } .rbp-follows button:hover b { text-decoration: underline; }
+    .rbp-ppl { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+    .rbp-ppl-tabs { display: grid !important; grid-template-columns: 1fr 1fr; }
+    .rbp-ppl-tabs button { border: 0; background: none; padding: 10px; border-radius: 999px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .rbp-ppl-tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+    .rbp-ppl-list { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow: auto; }
+    .rbp-ppl-row { display: flex; align-items: center; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+    .rbp-ppl-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+    .rbp-ppl-who > span { display: flex; flex-direction: column; min-width: 0; } .rbp-ppl-who small { color: var(--muted); font-size: 12.5px; }
+    .rbp-ppl-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rbp-ppl-row .rbp-chipbtn { padding: 6px 14px; font-size: 13px; }
+    .rbp-ppl-more { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; padding: 6px; } .rbp-ppl-more:hover { color: #C0392B; }
     html[data-theme] .rbp-chipbtn.on, .rbp-chipbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
     .rbp.is-other .rbp-cover { cursor: pointer; }
     button.rbf-shelf-book { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
@@ -1884,6 +1896,25 @@
     .rbf-retro .nums span { font-size: 11px; opacity: .7; }
     .rbf-retro .covers { display: flex; gap: 6px; }
     .rbf-retro .covers .rbf-cover { width: 44px; }
+    .rbf-bell { position: relative; border: 0; background: none; color: var(--text); width: 52px; display: grid; place-items: center; cursor: pointer; }
+    .rbf-bell:hover { background: var(--surface-soft); }
+    .rbf-bell b { position: absolute; top: 7px; right: 8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #E0453A; color: #fff; font-size: 11px; line-height: 18px; text-align: center; border: 2px solid var(--bg); }
+    .rbf-notes { display: flex; flex-direction: column; max-height: 70vh; overflow: auto; margin: 4px -8px 0; }
+    .rbf-note { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 0; background: none; padding: 12px 10px; border-radius: 14px; font: inherit; color: var(--text); cursor: pointer; }
+    .rbf-note:hover { background: var(--surface-soft); }
+    .rbf-note.unread { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+    .rbf-note p { margin: 0; font-size: 14px; line-height: 1.4; } .rbf-note q { color: var(--muted); } .rbf-note small { color: var(--muted); font-size: 12px; }
+    .rbf-cm-list { display: flex; flex-direction: column; gap: 14px; max-height: 52vh; overflow: auto; margin: 6px 0 12px; }
+    .rbf-cm { display: flex; gap: 10px; align-items: flex-start; }
+    .rbf-cm > div:not(.rbf-cm-acts) { flex: 1; min-width: 0; background: var(--surface-warm); border-radius: 14px; padding: 8px 12px; }
+    .rbf-cm-acts { flex: none; width: 34px; }
+    .rbf-cm p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .rbf-cm-top { display: flex; gap: 6px; align-items: baseline; font-size: 13px; } .rbf-cm-top small { color: var(--muted); }
+    .rbf-cm-acts { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .rbf-cm-acts button { border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; justify-items: center; font-size: 11px; font-weight: 600; padding: 4px; border-radius: 8px; }
+    .rbf-cm-acts button[aria-pressed="true"] { color: #E0453A; } .rbf-cm-acts button[aria-pressed="true"] svg { fill: currentColor; }
+    .rbf-cm-form { display: flex; gap: 8px; align-items: flex-end; }
+    .rbf-cm-form textarea { flex: 1; min-height: 44px !important; height: 44px; resize: none; }
     .rbf-foot { display: flex; gap: 2px; border-top: 1px solid var(--border); padding-top: 8px; position: relative; }
     .rbf-foot > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; height: 36px; padding: 0 10px; border-radius: 999px; border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
     .rbf-foot > button:hover { background: var(--surface-soft); color: var(--text); }
@@ -1962,7 +1993,7 @@
     }
     .rbf-col { width: 100%; max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .rbf-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .rbf-tabs { position: sticky; top: var(--rbf-tabs-top, 0px); z-index: 6; display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); }
+    .rbf-tabs { position: sticky; top: var(--rbf-tabs-top, 0px); z-index: 6; display: grid; grid-template-columns: 1fr 1fr auto; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); }
     .rbf-tabs button { border: 0; background: none; padding: 14px 6px; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; position: relative; }
     .rbf-tabs button:hover { background: var(--surface-soft); }
     .rbf-tabs button[aria-selected="true"] { color: var(--text); }
@@ -2214,6 +2245,7 @@
           <div class="rbf-tabs" id="rbfTabs" role="tablist" aria-label="Feed">
             <button type="button" role="tab" data-tab="foryou">Para você</button>
             <button type="button" role="tab" data-tab="following">Seguindo</button>
+            <button type="button" class="rbf-bell" id="rbfBell" aria-label="Notificações" data-member-only><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><b hidden></b></button>
           </div>
           <form class="rbf-card rbf-compose" id="rbfCompose">
             <div class="rbf-compose-row"><span id="rbfComposeAv"></span><textarea name="body" maxlength="1000" rows="2" placeholder="O que você está lendo? Conte para quem te segue…" aria-label="Escrever um post"></textarea></div>
@@ -8760,6 +8792,7 @@ function getActiveFanSpec() {
 (() => {
   const $ = id => document.getElementById(id);
   const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
+  let myCounts = null; // seus seguidores/seguindo (do /api/follows)
   let me = null, showAllRead = false, activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {};
   let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
@@ -9070,6 +9103,7 @@ function getActiveFanSpec() {
       </div>
       ${me ? `<div class="rbp-form-sec"><h4>Conta</h4><div class="rbp-row-btns">
         <button type="button" data-act="edit">Editar perfil, @usuário e capa</button>
+        <button type="button" data-act="blocked">Bloqueados</button>
         <button type="button" class="danger" data-act="logout">Sair da conta</button></div></div>
       <div class="rbp-form-sec"><h4>Seus dados</h4><div class="rbp-row-btns">
         <button type="button" data-act="export">Exportar leituras (CSV)</button>
@@ -9088,6 +9122,7 @@ function getActiveFanSpec() {
         if (act === 'edit') { d.close(); openEditProfile(); }
         if (act === 'logout') { d.close(); logout(); }
         if (act === 'export') exportCsv();
+        if (act === 'blocked') { d.close(); openBlocked(); }
         if (act === 'clear') { d.close(); openClearData(); }
       });
     });
@@ -9273,7 +9308,7 @@ function getActiveFanSpec() {
   window.rbBookKey = b => bookKey(b);
   function loadBookEdits() {
     fetch('/api/books', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-      readingDays = d?.days || []; dayPages = d?.dayPages || {};
+      readingDays = d?.days || []; dayPages = d?.dayPages || {}; refreshMyCounts();
       (d?.covers || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), cover: c.cover }));
       if (!d?.books?.length && !d?.covers?.length) return renderProfile();
       (d.books || []).forEach(e => window.rbBookEdits.set(e.bookKey, { ...(window.rbBookEdits.get(e.bookKey) || {}), ...e }));
@@ -9803,14 +9838,15 @@ function getActiveFanSpec() {
             : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></div>
           <h2>${esc(P.name || 'Minha conta')}</h2>
           ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
-          ${other ? `<p class="rbp-follows"><b>${fmt(other.followers)}</b> ${other.followers === 1 ? 'seguidor' : 'seguidores'} · <b>${fmt(other.following)}</b> seguindo</p>` : ''}
+          ${(() => { const c = other || myCounts; if (!c) return '';
+            return `<p class="rbp-follows"><button type="button" data-rbp-action="people" data-list="followers"><b>${fmt(c.followers)}</b> ${c.followers === 1 ? 'seguidor' : 'seguidores'}</button> · <button type="button" data-rbp-action="people" data-list="following"><b>${fmt(c.following)}</b> seguindo</button></p>`; })()}
           ${now ? `<p class="rbp-now">lendo: <b>${esc(now.title)}</b>${now.pct !== null ? ` (${now.pct}%)` : ''}</p>` : ''}
           <div class="rbp-stats">
             <div><b>${fmt(read.length)}</b><span>lidos</span></div>
             <div><b>${fmt(read.reduce((s, b) => s + b.pages, 0))}</b><span>páginas</span></div>
             <div><b>${avg}${avg !== '–' ? '<small style="font-size:.7em;color:var(--amber)"> ★</small>' : ''}</b><span>nota média</span></div>
           </div>
-          <div class="rbp-actions">${other ? `${followBtn}<button type="button" class="rbp-chipbtn" data-rbp-action="share">Compartilhar perfil</button>` : `
+          <div class="rbp-actions">${other ? `${followBtn}<button type="button" class="rbp-chipbtn" data-rbp-action="share">Compartilhar perfil</button>${me ? '<button type="button" class="rbp-chipbtn" data-rbp-action="block">Bloquear</button>' : ''}` : `
             <button type="button" class="rbp-chipbtn" data-rbp-action="edit-profile">Editar perfil</button>
             ${me.handle ? '<button type="button" class="rbp-chipbtn" data-rbp-action="share">Compartilhar perfil</button>' : ''}
             <button type="button" class="rbp-chipbtn rbp-settings-in" data-rbp-action="settings" aria-label="Configurações" title="Configurações"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>`}
@@ -9864,6 +9900,69 @@ function getActiveFanSpec() {
   }
   // Tocar em qualquer item do menu sai do perfil da outra pessoa (o Perfil volta a ser o seu).
   document.addEventListener('click', e => { if (other && !opening && e.target.closest('.app-nav-item[data-view], .mtb-btn[data-view]')) closeOther(false); }, true);
+  const refreshMyCounts = () => me?.handle && fetch(`/api/follows?handle=${encodeURIComponent(me.handle)}`, { credentials: 'same-origin' })
+    .then(r => r.ok ? r.json() : null).then(d => { if (d?.user) { myCounts = d.user; if (!other) renderProfile(); } }).catch(() => {});
+  const PERSON_AV = p => p.avatar ? `<img class="rbf-av sm" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="rbf-av sm" style="background:var(--accent)" aria-hidden="true">${esc((p.name || '?')[0].toUpperCase())}</span>`;
+  // Lista de seguidores / seguindo: seguir, deixar de seguir, bloquear.
+  function openPeople(handle, list) {
+    let people = [], tab = list;
+    openDialog('Seguidores e seguindo', `<div class="rbp-ppl">
+      <div class="rbp-dlg-head"><h3>${handle === me?.handle ? 'Suas conexões' : `@${esc(handle)}`}</h3>${X_BTN}</div>
+      <div class="rbp-seg rbp-ppl-tabs" role="tablist"><button type="button" role="tab" data-t="followers">Seguidores</button><button type="button" role="tab" data-t="following">Seguindo</button></div>
+      <div class="rbp-ppl-list" data-list></div></div>`, d => {
+      const box = d.querySelector('[data-list]');
+      const draw = () => {
+        d.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
+        box.innerHTML = people.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
+            <button type="button" class="rbp-ppl-who" data-open>${PERSON_AV(p)}<span><b>${esc(p.name || '')}</b><small>@${esc(p.handle || '')}</small></span></button>
+            ${p.me ? '' : `<button type="button" class="rbp-chipbtn${p.followed ? '' : ' on'}" data-fol>${p.followed ? 'Seguindo' : 'Seguir'}</button>
+            <button type="button" class="rbp-ppl-more" data-blk aria-label="Bloquear @${esc(p.handle)}" title="Bloquear">Bloquear</button>`}</div>`).join('')
+          : `<p class="rbp-hint" style="text-align:center;padding:22px 0">${tab === 'followers' ? 'Ninguém segue ainda.' : 'Não segue ninguém ainda.'}</p>`;
+      };
+      const load = () => { box.innerHTML = '<p class="rbp-hint">Carregando…</p>';
+        fetch(`/api/social?list=${tab}&handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin' }).then(r => r.json()).then(j => { people = j.people || []; draw(); }); };
+      load();
+      d.addEventListener('click', async e => {
+        const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; return load(); }
+        const row = e.target.closest('[data-i]'); if (!row) return;
+        const p = people[+row.dataset.i];
+        if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle); }
+        if (e.target.closest('[data-fol]')) {
+          const u = window.rbFollow && await window.rbFollow(p.handle, !p.followed);
+          if (u) { p.followed = u.followed; draw(); refreshMyCounts(); }
+        }
+        if (e.target.closest('[data-blk]') && await blockUser(p.handle, true)) { people = people.filter(x => x !== p); draw(); }
+      });
+    });
+  }
+  async function blockUser(handle, on) {
+    if (on && !confirm(`Bloquear @${handle}?\n\nVocês deixam de se seguir, e essa pessoa não vai mais ver seu perfil nem seus posts. Você pode desbloquear depois em Configurações.`)) return false;
+    try {
+      await api('/api/social', { handle, block: on });
+      if (on && other?.handle === handle) closeOther(true);
+      refreshMyCounts(); window.rbReloadFeed && window.rbReloadFeed();
+      return true;
+    } catch (ex) { alert(ex.message); return false; }
+  }
+  function openBlocked() {
+    let people = [];
+    openDialog('Bloqueados', `<div class="rbp-ppl">
+      <div class="rbp-dlg-head"><h3>Bloqueados</h3>${X_BTN}</div>
+      <p class="rbp-hint">Quem está aqui não vê seu perfil nem seus posts, e você não vê os dessa pessoa.</p>
+      <div class="rbp-ppl-list" data-list><p class="rbp-hint">Carregando…</p></div></div>`, d => {
+      const box = d.querySelector('[data-list]');
+      const draw = () => { box.innerHTML = people.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
+          <span class="rbp-ppl-who">${PERSON_AV(p)}<span><b>${esc(p.name || '')}</b><small>@${esc(p.handle || '')}</small></span></span>
+          <button type="button" class="rbp-chipbtn" data-unb>Desbloquear</button></div>`).join('')
+        : '<p class="rbp-hint" style="text-align:center;padding:22px 0">Você não bloqueou ninguém.</p>'; };
+      fetch('/api/social?list=blocked', { credentials: 'same-origin' }).then(r => r.json()).then(j => { people = j.people || []; draw(); });
+      d.addEventListener('click', async e => {
+        const row = e.target.closest('[data-i]'); if (!row || !e.target.closest('[data-unb]')) return;
+        const p = people[+row.dataset.i];
+        if (await blockUser(p.handle, false)) { people = people.filter(x => x !== p); draw(); }
+      });
+    });
+  }
   async function toggleFollow() {
     const u = window.rbFollow && await window.rbFollow(other.handle, !other.followed);
     if (u && other) { other.followed = u.followed; other.followers = u.followers; renderProfile(); }
@@ -9880,6 +9979,8 @@ function getActiveFanSpec() {
     if (other) { // perfil de outra pessoa: só ver, seguir e salvar livros numa estante sua
       if (action === 'back') return closeOther(true);
       if (action === 'follow') return toggleFollow();
+      if (action === 'people') return me ? openPeople(other.handle, e.target.closest('[data-list]').dataset.list) : null;
+      if (action === 'block') return blockUser(other.handle, true);
       if (action === 'share') return shareProfile();
       if (action === 'more') { showAllRead = !showAllRead; return renderProfile(); }
       if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; return renderProfile(); }
@@ -9893,6 +9994,7 @@ function getActiveFanSpec() {
     if (action === 'register') openRegisterReading();
     if (action === 'reload-reviews') { reviewsError = false; renderProfile(); }
     if (action === 'settings') openSettings();
+    if (action === 'people') openPeople(me.handle, e.target.closest('[data-list]').dataset.list);
     if (action === 'share') shareProfile();
     if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; renderProfile(); }
     if (action === 'edit-profile') openEditProfile(e.target.closest('[data-focus]')?.dataset.focus);
@@ -9951,6 +10053,7 @@ function getActiveFanSpec() {
     repost: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 1 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 23-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
     trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
     save: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
+    comment: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg>',
     down: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
   };
   function toast(msg) {
@@ -10008,6 +10111,7 @@ function getActiveFanSpec() {
   }
   const foot = t => `<div class="rbf-foot">
       <button type="button" data-like aria-pressed="${t.liked}" aria-label="Curtir">${ICON.heart}<span>${t.likes}</span></button>
+      <button type="button" data-comments aria-label="Comentários">${ICON.comment}<span>${t.comments || 0}</span></button>
       <button type="button" data-repost aria-pressed="${t.reposted}" aria-haspopup="menu" aria-label="Repostar">${ICON.repost}<span>${t.reposts}</span></button>
       ${t.title ? `<button type="button" data-save aria-label="Salvar ${esc(t.title)} numa estante" title="Salvar em Quero ler">${ICON.save}</button>` : ''}
       ${t.mine && t.kind !== 'repost' ? `<button type="button" data-del style="margin-left:auto" aria-label="Apagar post">${ICON.trash}</button>` : ''}
@@ -10016,6 +10120,7 @@ function getActiveFanSpec() {
   // ---------- Lista de posts (Feed e aba Republicados do Perfil usam a mesma) ----------
   const lists = new Set();
   const reloadAll = () => lists.forEach(l => l.el.isConnected && l.load(true));
+  window.rbReloadFeed = () => reloadAll();
   function makeList(el, path, empty) {
     const L = { el, posts: [], refs: new Map(), more: false, loading: false };
     const postHtml = p => {
@@ -10061,6 +10166,7 @@ function getActiveFanSpec() {
         catch (ex) { t.liked = !on; t.likes += on ? -1 : 1; L.render(); toast(ex.message); }
         return;
       }
+      if (e.target.closest('[data-comments]')) return openComments(t, n => { t.comments = n; L.render(); });
       if (e.target.closest('[data-del]')) {
         if (!confirm('Apagar este post? Não dá para desfazer.')) return;
         try { await call('DELETE', `/api/posts?id=${t.id}`); toast('Post apagado'); reloadAll(); } catch (ex) { toast(ex.message); }
@@ -10111,6 +10217,86 @@ function getActiveFanSpec() {
       });
     });
   }
+
+  // ---------- Comentários de um post ----------
+  function openComments(t, onCount) {
+    let list = [];
+    window.rbOpenDialog('Comentários', `<form>
+      <div class="rbp-dlg-head"><h3>Comentários</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbf-cm-list" data-list><p class="rbp-hint">Carregando…</p></div>
+      <p class="rbp-err" hidden></p>
+      <div class="rbf-cm-form"><textarea name="body" maxlength="500" placeholder="Escreva um comentário…" aria-label="Escrever um comentário" required></textarea>
+        <button type="submit" class="gf-pill">Enviar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), box = d.querySelector('[data-list]'), err = d.querySelector('.rbp-err');
+      const draw = () => {
+        box.innerHTML = list.length ? list.map(c => `<div class="rbf-cm" data-c="${c.id}">
+          <button type="button" class="rbf-who" data-user="${esc(c.handle || '')}" aria-label="Ver perfil de ${esc(c.name)}">${av(c, 'sm')}</button>
+          <div><div class="rbf-cm-top"><button type="button" class="rbf-who rbf-name" data-user="${esc(c.handle || '')}"><b>${esc(c.name)}</b></button><small>${ago(c.createdAt)}</small></div><p>${esc(c.body)}</p></div>
+          <div class="rbf-cm-acts"><button type="button" data-clike aria-pressed="${c.liked}" aria-label="Curtir comentário">${ICON.heart.replace(/18/g, '16')}${c.likes || ''}</button>
+            ${c.canDelete ? `<button type="button" data-cdel aria-label="Apagar comentário">${ICON.trash.replace(/17/g, '15')}</button>` : ''}</div></div>`).join('')
+          : '<p class="rbp-hint" style="text-align:center;padding:18px 0">Ninguém comentou ainda. Seja a primeira pessoa!</p>';
+        onCount && onCount(list.length);
+      };
+      const load = () => call('GET', `/api/comments?post=${t.id}`).then(r => { list = r.comments; draw(); box.scrollTop = box.scrollHeight; })
+        .catch(ex => { box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+      load();
+      d.addEventListener('click', async e => {
+        if (e.target.closest('.rbf-who[data-user]')) { d.close(); return; } // o clique abre o perfil (atalho geral)
+        const row = e.target.closest('[data-c]'); if (!row) return;
+        const c = list.find(x => x.id === Number(row.dataset.c)); if (!c) return;
+        if (e.target.closest('[data-clike]')) {
+          const on = !c.liked; c.liked = on; c.likes += on ? 1 : -1; draw();
+          try { c.likes = (await call('PUT', '/api/comments', { commentId: c.id, on })).likes; draw(); } catch (ex) { c.liked = !on; c.likes += on ? -1 : 1; draw(); toast(ex.message); }
+        }
+        if (e.target.closest('[data-cdel]') && confirm('Apagar este comentário?')) {
+          try { await call('DELETE', `/api/comments?id=${c.id}`); list = list.filter(x => x !== c); draw(); } catch (ex) { toast(ex.message); }
+        }
+      });
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        if (!signedIn()) return needLogin();
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try { await call('POST', '/api/comments', { postId: t.id, body: f.body.value.trim() }); f.body.value = ''; await load(); }
+        catch (ex) { err.textContent = ex.message; err.hidden = false; }
+        finally { btn.disabled = false; }
+      });
+    });
+  }
+
+  // ---------- Notificações (sininho do feed) ----------
+  const bell = document.getElementById('rbfBell');
+  const setBadge = n => { const b = bell?.querySelector('b'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } };
+  const refreshBell = () => signedIn() && call('GET', '/api/notifications').then(d => setBadge(d.unread)).catch(() => {});
+  setTimeout(refreshBell, 2500); setInterval(() => document.visibilityState === 'visible' && refreshBell(), 60000);
+  const snip = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  function noteText(n) {
+    const who = `<b>${esc(n.name)}</b>`, what = n.title ? `<q>${esc(snip(n.title, 50))}</q>` : n.postBody ? `<q>${esc(snip(n.postBody, 50))}</q>` : '';
+    return { follow: `${who} começou a seguir você`, like: `${who} curtiu seu post ${what}`, repost: `${who} repostou seu post ${what}`,
+      quote: `${who} repostou com comentário: <q>${esc(snip(n.text))}</q>`, comment: `${who} comentou: <q>${esc(snip(n.text))}</q>`,
+      comment_like: `${who} curtiu seu comentário <q>${esc(snip(n.text, 50))}</q>` }[n.type] || who;
+  }
+  bell?.addEventListener('click', () => {
+    if (!signedIn()) return needLogin();
+    let items = [];
+    window.rbOpenDialog('Notificações', `<div class="rbf-pad" style="padding:22px">
+      <div class="rbp-dlg-head"><h3>Notificações</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbf-notes" data-list><p class="rbp-hint">Carregando…</p></div></div>`, d => {
+      const box = d.querySelector('[data-list]');
+      call('GET', '/api/notifications').then(r => {
+        items = r.items;
+        box.innerHTML = items.length ? items.map((n, i) => `<button type="button" class="rbf-note${n.unread ? ' unread' : ''}" data-n="${i}">${av(n, 'sm')}
+          <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>`).join('')
+          : '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
+        if (r.unread) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
+      }).catch(ex => { box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+      d.addEventListener('click', e => {
+        const el = e.target.closest('[data-n]'); if (!el) return;
+        const n = items[+el.dataset.n]; d.close();
+        if (n.type === 'follow' || !n.post) openUser(n.handle); else openComments({ id: n.post });
+      });
+    });
+  });
 
   // ---------- Seguir e cartão da pessoa ----------
   async function follow(handle, on) {

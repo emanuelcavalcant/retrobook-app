@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   handle_set_at INTEGER,       -- quando o @ foi escolhido/trocado (trava de 30 dias)
   display_name  TEXT,          -- nome editado pela pessoa (o "name" vem do Google a cada login)
   banner        TEXT,          -- capa do perfil: "preset:<id>", URL https ou /api/img (enviada)
-  photo_at      INTEGER        -- versão da foto enviada; sem ela, usa avatar_url do Google
+  photo_at      INTEGER,       -- versão da foto enviada; sem ela, usa avatar_url do Google
+  notif_seen_at INTEGER NOT NULL DEFAULT 0 -- notificações vistas até (ms)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_handle ON users(handle);
 
@@ -71,3 +72,9 @@ CREATE TABLE IF NOT EXISTS reading_days (user_id INTEGER NOT NULL REFERENCES use
 CREATE TABLE IF NOT EXISTS post_images (post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, mime TEXT NOT NULL, data BLOB NOT NULL);
 -- Cópia da estante de leituras (lidos/lendo) que o aparelho da pessoa envia, para o perfil público.
 CREATE TABLE IF NOT EXISTS user_library (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id, id);
+CREATE TABLE IF NOT EXISTS comment_likes (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, comment_id));
+CREATE TABLE IF NOT EXISTS blocks (blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (blocker_id, blocked_id));
+CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_id);
+CREATE TABLE IF NOT EXISTS book_covers (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hash TEXT NOT NULL, book_key TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, hash));

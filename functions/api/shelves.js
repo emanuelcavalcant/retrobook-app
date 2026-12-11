@@ -25,7 +25,7 @@ export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
   const handle = new URL(request.url).searchParams.get('handle');
   if (handle) {
-    const id = await userIdByHandle(env, handle);
+    const id = await userIdByHandle(env, handle, request);
     if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
     return json({ shelves: await list(env, id, id !== user?.id) });
   }

@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle, safeCover } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle, safeCover, isBlocked, NOT_BLOCKED } from '../_auth.js';
 import { today } from './books.js';
 import { putImage, deleteImage } from '../_images.js';
 
@@ -18,12 +18,14 @@ const SELECT = `SELECT p.id, p.kind, p.book_title AS title, p.book_author AS aut
     u.handle, COALESCE(u.display_name, u.name) AS name, CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar,
     (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS likes,
     (SELECT COUNT(*) FROM posts r WHERE r.ref_id = p.id) AS reposts,
+    (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments,
     EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
     EXISTS (SELECT 1 FROM posts r WHERE r.ref_id = p.id AND r.kind = 'repost' AND r.user_id = ?1) AS reposted,
     EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?1 AND f.followee_id = p.user_id) AS following
   FROM posts p JOIN users u ON u.id = p.user_id`;
 
 const FOLLOWED = 'SELECT followee_id FROM follows WHERE follower_id = ?1';
+const NB = NOT_BLOCKED('p.user_id');
 
 function shape(r, meId) {
   let extra = null;
@@ -51,27 +53,27 @@ export async function onRequestGet({ request, env }) {
 
   if (tab === 'foryou') {
     // Candidatos: os 300 posts mais recentes de outras pessoas (sem reposts simples, que só repetem o original).
-    const { results } = await env.DB.prepare(`${SELECT} WHERE p.user_id <> ?1 AND p.kind <> 'repost' ORDER BY p.id DESC LIMIT 300`).bind(user.id).all();
+    const { results } = await env.DB.prepare(`${SELECT} WHERE p.user_id <> ?1 AND p.kind <> 'repost' AND ${NB} ORDER BY p.id DESC LIMIT 300`).bind(user.id).all();
     const genres = (q.get('genres') || '').split(',').slice(0, 10);
     const seen = new Set((q.get('exclude') || '').split(',').slice(0, 600).map(Number));
     const ranked = rankForYou(results.filter(r => !seen.has(r.id)), genres);
     rows = ranked.slice(0, PAGE);
     more = ranked.length > PAGE;
   } else if (tab === 'reposts') {
-    const who = q.get('handle') ? await userIdByHandle(env, q.get('handle')) : user.id;
+    const who = q.get('handle') ? await userIdByHandle(env, q.get('handle'), request) : user.id;
     if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
-    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind IN ('repost', 'quote') AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind IN ('repost', 'quote') AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
     more = rows.length === PAGE;
   } else if (tab === 'rings') {
-    rows = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results;
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) AND ${NB} ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results;
   } else {
-    rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before).all()).results;
+    rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before).all()).results;
     more = rows.length === PAGE;
   }
 
   const refIds = [...new Set(rows.map(r => r.refId).filter(Boolean))];
   const refs = refIds.length
-    ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${refIds.map(() => '?').join(',')})`).bind(user.id, ...refIds).all()).results
+    ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${refIds.map(() => '?').join(',')}) AND ${NB}`).bind(user.id, ...refIds).all()).results
     : [];
   return json({ posts: rows.map(r => shape(r, user.id)), refs: refs.map(r => shape(r, user.id)), more });
 }
@@ -117,8 +119,8 @@ export async function onRequestPost({ request, env }) {
 
   if (kind === 'repost' || kind === 'quote') {
     if (!Number.isInteger(refId)) return json({ error: 'Post original inválido.' }, 400);
-    const orig = await env.DB.prepare('SELECT id, kind, ref_id FROM posts WHERE id = ?').bind(refId).first();
-    if (!orig) return json({ error: 'Esse post não existe mais.' }, 404);
+    const orig = await env.DB.prepare('SELECT id, kind, ref_id, user_id FROM posts WHERE id = ?').bind(refId).first();
+    if (!orig || await isBlocked(env, user.id, orig.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
     // Repostar um repost simples reposta o original.
     const target = orig.kind === 'repost' ? orig.ref_id : orig.id;
     if (kind === 'repost') {

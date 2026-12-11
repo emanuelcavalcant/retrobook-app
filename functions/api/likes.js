@@ -1,4 +1,4 @@
-import { currentUser, json, readJson } from '../_auth.js';
+import { currentUser, json, readJson, isBlocked } from '../_auth.js';
 
 // PUT /api/likes {postId, on} -> curte ou descurte um post. Devolve o total novo.
 export async function onRequestPut({ request, env }) {
@@ -7,7 +7,8 @@ export async function onRequestPut({ request, env }) {
   const d = await readJson(request, 200);
   const postId = Number(d?.postId);
   if (!Number.isInteger(postId) || postId < 1) return json({ error: 'post' }, 400);
-  if (!(await env.DB.prepare('SELECT 1 FROM posts WHERE id = ?').bind(postId).first())) return json({ error: 'Esse post não existe mais.' }, 404);
+  const post = await env.DB.prepare('SELECT user_id FROM posts WHERE id = ?').bind(postId).first();
+  if (!post || await isBlocked(env, user.id, post.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
   if (d.on) await env.DB.prepare('INSERT INTO likes (user_id, post_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, postId, Date.now()).run();
   else await env.DB.prepare('DELETE FROM likes WHERE user_id = ? AND post_id = ?').bind(user.id, postId).run();
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM likes WHERE post_id = ?').bind(postId).first();

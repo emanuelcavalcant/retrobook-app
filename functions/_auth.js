@@ -64,10 +64,21 @@ export function json(data, status = 200) {
 }
 
 // id de quem tem esse @ (perfil público), ou null.
-export async function userIdByHandle(env, handle) {
+// Com request: devolve null também se quem pede e essa pessoa se bloquearam (para quem foi bloqueado, o perfil some).
+export async function userIdByHandle(env, handle, request) {
   const h = String(handle || '').toLowerCase().slice(0, 40);
-  return h ? (await env.DB.prepare('SELECT id FROM users WHERE handle = ?').bind(h).first())?.id ?? null : null;
+  const id = h ? (await env.DB.prepare('SELECT id FROM users WHERE handle = ?').bind(h).first())?.id ?? null : null;
+  if (!id || !request) return id;
+  const me = await currentUser(env, request);
+  return me && await isBlocked(env, me.id, id) ? null : id;
 }
+
+// Bloqueio vale nos dois sentidos: nenhum dos dois vê, segue, curte, comenta ou reposta o outro.
+export async function isBlocked(env, a, b) {
+  return !!(await env.DB.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(a, b).first());
+}
+// Trecho SQL: o autor (coluna informada) não tem bloqueio com ?1 (quem está vendo).
+export const NOT_BLOCKED = col => `NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ?1 AND bk.blocked_id = ${col}) OR (bk.blocker_id = ${col} AND bk.blocked_id = ?1))`;
 
 // Cria ou atualiza a pessoa pelos dados do Google e abre uma sessão. Devolve os cookies de login.
 export async function signIn(env, info) {

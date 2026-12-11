@@ -11,9 +11,13 @@ export const coverKey = async (userId, bookKey) => `cover/${userId}/${(await sha
 export async function onRequestGet({ request, env }) {
   const q = new URL(request.url).searchParams;
   if (q.get('k') === 'cover') { // capa de livro que a pessoa trocou
-    const o = env.IMAGES && /^\d+$/.test(q.get('u') || '') && /^[0-9a-f]{32}$/.test(q.get('b') || '') && await env.IMAGES.get(`cover/${q.get('u')}/${q.get('b')}`);
-    if (!o) return new Response('Not found', { status: 404 });
-    return new Response(o.body, { headers: { 'Content-Type': o.httpMetadata?.contentType || 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' } });
+    const u = q.get('u') || '', b = q.get('b') || '', ok = /^\d+$/.test(u) && /^[0-9a-f]{32}$/.test(b);
+    const head = mime => ({ 'Content-Type': mime || 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' });
+    const o = ok && env.IMAGES && await env.IMAGES.get(`cover/${u}/${b}`);
+    if (o) return new Response(o.body, { headers: head(o.httpMetadata?.contentType) });
+    const row = ok && await env.DB.prepare('SELECT mime, data FROM book_covers WHERE user_id = ? AND hash = ?').bind(Number(u), b).first();
+    if (row) return new Response(new Uint8Array(row.data), { headers: head(row.mime) });
+    return new Response('Not found', { status: 404 });
   }
   const post = q.has('p'); // imagem de um adesivo postado no feed
   const id = Number(post ? q.get('p') : q.get('u')), kind = post ? 'post' : q.get('k');
@@ -41,9 +45,10 @@ export async function onRequestPut({ request, env }) {
   if (kind === 'cover') { // ?book=<chave do livro>; trocar de novo grava por cima
     const bookKey = (q.get('book') || '').slice(0, 300);
     if (!bookKey) return json({ error: 'Livro inválido.' }, 400);
-    if (!env.IMAGES) return json({ error: 'Trocar capa ainda não está disponível.' }, 503);
     const key = await coverKey(user.id, bookKey);
-    await env.IMAGES.put(key, buf, { httpMetadata: { contentType: mime }, customMetadata: { bookKey } });
+    if (env.IMAGES) await env.IMAGES.put(key, buf, { httpMetadata: { contentType: mime }, customMetadata: { bookKey } });
+    else await env.DB.prepare(`INSERT INTO book_covers (user_id, hash, book_key, mime, data, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+      ON CONFLICT(user_id, hash) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, key.split('/')[2], bookKey, mime, buf, now).run();
     return json({ bookKey, cover: `/api/img?u=${user.id}&k=cover&b=${key.split('/')[2]}&v=${now}` });
   }
   await putImage(env, kind, user.id, mime, buf); // grava por cima da anterior
@@ -59,7 +64,9 @@ export async function onRequestDelete({ request, env }) {
   if (!user) return json({ error: 'Faça login de novo.' }, 401);
   const q = new URL(request.url).searchParams, kind = q.get('k');
   if (kind === 'cover') { // volta para a capa original do livro
-    if (env.IMAGES) await env.IMAGES.delete(await coverKey(user.id, (q.get('book') || '').slice(0, 300)));
+    const key = await coverKey(user.id, (q.get('book') || '').slice(0, 300));
+    if (env.IMAGES) await env.IMAGES.delete(key);
+    await env.DB.prepare('DELETE FROM book_covers WHERE user_id = ? AND hash = ?').bind(user.id, key.split('/')[2]).run();
     return json({ ok: true });
   }
   if (!(kind in KINDS)) return json({ error: 'Tipo de imagem inválido.' }, 400);

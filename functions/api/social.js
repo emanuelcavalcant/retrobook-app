@@ -1,0 +1,40 @@
+import { currentUser, json, readJson, userIdByHandle, NOT_BLOCKED } from '../_auth.js';
+
+// GET /api/social?list=followers|following&handle=<@> -> pessoas (sem quem tem bloqueio com você)
+// GET /api/social?list=blocked                         -> quem você bloqueou
+// PUT /api/social {handle, block}                      -> bloqueia (desfaz o seguir nos dois sentidos) ou desbloqueia
+
+const AV = "CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END";
+const PEOPLE = `SELECT u.id, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar,
+  EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id = ?1 AND f2.followee_id = u.id) AS followed FROM users u`;
+
+export async function onRequestGet({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  const q = new URL(request.url).searchParams, list = q.get('list');
+  let rows;
+  if (list === 'blocked') {
+    rows = (await env.DB.prepare(`${PEOPLE} JOIN blocks b ON b.blocked_id = u.id WHERE b.blocker_id = ?1 ORDER BY b.created_at DESC LIMIT 500`).bind(user.id).all()).results;
+  } else if (list === 'followers' || list === 'following') {
+    const who = q.get('handle') ? await userIdByHandle(env, q.get('handle'), request) : user.id;
+    if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
+    const [mine, other] = list === 'followers' ? ['followee_id', 'follower_id'] : ['follower_id', 'followee_id'];
+    rows = (await env.DB.prepare(`${PEOPLE} JOIN follows f ON f.${other} = u.id WHERE f.${mine} = ?2 AND ${NOT_BLOCKED('u.id')} ORDER BY f.created_at DESC LIMIT 500`).bind(user.id, who).all()).results;
+  } else return json({ error: 'list' }, 400);
+  return json({ people: rows.map(r => ({ handle: r.handle, name: r.name, avatar: r.avatar, followed: !!r.followed, me: r.id === user.id })) });
+}
+
+export async function onRequestPut({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  const d = await readJson(request, 300);
+  const id = await userIdByHandle(env, d?.handle);
+  if (!id || id === user.id) return json({ error: 'Pessoa não encontrada.' }, 404);
+  const DB = env.DB;
+  if (d.block) await DB.batch([
+    DB.prepare('INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, id, Date.now()),
+    DB.prepare('DELETE FROM follows WHERE (follower_id = ?1 AND followee_id = ?2) OR (follower_id = ?2 AND followee_id = ?1)').bind(user.id, id),
+  ]);
+  else await DB.prepare('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?').bind(user.id, id).run();
+  return json({ ok: true, blocked: !!d.block });
+}
