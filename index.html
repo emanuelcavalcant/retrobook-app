@@ -1968,6 +1968,8 @@
     .rbs-step-h .stage-head { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; }
     .rbs-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 10px; }
     .rbs-sources.hidden { display: grid !important; }
+    /* Com login, o Estúdio usa a estante da conta; sem login, as fontes de sempre */
+    body.is-member .rbs-src:not(.rbs-acc), body:not(.is-member) .rbs-acc, body.is-member .rbs-guest, body:not(.is-member) .rbs-member { display: none !important; }
     .rbs-src { all: unset; cursor: pointer; display: grid; gap: 4px; padding: 14px; border-radius: 16px; border: 1.5px solid var(--border); background: var(--surface-soft); }
     .rbs-src b { font-size: 14px; color: var(--text); } .rbs-src small { font-size: 12px; color: var(--muted); }
     .rbs-src:hover { border-color: var(--accent); background: var(--accent-soft); }
@@ -2043,17 +2045,21 @@
     .rbf-st-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.1) 40%, rgba(0,0,0,.65)); }
     .rbf-st-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 20px 22px; text-align: center; }
     .rbf-st-bar { width: 100%; height: 3px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; }
-    .rbf-st-bar i { display: block; height: 100%; background: #fff; }
+    .rbf-st-bar i { display: block; height: 100%; width: 0; background: #fff; animation: rbfStTime 15s linear forwards; } /* 15 s e o story fecha */
+    @keyframes rbfStTime { to { width: 100%; } }
     .rbf-st-top { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; margin-bottom: 8px; }
-    .rbf-st-top div { flex: 1; min-width: 0; } .rbf-st-top b { display: block; font-size: 14px; } .rbf-st-top small { font-size: 12px; opacity: .75; }
+    .rbf-st-top div { flex: 1; min-width: 0; line-height: 1.2; } .rbf-st-top b { display: block; font-size: 14px; } .rbf-st-top small { display: block; font-size: 12px; opacity: .75; margin-top: 1px; }
     .rbf-st .rbf-st-x { background: rgba(255,255,255,.15); color: #fff; }
     .rbf-st-cover { width: 46%; max-width: 170px; margin-top: 6px; }
     .rbf-st-cover .rbf-cover { box-shadow: 0 22px 44px rgba(0,0,0,.55); border-radius: 10px; }
+    .rbf-st h3, .rbf-st-au { position: relative; z-index: 1; } /* acima da sombra da capa */
     .rbf-st h3 { font-family: 'Fraunces', Georgia, serif; font-size: 1.45rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin-top: 8px; }
     .rbf-st-au { font-size: 13.5px; opacity: .75; margin-top: -4px; }
-    .rbf-st-ring { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; align-content: center; margin-top: 6px; background: radial-gradient(closest-side, rgba(20,17,15,.85) 80%, transparent 81%), conic-gradient(var(--accent-base) calc(var(--p) * 1%), rgba(255,255,255,.18) 0); }
-    .rbf-st-ring b { font-family: 'Fraunces', Georgia, serif; font-size: 1.8rem; line-height: 1; }
-    .rbf-st-ring span { font-size: 11px; opacity: .7; text-transform: uppercase; letter-spacing: .08em; }
+    /* Foto de quem está lendo com a barra laranja do progresso em volta */
+    .rbf-st-ring { position: relative; z-index: 1; width: 96px; height: 96px; border-radius: 50%; padding: 4px; margin-top: 8px; background: conic-gradient(#EA580C calc(var(--p) * 1%), rgba(255,255,255,.2) 0); }
+    .rbf-st-ring > .rbf-av { width: 100%; height: 100%; border: 3px solid #1c1714; font-size: 28px; }
+    .rbf-st-pct { position: relative; z-index: 1; font-size: 13px; font-weight: 700; letter-spacing: .04em; margin-top: -2px; }
+    .rbf-st-pct span { font-weight: 500; opacity: .75; }
     .rbf-st-pg { font-size: 13.5px; opacity: .85; }
     .rbf-st-save { margin-top: auto; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 14px; cursor: pointer; backdrop-filter: blur(6px); }
     .rbf-st-save:hover { background: rgba(255,255,255,.22); }
@@ -2490,7 +2496,7 @@
       <section class="app-view hidden" id="viewStudio">
         <div class="rbs">
           <section class="rbs-step rbs-source" aria-labelledby="rbsSrcTitle">
-            <div class="rbs-step-h"><span>1</span><h3 id="rbsSrcTitle">De onde vêm os livros?</h3></div>
+            <div class="rbs-step-h"><span>1</span><h3 id="rbsSrcTitle"><span class="rbs-guest">De onde vêm os livros?</span><span class="rbs-member">Sua retrospectiva</span></h3></div>
             <div class="rb-studio-topbar hidden" id="studioContextBar">
           <div class="studio-context-info">
             <span class="studio-context-dot" aria-hidden="true"></span>
@@ -2499,6 +2505,9 @@
           <button type="button" class="btn btn-ghost btn-sm" id="changeCsvBtn">⇄ Trocar fonte / Nova busca</button>
         </div>
             <div class="rbs-sources" id="studioEmptyState">
+              <button type="button" class="rbs-src rbs-acc" data-acc="annual"><b>Retrospectiva anual</b><small>Com as leituras da sua conta</small></button>
+              <button type="button" class="rbs-src rbs-acc" data-acc="monthly"><b>Retrospectiva mensal</b><small>O seu mês de leitura</small></button>
+              <button type="button" class="rbs-src rbs-acc" data-acc="single"><b>Livro único</b><small>Um livro da sua estante</small></button>
               <button type="button" class="rbs-src" data-src="maratona"><b>Maratona.app</b><small>Importar o CSV da sua estante</small></button>
               <button type="button" class="rbs-src" data-src="generic"><b>Skoob / Planilha</b><small>CSV separado por vírgula ou ;</small></button>
               <button type="button" class="rbs-src" data-src="single-search"><b>Buscar um livro</b><small>Por nome ou ISBN</small></button>

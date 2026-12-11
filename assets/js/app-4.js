@@ -315,15 +315,17 @@
     window.rbOpenDialog(`Leitura de ${p.name}`, `<div class="rbf-st">
       <div class="rbf-st-bg" aria-hidden="true">${p.cover ? `<img src="${esc(p.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
       <div class="rbf-st-in">
-        <div class="rbf-st-bar"><i style="width:${p.pct ?? 0}%"></i></div>
-        <div class="rbf-st-top">${av(p, 'sm')}<div><b>${esc(p.name)}</b><small>está lendo • ${ago(p.createdAt)}</small></div><button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <div class="rbf-st-bar"><i></i></div>
+        <div class="rbf-st-top"><div><b>${esc(p.name)}</b><small>está lendo • ${ago(p.createdAt)}</small></div><button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <div class="rbf-st-cover">${cover(p)}</div>
         <h3>${esc(p.title)}</h3>${p.author ? `<p class="rbf-st-au">${esc(p.author)}</p>` : ''}
-        <div class="rbf-st-ring" style="--p:${p.pct ?? 0}"><b>${p.pct ?? 0}%</b><span>lido</span></div>
+        <div class="rbf-st-ring" style="--p:${p.pct ?? 0}">${av(p)}</div>
+        <p class="rbf-st-pct">${p.pct ?? 0}% <span>lido</span></p>
         ${pages ? `<p class="rbf-st-pg">página ${fmt(pages[1])} de ${fmt(pages[2])}</p>` : (p.body ? `<p class="rbf-st-pg">${esc(p.body)}</p>` : '')}
         <button type="button" class="rbf-st-save" data-save-book>＋ Quero ler</button>
       </div></div>`, d => {
       d.classList.add('rbf-st-dlg');
+      d.querySelector('.rbf-st-bar i').addEventListener('animationend', () => d.open && d.close());
       d.addEventListener('click', e => { if (e.target.closest('[data-save-book]')) { d.close(); window.rbSaveBook && window.rbSaveBook({ title: p.title, author: p.author, cover: p.cover }); } });
     });
   });

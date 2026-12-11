@@ -539,6 +539,7 @@
   }
   if (emptyOpenStudioBtn) emptyOpenStudioBtn.addEventListener('click', () => openStudioUploadModal());
   if (emptySampleBtn) emptySampleBtn.addEventListener('click', () => loadRandomSampleInStudio());
+  document.querySelectorAll('.rbs-acc').forEach(b => b.addEventListener('click', () => loadAccountInStudio(b.dataset.acc)));
 
   if (copyInstaBtn) {
     copyInstaBtn.addEventListener('click', async () => {
@@ -4980,6 +4981,65 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     } catch (err) {
       console.error(err); loadingPanel.classList.add('hidden');
       errorBox.textContent = `Erro ao gerar exemplo aleatório: ${err.message || 'tente novamente.'}`;
+      errorBox.classList.remove('hidden');
+    } finally {
+      hideBusyModal();
+    }
+  }
+
+  // Estúdio com login: a retrospectiva sai das leituras salvas na conta (a mesma estante do Perfil).
+  async function loadAccountInStudio(occasion) {
+    const mine = window.rbMyBooks ? window.rbMyBooks() : [];
+    if (!mine.length) {
+      errorBox.textContent = 'Sua conta ainda não tem leituras. Importe sua estante ou registre uma leitura no Perfil.';
+      errorBox.classList.remove('hidden'); return;
+    }
+    showBusyModal('Montando sua retrospectiva...', 'Usando as leituras da sua conta...', 10);
+    try {
+      const startTime = performance.now(), fileLabel = 'Leituras da sua conta';
+      state.singleOnlyMode = false; state.singleFormat = 'story';
+      errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
+      const books = mine.map((b, idx) => {
+        const reading = b.status === 'reading', d = parseDateFlexible(reading ? b.start : b.date) || parseDateFlexible(b.start);
+        const pair = extractIsbnPair('', b.isbn || ''), pages = Number(b.pages) || 0;
+        return {
+          key: `conta::${norm(b.title)}::${norm(b.author)}::${idx}`, bookId: '',
+          title: b.title, hasExplicitTitle: true, author: b.author || '', hasExplicitAuthor: Boolean(b.author),
+          isbn10: pair.isbn10, isbn13: pair.isbn13, isbns: pair.list,
+          pages, hasExplicitPages: pages > 0, currentPage: reading ? Number(b.currentPage) || 0 : 0, progressPct: null, hasCsvProgress: Boolean(b.csvProgress),
+          days: b.start && b.date ? computeDaysBetweenDates(b.start, b.date) : 0, rating: Number(b.rating) || 0,
+          status: reading ? 'currently-reading' : 'read', readingState: reading ? 'reading' : 'finished',
+          bookshelves: '', explicitGenre: b.genre || '', series: b.series || '',
+          year: d ? d.year : (b.year || null), month: d ? d.month : 0, dayOfWeek: d ? d.dayOfWeek : null,
+          startDateFormatted: b.start || '', dateFormatted: reading ? '' : (b.date || ''),
+          coverUrl: b.coverUrl || '', origCover: b.cover0 || b.coverUrl || ''
+        };
+      });
+      updateLoader(14, 'Carregando as capas da sua estante...', 1, fileLabel);
+      for (let i = 0; i < books.length; i += 8) {
+        await Promise.all(books.slice(i, i + 8).map(async b => { if (b.coverUrl) b.coverImg = await loadCorsImage(b.coverUrl); }));
+      }
+      state.booksAll = books; window.rbShelfFromCsv = false;
+      await enrichBooksCascade(books, 30, 86, fileLabel, startTime, false); // só busca o que faltar (capa ou gênero)
+
+      // Ano e mês mais recentes com leitura; no livro único, o que está lendo ou o último lido.
+      const reads = books.filter(b => b.status === 'read' && b.year), byDate = b => (b.year || 0) * 400 + (b.month || 0) * 32 + (parseDateFlexible(b.dateFormatted)?.day || 0);
+      const last = [...reads].sort((a, b) => byDate(b) - byDate(a))[0];
+      state.occasion = occasion; state.activeIndex = 0;
+      if (last) state.selectedYear = last.year;
+      state.selectedBookKey = (books.find(b => b.status === 'currently-reading') || last || books[0]).key;
+      refreshContextSelectors();
+      if (occasion === 'monthly' && last) { state.selectedMonth = last.month; monthSelect.value = last.month; }
+
+      updateLoader(92, 'Montando seus modelos...', 0.2, fileLabel);
+      computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
+      closeStudioUploadModal(false);
+      switchAppView('studio');
+      renderAllThumbnails(); renderMainStory();
+      updateLoader(100, 'Pronto!', 0, fileLabel); loadingPanel.classList.add('hidden');
+    } catch (err) {
+      console.error(err); loadingPanel.classList.add('hidden');
+      errorBox.textContent = `Erro ao montar a retrospectiva: ${err.message || 'tente novamente.'}`;
       errorBox.classList.remove('hidden');
     } finally {
       hideBusyModal();
