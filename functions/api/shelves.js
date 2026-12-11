@@ -1,0 +1,81 @@
+import { currentUser, json, readJson } from '../_auth.js';
+
+// Estantes da pessoa: "Quero ler" (sempre existe) + estantes criadas por ela, cada uma com sua ordem.
+const MAX_SHELVES = 30, MAX_BOOKS = 1000;
+export const bookKey = (title, author) => `${title}|${author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9|]+/g, ' ').trim();
+
+async function ensureWant(env, userId) {
+  const want = await env.DB.prepare(`SELECT id FROM shelves WHERE user_id = ? AND kind = 'want'`).bind(userId).first();
+  if (want) return want.id;
+  return (await env.DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at) VALUES (?, 'Quero ler', 'want', 0, ?) RETURNING id`).bind(userId, Date.now()).first()).id;
+}
+async function list(env, userId) {
+  await ensureWant(env, userId);
+  const shelves = (await env.DB.prepare('SELECT id, name, kind, position FROM shelves WHERE user_id = ? ORDER BY position, id').bind(userId).all()).results;
+  const books = (await env.DB.prepare(
+    `SELECT b.shelf_id AS shelfId, b.book_key AS key, b.title, b.author, b.cover, b.position FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id
+      WHERE s.user_id = ? ORDER BY b.position, b.added_at DESC`).bind(userId).all()).results;
+  return shelves.map(s => ({ ...s, books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }));
+}
+const own = (env, userId, id) => env.DB.prepare('SELECT id, kind FROM shelves WHERE id = ? AND user_id = ?').bind(id, userId).first();
+
+export async function onRequestGet({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  return json({ shelves: await list(env, user.id) });
+}
+
+// POST /api/shelves {action, ...}
+//   create {name} | rename {id, name} | delete {id} | order {ids:[...]}
+//   add {shelfId?, book:{title, author, cover}} (sem shelfId = Quero ler) | remove {shelfId, key} | sort {shelfId, keys:[...]}
+export async function onRequestPost({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'Entre na sua conta para salvar livros.' }, 401);
+  const d = await readJson(request, 40000);
+  if (!d) return json({ error: 'json' }, 400);
+  const str = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '').slice(0, max);
+  const DB = env.DB, now = Date.now();
+
+  if (d.action === 'create' || d.action === 'rename') {
+    const name = str(d.name, 40);
+    if (!name) return json({ error: 'Dê um nome para a estante.' }, 400);
+    if (d.action === 'create') {
+      const n = (await DB.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position), 0) AS p FROM shelves WHERE user_id = ?').bind(user.id).first());
+      if (n.n >= MAX_SHELVES) return json({ error: `Você pode ter até ${MAX_SHELVES} estantes.` }, 400);
+      await DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at) VALUES (?, ?, 'custom', ?, ?)`).bind(user.id, name, n.p + 1, now).run();
+    } else {
+      if (!(await own(env, user.id, Number(d.id)))) return json({ error: 'Estante não encontrada.' }, 404);
+      await DB.prepare('UPDATE shelves SET name = ? WHERE id = ?').bind(name, Number(d.id)).run();
+    }
+  } else if (d.action === 'delete') {
+    const s = await own(env, user.id, Number(d.id));
+    if (!s) return json({ error: 'Estante não encontrada.' }, 404);
+    if (s.kind === 'want') return json({ error: 'A estante Quero ler não pode ser apagada.' }, 400);
+    await DB.prepare('DELETE FROM shelves WHERE id = ?').bind(s.id).run();
+  } else if (d.action === 'order') {
+    const ids = Array.isArray(d.ids) ? d.ids.map(Number).slice(0, MAX_SHELVES) : [];
+    await DB.batch(ids.map((id, i) => DB.prepare('UPDATE shelves SET position = ? WHERE id = ? AND user_id = ?').bind(i, id, user.id)));
+  } else if (d.action === 'add') {
+    const title = str(d.book?.title, 300), author = str(d.book?.author, 200);
+    let cover = str(d.book?.cover, 600); if (cover && !cover.startsWith('https://')) cover = '';
+    if (!title) return json({ error: 'Livro inválido.' }, 400);
+    const shelfId = d.shelfId ? Number(d.shelfId) : await ensureWant(env, user.id);
+    if (!(await own(env, user.id, shelfId))) return json({ error: 'Estante não encontrada.' }, 404);
+    const n = await DB.prepare('SELECT COUNT(*) AS n FROM shelf_books WHERE shelf_id = ?').bind(shelfId).first();
+    if (n.n >= MAX_BOOKS) return json({ error: 'Essa estante está cheia.' }, 400);
+    // Livro novo entra no começo da estante.
+    await DB.prepare(`INSERT INTO shelf_books (shelf_id, book_key, title, author, cover, position, added_at)
+      VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MIN(position), 0) - 1 FROM shelf_books WHERE shelf_id = ?1), ?6) ON CONFLICT DO NOTHING`)
+      .bind(shelfId, bookKey(title, author), title, author, cover, now).run();
+  } else if (d.action === 'remove' || d.action === 'sort') {
+    const shelfId = Number(d.shelfId);
+    if (!(await own(env, user.id, shelfId))) return json({ error: 'Estante não encontrada.' }, 404);
+    if (d.action === 'remove') await DB.prepare('DELETE FROM shelf_books WHERE shelf_id = ? AND book_key = ?').bind(shelfId, str(d.key, 600)).run();
+    else {
+      const keys = Array.isArray(d.keys) ? d.keys.slice(0, MAX_BOOKS).map(k => str(k, 600)) : [];
+      if (keys.length) await DB.batch(keys.map((k, i) => DB.prepare('UPDATE shelf_books SET position = ? WHERE shelf_id = ? AND book_key = ?').bind(i, shelfId, k)));
+    }
+  } else return json({ error: 'Ação inválida.' }, 400);
+
+  return json({ ok: true, shelves: await list(env, user.id) });
+}

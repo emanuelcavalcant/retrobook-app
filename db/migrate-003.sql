@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('review','reading','retro','sticker','text','repost','quote')), book_title TEXT, book_author TEXT, book_cover TEXT, book_genre TEXT, rating INTEGER, pct INTEGER, body TEXT NOT NULL DEFAULT '', extra TEXT, ref_id INTEGER REFERENCES posts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_posts_ref ON posts(ref_id);
+CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_one_repost ON posts(user_id, ref_id) WHERE kind = 'repost';
+CREATE TABLE IF NOT EXISTS likes (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, post_id));
+CREATE INDEX IF NOT EXISTS idx_likes_post ON likes(post_id);
+CREATE TABLE IF NOT EXISTS follows (follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (follower_id, followee_id), CHECK (follower_id <> followee_id));
+CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee_id);
+ALTER TABLE users ADD COLUMN photo_at INTEGER;
+CREATE TABLE IF NOT EXISTS user_images (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('avatar','banner')), mime TEXT NOT NULL, data BLOB NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, kind));
+CREATE TABLE IF NOT EXISTS shelves (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'custom' CHECK (kind IN ('want','custom')), position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_shelves_user ON shelves(user_id, position);
+CREATE TABLE IF NOT EXISTS shelf_books (shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE, book_key TEXT NOT NULL, title TEXT NOT NULL, author TEXT, cover TEXT, position INTEGER NOT NULL DEFAULT 0, added_at INTEGER NOT NULL, PRIMARY KEY (shelf_id, book_key));
+CREATE TABLE IF NOT EXISTS reading_days (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, PRIMARY KEY (user_id, day));
+CREATE TABLE IF NOT EXISTS post_images (post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, mime TEXT NOT NULL, data BLOB NOT NULL);

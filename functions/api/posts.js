@@ -1,0 +1,150 @@
+import { currentUser, json, readJson } from '../_auth.js';
+import { today } from './books.js';
+
+// Feed da rede social (só para quem entrou na conta).
+// GET /api/posts?tab=following|foryou|reposts|rings
+//   following: você + quem você segue, do mais novo para o mais antigo (?before=<id> pagina).
+//   foryou:    posts de todo mundo, embaralhados a cada carga, com peso para os gêneros que você lê (?genres=a,b; ?exclude=ids já mostrados).
+//   reposts:   seus reposts e reposts com comentário.
+//   rings:     a leitura mais recente de cada pessoa que você segue (as "rodinhas").
+
+const KINDS = ['review', 'reading', 'retro', 'text', 'repost', 'quote']; // 'sticker' só pelo envio de imagem abaixo
+const STICKER_MAX = 1_500_000;
+const PAGE = 30;
+
+const SELECT = `SELECT p.id, p.kind, p.book_title AS title, p.book_author AS author, p.book_cover AS cover, p.book_genre AS genre, p.rating, p.pct, p.body, p.extra,
+    p.ref_id AS refId, p.created_at AS createdAt, p.user_id AS userId,
+    u.handle, COALESCE(u.display_name, u.name) AS name, CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar,
+    (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS likes,
+    (SELECT COUNT(*) FROM posts r WHERE r.ref_id = p.id) AS reposts,
+    EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
+    EXISTS (SELECT 1 FROM posts r WHERE r.ref_id = p.id AND r.kind = 'repost' AND r.user_id = ?1) AS reposted,
+    EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?1 AND f.followee_id = p.user_id) AS following
+  FROM posts p JOIN users u ON u.id = p.user_id`;
+
+const FOLLOWED = 'SELECT followee_id FROM follows WHERE follower_id = ?1';
+
+function shape(r, meId) {
+  let extra = null;
+  try { extra = r.extra ? JSON.parse(r.extra) : null; } catch {}
+  return { ...r, extra, liked: !!r.liked, reposted: !!r.reposted, following: !!r.following, mine: r.userId === meId, userId: undefined };
+}
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+// "Para você": nota = gênero que você lê + novidade + curtidas + sorteio (muda a cada atualização).
+export function rankForYou(rows, genres, now = Date.now(), rand = Math.random) {
+  const liked = new Set(genres.map(norm).filter(Boolean));
+  return rows
+    .map(r => ({ r, score: (liked.has(norm(r.genre)) ? 3 : 0) + 2 * Math.exp(-(now - r.createdAt) / (7 * 864e5)) + 0.5 * Math.log1p(r.likes) + 2.5 * rand() }))
+    .sort((a, b) => b.score - a.score)
+    .map(x => x.r);
+}
+
+export async function onRequestGet({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'Entre na sua conta para ver o feed.' }, 401);
+  const q = new URL(request.url).searchParams;
+  const tab = q.get('tab') || 'following';
+  const before = Number(q.get('before')) || 0;
+  let rows, more = false;
+
+  if (tab === 'foryou') {
+    // Candidatos: os 300 posts mais recentes de outras pessoas (sem reposts simples, que só repetem o original).
+    const { results } = await env.DB.prepare(`${SELECT} WHERE p.user_id <> ?1 AND p.kind <> 'repost' ORDER BY p.id DESC LIMIT 300`).bind(user.id).all();
+    const genres = (q.get('genres') || '').split(',').slice(0, 10);
+    const seen = new Set((q.get('exclude') || '').split(',').slice(0, 600).map(Number));
+    const ranked = rankForYou(results.filter(r => !seen.has(r.id)), genres);
+    rows = ranked.slice(0, PAGE);
+    more = ranked.length > PAGE;
+  } else if (tab === 'reposts') {
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?1 AND p.kind IN ('repost', 'quote') AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before).all()).results;
+    more = rows.length === PAGE;
+  } else if (tab === 'rings') {
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results;
+  } else {
+    rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before).all()).results;
+    more = rows.length === PAGE;
+  }
+
+  const refIds = [...new Set(rows.map(r => r.refId).filter(Boolean))];
+  const refs = refIds.length
+    ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${refIds.map(() => '?').join(',')})`).bind(user.id, ...refIds).all()).results
+    : [];
+  return json({ posts: rows.map(r => shape(r, user.id)), refs: refs.map(r => shape(r, user.id)), more });
+}
+
+// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}
+// POST /api/posts?title=&author=&cover=&genre=  (corpo: PNG/WebP do adesivo 3:1 feito no Estúdio).
+async function postSticker(request, env, user, mime) {
+  const q = new URL(request.url).searchParams, str = (k, max) => (q.get(k) || '').trim().slice(0, max);
+  const buf = new Uint8Array(await request.arrayBuffer());
+  if (!buf.length || buf.length > STICKER_MAX) return json({ error: 'Adesivo grande demais.' }, 413);
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47;
+  const isWebp = buf.length > 12 && String.fromCharCode(...buf.slice(8, 12)) === 'WEBP';
+  if (!(mime === 'image/png' ? isPng : isWebp)) return json({ error: 'Imagem inválida.' }, 400);
+  let cover = str('cover', 600); if (!cover.startsWith('https://')) cover = '';
+  const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, created_at) VALUES (?, 'sticker', ?, ?, ?, ?, ?) RETURNING id`)
+    .bind(user.id, str('title', 300) || null, str('author', 200) || null, cover || null, str('genre', 80) || null, Date.now()).first();
+  await env.DB.prepare('INSERT INTO post_images (post_id, mime, data) VALUES (?, ?, ?)').bind(r.id, mime, buf).run();
+  return json({ ok: true, id: r.id });
+}
+
+export async function onRequestPost({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'Entre na sua conta para postar.' }, 401);
+  const ctype = (request.headers.get('Content-Type') || '').split(';')[0];
+  if (ctype === 'image/png' || ctype === 'image/webp') return postSticker(request, env, user, ctype);
+  const d = await readJson(request, 6000);
+  if (!d) return json({ error: 'json' }, 400);
+  const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
+  const kind = KINDS.includes(d.kind) ? d.kind : '';
+  const body = str(d.body, 1000), title = str(d.title, 300), author = str(d.author, 200), genre = str(d.genre, 80);
+  let cover = str(d.cover, 600);
+  if (cover && !cover.startsWith('https://')) cover = '';
+  const rating = d.rating == null ? null : Number(d.rating);
+  const pct = d.pct == null ? null : Number(d.pct);
+  const refId = d.refId == null ? null : Number(d.refId);
+  let extra = null;
+  if (d.extra != null) { extra = JSON.stringify(d.extra); if (extra.length > 3000) return json({ error: 'Dados grandes demais.' }, 400); }
+
+  if (!kind) return json({ error: 'Tipo de post inválido.' }, 400);
+  if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) return json({ error: 'A nota vai de 1 a 5.' }, 400);
+  if (pct !== null && (!Number.isInteger(pct) || pct < 0 || pct > 100)) return json({ error: 'Porcentagem inválida.' }, 400);
+  if ((kind === 'review' || kind === 'reading') && !title) return json({ error: 'Informe o livro.' }, 400);
+  if ((kind === 'text' || kind === 'quote') && !body) return json({ error: 'Escreva alguma coisa.' }, 400);
+
+  if (kind === 'repost' || kind === 'quote') {
+    if (!Number.isInteger(refId)) return json({ error: 'Post original inválido.' }, 400);
+    const orig = await env.DB.prepare('SELECT id, kind, ref_id FROM posts WHERE id = ?').bind(refId).first();
+    if (!orig) return json({ error: 'Esse post não existe mais.' }, 404);
+    // Repostar um repost simples reposta o original.
+    const target = orig.kind === 'repost' ? orig.ref_id : orig.id;
+    if (kind === 'repost') {
+      const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, ref_id, created_at) VALUES (?, 'repost', ?, ?) ON CONFLICT DO NOTHING RETURNING id`)
+        .bind(user.id, target, Date.now()).first();
+      if (!r) return json({ error: 'Você já repostou esse post.' }, 409);
+      return json({ ok: true, id: r.id });
+    }
+    const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, body, ref_id, created_at) VALUES (?, 'quote', ?, ?, ?) RETURNING id`)
+      .bind(user.id, body, target, Date.now()).first();
+    return json({ ok: true, id: r.id });
+  }
+
+  if (kind === 'reading' || kind === 'review') await env.DB.prepare('INSERT INTO reading_days (user_id, day) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user.id, today()).run();
+  const r = await env.DB.prepare(
+    `INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, rating, pct, body, extra, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+  ).bind(user.id, kind, title || null, author || null, cover || null, genre || null, rating, pct, body, extra, Date.now()).first();
+  return json({ ok: true, id: r.id });
+}
+
+// DELETE /api/posts?id=<id> -> apaga um post seu. DELETE /api/posts?repostOf=<id> -> desfaz seu repost simples.
+export async function onRequestDelete({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  const q = new URL(request.url).searchParams;
+  const id = Number(q.get('id')), of = Number(q.get('repostOf'));
+  if (id) await env.DB.prepare('DELETE FROM posts WHERE id = ? AND user_id = ?').bind(id, user.id).run();
+  else if (of) await env.DB.prepare(`DELETE FROM posts WHERE ref_id = ? AND user_id = ? AND kind = 'repost'`).bind(of, user.id).run();
+  else return json({ error: 'id' }, 400);
+  return json({ ok: true });
+}

@@ -30,10 +30,30 @@ export async function currentUser(env, request) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return await env.DB.prepare(
-    `SELECT u.id, u.name, u.email, u.avatar_url
+    `SELECT u.id, u.name, u.email, u.avatar_url, u.photo_at, u.handle, u.handle_set_at, u.display_name, u.banner
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?`
   ).bind(await sha256(token), Date.now()).first();
+}
+
+export const HANDLE_LOCK_MS = 30 * 24 * 60 * 60 * 1000;
+
+// Public shape of the logged-in person, used by /api/me and after profile edits.
+export function publicUser(u) {
+  return {
+    name: u.display_name || u.name, email: u.email,
+    avatar: u.photo_at ? `/api/img?u=${u.id}&k=avatar&v=${u.photo_at}` : u.avatar_url, hasPhoto: Boolean(u.photo_at),
+    handle: u.handle, banner: u.banner,
+    handleChangeAt: u.handle && u.handle_set_at ? u.handle_set_at + HANDLE_LOCK_MS : null
+  };
+}
+
+// Reads a small JSON body; returns null if it is not JSON or too big.
+export async function readJson(request, max = 4000) {
+  if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) return null;
+  const raw = await request.text();
+  if (raw.length > max) return null;
+  try { const d = JSON.parse(raw); return d && typeof d === 'object' ? d : null; } catch { return null; }
 }
 
 export function json(data, status = 200) {

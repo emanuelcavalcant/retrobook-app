@@ -6,7 +6,21 @@ CREATE TABLE IF NOT EXISTS users (
   name          TEXT,
   avatar_url    TEXT,
   created_at    INTEGER NOT NULL,
-  last_login_at INTEGER NOT NULL
+  last_login_at INTEGER NOT NULL,
+  handle        TEXT,          -- @usuário (minúsculo, único)
+  handle_set_at INTEGER,       -- quando o @ foi escolhido/trocado (trava de 30 dias)
+  display_name  TEXT,          -- nome editado pela pessoa (o "name" vem do Google a cada login)
+  banner        TEXT,          -- capa do perfil: "preset:<id>", URL https ou /api/img (enviada)
+  photo_at      INTEGER        -- versão da foto enviada; sem ela, usa avatar_url do Google
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_handle ON users(handle);
+
+-- @ que a pessoa já usou e trocou: ela nunca pode voltar a ele (outras pessoas podem).
+CREATE TABLE IF NOT EXISTS handle_history (
+  handle      TEXT NOT NULL,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  released_at INTEGER NOT NULL,
+  PRIMARY KEY (handle, user_id)
 );
 
 -- Só o hash do token fica salvo: mesmo quem ler o banco não consegue entrar na conta de ninguém.
@@ -17,3 +31,41 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+-- Resenhas: uma por livro por pessoa (book_key = título + autor normalizados).
+CREATE TABLE IF NOT EXISTS reviews (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  book_key   TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  author     TEXT,
+  cover_url  TEXT,
+  rating     INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  body       TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, book_key)
+);
+
+-- Páginas da edição e página atual corrigidas pela pessoa.
+CREATE TABLE IF NOT EXISTS book_edits (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, book_key TEXT NOT NULL, pages INTEGER NOT NULL, current_page INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, book_key));
+
+-- Rede social: posts do feed (resenha, progresso, retrospectiva, texto, repost e repost com comentário) e curtidas.
+-- repost/quote apontam para o post original em ref_id; um repost simples por pessoa por post.
+CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('review','reading','retro','sticker','text','repost','quote')), book_title TEXT, book_author TEXT, book_cover TEXT, book_genre TEXT, rating INTEGER, pct INTEGER, body TEXT NOT NULL DEFAULT '', extra TEXT, ref_id INTEGER REFERENCES posts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_posts_ref ON posts(ref_id);
+CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_one_repost ON posts(user_id, ref_id) WHERE kind = 'repost';
+CREATE TABLE IF NOT EXISTS likes (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, post_id));
+CREATE INDEX IF NOT EXISTS idx_likes_post ON likes(post_id);
+CREATE TABLE IF NOT EXISTS follows (follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (follower_id, followee_id), CHECK (follower_id <> followee_id));
+CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee_id);
+
+-- Foto e capa enviadas pela pessoa (photo_at = versão da foto; sem ela, usa a foto do Google).
+CREATE TABLE IF NOT EXISTS user_images (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('avatar','banner')), mime TEXT NOT NULL, data BLOB NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, kind));
+
+-- Estantes ("Quero ler" + as criadas pela pessoa, com ordem) e dias com leitura registrada (sequência).
+CREATE TABLE IF NOT EXISTS shelves (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'custom' CHECK (kind IN ('want','custom')), position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_shelves_user ON shelves(user_id, position);
+CREATE TABLE IF NOT EXISTS shelf_books (shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE, book_key TEXT NOT NULL, title TEXT NOT NULL, author TEXT, cover TEXT, position INTEGER NOT NULL DEFAULT 0, added_at INTEGER NOT NULL, PRIMARY KEY (shelf_id, book_key));
+CREATE TABLE IF NOT EXISTS reading_days (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, PRIMARY KEY (user_id, day));
+CREATE TABLE IF NOT EXISTS post_images (post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, mime TEXT NOT NULL, data BLOB NOT NULL);
