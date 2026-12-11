@@ -956,6 +956,7 @@
     @media (max-width: 860px) { .creator-apps-row { justify-content: center; } }
     .creator-app-card { display: inline-flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 14px; background: var(--surface-warm); border: 1px solid var(--border-strong); color: var(--text); text-decoration: none; box-shadow: var(--shadow-sm); transition: transform 0.22s var(--ease), border-color 0.22s, box-shadow 0.22s; max-width: 100%; }
     .creator-app-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-md); --mascote-color: 16, 52%, 48%; }
+    [data-theme="dark"] .creator-app-card:not(:hover) { --mascote-color: 0, 0%, 100%; }
     .creator-maratona-svg { height: 28px; width: auto; max-width: 160px; display: block; flex-shrink: 0; }
     .creator-maratona-svg g { opacity: 1 !important; animation: none !important; }
     .creator-booklog-wrap { display: inline-flex; align-items: center; gap: 10px; }
@@ -1120,6 +1121,7 @@
        MOBILE APP SHELL (HEADER + BOTTOM TAB BAR + BOTTOM SHEETS)
        ========================================================================= */
     .mobile-tabbar { display: none; }
+    @media (max-width: 960px) { #viewAbout #sobre { display: none; } } /* no celular ele fica na aba Sobre */
 
     @media (max-width: 960px) {
       .app-shell { grid-template-columns: 1fr; }
@@ -1906,7 +1908,8 @@
     .rbf-ring { flex-shrink: 0; width: 72px; display: grid; justify-items: center; gap: 6px; border: 0; background: none; padding: 0; cursor: pointer; color: var(--text); font-size: 11.5px; font-weight: 600; }
     .rbf-ring .r { position: relative; width: 68px; height: 68px; border-radius: 50%; padding: 3px; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--border-strong) 0); }
     .rbf-ring .r > .rbf-av { width: 100%; height: 100%; border: 3px solid var(--bg); font-size: 19px; }
-    .rbf-ring .plus { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent, #fff); border: 2px solid var(--bg); display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 14px; }
+    .rbf-ring .plus { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent, #fff); border: 2px solid var(--bg); display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 14px; line-height: 0; }
+    .rbf-ring .plus svg { display: block; }
     .rbf-ring .n { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rbf-who { all: unset; cursor: pointer; }
     .rbf-who:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
@@ -2575,6 +2578,7 @@
       <!-- ===============================================================
            VIEW 5: SOBRE, INSTAGRAM & APK
            =============================================================== -->
+      <section class="app-view hidden" id="viewSobre"></section>
       <section class="app-view hidden" id="viewAbout">
         <div class="rbp-toolbar">
           <button type="button" class="rbp-chipbtn" id="settingsBtn" aria-haspopup="dialog">
@@ -2931,6 +2935,10 @@
     <img class="mtb-avatar" id="mtbProfileAvatar" alt="" referrerpolicy="no-referrer" hidden>
     <span>Perfil</span>
   </button>
+  <button type="button" class="mtb-btn" data-view="sobre" aria-label="Sobre" data-guest-only>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>
+    <span>Sobre</span>
+  </button>
 </nav>
 <script>
 (() => {
@@ -3115,7 +3123,8 @@
     studio: { title: 'Estúdio', sub: 'Edição ao vivo • Exporte em PNG de alta resolução' },
     gallery: { title: 'Galeria de Modelos', sub: '37 layouts reais para Stories 9:16 e Adesivos 3:1' },
     lucky: { title: 'Estou com sorte?', sub: 'Descoberta literária aleatória por ISBN' },
-    about: { title: 'Perfil', sub: 'Sua conta RetroBook • Comunidade e App Android' }
+    about: { title: 'Perfil', sub: 'Sua conta RetroBook • Comunidade e App Android' },
+    sobre: { title: 'Sobre', sub: 'A história por trás do RetroBook' }
   };
 
   const rbSplash = document.getElementById('rbSplash');
@@ -3151,7 +3160,8 @@
     home: document.getElementById('viewHome'),
     studio: document.getElementById('viewStudio'),
     gallery: document.getElementById('viewGallery'),
-    about: document.getElementById('viewAbout')
+    about: document.getElementById('viewAbout'),
+    sobre: document.getElementById('viewSobre')
   };
 
   const gfStoryRoot = document.getElementById('gfStoryRoot');
@@ -3385,6 +3395,9 @@
     Object.entries(viewEls).forEach(([k, el]) => {
       if (el) el.classList.toggle('hidden', k !== viewKey);
     });
+    const sobreEl = document.getElementById('sobre');
+    if (sobreEl && viewKey === 'sobre') viewEls.sobre.appendChild(sobreEl);
+    if (sobreEl && viewKey === 'about') document.getElementById('instagram')?.after(sobreEl);
 
     if (appSidebar) {
       appSidebar.querySelectorAll('.app-nav-item[data-view]').forEach(btn => {
@@ -9672,7 +9685,7 @@ function getActiveFanSpec() {
   }
   function renderRings() {
     const me = window.rbMe, now = (window.rbGetShelf ? window.rbGetShelf() : []).find(b => b.status === 'reading');
-    $('rbfRings').innerHTML = (me ? `<button type="button" class="rbf-ring" data-ring-me title="Sua leitura"><span class="r" style="--p:${now?.pct ?? 0}">${av({ name: me.name, handle: me.handle, avatar: me.avatar })}${now ? '' : '<i class="plus" aria-hidden="true">+</i>'}</span><span class="n">${now ? `Você • ${now.pct ?? 0}%` : 'Sua leitura'}</span></button>` : '')
+    $('rbfRings').innerHTML = (me ? `<button type="button" class="rbf-ring" data-ring-me title="Sua leitura"><span class="r" style="--p:${now?.pct ?? 0}">${av({ name: me.name, handle: me.handle, avatar: me.avatar })}${now ? '' : '<i class="plus" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 2v8M2 6h8"/></svg></i>'}</span><span class="n">${now ? `Você • ${now.pct ?? 0}%` : 'Sua leitura'}</span></button>` : '')
       + rings.map((p, i) => `<button type="button" class="rbf-ring" data-ring="${i}" title="${esc(p.name)} • ${esc(p.title)} • ${p.pct}%"><span class="r" style="--p:${p.pct ?? 0}">${av(p)}</span><span class="n">${esc(p.name.split(' ')[0])}</span></button>`).join('');
   }
   $('rbfRings').addEventListener('click', e => {
