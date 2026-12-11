@@ -4089,6 +4089,30 @@ function getTodayFormatted() {
     return null;
   }
 
+  // Goodreads (pelo nosso servidor, /api/cover): capa da edição exata do ISBN.
+  async function tryGoodreads(isbn) {
+    try {
+      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 9000);
+      const res = await fetch(`/api/cover?isbn=${encodeURIComponent(isbn)}`, { signal: ctrl.signal });
+      clearTimeout(t); if (!res.ok) return null;
+      const { url } = await res.json(), ci = url ? await loadCorsImage(url) : null;
+      return ci ? { source: 'Goodreads', title: '', author: '', pages: 0, genre: '', coverImg: ci, coverUrl: url } : null;
+    } catch (_) { return null; }
+  }
+  // AlicerceLabs (catálogo brasileiro). Sem chave: 4 consultas por hora por aparelho; ao bater o limite, pausa até liberar.
+  let alicerceOffUntil = 0;
+  async function tryAlicerce(isbn) {
+    if (Date.now() < alicerceOffUntil) return null;
+    try {
+      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 6000);
+      const res = await fetch(`https://api.alicercelabs.com.br/api/v1/isbn/${encodeURIComponent(isbn)}`, { signal: ctrl.signal, referrerPolicy: 'no-referrer' });
+      clearTimeout(t);
+      if (res.status === 429) { alicerceOffUntil = Date.now() + (Number(res.headers.get('Retry-After')) || 3600) * 1000; return null; }
+      if (!res.ok) return null;
+      const d = (await res.json()).data || {}, cu = d.capa_url || '', ci = cu ? await loadCorsImage(cu) : null;
+      return { source: 'AlicerceLabs', title: d.titulo || '', author: (d.autores || [])[0] || '', pages: Number(d.paginas || 0), genre: '', coverImg: ci, coverUrl: ci ? cu : '' };
+    } catch (_) { return null; }
+  }
   async function tryBrasilAPI(isbn) {
     try {
       const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 3800);
@@ -4228,7 +4252,7 @@ function getTodayFormatted() {
     const out = [], seen = new Set();
     const add = (url, source, exact) => { if (url && !seen.has(url)) { seen.add(url); out.push({ url, source, exact }); } };
     const d = String(isbn || '').replace(/[^0-9X]/gi, ''), isbns = d ? extractIsbnPair(d.length === 10 ? d : '', d.length === 13 ? d : '').list : [];
-    for (const i of isbns) (await Promise.all([tryBrasilAPI(i), tryGoogleBooks(i), tryOpenLibrary(i), tryAppleBooks(i)])).forEach(r => add(r?.coverUrl, r?.source, true));
+    for (const i of isbns) (await Promise.all([tryGoodreads(i), tryBrasilAPI(i), tryGoogleBooks(i), tryOpenLibrary(i), tryAppleBooks(i), tryAlicerce(i)])).forEach(r => add(r?.coverUrl, r?.source, true));
     if (title) {
       const clean = title.replace(/\s*\([^)]*\)/g, '').trim(), q = author ? `${clean} ${author}` : clean;
       const [gb, ol, ap] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q), searchAppleBooksByTitle(q)]);
@@ -4375,7 +4399,7 @@ function getTodayFormatted() {
     if (!silent) { state.apiFoundCovers = 0; state.apiFoundGenres = 0; }
     const targets = books.filter(b => (b.status === 'read' || b.status === 'currently-reading') && (b.isbns.length > 0 || b.title));
     if (!targets.length) return;
-    let done = 0; const totalBooks = targets.length, providers = [tryBrasilAPI, tryGoogleBooks, tryAppleBooks, tryOpenLibrary];
+    let done = 0; const totalBooks = targets.length, providers = [tryGoodreads, tryBrasilAPI, tryGoogleBooks, tryAppleBooks, tryOpenLibrary, tryAlicerce];
     for (let i = 0; i < totalBooks; i += 3) {
       await Promise.all(targets.slice(i, i + 3).map(async (book) => {
         let bestGenre = book.explicitGenre || '', bestCover = book.coverImg || null, bestCoverUrl = book.coverUrl || '', coverSource = book.coverSource || '';
