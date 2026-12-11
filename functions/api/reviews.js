@@ -1,4 +1,4 @@
-import { currentUser, json, userIdByHandle } from '../_auth.js';
+import { currentUser, json, userIdByHandle, safeCover } from '../_auth.js';
 
 const LIMITS = { key: 300, title: 300, author: 200, cover: 600, body: 2000 };
 
@@ -28,8 +28,7 @@ export async function onRequestPut({ request, env }) {
   const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
   const bookKey = str(d.bookKey, LIMITS.key), title = str(d.title, LIMITS.title);
   const author = str(d.author, LIMITS.author), body = str(d.body, LIMITS.body);
-  let coverUrl = str(d.coverUrl, LIMITS.cover);
-  if (coverUrl && !coverUrl.startsWith('https://')) coverUrl = '';
+  const coverUrl = safeCover(d.coverUrl);
   const rating = Number(d.rating);
   if (!bookKey || !title || !Number.isInteger(rating) || rating < 1 || rating > 5) return json({ error: 'dados inválidos' }, 400);
 

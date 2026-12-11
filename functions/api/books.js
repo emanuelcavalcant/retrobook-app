@@ -12,7 +12,17 @@ export async function onRequestGet({ request, env }) {
     'SELECT book_key AS bookKey, pages, current_page AS currentPage FROM book_edits WHERE user_id = ? LIMIT 5000'
   ).bind(user.id).all();
   const days = (await env.DB.prepare('SELECT day FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(user.id).all()).results.map(r => r.day);
-  return json({ books: results, days });
+  // Capas trocadas pela pessoa (R2): [{bookKey, cover}]
+  const covers = [];
+  if (env.IMAGES) {
+    let cursor;
+    do {
+      const page = await env.IMAGES.list({ prefix: `cover/${user.id}/`, cursor, include: ['customMetadata'] });
+      for (const o of page.objects) if (o.customMetadata?.bookKey) covers.push({ bookKey: o.customMetadata.bookKey, cover: `/api/img?u=${user.id}&k=cover&b=${o.key.split('/')[2]}&v=${o.uploaded.getTime()}` });
+      cursor = page.truncated ? page.cursor : null;
+    } while (cursor);
+  }
+  return json({ books: results, days, covers });
 }
 
 // PUT /api/books {bookKey, pages, currentPage} -> salva a correção de um livro.

@@ -1,4 +1,4 @@
-import { currentUser, json, userIdByHandle } from '../_auth.js';
+import { currentUser, json, userIdByHandle, safeCover } from '../_auth.js';
 
 // Cópia da estante de leituras (lidos e lendo) que o aparelho da pessoa envia depois de importar o CSV.
 // É o que outras pessoas veem no perfil dela: estante, resenhas para fazer e estatísticas.
@@ -18,10 +18,10 @@ const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
 const int = (v, max) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
 export function cleanBook(b) {
   if (!b || typeof b !== 'object' || !str(b.title, 300) || !['read', 'reading'].includes(b.status)) return null;
-  let coverUrl = str(b.coverUrl, 600); if (!coverUrl.startsWith('https://')) coverUrl = '';
+  const coverUrl = safeCover(b.coverUrl), cover0 = safeCover(b.cover0);
   const pages = int(b.pages, 20000), currentPage = Math.min(int(b.currentPage, 20000), pages);
   return {
-    title: str(b.title, 300), author: str(b.author, 200), coverUrl, pages, rating: Math.min(5, Math.max(0, Number(b.rating) || 0)),
+    title: str(b.title, 300), author: str(b.author, 200), coverUrl, cover0, pages, isbn: str(b.isbn, 13), start: str(b.start, 10), rating: Math.min(5, Math.max(0, Number(b.rating) || 0)),
     genre: str(b.genre, 80), year: int(b.year, 3000) || null, month: int(b.month, 12) || null, date: str(b.date, 10), series: str(b.series, 120),
     status: b.status, currentPage, pct: b.status === 'reading' && pages ? Math.round(currentPage / pages * 100) : null
   };

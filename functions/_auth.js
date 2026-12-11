@@ -88,3 +88,6 @@ export async function signIn(env, info) {
   ]);
   return [cookie(SESSION_COOKIE, token, SESSION_SECONDS), cookie(FLAG_COOKIE, '1', SESSION_SECONDS, false)];
 }
+
+// Capa de livro aceita: link https ou capa enviada pela própria pessoa (/api/img?...).
+export const safeCover = v => (typeof v === 'string' && (v.startsWith('https://') || v.startsWith('/api/img?')) ? v.trim().slice(0, 600) : '');

@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle, safeCover } from '../_auth.js';
 import { today } from './books.js';
 import { putImage, deleteImage } from '../_images.js';
 
@@ -85,7 +85,7 @@ async function postSticker(request, env, user, mime) {
   const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47;
   const isWebp = buf.length > 12 && String.fromCharCode(...buf.slice(8, 12)) === 'WEBP';
   if (!(mime === 'image/png' ? isPng : isWebp)) return json({ error: 'Imagem inválida.' }, 400);
-  let cover = str('cover', 600); if (!cover.startsWith('https://')) cover = '';
+  const cover = safeCover(str('cover', 600));
   const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, created_at) VALUES (?, 'sticker', ?, ?, ?, ?, ?) RETURNING id`)
     .bind(user.id, str('title', 300) || null, str('author', 200) || null, cover || null, str('genre', 80) || null, Date.now()).first();
   await putImage(env, 'post', r.id, mime, buf);
@@ -102,8 +102,7 @@ export async function onRequestPost({ request, env }) {
   const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
   const kind = KINDS.includes(d.kind) ? d.kind : '';
   const body = str(d.body, 1000), title = str(d.title, 300), author = str(d.author, 200), genre = str(d.genre, 80);
-  let cover = str(d.cover, 600);
-  if (cover && !cover.startsWith('https://')) cover = '';
+  const cover = safeCover(d.cover);
   const rating = d.rating == null ? null : Number(d.rating);
   const pct = d.pct == null ? null : Number(d.pct);
   const refId = d.refId == null ? null : Number(d.refId);

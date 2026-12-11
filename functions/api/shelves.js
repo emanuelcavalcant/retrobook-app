@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle, safeCover } from '../_auth.js';
 
 // Estantes da pessoa: "Quero ler" (sempre existe) + estantes criadas por ela, cada uma com sua ordem.
 const MAX_SHELVES = 30, MAX_BOOKS = 1000;
@@ -68,7 +68,7 @@ export async function onRequestPost({ request, env }) {
     await DB.batch(ids.map((id, i) => DB.prepare('UPDATE shelves SET position = ? WHERE id = ? AND user_id = ?').bind(i, id, user.id)));
   } else if (d.action === 'add') {
     const title = str(d.book?.title, 300), author = str(d.book?.author, 200);
-    let cover = str(d.book?.cover, 600); if (cover && !cover.startsWith('https://')) cover = '';
+    const cover = safeCover(d.book?.cover);
     if (!title) return json({ error: 'Livro inválido.' }, 400);
     const shelfId = d.shelfId ? Number(d.shelfId) : await ensureWant(env, user.id);
     if (!(await own(env, user.id, shelfId))) return json({ error: 'Estante não encontrada.' }, 404);

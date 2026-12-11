@@ -1,0 +1,32 @@
+import { currentUser, json, readJson } from '../_auth.js';
+import { deleteImage } from '../_images.js';
+
+// POST /api/clear {confirm: 'LIMPAR'} -> apaga os dados de leitura da pessoa:
+// estante salva na conta, páginas corrigidas, capas trocadas, dias de leitura, resenhas, estantes (Quero ler e listas)
+// e os posts sobre livros (resenha, leitura, adesivo e retrospectiva). Posts de texto, reposts, seguidores e perfil ficam.
+export async function onRequestPost({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  const d = await readJson(request, 200);
+  if (d?.confirm !== 'LIMPAR') return json({ error: 'Confirmação inválida.' }, 400);
+  const DB = env.DB, id = user.id;
+  const stickers = (await DB.prepare(`SELECT id FROM posts WHERE user_id = ? AND kind = 'sticker'`).bind(id).all()).results;
+  await DB.batch([
+    DB.prepare('DELETE FROM user_library WHERE user_id = ?').bind(id),
+    DB.prepare('DELETE FROM book_edits WHERE user_id = ?').bind(id),
+    DB.prepare('DELETE FROM reading_days WHERE user_id = ?').bind(id),
+    DB.prepare('DELETE FROM reviews WHERE user_id = ?').bind(id),
+    DB.prepare('DELETE FROM shelves WHERE user_id = ?').bind(id),
+    DB.prepare(`DELETE FROM posts WHERE user_id = ? AND kind IN ('review', 'reading', 'sticker', 'retro')`).bind(id),
+  ]);
+  for (const s of stickers) await deleteImage(env, 'post', s.id);
+  if (env.IMAGES) {
+    let cursor;
+    do {
+      const page = await env.IMAGES.list({ prefix: `cover/${id}/`, cursor });
+      if (page.objects.length) await env.IMAGES.delete(page.objects.map(o => o.key));
+      cursor = page.truncated ? page.cursor : null;
+    } while (cursor);
+  }
+  return json({ ok: true });
+}
