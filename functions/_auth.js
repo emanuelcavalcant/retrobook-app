@@ -68,3 +68,23 @@ export async function userIdByHandle(env, handle) {
   const h = String(handle || '').toLowerCase().slice(0, 40);
   return h ? (await env.DB.prepare('SELECT id FROM users WHERE handle = ?').bind(h).first())?.id ?? null : null;
 }
+
+// Cria ou atualiza a pessoa pelos dados do Google e abre uma sessão. Devolve os cookies de login.
+export async function signIn(env, info) {
+  const now = Date.now();
+  const user = await env.DB.prepare(
+    `INSERT INTO users (google_sub, email, name, avatar_url, created_at, last_login_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+     ON CONFLICT(google_sub) DO UPDATE SET
+       email = excluded.email, name = excluded.name,
+       avatar_url = excluded.avatar_url, last_login_at = excluded.last_login_at
+     RETURNING id`
+  ).bind(String(info.sub), info.email || null, info.name || null, info.picture || null, now).first();
+  const token = randomToken();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(user.id, now),
+    env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+      .bind(await sha256(token), user.id, now, now + SESSION_SECONDS * 1000)
+  ]);
+  return [cookie(SESSION_COOKIE, token, SESSION_SECONDS), cookie(FLAG_COOKIE, '1', SESSION_SECONDS, false)];
+}

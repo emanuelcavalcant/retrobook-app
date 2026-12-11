@@ -70,10 +70,36 @@ jobs:
               }
           }
           EOF
+      - name: Assinar com a chave fixa do app (o login do Google confere a assinatura)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "Sem a chave fixa nos secrets: usando a chave de debug (o login do Google no app não vai funcionar)."
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > android/app/retrobook-release.p12
+          cat >> android/app/build.gradle << 'EOF'
+
+          android {
+              signingConfigs {
+                  retrobook {
+                      storeFile file('retrobook-release.p12')
+                      storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                      keyAlias 'retrobook'
+                      keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                      storeType 'pkcs12'
+                  }
+              }
+              buildTypes { debug { signingConfig signingConfigs.retrobook } }
+          }
+          EOF
       - run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --max-workers=2
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - name: Renomear APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/RetroBook.apk
       - name: Publicar link direto (Release)
