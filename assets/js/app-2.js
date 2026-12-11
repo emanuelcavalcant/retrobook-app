@@ -1131,6 +1131,45 @@
     .then(r => r.ok ? r.json() : null).then(d => { if (d?.user) { myCounts = d.user; if (!other) renderProfile(); } }).catch(() => {});
   const PERSON_AV = p => p.avatar ? `<img class="rbf-av sm" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="rbf-av sm" style="background:var(--accent)" aria-hidden="true">${esc((p.name || '?')[0].toUpperCase())}</span>`;
   // Lista de seguidores / seguindo: seguir, deixar de seguir, bloquear.
+  // Buscar pessoas pelo @ (lupa do topo): abre o perfil ou segue direto daqui.
+  function openFindPeople() {
+    if (!me) return;
+    let people = [], timer, seq = 0;
+    openDialog('Buscar pessoas', `<div class="rbp-ppl">
+      <div class="rbp-dlg-head"><h3>Buscar pessoas</h3>${X_BTN}</div>
+      <label class="rbp-input rbp-find"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="@usuario ou nome" aria-label="Buscar pessoa pelo @ ou nome" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="rbp-ppl-list" data-list><p class="rbp-hint" style="text-align:center;padding:22px 0">Digite o @ de quem você quer encontrar.</p></div></div>`, d => {
+      const box = d.querySelector('[data-list]'), input = d.querySelector('input');
+      const draw = q => {
+        box.innerHTML = people.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
+            <button type="button" class="rbp-ppl-who" data-open>${PERSON_AV(p)}<span><b>${esc(p.name || '')}</b><small>@${esc(p.handle || '')}</small></span></button>
+            ${p.me ? '' : `<button type="button" class="rbp-chipbtn${p.followed ? '' : ' on'}" data-fol>${p.followed ? 'Seguindo' : 'Seguir'}</button>`}</div>`).join('')
+          : `<p class="rbp-hint" style="text-align:center;padding:22px 0">Ninguém encontrado para “${esc(q)}”.</p>`;
+      };
+      input.addEventListener('input', () => {
+        clearTimeout(timer); const q = input.value.trim().replace(/^@/, '');
+        if (q.length < 2) { box.innerHTML = '<p class="rbp-hint" style="text-align:center;padding:22px 0">Digite o @ de quem você quer encontrar.</p>'; return; }
+        timer = setTimeout(async () => {
+          const my = ++seq;
+          const j = await fetch(`/api/social?list=search&q=${encodeURIComponent(q)}`, { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({}));
+          if (my !== seq) return;
+          people = j.people || []; draw(q);
+        }, 300);
+      });
+      d.addEventListener('click', async e => {
+        const row = e.target.closest('[data-i]'); if (!row) return;
+        const p = people[+row.dataset.i];
+        if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle); }
+        if (e.target.closest('[data-fol]')) {
+          const u = window.rbFollow && await window.rbFollow(p.handle, !p.followed);
+          if (u) { p.followed = u.followed; draw(input.value.trim()); refreshMyCounts(); }
+        }
+      });
+      setTimeout(() => input.focus(), 50);
+    });
+  }
+  document.querySelectorAll('[data-find-people]').forEach(b => b.addEventListener('click', openFindPeople));
+
   function openPeople(handle, list) {
     let people = [], tab = list;
     openDialog('Seguidores e seguindo', `<div class="rbp-ppl">

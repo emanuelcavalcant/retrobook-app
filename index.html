@@ -1812,6 +1812,8 @@
       html[data-theme] .nav-item-text { overflow: visible; }
       html[data-theme] .nav-live-badge { margin-left: 6px; }
       html[data-theme] .sidebar-primary-btn { order: 3; width: auto; margin-left: 12px; height: 42px; min-height: 42px; }
+      html[data-theme] .sidebar-search { order: 3; margin-left: 12px; } /* lupa colada à esquerda do Criar Story */
+      html[data-theme] .sidebar-search + .sidebar-primary-btn { margin-left: 8px; }
 
       /* Conteúdo e títulos de página */
       html[data-theme] .app-main { min-height: calc(100svh - 72px); }
@@ -1913,6 +1915,11 @@
     .rbf-retro .nums span { font-size: 11px; opacity: .7; }
     .rbf-retro .covers { display: flex; gap: 6px; }
     .rbf-retro .covers .rbf-cover { width: 44px; }
+    .topbar-search { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: grid; place-items: center; cursor: pointer; transition: transform .15s ease, background .2s ease; }
+    .topbar-search:active { transform: scale(.94); }
+    @media (max-width: 960px) { .sidebar-search { display: none !important; } }
+    .rbp-find { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--muted); }
+    .rbp-find input { flex: 1; min-width: 0; }
     .rbf-bell { position: relative; border: 0; background: none; color: var(--text); width: 52px; display: grid; place-items: center; cursor: pointer; }
     .rbf-bell b { position: absolute; top: 7px; right: 8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #E0453A; color: #fff; font-size: 11px; line-height: 18px; text-align: center; border: 2px solid var(--bg); }
     .rbf-notes { display: flex; flex-direction: column; max-height: 70vh; overflow: auto; margin: 4px -8px 0; }
@@ -2198,6 +2205,9 @@
       <span class="app-version-chip">APP</span>
     </div>
 
+    <button type="button" class="topbar-search sidebar-search" data-find-people data-member-only aria-label="Buscar pessoas pelo @" title="Buscar pessoas">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    </button>
     <button type="button" class="sidebar-primary-btn" id="sidebarCreateBtn">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
@@ -2271,6 +2281,9 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>APK</span>
         </a>
+        <button type="button" class="topbar-search" id="topbarSearchBtn" data-find-people data-member-only aria-label="Buscar pessoas pelo @" title="Buscar pessoas">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        </button>
         <button type="button" class="gf-pill" id="topbarOpenStudioBtn">
           Criar Story <b aria-hidden="true">→</b>
         </button>

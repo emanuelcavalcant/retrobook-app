@@ -1,6 +1,7 @@
 import { currentUser, json, readJson, userIdByHandle, NOT_BLOCKED } from '../_auth.js';
 
 // GET /api/social?list=followers|following&handle=<@> -> pessoas (sem quem tem bloqueio com você)
+// GET /api/social?list=search&q=<texto>               -> pessoas pelo @ ou pelo nome (até 20)
 // GET /api/social?list=blocked                         -> quem você bloqueou
 // PUT /api/social {handle, block}                      -> bloqueia (desfaz o seguir nos dois sentidos) ou desbloqueia
 
@@ -20,6 +21,12 @@ export async function onRequestGet({ request, env }) {
     if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
     const [mine, other] = list === 'followers' ? ['followee_id', 'follower_id'] : ['follower_id', 'followee_id'];
     rows = (await env.DB.prepare(`${PEOPLE} JOIN follows f ON f.${other} = u.id WHERE f.${mine} = ?2 AND ${NOT_BLOCKED('u.id')} ORDER BY f.created_at DESC LIMIT 500`).bind(user.id, who).all()).results;
+  } else if (list === 'search') {
+    const t = (q.get('q') || '').trim().replace(/^@/, '').toLowerCase().slice(0, 40);
+    if (t.length < 2) return json({ people: [] });
+    const like = t.replace(/[\\%_]/g, c => '\\' + c); // o texto digitado não vira curinga do LIKE
+    rows = (await env.DB.prepare(`${PEOPLE} WHERE (u.handle LIKE ?2 || '%' ESCAPE '\\' OR u.handle LIKE '%' || ?2 || '%' ESCAPE '\\' OR LOWER(COALESCE(u.display_name, u.name)) LIKE '%' || ?2 || '%' ESCAPE '\\') AND u.handle IS NOT NULL AND ${NOT_BLOCKED('u.id')}
+      ORDER BY u.handle = ?3 DESC, u.handle LIKE ?2 || '%' ESCAPE '\\' DESC, (SELECT COUNT(*) FROM follows WHERE followee_id = u.id) DESC LIMIT 20`).bind(user.id, like, t).all()).results;
   } else return json({ error: 'list' }, 400);
   return json({ people: rows.map(r => ({ handle: r.handle, name: r.name, avatar: r.avatar, followed: !!r.followed, me: r.id === user.id })) });
 }
