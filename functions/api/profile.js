@@ -1,4 +1,5 @@
 ﻿import { currentUser, json, readJson, publicUser } from '../_auth.js';
+import { deleteImage } from '../_images.js';
 
 const BANNER_PRESETS = ['terracota', 'por-do-sol', 'salvia', 'oceano', 'ameixa', 'noite', 'papel'];
 
@@ -23,5 +24,7 @@ export async function onRequestPut({ request, env }) {
     banner = b || null;
   }
   await env.DB.prepare('UPDATE users SET display_name = ?, banner = ? WHERE id = ?').bind(displayName, banner, user.id).run();
+  // Trocou a capa enviada por um tema ou pela capa de um livro: apaga a imagem que não é mais usada.
+  if (banner !== user.banner && (user.banner || '').startsWith('/api/img')) await deleteImage(env, 'banner', user.id);
   return json({ user: publicUser({ ...user, display_name: displayName, banner }) });
 }

@@ -1,5 +1,6 @@
 import { currentUser, json, readJson, userIdByHandle } from '../_auth.js';
 import { today } from './books.js';
+import { putImage, deleteImage } from '../_images.js';
 
 // Feed da rede social (só para quem entrou na conta).
 // GET /api/posts?tab=following|foryou|reposts|rings
@@ -87,7 +88,7 @@ async function postSticker(request, env, user, mime) {
   let cover = str('cover', 600); if (!cover.startsWith('https://')) cover = '';
   const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, created_at) VALUES (?, 'sticker', ?, ?, ?, ?, ?) RETURNING id`)
     .bind(user.id, str('title', 300) || null, str('author', 200) || null, cover || null, str('genre', 80) || null, Date.now()).first();
-  await env.DB.prepare('INSERT INTO post_images (post_id, mime, data) VALUES (?, ?, ?)').bind(r.id, mime, buf).run();
+  await putImage(env, 'post', r.id, mime, buf);
   return json({ ok: true, id: r.id });
 }
 
@@ -145,7 +146,10 @@ export async function onRequestDelete({ request, env }) {
   if (!user) return json({ error: 'login' }, 401);
   const q = new URL(request.url).searchParams;
   const id = Number(q.get('id')), of = Number(q.get('repostOf'));
-  if (id) await env.DB.prepare('DELETE FROM posts WHERE id = ? AND user_id = ?').bind(id, user.id).run();
+  if (id) {
+    const p = await env.DB.prepare('DELETE FROM posts WHERE id = ? AND user_id = ? RETURNING kind').bind(id, user.id).first();
+    if (p?.kind === 'sticker') await deleteImage(env, 'post', id); // a imagem do adesivo sai junto
+  }
   else if (of) await env.DB.prepare(`DELETE FROM posts WHERE ref_id = ? AND user_id = ? AND kind = 'repost'`).bind(of, user.id).run();
   else return json({ error: 'id' }, 400);
   return json({ ok: true });
