@@ -10,8 +10,9 @@ export async function onRequestGet({ request, env }) {
   const id = handle ? await userIdByHandle(env, handle) : (await currentUser(env, request))?.id;
   if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
   const lib = await env.DB.prepare('SELECT data FROM user_library WHERE user_id = ?').bind(id).first();
-  const days = (await env.DB.prepare('SELECT day FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(id).all()).results.map(r => r.day);
-  return json({ books: lib ? JSON.parse(lib.data) : [], days });
+  const rows = (await env.DB.prepare('SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(id).all()).results;
+  const dayPages = Object.fromEntries(rows.filter(r => r.pages).map(r => [r.day, r.pages]));
+  return json({ books: lib ? JSON.parse(lib.data) : [], days: rows.map(r => r.day), dayPages });
 }
 
 const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);

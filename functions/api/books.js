@@ -11,7 +11,8 @@ export async function onRequestGet({ request, env }) {
   const { results } = await env.DB.prepare(
     'SELECT book_key AS bookKey, pages, current_page AS currentPage FROM book_edits WHERE user_id = ? LIMIT 5000'
   ).bind(user.id).all();
-  const days = (await env.DB.prepare('SELECT day FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(user.id).all()).results.map(r => r.day);
+  const rows = (await env.DB.prepare('SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(user.id).all()).results;
+  const days = rows.map(r => r.day), dayPages = Object.fromEntries(rows.filter(r => r.pages).map(r => [r.day, r.pages]));
   // Capas trocadas pela pessoa (R2): [{bookKey, cover}]
   const covers = [];
   if (env.IMAGES) {
@@ -22,10 +23,11 @@ export async function onRequestGet({ request, env }) {
       cursor = page.truncated ? page.cursor : null;
     } while (cursor);
   }
-  return json({ books: results, days, covers });
+  return json({ books: results, days, dayPages, covers });
 }
 
-// PUT /api/books {bookKey, pages, currentPage} -> salva a correção de um livro.
+// PUT /api/books {bookKey, pages, currentPage, baseline?} -> salva a correção de um livro.
+// baseline: a página em que a pessoa já está (depois de importar o CSV) — não conta como leitura do dia.
 export async function onRequestPut({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
@@ -36,11 +38,17 @@ export async function onRequestPut({ request, env }) {
   const cur = d.currentPage === null || d.currentPage === undefined || d.currentPage === '' ? null : Number(d.currentPage);
   if (!bookKey || !Number.isInteger(pages) || pages < 1 || pages > 20000) return json({ error: 'Informe o total de páginas (1 a 20.000).' }, 400);
   if (cur !== null && (!Number.isInteger(cur) || cur < 0 || cur > pages)) return json({ error: 'A página atual precisa estar entre 0 e o total de páginas.' }, 400);
+  const prev = await env.DB.prepare('SELECT current_page AS cur FROM book_edits WHERE user_id = ? AND book_key = ?').bind(user.id, bookKey).first();
   await env.DB.prepare(
     `INSERT INTO book_edits (user_id, book_key, pages, current_page, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
      ON CONFLICT(user_id, book_key) DO UPDATE SET pages = excluded.pages, current_page = excluded.current_page, updated_at = excluded.updated_at`
   ).bind(user.id, bookKey, pages, cur, Date.now()).run();
-  // Atualizar a página atual conta como dia de leitura (para a sequência nas estatísticas).
-  if (cur !== null) await env.DB.prepare('INSERT INTO reading_days (user_id, day) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user.id, today()).run();
+  // Atualizar a página atual conta como dia de leitura (sequência) e soma as páginas avançadas no dia.
+  // Sem página anterior salva, a primeira vira o ponto de partida: não conta o livro inteiro num dia só.
+  if (cur !== null && d.baseline !== true) {
+    const read = prev?.cur != null ? Math.max(0, cur - prev.cur) : 0;
+    await env.DB.prepare('INSERT INTO reading_days (user_id, day, pages) VALUES (?1, ?2, ?3) ON CONFLICT(user_id, day) DO UPDATE SET pages = pages + excluded.pages')
+      .bind(user.id, today(), read).run();
+  }
   return json({ ok: true, book: { bookKey, pages, currentPage: cur } });
 }
