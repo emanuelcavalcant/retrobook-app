@@ -5,6 +5,12 @@
   const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: 'postou', quote: 'repostou com comentário' };
   const AV = ['#B4552F', '#0A6EBD', '#7C3AED', '#0E8A5F', '#DB2777', '#D62828', '#EA580C'];
   const hash = s => [...String(s || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  // Cores do story: seguem o tema que a pessoa está usando no site (claro ou escuro).
+  const THEMES = {
+    light: { fg: '#1F1B18', muted: '#7A6E64', body: '#3A322C', card: '#FFFFFF', quote: '#F1EBE2', track: '#E9E1D6', ph: '#D9CFC2', bg1: '#F6EEE3', bg2: '#E7D8C6', veil: 'rgba(251,248,243,.55)', brand: '#1F1B18', book: '#C2410C', foot: 'rgba(31,27,24,.8)', foot2: 'rgba(31,27,24,.55)', shadow: 'rgba(80,50,20,.22)' },
+    dark: { fg: '#F5EFE8', muted: '#A89C91', body: '#DDD3C9', card: '#211D1A', quote: '#2D2824', track: '#3A332E', ph: '#3A332E', bg1: '#3A2418', bg2: '#14110F', veil: 'rgba(15,12,10,.45)', brand: 'rgba(255,255,255,.92)', book: '#F2A365', foot: 'rgba(255,255,255,.85)', foot2: 'rgba(255,255,255,.6)', shadow: 'rgba(0,0,0,.45)' }
+  };
+  let T = THEMES.dark;
   const load = url => (url && window.rbLoadImage ? window.rbLoadImage(url) : Promise.resolve(null)).catch(() => null);
 
   function lines(c, text, maxW, max) {
@@ -24,7 +30,7 @@
   function cover(c, img, x, y, w, h, r = 14) {
     c.save(); round(c, x, y, w, h, r); c.clip();
     if (img) { const k = Math.max(w / img.naturalWidth, h / img.naturalHeight); c.drawImage(img, x + (w - img.naturalWidth * k) / 2, y + (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k); }
-    else { c.fillStyle = '#D9CFC2'; c.fillRect(x, y, w, h); }
+    else { c.fillStyle = T.ph; c.fillRect(x, y, w, h); }
     c.restore();
   }
   function avatar(c, p, img, x, y, size) {
@@ -47,7 +53,7 @@
       if (draw) { c.fillStyle = color; c.textAlign = 'left'; c.textBaseline = 'top'; ls.forEach((l, i) => c.fillText(l, x, y + h + i * lh)); }
       h += ls.length * lh;
     };
-    if (p.kind === 'text') { text(p.body, `500 ${f(44)}px "Plus Jakarta Sans", sans-serif`, '#1F1B18', f(60), small ? 6 : 12); return h; }
+    if (p.kind === 'text') { text(p.body, `500 ${f(44)}px "Plus Jakarta Sans", sans-serif`, T.fg, f(60), small ? 6 : 12); return h; }
     if (p.kind === 'sticker') {
       const sh = Math.round(w / 3);
       if (draw) cover(c, imgs.sticker, x, y, w, sh, 18);
@@ -55,17 +61,17 @@
     }
     if (p.kind === 'retro') {
       const x2 = p.extra || {};
-      text(x2.label || 'Minhas leituras', `600 ${f(52)}px "Fraunces", Georgia, serif`, '#1F1B18', f(62), 2);
+      text(x2.label || 'Minhas leituras', `600 ${f(52)}px "Fraunces", Georgia, serif`, T.fg, f(62), 2);
       h += f(16);
       const nums = (x2.nums || []).slice(0, 3), colW = w / Math.max(1, nums.length);
       if (draw) nums.forEach(([v, l], i) => {
-        c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#1F1B18'; c.font = `800 ${f(54)}px "Plus Jakarta Sans", sans-serif`; c.fillText(String(v), x + i * colW, y + h);
-        c.fillStyle = '#7A6E64'; c.font = `500 ${f(26)}px "Plus Jakarta Sans", sans-serif`; c.fillText(String(l), x + i * colW, y + h + f(64));
+        c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = T.fg; c.font = `800 ${f(54)}px "Plus Jakarta Sans", sans-serif`; c.fillText(String(v), x + i * colW, y + h);
+        c.fillStyle = T.muted; c.font = `500 ${f(26)}px "Plus Jakarta Sans", sans-serif`; c.fillText(String(l), x + i * colW, y + h + f(64));
       });
       h += nums.length ? f(110) : 0;
       const cw = Math.round((w - 5 * 12) / 6), covers = imgs.covers || [];
       if (covers.length) { if (draw) covers.forEach((img, i) => cover(c, img, x + i * (cw + 12), y + h, cw, cw * 1.5, 8)); h += cw * 1.5; }
-      if (p.body) { h += f(26); text(p.body, `500 ${f(38)}px "Plus Jakarta Sans", sans-serif`, '#3A322C', f(52), 4); }
+      if (p.body) { h += f(26); text(p.body, `500 ${f(38)}px "Plus Jakarta Sans", sans-serif`, T.body, f(52), 4); }
       return h;
     }
     // Post de livro (resenha, leitura): capa + título + autor + estrelas/progresso + texto
@@ -77,8 +83,8 @@
       if (draw) { c.fillStyle = color; c.textAlign = 'left'; c.textBaseline = 'top'; ls.forEach((l, i) => c.fillText(l, tx, y + th + i * lh)); }
       th += ls.length * lh;
     };
-    side(p.title || '', `600 ${f(46)}px "Fraunces", Georgia, serif`, '#1F1B18', f(54), 4);
-    if (p.author) { th += 6; side(p.author, `500 ${f(30)}px "Plus Jakarta Sans", sans-serif`, '#7A6E64', f(40), 2); }
+    side(p.title || '', `600 ${f(46)}px "Fraunces", Georgia, serif`, T.fg, f(54), 4);
+    if (p.author) { th += 6; side(p.author, `500 ${f(30)}px "Plus Jakarta Sans", sans-serif`, T.muted, f(40), 2); }
     if (p.rating) {
       th += f(14);
       if (draw) { c.font = `${f(40)}px sans-serif`; c.textBaseline = 'top'; c.fillStyle = '#D9953B'; c.fillText('★'.repeat(p.rating), tx, y + th); c.fillStyle = 'rgba(217,149,59,.3)'; c.fillText('★'.repeat(5 - p.rating), tx + c.measureText('★'.repeat(p.rating)).width, y + th); }
@@ -87,15 +93,15 @@
     if (p.pct != null) {
       th += f(18);
       if (draw) {
-        round(c, tx, y + th, tw - f(110), f(16), f(8)); c.fillStyle = '#E9E1D6'; c.fill();
+        round(c, tx, y + th, tw - f(110), f(16), f(8)); c.fillStyle = T.track; c.fill();
         round(c, tx, y + th, Math.max(f(16), (tw - f(110)) * p.pct / 100), f(16), f(8)); c.fillStyle = '#EA580C'; c.fill();
-        c.fillStyle = '#1F1B18'; c.font = `800 ${f(34)}px "Plus Jakarta Sans", sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'right'; c.fillText(`${p.pct}%`, tx + tw, y + th + f(8));
+        c.fillStyle = T.fg; c.font = `800 ${f(34)}px "Plus Jakarta Sans", sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'right'; c.fillText(`${p.pct}%`, tx + tw, y + th + f(8));
       }
       th += f(24);
     }
     h = Math.max(ch, th);
-    if (p.body && p.kind !== 'reading') { h += f(34); text(p.body, `500 ${f(38)}px "Plus Jakarta Sans", sans-serif`, '#3A322C', f(52), small ? 4 : 7); }
-    else if (p.body) { h += f(28); text(p.body, `500 ${f(32)}px "Plus Jakarta Sans", sans-serif`, '#7A6E64', f(44), 2); }
+    if (p.body && p.kind !== 'reading') { h += f(34); text(p.body, `500 ${f(38)}px "Plus Jakarta Sans", sans-serif`, T.body, f(52), small ? 4 : 7); }
+    else if (p.body) { h += f(28); text(p.body, `500 ${f(32)}px "Plus Jakarta Sans", sans-serif`, T.muted, f(44), 2); }
     return h;
   }
   function header(c, p, img, x, y, draw, small) {
@@ -103,10 +109,10 @@
     if (draw) {
       avatar(c, p, img, x, y, size);
       c.textAlign = 'left'; c.textBaseline = 'top';
-      c.fillStyle = '#1F1B18'; c.font = `800 ${f(38)}px "Plus Jakarta Sans", sans-serif`;
+      c.fillStyle = T.fg; c.font = `800 ${f(38)}px "Plus Jakarta Sans", sans-serif`;
       const nx = x + size + 24, name = p.name || p.handle || '';
       c.fillText(name, nx, y + (small ? 4 : 10));
-      c.fillStyle = '#7A6E64'; c.font = `500 ${f(28)}px "Plus Jakarta Sans", sans-serif`;
+      c.fillStyle = T.muted; c.font = `500 ${f(28)}px "Plus Jakarta Sans", sans-serif`;
       c.fillText(`${p.handle ? `@${p.handle} · ` : ''}${ACT[p.kind] || ''}`, nx, y + (small ? 4 : 10) + f(48));
     }
     return size;
@@ -114,6 +120,7 @@
 
   window.rbPostStory = async (t, quoted, by) => {
     await document.fonts?.ready;
+    T = document.documentElement.dataset.theme === 'dark' ? THEMES.dark : THEMES.light;
     const book = quoted && !t.title ? quoted : t;
     const [avImg, coverImg, stickerImg, qAv, qCover, qSticker, ...retroCovers] = await Promise.all([
       load(t.avatar), load(t.cover), t.kind === 'sticker' ? load(`/api/img?p=${t.id}`) : null,
@@ -127,10 +134,10 @@
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
     // Fundo: a capa desfocada (ou um degradê quente) com um véu escuro
-    const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#3A2418'); g.addColorStop(1, '#14110F');
+    const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, T.bg1); g.addColorStop(1, T.bg2);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    if (bgImg) { c.save(); c.filter = 'blur(60px) saturate(1.3)'; c.globalAlpha = 0.75; cover(c, bgImg, -200, -200, W + 400, H + 400, 0); c.restore(); }
-    c.fillStyle = 'rgba(15,12,10,.45)'; c.fillRect(0, 0, W, H);
+    if (bgImg) { c.save(); c.filter = 'blur(60px) saturate(1.3)'; c.globalAlpha = T === THEMES.dark ? 0.75 : 0.5; cover(c, bgImg, -200, -200, W + 400, H + 400, 0); c.restore(); }
+    c.fillStyle = T.veil; c.fillRect(0, 0, W, H);
 
     // Medir o cartão para centralizar
     const quoteText = t.kind === 'quote';
@@ -144,27 +151,27 @@
     const cardY = Math.max(300, Math.round((H - cardH) / 2) - 20);
 
     // Marca no topo
-    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = 'rgba(255,255,255,.92)';
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = T.brand;
     c.font = 'italic 600 54px "Fraunces", Georgia, serif'; const wr = c.measureText('Retro').width;
     c.font = '800 54px "Plus Jakarta Sans", sans-serif'; const wb = c.measureText('Book').width;
     c.textAlign = 'left'; c.font = 'italic 600 54px "Fraunces", Georgia, serif'; c.fillText('Retro', (W - wr - wb) / 2, 200);
-    c.font = '800 54px "Plus Jakarta Sans", sans-serif'; c.fillStyle = '#F2A365'; c.fillText('Book', (W - wr - wb) / 2 + wr, 200);
+    c.font = '800 54px "Plus Jakarta Sans", sans-serif'; c.fillStyle = T.book; c.fillText('Book', (W - wr - wb) / 2 + wr, 200);
 
     // Cartão
-    c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 70; c.shadowOffsetY = 30;
-    round(c, CARD_X, cardY, CARD_W, cardH, 48); c.fillStyle = '#FBF8F3'; c.fill(); c.restore();
+    c.save(); c.shadowColor = T.shadow; c.shadowBlur = 70; c.shadowOffsetY = 30;
+    round(c, CARD_X, cardY, CARD_W, cardH, 48); c.fillStyle = T.card; c.fill(); c.restore();
     let y = cardY + PAD; const x = CARD_X + PAD;
     if (by) {
-      c.fillStyle = '#7A6E64'; c.font = '600 28px "Plus Jakarta Sans", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
+      c.fillStyle = T.muted; c.font = '600 28px "Plus Jakarta Sans", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
       c.fillText(`⟲  ${by} repostou`, x, y); y += tagH;
     }
     y += header(c, t, avImg, x, y, true) + gap;
     if (quoteText) {
-      c.font = '500 44px "Plus Jakarta Sans", sans-serif'; c.fillStyle = '#1F1B18'; c.textAlign = 'left'; c.textBaseline = 'top';
+      c.font = '500 44px "Plus Jakarta Sans", sans-serif'; c.fillStyle = T.fg; c.textAlign = 'left'; c.textBaseline = 'top';
       const ls = lines(c, t.body, INNER, 6); ls.forEach((l, i) => c.fillText(l, x, y + i * 60)); y += ls.length * 60 + 36;
       if (quoted) {
         const qh = 48 + header(c, quoted, null, 0, 0, false, true) + 28 + content(c, quoted, qImgs, 0, 0, INNER - 96, false, true);
-        round(c, x, y, INNER, qh, 32); c.fillStyle = '#F1EBE2'; c.fill();
+        round(c, x, y, INNER, qh, 32); c.fillStyle = T.quote; c.fill();
         let qy = y + 24; const qx = x + 48;
         qy += header(c, quoted, qAv, qx, qy, true, true) + 28;
         content(c, quoted, qImgs, qx, qy, INNER - 96, true, true);
@@ -173,8 +180,8 @@
 
     // Rodapé
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '700 34px "Plus Jakarta Sans", sans-serif'; c.fillText('Veja no RetroBook', W / 2, H - 170);
-    c.fillStyle = 'rgba(255,255,255,.6)'; c.font = '500 30px "JetBrains Mono", monospace'; c.fillText('retrobookapp.pages.dev', W / 2, H - 120);
+    c.fillStyle = T.foot; c.font = '700 34px "Plus Jakarta Sans", sans-serif'; c.fillText('Veja no RetroBook', W / 2, H - 170);
+    c.fillStyle = T.foot2; c.font = '500 30px "JetBrains Mono", monospace'; c.fillText('retrobookapp.pages.dev', W / 2, H - 120);
     return new Promise(r => cv.toBlob(r, 'image/png'));
   };
 })();

@@ -1078,7 +1078,7 @@
         </div>
       </section>
       <div class="rbp-tabs" role="tablist">
-        ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}">${icon}<span>${label}</span></button>`).join('')}
+        ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}"${tabAnim && tabAnim.to === k ? ' class="rbp-in"' : tabAnim && tabAnim.from === k ? ' class="rbp-out"' : ''}>${icon}<span>${label}</span></button>`).join('')}
       </div>
       <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + '<div id="rbpShelves" class="rbf-list"></div>' : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`;
     if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'), other?.handle);
@@ -1192,11 +1192,15 @@
 
   window.rbOpenDialog = openDialog;
   window.rbOpenPages = b => openPagesDialog(b);
+  let tabAnim = null; // { from, to }: anima o nome saindo da aba antiga e entrando na nova
   window.rbOpenReview = b => openReviewDialog(b, reviews?.get(bookKey(b)) || null);
 
   $('rbProfile').addEventListener('click', e => {
     const tab = e.target.closest('[data-rbp-tab]');
-    if (tab) { activeTab = tab.dataset.rbpTab; return renderProfile(); }
+    if (tab) {
+      if (tab.dataset.rbpTab !== activeTab) { tabAnim = { from: activeTab, to: tab.dataset.rbpTab }; setTimeout(() => { tabAnim = null; }, 400); }
+      activeTab = tab.dataset.rbpTab; return renderProfile();
+    }
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
     if (other) { // perfil de outra pessoa: só ver, seguir e salvar livros numa estante sua
       if (action === 'back') return closeOther(true);

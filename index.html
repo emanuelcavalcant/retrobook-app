@@ -464,6 +464,18 @@
     .rbp-tabs button:not([aria-selected="true"]) span { display: none; } /* só a aba escolhida mostra o nome */
     @media (max-width: 600px) { .rbp-tabs { justify-content: space-between; gap: 6px; padding-inline: 8px; } .rbp-tabs button { font-size: 14px; } }
     .rbp-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+    .rbp-tabs button { transition: color .3s ease, border-color .3s ease; }
+    .rbp-tabs button span { display: inline-block; overflow: hidden; }
+    .rbp-tabs button.rbp-in { animation: rbpTabLine .32s ease; }
+    .rbp-tabs button.rbp-in span { animation: rbpNameIn .36s cubic-bezier(.3,.6,.3,1); }
+    .rbp-tabs button.rbp-out { animation: rbpTabOff .32s ease; }
+    .rbp-tabs button.rbp-out span { display: inline-block; animation: rbpNameOut .36s cubic-bezier(.3,.6,.3,1) forwards; }
+    .rbp-tabs button.rbp-out { gap: 0; }
+    @keyframes rbpNameIn { from { max-width: 0; opacity: 0; transform: translateX(-6px); } to { max-width: 110px; opacity: 1; transform: none; } }
+    @keyframes rbpNameOut { from { max-width: 110px; opacity: 1; } to { max-width: 0; opacity: 0; } }
+    @keyframes rbpTabLine { from { border-bottom-color: transparent; color: var(--muted); } }
+    @keyframes rbpTabOff { from { border-bottom-color: var(--accent); color: var(--text); } }
+    @media (prefers-reduced-motion: reduce) { .rbp-tabs button, .rbp-tabs button span { animation: none !important; } .rbp-tabs button.rbp-out span { display: none; } }
     .rbp-panel { display: flex; flex-direction: column; gap: 16px; }
     .rbp-panel[hidden] { display: none; }
 

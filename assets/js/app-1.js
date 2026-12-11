@@ -411,7 +411,7 @@
     if (!activeBtn) return;
     const w = Math.min(54, Math.max(40, activeBtn.offsetWidth - 14));
     const x = activeBtn.offsetLeft + (activeBtn.offsetWidth - w) / 2;
-    mtbIndicator.style.transition = instant ? 'none' : 'transform 0.28s var(--ease), width 0.28s var(--ease), opacity 0.2s';
+    mtbIndicator.style.transition = instant ? 'none' : 'transform 0.26s var(--ease), width 0.26s var(--ease), opacity 0.2s';
     mtbIndicator.style.width = `${w}px`;
     mtbIndicator.style.transform = `translate3d(${x}px, 0, 0)`;
     if (instant) void mtbIndicator.offsetWidth;
@@ -630,7 +630,7 @@
     const progress = maxScroll <= 2 ? 0 : Math.max(0, Math.min(1, y / maxScroll));
     if (scrollProgressFill) scrollProgressFill.style.transform = `scaleX(${progress.toFixed(4)})`;
     document.body.classList.toggle('is-scrolled', y > 24);
-    positionMobileTabIndicator(true);
+    positionMobileTabIndicator(); // sem "instant": a rolagem ao trocar de aba não pode cortar o deslize
   }
   window.addEventListener('scroll', scheduleScrollSync, { passive: true });
   window.addEventListener('resize', () => { scheduleScrollSync(); positionMobileTabIndicator(true); }, { passive: true });
