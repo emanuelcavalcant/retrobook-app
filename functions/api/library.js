@@ -18,13 +18,16 @@ export async function onRequestGet({ request, env }) {
 
 const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
 const int = (v, max) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
+// Lugar do livro na saga {id, name, pos, total}: serve para saber se a pessoa leu a saga inteira.
+// shortcut: fica salvo com o livro e não muda se a saga ganhar um volume depois; consultar de novo quando isso importar.
+const cleanSaga = s => s && typeof s === 'object' && int(s.id, 1e9) && str(s.name, 120) ? { id: int(s.id, 1e9), name: str(s.name, 120), pos: Math.min(1000, Math.max(0, Number(s.pos) || 0)), total: int(s.total, 1000) } : null;
 export function cleanBook(b) {
   if (!b || typeof b !== 'object' || !str(b.title, 300) || !['read', 'reading'].includes(b.status)) return null;
   const coverUrl = safeCover(b.coverUrl), cover0 = safeCover(b.cover0);
   const pages = int(b.pages, 20000), currentPage = Math.min(int(b.currentPage, 20000), pages);
   return {
     title: str(b.title, 300), author: str(b.author, 200), coverUrl, cover0, pages, isbn: str(b.isbn, 13), start: str(b.start, 10), rating: Math.min(5, Math.max(0, Number(b.rating) || 0)),
-    genre: str(b.genre, 80), year: int(b.year, 3000) || null, month: int(b.month, 12) || null, date: str(b.date, 10), series: str(b.series, 120),
+    genre: str(b.genre, 80), year: int(b.year, 3000) || null, month: int(b.month, 12) || null, date: str(b.date, 10), series: str(b.series, 120), saga: cleanSaga(b.saga),
     status: b.status, currentPage, pct: b.status === 'reading' && pages ? Math.round(currentPage / pages * 100) : null
   };
 }
@@ -39,13 +42,17 @@ export async function onRequestPut({ request, env }) {
   let list; try { list = JSON.parse(raw); } catch { return json({ error: 'json' }, 400); }
   if (!Array.isArray(list)) return json({ error: 'json' }, 400);
   const books = list.slice(0, MAX_BOOKS).map(cleanBook).filter(Boolean);
-  // Livro sem série (o CSV não diz, ou foi registrado à mão): pergunta ao Hardcover pelo ISBN.
-  const ask = books.filter(b => !b.series && b.isbn), series = {};
+  // Livro sem série ou sem o lugar dele na saga: pergunta ao Hardcover pelo ISBN.
+  const ask = books.filter(b => !b.saga && b.isbn), series = {}, sagas = {};
   if (ask.length) {
     const found = await seriesByIsbn(env, ask.map(b => b.isbn));
-    for (const b of ask) if ((b.series = str(found.get(b.isbn), 120))) series[b.isbn] = b.series;
+    for (const b of ask) {
+      const s = found.get(b.isbn); if (!s?.name) continue;
+      if (!b.series) series[b.isbn] = b.series = str(s.name, 120);
+      if ((b.saga = cleanSaga(s))) sagas[b.isbn] = b.saga;
+    }
   }
   await env.DB.prepare(`INSERT INTO user_library (user_id, data, updated_at) VALUES (?1, ?2, ?3)
     ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, JSON.stringify(books), Date.now()).run();
-  return json({ ok: true, count: books.length, series }); // séries achadas, para o aparelho mostrar já
+  return json({ ok: true, count: books.length, series, sagas }); // séries achadas, para o aparelho mostrar já
 }

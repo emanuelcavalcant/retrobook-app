@@ -1087,20 +1087,19 @@
   window.rbMyBooks = () => myBooks();
   // Envia sua estante para a conta: é o que os outros veem no seu perfil. Nunca envia o exemplo nem uma estante vazia.
   let syncTimer;
-  window.rbSyncLibrary = () => {
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
+  window.rbSyncLibrary = () => { clearTimeout(syncTimer); syncTimer = setTimeout(window.rbSyncNow, 600); };
+  window.rbSyncNow = async () => {
+      clearTimeout(syncTimer);
       const local = window.rbGetShelf ? window.rbGetShelf() : [];
-      if (!me || (local.length ? !window.rbShelfFromCsv : !myLibrary)) return;
+      if (!me || !((local.length && window.rbShelfFromCsv) || myLibrary)) return; // mesma regra do myBooks
       const books = myBooks(); if (!books.length) return;
       myLibrary = books;
-      fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) })
+      await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) })
         .then(r => r.ok ? r.json() : null).then(j => {
-          const map = j?.series || {}; if (!Object.keys(map).length) return;
-          myLibrary = myLibrary.map(b => map[b.isbn] && !b.series ? { ...b, series: map[b.isbn] } : b);
-          window.rbApplySeries?.(map); renderProfile();
+          const map = j?.series || {}, sagas = j?.sagas || {}; if (!Object.keys(map).length && !Object.keys(sagas).length) return;
+          myLibrary = myLibrary.map(b => ({ ...b, series: b.series || map[b.isbn] || '', saga: b.saga || sagas[b.isbn] || null }));
+          window.rbApplySeries?.(map, sagas); renderProfile();
         }).catch(() => {});
-    }, 600);
   };
 
   // Abas do perfil: só ícone; a escolhida mostra também o nome.
@@ -1158,7 +1157,7 @@
           </div>
         </div>
       </section>
-      ${!other && read.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours" disabled><span class="rb-ours-t"><small>Em breve</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros está quase pronto</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
+      ${!other && read.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
       <div class="rbp-tabs" role="tablist">
         ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}"${tabAnim && tabAnim.to === k ? ' class="rbp-in"' : tabAnim && tabAnim.from === k ? ' class="rbp-out"' : ''}>${icon}<span>${label}</span></button>`).join('')}
       </div>

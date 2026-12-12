@@ -2041,7 +2041,6 @@
     /* Nossa Retrospectiva: o mesmo cartão no Estúdio e no Perfil */
     .rb-ours, .rb-ours:hover { box-sizing: border-box; width: 100%; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border: 1.5px solid #4A3A30; border-radius: 22px; overflow: hidden; background: radial-gradient(120% 160% at 100% 0, #B4552F 0, #5A2E1D 42%, #1F1B18 78%); color: #FAF6F0; font: inherit; text-align: left; cursor: pointer; }
     .rb-ours.is-on, .rb-ours:focus-visible { border-color: #F2BE22; }
-    .rb-ours:disabled, #occOursBtn:disabled { cursor: default; opacity: .72; } .rb-ours:disabled .rb-ours-books i { transform: none; }
     .rb-ours-t { display: grid; gap: 2px; min-width: 0; }
     .rb-ours-t small { font-size: 12px; font-weight: 700; color: #F2C879; }
     .rb-ours-t b { font-family: 'Fraunces', Georgia, serif; font-size: 1.35rem; font-weight: 600; line-height: 1.2; color: #FAF6F0; }
@@ -2580,7 +2579,7 @@
           <section class="rbs-step rbs-source" aria-labelledby="rbsSrcTitle">
             <div class="rbs-step-h"><span>1</span><h3 id="rbsSrcTitle"><span class="rbs-guest">De onde vêm os livros?</span><span class="rbs-member">Sua retrospectiva</span></h3></div>
             <div class="rbs-sources" id="studioEmptyState">
-              <button type="button" class="rbs-src rbs-acc rb-ours" data-acc="ours" disabled><span class="rb-ours-t"><small>Em breve</small><b>Nossa Retrospectiva</b><span>Story, carrossel ou feed</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>
+              <button type="button" class="rbs-src rbs-acc rb-ours" data-acc="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Story, carrossel ou feed</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>
               <button type="button" class="rbs-src rbs-acc" data-acc="annual"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="m8.5 15 2.3 2.3 4.7-4.6"/></svg></i><b>Anual</b><small>Seu ano em livros</small></button>
               <button type="button" class="rbs-src rbs-acc" data-acc="monthly"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></i><b>Mensal</b><small>O seu mês de leitura</small></button>
               <button type="button" class="rbs-src rbs-acc" data-acc="single"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19.5V5a2.5 2.5 0 0 1 2.5-2.5H19v19H7.5a2.5 2.5 0 0 1 0-5H19"/><path d="M9.5 7.5h5"/></svg></i><b>Livro único</b><small>Um livro da sua estante</small></button>
@@ -2597,7 +2596,7 @@
               <section class="rbs-step rbs-type" aria-labelledby="rbsTypeTitle">
                 <div class="rbs-step-h"><span>2</span><h3 id="rbsTypeTitle">O que você quer criar?</h3></div>
                 <div class="occasion-tabs" id="occasionTabs" role="tablist" aria-label="Tipo de retrospectiva">
-                <button type="button" id="occOursBtn" disabled>Nossa Retrospectiva (em breve)</button>
+                <button type="button" id="occOursBtn">Nossa Retrospectiva</button>
                 <button type="button" id="occAnnualBtn" class="active">Anual</button>
                 <button type="button" id="occMonthlyBtn">Mensal</button>
                 <button type="button" id="occSingleBtn">Livro Único</button>

@@ -986,13 +986,12 @@ function getTodayFormatted() {
   // A Nossa Retrospectiva é de um ano só: a de 2026 vale até novembro de 2027; em dezembro de 2027 entra a de 2027.
   const oursYear = (now = new Date()) => now.getFullYear() - (now.getMonth() === 11 ? 0 : 1);
   window.rbOursYear = oursYear;
-  const OURS_SOON = true; // layout ainda em ajuste: para abrir, pôr false e tirar o `disabled` e o "Em breve" dos botões (index.html e app-2.js)
   // ---------- Nossa Retrospectiva ----------
   // Parte do visual dos posts do RetroBook: papel creme com manchas de cor, Fraunces com itálico terracota e capas inclinadas.
-  // Um fio em onda liga os slides passando por trás das capas e dos cartões, nunca por cima de um texto.
+  // Um fio pontilhado, numa curva só, liga os slides passando por trás das capas e dos cartões, nunca por cima de um texto.
   const OURS_LABEL = { story: 'Story', carousel: 'Carrossel', feed: 'Feed' };
   const oursH = () => state.oursFormat === 'story' ? H : 1350;
-  const OC = { bg: '#FAF9F6', white: '#FFFFFF', warm: '#FBF8F2', line: '#E6DFD4', edge: '#D3C9BA', ink: '#1F1B18', muted: '#726962', accent: '#B85D3B', accentSoft: '#FDF2EC', sage: '#3F634D', sageSoft: '#EBF3ED', amber: '#D9953B' };
+  const OC = { bg: '#FAF9F6', edge: '#D3C9BA', ink: '#1F1B18', muted: '#726962', accent: '#B85D3B', sage: '#3F634D', amber: '#D9953B' };
   const OM = 88, OIN = W - OM * 2; // margem e largura útil de cada slide
   const oSerif = (sz, it) => `${it ? 'italic 500' : '600'} ${sz}px "Fraunces", Georgia, serif`;
   const oSans = (sz, w = 500) => `${w} ${sz}px "Inter", system-ui, sans-serif`;
@@ -1023,10 +1022,10 @@ function getTodayFormatted() {
     let sz = size, t = String(text || ''); c.save(); c.font = fontOf(sz);
     while (sz > min && c.measureText(t).width > maxW) c.font = fontOf(sz -= 1);
     if (c.measureText(t).width > maxW) { while (t.length > 1 && c.measureText(t + '…').width > maxW) t = t.slice(0, -1).trimEnd(); t += '…'; }
-    c.restore(); oText(c, t, x, y, fontOf(sz), color, align);
+    c.restore(); return oText(c, t, x, y, fontOf(sz), color, align);
   }
   // Texto com destaque entre *asteriscos*: no título vira itálico terracota; no texto, negrito. `top` = topo da 1ª linha; devolve onde terminou.
-  function oRich(c, txt, x, top, maxW, size, { title = false, maxLines = 3 } = {}) {
+  function oRich(c, txt, x, top, maxW, size, { title = false, maxLines = 3, align = 'left' } = {}) {
     const lh = title ? 1.02 : 1.45; let sz = size, lines;
     const font = em => title ? oSerif(sz, em) : oSans(sz, em ? 700 : 500);
     let em = false; const words = txt.split(' ').map(w => { if (w.startsWith('*')) em = true; const o = { t: w.replace(/\*/g, ''), em }; if (w.length > 1 && w.indexOf('*', 1) > 0) em = false; return o; });
@@ -1037,16 +1036,12 @@ function getTodayFormatted() {
       for (const w of words) {
         c.font = font(w.em); const ww = c.measureText(w.t).width; if (ww > maxW) tooWide = true;
         if (x0 && x0 + ww > maxW) { lines.push([]); x0 = 0; }
-        lines[lines.length - 1].push({ ...w, x: x0 }); x0 += ww + sp;
+        lines[lines.length - 1].push({ ...w, x: x0, end: x0 + ww }); x0 += ww + sp;
       }
       if ((lines.length <= maxLines && !tooWide) || sz <= 24) break;
     }
-    lines.slice(0, maxLines).forEach((l, i) => l.forEach(w => { c.font = font(w.em); c.fillStyle = title ? (w.em ? OC.accent : OC.ink) : (w.em ? OC.ink : OC.muted); c.fillText(w.t, x + w.x, top + sz * 0.82 + i * sz * lh); }));
+    lines.slice(0, maxLines).forEach((l, i) => { const dx = align === 'center' ? -l[l.length - 1].end / 2 : 0; l.forEach(w => { c.font = font(w.em); c.fillStyle = title ? (w.em ? OC.accent : OC.ink) : (w.em ? OC.ink : OC.muted); c.fillText(w.t, x + dx + w.x, top + sz * 0.82 + i * sz * lh); }); });
     c.restore(); return top + Math.min(lines.length, maxLines) * sz * lh;
-  }
-  function oEyebrow(c, text, x, y) {
-    c.fillStyle = OC.sage; c.beginPath(); c.arc(x + 7, y + 26, 7, 0, Math.PI * 2); c.fill();
-    oText(c, text, x + 28, y + 35, oSans(27, 600), OC.sage);
   }
   function oBrand(c, x, y) {
     drawRetroBookIconGlyph(c, x, y, 42, { boxTop: OC.ink, boxBot: OC.ink, boxBorder: OC.ink, bookFill: OC.bg, spineColor: OC.ink, bmTop: OC.accent, bmBot: OC.accent });
@@ -1063,7 +1058,7 @@ function getTodayFormatted() {
   // Capa com centro em (cx, cy). Sem imagem, vira uma capa de cor com o título.
   function oCover(c, b, cx, cy, w, rot = 0, i = 0) {
     const h = w * 1.5, r = w * 0.04; c.save(); c.translate(cx, cy); c.rotate(rot * Math.PI / 180);
-    c.save(); oShadow(c, 40, 24, 'rgba(31,27,24,0.4)'); roundRect(c, -w / 2, -h / 2, w, h, r, [OC.accent, OC.sage, OC.amber, OC.ink][i % 4]); c.restore();
+    c.save(); oShadow(c, Math.min(40, w * 0.44), Math.min(24, w * 0.26), 'rgba(31,27,24,0.4)'); roundRect(c, -w / 2, -h / 2, w, h, r, [OC.accent, OC.sage, OC.amber, OC.ink][i % 4]); c.restore();
     roundRect(c, -w / 2, -h / 2, w, h, r); c.clip();
     if (b.coverImg) drawImageCover(c, b.coverImg, -w / 2, -h / 2, w, h);
     else {
@@ -1074,26 +1069,28 @@ function getTodayFormatted() {
     c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(-w / 2, -h / 2, w * 0.025, h);
     c.restore();
   }
-  function oCard(c, x, y, w, h, rot, fill, draw) {
-    c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(rot * Math.PI / 180); c.translate(-w / 2, -h / 2);
-    c.save(); oShadow(c, 46, 26, 'rgba(31,27,24,0.3)'); roundRect(c, 0, 0, w, h, 30, OC.white); c.restore();
-    roundRect(c, 0, 0, w, h, 30, null, OC.edge, 1.5); roundRect(c, 10, 10, w - 20, h - 20, 22, fill); draw(); c.restore();
-  }
   function oPill(c, text, x, y, size, fill, color, align = 'left', font = oSans(size, 700)) {
     c.save(); c.font = font; const w = c.measureText(text).width + size * 1.9, h = size * 2.1, x0 = align === 'center' ? x - w / 2 : x; c.restore();
     roundRect(c, x0, y, w, h, h / 2, fill); oText(c, text, x0 + w / 2, y + h / 2 + size * 0.36, font, color, 'center'); return w;
   }
-  // Fio: cada ponto é um topo ou um vale da onda (tangente horizontal), sempre da esquerda para a direita. Assim não há quina nem volta.
-  function oThread(c, P) {
-    c.save(); c.strokeStyle = OC.accent; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(P[0][0], P[0][1]);
-    for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], m = (a[0] + b[0]) / 2; c.bezierCurveTo(m, a[1], m, b[1], b[0], b[1]); }
-    c.stroke(); c.restore();
+  // Curva do fio: spline cúbica natural pelos pontos. É uma função de x, então não tem quina, laço nem volta. Devolve y(x).
+  function oCurve(P) {
+    const n = P.length - 1, h = [], m = Array(n + 1).fill(0), u = [0], z = [0];
+    for (let i = 0; i < n; i++) h[i] = P[i + 1][0] - P[i][0];
+    for (let i = 1; i < n; i++) {
+      const l = 2 * (P[i + 1][0] - P[i - 1][0]) - h[i - 1] * u[i - 1]; u[i] = h[i] / l;
+      z[i] = (3 * ((P[i + 1][1] - P[i][1]) / h[i] - (P[i][1] - P[i - 1][1]) / h[i - 1]) - h[i - 1] * z[i - 1]) / l;
+    }
+    for (let i = n - 1; i > 0; i--) m[i] = z[i] - u[i] * m[i + 1];
+    return x => {
+      let i = 0; while (i < n - 1 && x > P[i + 1][0]) i++;
+      const d = x - P[i][0]; return P[i][1] + d * ((P[i + 1][1] - P[i][1]) / h[i] - h[i] * (m[i + 1] + 2 * m[i]) / 3 + d * (m[i] + d * (m[i + 1] - m[i]) / (3 * h[i])));
+    };
   }
-  // Altura do fio em x, para os meses ficarem em cima dele.
-  function oThreadY(P, x) {
-    const i = Math.max(1, P.findIndex(p => p[0] >= x)), a = P[i - 1], b = P[i], k = (x - a[0]) / (b[0] - a[0]); let lo = 0, hi = 1;
-    for (let n = 0; n < 24; n++) { const t = (lo + hi) / 2; if (1.5 * t * (1 - t) + t ** 3 < k) lo = t; else hi = t; }
-    return a[1] + (b[1] - a[1]) * lo * lo * (3 - 2 * lo);
+  function oThread(c, yAt, x1) {
+    c.save(); c.strokeStyle = OC.accent; c.lineWidth = 5; c.lineCap = 'round'; c.setLineDash([2, 16]); c.beginPath(); c.moveTo(-20, yAt(-20));
+    for (let x = -14; x <= x1 + 20; x += 6) c.lineTo(x, yAt(x));
+    c.stroke(); c.restore();
   }
   let oGrainTile = null;
   function oPaper(c, w, h, auras) {
@@ -1112,10 +1109,10 @@ function getTodayFormatted() {
   const O_RGB = ['184,93,59', '63,99,77', '217,149,59'];
 
   // Os 12 meses como nós no fio: quanto mais livros, maior o nó. O melhor mês fica verde.
-  function oMonths(c, s, x0, x1, P) {
+  function oMonths(c, s, x0, x1, yAt) {
     const max = Math.max(1, ...s.monthBookCounts), best = s.monthBookCounts.indexOf(s.bestMonthCount), step = (x1 - x0) / 11;
     s.monthBookCounts.forEach((n, i) => {
-      const x = x0 + i * step, y = oThreadY(P, x), r = n ? 12 + 14 * n / max : 9, col = i === best ? OC.sage : OC.accent;
+      const x = x0 + i * step, y = yAt(x), r = n ? 12 + 14 * n / max : 9, col = i === best ? OC.sage : OC.accent;
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = n ? col : OC.bg; c.fill(); c.strokeStyle = n ? col : OC.edge; c.lineWidth = 4; c.stroke();
       if (n) oText(c, String(n), x, y + 7, oMono(20), OC.bg, 'center');
       oText(c, MONTHS_PT[i][0], x, y + 62, oMono(22), i === best ? OC.sage : OC.muted, 'center');
@@ -1128,10 +1125,6 @@ function getTodayFormatted() {
     s.totalPages && [oNum(s.totalPages), 'PÁGINAS', OC.accent],
     s.avgRating ? [oNum(s.avgRating, 1), 'NOTA MÉDIA', OC.sage] : s.avgPages && s.totalBooks > 1 && [oNum(s.avgPages), 'PÁGINAS POR LIVRO', OC.sage]
   ].filter(Boolean);
-  function oStatRow(c, list, x, y, w, size) {
-    const cw = w / 3;
-    list.forEach(([n, label, col], i) => { oLine(c, n, x + i * cw, y, cw - 50, size, 40, z => oSerif(z), col); oText(c, label, x + i * cw + 2, y + 42, oMono(19), OC.muted, 'left', 0.8); });
-  }
   const oAuthor = s => s.topAuthors.find(a => a.name) || null;
   const oSizes = s => s.longestBook && s.shortestBook && s.longestBook.pages > s.shortestBook.pages; // com 1 livro, ou todos iguais, não há comparação
   const oFanBooks = (s, n) => [...s.topBooks].sort((a, b) => Boolean(b.coverImg) - Boolean(a.coverImg)).slice(0, n);
@@ -1140,77 +1133,114 @@ function getTodayFormatted() {
     books.forEach((b, i) => oCover(c, b, cx + (i - m) * gap, cy + Math.abs(i - m) ** 2 * w * 0.05, w, (i - m) * tilt, i));
   }
 
-  // Slides do carrossel: pts = caminho do fio dentro do slide; draw = conteúdo (x começa em 0).
+  // A maior saga terminada no ano: todos os volumes lidos, de 1 até o último, e o que faltava lido em `year`. `all` = a estante inteira.
+  function oursSagaOf(all, year) {
+    const sagas = new Map();
+    for (const b of all) {
+      const s = b.saga, at = (b.year || 0) * 12 + (b.month || 0); if (b.status !== 'read' || !s || s.total < 2 || !Number.isInteger(s.pos) || s.pos < 1 || s.pos > s.total) continue;
+      const v = (sagas.get(s.id) || sagas.set(s.id, { name: s.name, total: 0, vols: new Map() }).get(s.id)); v.total = Math.max(v.total, s.total);
+      if (!v.vols.has(s.pos) || at < v.vols.get(s.pos).at) v.vols.set(s.pos, { b, at }); // releitura não conta: vale a primeira vez
+    }
+    return [...sagas.values()].filter(v => v.vols.size === v.total).map(v => ({ name: OURS_SAGAS[v.name] || v.name, total: v.total, end: Math.max(...[...v.vols.values()].map(x => x.at)), books: [...v.vols].sort((a, b) => a[0] - b[0]).map(x => x[1].b) }))
+      .filter(v => v.end >= year * 12 && v.end < (year + 1) * 12).sort((a, b) => b.total - a.total || b.end - a.end)[0] || null;
+  }
+  // O catálogo dá o nome em inglês; estas são as sagas mais lidas com outro nome no Brasil.
+  const OURS_SAGAS = {
+    'The Hunger Games': 'Jogos Vorazes', 'The Twilight Saga': 'Crepúsculo', 'The Lord of the Rings': 'O Senhor dos Anéis', 'A Song of Ice and Fire': 'As Crônicas de Gelo e Fogo', 'The Chronicles of Narnia': 'As Crônicas de Nárnia',
+    'Percy Jackson and the Olympians': 'Percy Jackson e os Olimpianos', 'The Heroes of Olympus': 'Os Heróis do Olimpo', 'The Selection': 'A Seleção', 'Divergent': 'Divergente', 'The Mortal Instruments': 'Os Instrumentos Mortais',
+    'The Infernal Devices': 'As Peças Infernais', 'A Court of Thorns and Roses': 'Corte de Espinhos e Rosas', 'Throne of Glass': 'Trono de Vidro', 'Fifty Shades': 'Cinquenta Tons', 'Bridgerton': 'Os Bridgertons', 'Off-Campus': 'Amores Improváveis',
+    'Red Queen': 'A Rainha Vermelha', 'The Folk of the Air': 'O Povo do Ar', 'Shatter Me': 'Estilhaça-me', 'The Inheritance Cycle': 'Ciclo A Herança', 'Dune': 'Duna', 'It Ends with Us': 'É Assim que Acaba', 'Foundation': 'Fundação'
+  };
+
+  // Slides do carrossel, cada um com uma composição. pts = por onde o fio passa; draw = conteúdo (x começa em 0; yAt = altura do fio em x).
   const OURS_SLIDES = [
-    { name: 'Capa', pts: [[330, 1060]], draw(c, s) {
-      oBrand(c, OM, 64); oEyebrow(c, 'Nossa Retrospectiva', OM, 176);
-      const y = oRich(c, `Meu *${oursYear()}* em livros.`, OM, 264, OIN, 168, { title: true, maxLines: 2 });
-      oRich(c, `${s.totalBooks === 1 ? 'Foi' : 'Foram'} *${oBooks(s.totalBooks)}*${s.totalPages ? ` e *${oNum(s.totalPages)} páginas*` : ''} ao longo do ano.`, OM, y + 28, OIN, 38);
-      oSign(c, OM, 1250);
-      oText(c, 'ARRASTE', 866, 1260, oMono(22), OC.muted, 'right', 1.6);
-      c.strokeStyle = c.fillStyle = OC.accent; c.lineWidth = 2.5; c.beginPath(); c.moveTo(886, 1252); c.lineTo(978, 1252); c.stroke(); c.beginPath(); c.moveTo(976, 1244); c.lineTo(992, 1252); c.lineTo(976, 1260); c.fill();
-      const f = oFanBooks(s, 3), pos = [[630, 985, -10], [845, 945, -2], [1070, 925, 7]].slice(3 - f.length); // a última capa atravessa para o slide 2
-      f.forEach((b, i) => oCover(c, b, pos[i][0], pos[i][1], 240, pos[i][2], i));
+    { name: 'Capa', pts: () => [[-140, 330], [170, 580], [600, 440]], draw(c, s) {
+      oBrand(c, OM, 64);
+      const f = oFanBooks(s, 3), pos = [[465, 480, -9], [728, 435, -2], [985, 460, 7]].slice(3 - f.length); // a última capa atravessa para o slide 2
+      f.forEach((b, i) => oCover(c, b, pos[i][0], pos[i][1], 280, pos[i][2], i));
+      const y = oRich(c, `Meu *${oursYear()}* em livros.`, OM, 752, OIN, 180, { title: true, maxLines: 2 });
+      oRich(c, `${s.totalBooks === 1 ? 'Foi' : 'Foram'} *${oBooks(s.totalBooks)}*${s.totalPages ? ` e *${oNum(s.totalPages)} páginas*` : ''} ao longo do ano.`, OM, y + 14, OIN, 38, { maxLines: 1 });
+      oSign(c, OM, 1264);
+      oText(c, 'ARRASTE', 866, 1274, oMono(22), OC.muted, 'right', 1.6);
+      c.strokeStyle = c.fillStyle = OC.accent; c.lineWidth = 2.5; c.beginPath(); c.moveTo(886, 1266); c.lineTo(978, 1266); c.stroke(); c.beginPath(); c.moveTo(976, 1258); c.lineTo(992, 1266); c.lineTo(976, 1274); c.fill();
     } },
-    { name: 'O ano em números', pts: [[130, 1010], [600, 950], [1000, 1010]], draw(c, s) {
-      const x = OM; oEyebrow(c, 'O ano em números', x, 176);
-      const now = new Date(), y0 = oursYear(), end = now.getFullYear() === y0 ? now : new Date(y0, 11, 31), every = Math.max(1, Math.round((end - new Date(y0, 0, 0)) / 864e5 / s.totalBooks));
-      oRich(c, s.totalBooks > 1 ? `Um livro a cada *${every === 1 ? 'dia.' : `${every} dias.`}*` : 'Um livro que *valeu o ano.*', x, 254, OIN, 100, { title: true, maxLines: 2 });
-      oStatRow(c, oStats(s), x, 620, OIN, 116);
-      const best = oMonths(c, s, 210, 985, this.pts), label = `${s.bestMonth}, com ${oBooks(s.bestMonthCount)}`;
-      c.font = oSerif(36); const half = c.measureText(label).width / 2, bx = Math.min(Math.max(best.x, 200 + half), 975 - half); // sem encostar na capa nem no fio
-      oText(c, 'MELHOR MÊS', bx, 812, oMono(20), OC.sage, 'center', 1);
-      oText(c, label, bx, 858, oSerif(36), OC.ink, 'center');
+    // Os meses andam no fio, lá no alto; o total do ano é o herói.
+    { name: 'O ano em números', pts: () => [[90, 455], [430, 330], [790, 425]], draw(c, s, yAt) {
+      const best = oMonths(c, s, 185, 985, yAt), n = s.totalBooks, label = `${s.bestMonth}, o melhor mês`;
+      c.save(); c.font = oSerif(34, true); const half = c.measureText(label).width / 2; c.restore();
+      const bx = Math.min(Math.max(best.x, OM + half), W - OM - half); oText(c, label, bx, Math.min(yAt(bx - half), yAt(bx), yAt(bx + half)) - 56, oSerif(34, true), OC.sage, 'center');
+      oLine(c, oNum(n), OM - 16, 940, OIN, 480, 160, z => oSerif(z), OC.accent);
+      oText(c, n === 1 ? 'livro lido.' : 'livros lidos.', OM, 1050, oSerif(104, true), OC.ink, 'left', -3);
+      const now = new Date(), y0 = oursYear(), end = now.getFullYear() === y0 ? now : new Date(y0, 11, 31), every = Math.max(1, Math.round((end - new Date(y0, 0, 0)) / 864e5 / n));
+      [s.totalPages && [oNum(s.totalPages), 'páginas'], n > 1 && [every === 1 ? '1 dia' : `${every} dias`, 'para cada livro'], s.avgRating && [`${oNum(s.avgRating, 1)} ★`, 'nota média']].filter(Boolean)
+        .forEach(([a, b], i) => { oLine(c, a, OM + i * 310, 1202, 280, 62, 36, z => oSerif(z), OC.ink); oText(c, b, OM + i * 310 + 2, 1246, oSans(27), OC.muted); });
     } },
-    { name: 'Favoritos', pts: [[540, 860]], draw(c, s) {
-      const top = s.topBooks.slice(0, 3); oEyebrow(c, top.length > 1 ? 'Os favoritos' : 'O favorito', OM, 176);
-      oRich(c, top.length > 1 ? 'Os livros que *marcaram* o ano.' : 'O livro que *marcou* o ano.', OM, 254, OIN, 100, { title: true, maxLines: 2 });
-      const cw = 300, x0 = (W - top.length * cw - (top.length - 1) * 18) / 2, sty = [[OC.warm, OC.accent, -4], [OC.sageSoft, OC.sage, 1.5], [OC.accentSoft, OC.accent, 4.5]];
-      top.forEach((b, i) => oCard(c, x0 + i * (cw + 18), 585 + (i === 1 ? -20 : 0), cw, 540, sty[i][2], sty[i][0], () => {
-        oCover(c, b, cw / 2, 205, 206, 0, i);
-        oText(c, b.rating ? `★ ${oNum(b.rating, 1)}` : top.length > 1 ? `${i + 1}º LUGAR` : 'LIVRO DO ANO', 30, 410, oMono(20), sty[i][1], 'left', 0.6);
-        c.save(); c.font = oSerif(29); c.fillStyle = OC.ink; c.textAlign = 'left'; getWrappedLines(c, b.title, cw - 56, 2).forEach((l, k) => c.fillText(l, 30, 448 + k * 32)); c.restore();
-        oLine(c, b.author, 30, 514, cw - 56, 19, 17, z => oSans(z, 500), OC.muted);
-      }));
-      if (s.avgRating) oRich(c, `A nota média do ano foi *${oNum(s.avgRating, 1)}* de 5.`, OM, 1215, OIN, 32, { maxLines: 1 });
+    // Página de revista: a favorita grande de um lado, o texto do outro, as outras duas embaixo.
+    { name: 'O favorito', pts: s => [[330, 640], [800, s.topBooks.length > 1 ? 885 : 1010]], draw(c, s) {
+      const [b, ...more] = s.topBooks.slice(0, 3), dy = more.length ? 0 : 110, x = 596, w = W - OM - x, ty = dy + (b.title.length < 16 ? 70 : 0); // título curto desce para o meio da capa
+      oCover(c, b, 322, 540 + dy, 420, -4, 0);
+      oText(c, 'O favorito do ano', x, 330 + ty, oSerif(38, true), OC.accent);
+      const y = oRich(c, oPlain(b.title), x, 362 + ty, w, 112, { title: true, maxLines: 4 });
+      oLine(c, b.author, x, y + 44, w, 30, 22, z => oSans(z), OC.muted);
+      if (b.rating) oText(c, `★ ${oNum(b.rating, 1)}`, x, y + (b.author ? 100 : 50), oSerif(44), OC.sage);
+      more.forEach((m, i) => {
+        const mx = OM + i * 470; oCover(c, m, mx + 80, 1140, 160, i ? 3 : -3, i + 1);
+        c.save(); c.font = oSerif(34); c.fillStyle = OC.ink; c.textAlign = 'left'; const ls = getWrappedLines(c, m.title, 230, 3); ls.forEach((l, k) => c.fillText(l, mx + 192, 1112 + k * 38)); c.restore();
+        oLine(c, m.author, mx + 192, 1112 + ls.length * 38 + 2, 230, 23, 18, z => oSans(z), OC.muted);
+      });
     } },
-    { name: 'Gêneros', pts: [[460, 1165]], draw(c, s) {
-      const g = s.topGenres.slice(0, 4), cols = [OC.accent, OC.sage, OC.amber, OC.ink], a = oAuthor(s); oEyebrow(c, 'O que eu mais li', OM, 176);
-      oRich(c, `Meu gênero foi *${oPlain(g[0].name)}.*`, OM, 254, OIN, 100, { title: true, maxLines: 2 });
+    // Só para quem terminou uma saga: os volumes em escada, do primeiro ao último, subindo com o fio.
+    { name: 'Saga completa', when: s => s.saga, pts: () => [[180, 900], [880, 690]], draw(c, s) {
+      const g = s.saga, vols = g.books.length > 9 ? [...g.books.slice(0, 8), g.books[g.books.length - 1]] : g.books, n = vols.length, pages = g.books.reduce((t, b) => t + (b.pages || 0), 0);
+      oText(c, 'Saga completa', OM, 196, oSerif(40, true), OC.sage);
+      oRich(c, `Terminei *${g.name.length < 19 ? g.name.replace(/ /g, '\u00a0') : g.name}.*`, OM, 222, OIN, 128, { title: true, maxLines: 2 });
+      const w = n < 4 ? 270 : 236, gap = Math.min(w + 40, (OIN - w) / (n - 1)), x0 = W / 2 - gap * (n - 1) / 2;
+      vols.forEach((b, i) => { const k = i / (n - 1) - 0.5; oCover(c, b, x0 + i * gap, 768 - k * (n < 4 ? 60 : 150), w, k * 10, i); });
+      const nw = oLine(c, oNum(g.total), OM - 8, 1250, 300, 250, 120, z => oSerif(z), OC.accent);
+      oText(c, 'livros, do primeiro ao último', OM + nw + 22, pages ? 1180 : 1246, oSerif(44, true), OC.ink);
+      if (pages) oText(c, `${oNum(pages)} páginas de uma história só`, OM + nw + 24, 1240, oSans(30), OC.muted);
+    } },
+    // Um círculo por gênero, do tamanho do que foi lido. O fio passa por trás deles.
+    { name: 'Gêneros', pts: () => [[210, 800], [620, 720], [1010, 830]], draw(c, s) {
+      const g = s.topGenres.slice(0, 4), a = oAuthor(s), cols = [OC.accent, OC.sage, OC.amber, OC.ink];
+      oRich(c, `O ano teve *${g[1] && g[0].count > g[1].count ? 'mais ' : ''}${oPlain(g[0].name)}.*`, OM, 160, OIN, 112, { title: true, maxLines: 2 });
+      // Área proporcional aos livros (com um mínimo para o nome caber), em zigue-zague e sem um encostar no outro.
+      const rel = g.map(x => Math.max(0.46, Math.sqrt(x.count / g[0].count))); let R = 235, r, xs, dy, total;
+      for (;; R -= 3) {
+        r = rel.map(v => v * R); xs = [r[0]]; dy = [0];
+        for (let i = 1; i < r.length; i++) { const d = r[i - 1] + r[i] + 14, v = d * 0.75; xs.push(xs[i - 1] + Math.sqrt(d * d - v * v)); dy.push(i % 2 ? dy[i - 1] - v : dy[i - 1] + v); }
+        total = Math.max(...xs.map((x, i) => x + r[i])); if (total <= OIN || R < 90) break;
+      }
+      const top = Math.min(...dy.map((v, i) => v - r[i])), bottom = Math.max(...dy.map((v, i) => v + r[i])), x0 = (W - total) / 2, y0 = 775 - (top + bottom) / 2;
       g.forEach((x, i) => {
-        const y = 600 + i * 112;
-        oLine(c, x.name, OM, y, 640, 36, 24, z => oSerif(z), OC.ink); oText(c, oBooks(x.count).toUpperCase(), W - OM, y, oMono(21), OC.muted, 'right', 0.6);
-        roundRect(c, OM, y + 20, OIN, 26, 13, OC.line); roundRect(c, OM, y + 20, Math.max(26, OIN * x.count / s.totalBooks), 26, 13, cols[i]);
+        const cx = x0 + xs[i], cy = y0 + dy[i], sz = Math.max(24, Math.min(50, r[i] * 0.24)), ink = cols[i] === OC.amber ? OC.ink : OC.bg;
+        c.save(); oShadow(c, 40, 20, 'rgba(31,27,24,0.28)'); c.fillStyle = cols[i]; c.beginPath(); c.arc(cx, cy, r[i], 0, Math.PI * 2); c.fill(); c.restore();
+        c.save(); c.font = oSerif(sz); const ls = getWrappedLines(c, x.name, r[i] * 1.5, 3); c.restore(); const ty = cy - (ls.length - 1) * sz * 0.54 - sz * 0.15;
+        ls.forEach((l, k) => oLine(c, l, cx, ty + k * sz * 1.08, r[i] * 1.6, sz, 18, z => oSerif(z), ink, 'center'));
+        oText(c, oBooks(x.count), cx, ty + (ls.length - 1) * sz * 1.08 + sz * 0.95, oSans(Math.max(20, sz * 0.58), 600), ink, 'center');
       });
-      if (a) oCard(c, OM, 1070, OIN, 180, -1, OC.sageSoft, () => {
-        oText(c, 'QUEM EU MAIS LI', 44, 72, oMono(21), OC.sage, 'left', 1); oLine(c, a.name, 44, 128, 560, 50, 28, z => oSerif(z), OC.ink);
-        oText(c, oBooks(a.count), OIN - 44, 126, oSerif(44, true), OC.accent, 'right');
-      });
+      if (a) { oText(c, 'Quem eu mais li', OM, 1180, oSans(28), OC.muted); oLine(c, a.name, OM, 1246, 660, 64, 32, z => oSerif(z), OC.ink); oText(c, oBooks(a.count), W - OM, 1246, oSerif(48, true), OC.accent, 'right'); }
     } },
-    { name: 'Do menor ao maior', when: oSizes, pts: [[480, 850]], draw(c, s) {
-      const a = s.shortestBook, b = s.longestBook; oEyebrow(c, 'Do menor ao maior', OM, 176);
-      oRich(c, 'Do mais *curto* ao mais *longo.*', OM, 254, OIN, 100, { title: true, maxLines: 2 });
-      c.strokeStyle = c.fillStyle = OC.accent; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(256, 690); c.bezierCurveTo(300, 530, 600, 480, 722, 550); c.stroke();
-      c.save(); c.translate(734, 558); c.rotate(0.6); c.beginPath(); c.moveTo(12, 0); c.lineTo(-14, -13); c.lineTo(-14, 13); c.fill(); c.restore();
-      oPill(c, `+ ${oNum(b.pages - a.pages)} PÁGINAS`, 470, 505, 20, OC.accent, '#FFFFFF', 'center', oMono(20));
-      oCover(c, a, 256, 875, 220, -3, 1); oCover(c, b, 745, 820, 320, 3, 0);
-      [[a, 'MAIS CURTO', OC.sage, OM, 350], [b, 'MAIS LONGO', OC.accent, 560, 432]].forEach(([k, l, col, x, w]) => {
-        oText(c, l, x, 1120, oMono(20), col, 'left', 1); oLine(c, k.title, x, 1165, w, 36, 24, z => oSerif(z), OC.ink); oText(c, `${oNum(k.pages)} páginas`, x, 1205, oSans(26), OC.muted);
-      });
+    // As capas em cima, com o fio subindo da curta para a longa; o título fecha embaixo.
+    { name: 'Do menor ao maior', when: oSizes, pts: () => [[250, 660], [740, 470]], draw(c, s) {
+      const a = s.shortestBook, b = s.longestBook;
+      oCover(c, a, 222, 672, 216, -4, 1); oCover(c, b, 752, 510, 392, 3, 0);
+      [[a, OM, 350], [b, 560, 432]].forEach(([k, x, w]) => { oLine(c, `${oNum(k.pages)} páginas`, x, 925, w, 56, 34, z => oSerif(z), OC.accent); oLine(c, k.title, x, 972, w, 30, 22, z => oSans(z, 600), OC.ink); });
+      oRich(c, 'Do mais *curto* ao mais *longo.*', OM, 1046, 720, 112, { title: true, maxLines: 2 });
     } },
-    { name: 'Perfil', pts: [[W / 2, 900]], draw(c, s) {
-      const me = state.signOn && state.readerName, now = (state.booksAll || []).find(b => b.status === 'currently-reading'), f = oFanBooks(s, 4), x = W / 2;
-      oEyebrow(c, me ? 'Meu perfil' : 'Minha estante', OM, 176);
-      oRich(c, me ? `Bora ler juntos em *${oursYear() + 1}?*` : 'E a estante *continua.*', OM, 254, OIN, 112, { title: true, maxLines: 2 });
-      f.forEach((b, i) => { const k = i - (f.length - 1) / 2; oCover(c, b, x + k * 196, 640 + k * k * 12, 190, k * 7, i); });
-      oCard(c, 170, 686, 740, 490, -1.5, OC.warm, () => {
-        if (me) drawSignAvatar(c, 290, 130, 160); else oCover(c, s.topBooks[0], 370, 130, 130);
-        oLine(c, state.readerName || 'Minha estante', 370, 280, 640, 54, 30, z => oSerif(z), OC.ink, 'center');
-        oLine(c, `${oBooks(s.totalBooks)} em ${oursYear()}${now ? `, e agora lendo ${now.title}` : ''}`, 370, 330, 620, 27, 21, z => oSans(z), OC.muted, 'center');
-        if (me) oPill(c, 'Me segue no RetroBook', 370, 372, 30, OC.accent, '#FFFFFF', 'center');
-        else oLine(c, s.totalPages ? `${oNum(s.totalPages)} páginas` : s.topGenres[0].name, 370, 412, 600, 44, 26, z => oSerif(z, true), OC.accent, 'center');
-      });
-      oText(c, 'Faça a sua no RetroBook', x, 1264, oSans(23), OC.muted, 'center');
+    // A pessoa no centro, com os livros do ano atrás.
+    { name: 'Perfil', pts: () => [[190, 600], [880, 640], [1240, 520]], draw(c, s) {
+      const me = state.signOn && state.readerName, now = (state.booksAll || []).find(b => b.status === 'currently-reading'), f = oFanBooks(s, me ? 4 : 5), x = W / 2;
+      oRich(c, me ? `Bora ler juntos em *${oursYear() + 1}?*` : 'E a estante *continua.*', x, 160, me ? 660 : 820, 108, { title: true, maxLines: 2, align: 'center' });
+      if (me) {
+        f.forEach((b, i) => { const k = i - (f.length - 1) / 2; oCover(c, b, x + k * 236, 610 + k * k * 16, 224, k * 7, i); });
+        c.save(); oShadow(c, 44, 22, 'rgba(31,27,24,0.4)'); c.fillStyle = OC.bg; c.beginPath(); c.arc(x, 690, 152, 0, Math.PI * 2); c.fill(); c.restore();
+        drawSignAvatar(c, x - 140, 690, 280);
+      } else oFan(c, f, x, 620, 236, 152, 7);
+      oLine(c, state.readerName || 'Minha estante', x, 950, OIN, 76, 36, z => oSerif(z), OC.ink, 'center');
+      oLine(c, `${oBooks(s.totalBooks)} em ${oursYear()}${now ? `, e agora lendo ${now.title}` : ''}`, x, 1004, OIN, 30, 22, z => oSans(z), OC.muted, 'center');
+      if (me) oPill(c, 'Me segue no RetroBook', x, 1052, 32, OC.accent, '#FFFFFF', 'center');
+      oText(c, 'Faça a sua no RetroBook', x, 1266, oSans(23), OC.muted, 'center');
     } }
   ];
   const oursSlides = s => OURS_SLIDES.filter(x => !x.when || (s && x.when(s)));
@@ -1221,10 +1251,10 @@ function getTodayFormatted() {
     const list = oursSlides(s), n = list.length;
     c.beginPath(); c.rect(0, 0, W, 1350); c.clip(); c.translate(-index * W, 0);
     oPaper(c, W * n, 1350, list.map((_, i) => [i * W + 250, i % 2 ? 980 : 330, O_RGB[i % 3]]));
-    oThread(c, [[-260, 840], ...list.flatMap((x, i) => x.pts.map(([px, py]) => [px + i * W, py]))]);
+    const yAt = oCurve(list.flatMap((x, i) => x.pts(s).map(([px, py]) => [px + i * W, py]))); oThread(c, yAt, W * n);
     // Desenha também os vizinhos: é o que faz uma capa continuar no slide seguinte.
     for (let i = Math.max(0, index - 1); i <= Math.min(n - 1, index + 1); i++) {
-      c.save(); c.translate(i * W, 0); list[i].draw(c, s);
+      c.save(); c.translate(i * W, 0); list[i].draw(c, s, x => yAt(x + i * W));
       for (let k = 0; k < n; k++) roundRect(c, W - OM - (n - k) * 34 + 8, 82, 26, 6, 3, k === i ? OC.accent : OC.edge);
       c.restore();
     }
@@ -1233,9 +1263,9 @@ function getTodayFormatted() {
   function drawOursPoster(c, s) {
     const feed = state.oursFormat === 'feed', h = oursH(), a = oAuthor(s), fav = s.topBooks[0], top = feed ? 60 : 110;
     oPaper(c, W, h, [[900, h * 0.12, O_RGB[0]], [120, h * 0.48, O_RGB[2]], [960, h * 0.86, O_RGB[1]]]);
-    const y = feed ? { fan: 345, num: 690, wave: 850, facts: 1010, row: 148 } : { fan: 850, num: 1304, wave: 1470, facts: 1634, row: 150 };
-    const wave = [[-120, y.wave + 34], [330, y.wave - 26], [780, y.wave + 22], [1200, y.wave - 34]];
-    oThread(c, feed ? [[-200, 520], [180, 478], [840, 400], [1240, 520]] : [[-160, 760], [300, 900], [800, 820], [1240, 940]]); oThread(c, wave);
+    const y = feed ? { fan: 345, num: 690, wave: 845, facts: 1000 } : { fan: 845, num: 1290, wave: 1444, facts: 1594 };
+    const wave = oCurve([[-120, y.wave + 34], [330, y.wave - 26], [780, y.wave + 22], [1200, y.wave - 34]]);
+    oThread(c, oCurve(feed ? [[-200, 520], [180, 484], [840, 400], [1240, 520]] : [[-160, 760], [300, 900], [800, 820], [1240, 940]]), W); oThread(c, wave, W);
     oBrand(c, OM, top); oSign(c, W - OM, top + 21, 'right');
     oRich(c, `Meu *${oursYear()}* em livros.`, OM, feed ? 158 : 226, feed ? 500 : OIN, feed ? 122 : 176, { title: true, maxLines: 2 });
     // de fora para dentro: a favorita fica por cima, maior
@@ -1250,16 +1280,27 @@ function getTodayFormatted() {
     c.save(); c.font = oSerif(size); const nw = Math.min(350, c.measureText(first[0]).width); c.restore();
     oText(c, first[1].toLowerCase(), more.length ? OM : OM + nw + 24, more.length ? y.num + 50 : y.num, oSerif(40, true), OC.accent);
     oMonths(c, s, 110, W - 110, wave);
-    const facts = [
-      ['Favorito', fav.title, OC.accent], ['Gênero do ano', s.topGenres[0].name, OC.sage], a && ['Quem eu mais li', a.name, OC.sage],
-      oSizes(s) ? ['Do menor ao maior', `${oNum(s.shortestBook.pages)} a ${oNum(s.longestBook.pages)} páginas`, OC.accent] : ['Melhor mês', s.bestMonth, OC.accent]
-    ].filter(Boolean), cw = (OIN - 48) / 2;
-    facts.forEach(([label, main, col], i) => {
-      const w = facts.length % 2 && i === facts.length - 1 ? OIN : cw, x = OM + (i % 2) * (cw + 48), fy = y.facts + Math.floor(i / 2) * y.row;
-      oText(c, label, x, fy, oSans(25, 600), col);
+    const g = s.saga, sizes = oSizes(s), cw = sizes ? 470 : (OIN - 48) / 2, facts = [ // quem terminou uma saga vê a saga no lugar do autor
+      ['Favorito', fav.title, OC.accent], ['Gênero do ano', s.topGenres[0].name, OC.sage], g ? [`Saga completa, ${oBooks(g.total)}`, g.name, OC.accent, g.books] : a && ['Quem eu mais li', a.name, OC.sage], !sizes && ['Melhor mês', s.bestMonth, OC.accent]
+    ].filter(Boolean);
+    facts.forEach(([label, main, col, vols], i) => {
+      const x = sizes ? OM : OM + (i % 2) * (cw + 48), fy = y.facts + (sizes ? i * 100 : Math.floor(i / 2) * 150), w = !sizes && facts.length % 2 && i === facts.length - 1 ? OIN : cw;
+      const lw = oText(c, label, x, fy, oSans(25, 600), col);
+      if (sizes) { // três fatos empilhados: uma linha cada, e as capas da saga em miniatura depois do nome
+        const tw = oLine(c, main, x, fy + 46, vols ? w - 152 : w, 44, vols ? 22 : 26, z => oSerif(z), OC.ink);
+        (vols || []).slice(0, 5).forEach((b, k) => oCover(c, b, x + Math.max(lw, tw) + 50 + k * 21, fy + 22, 48, -4 + k * 2, k));
+        return;
+      }
       c.save(); c.font = oSerif(36); const long = c.measureText(main).width > w; c.font = oSerif(34); const lines = long ? getWrappedLines(c, main, w, 2) : [main]; c.restore();
       lines.forEach((l, k) => oLine(c, l, x, fy + (long ? 44 + k * 38 : 54), w, long ? 34 : 50, 26, z => oSerif(z), OC.ink));
     });
+    if (!sizes) return;
+    // Do menor ao maior: as duas capas em pé no mesmo chão, com o fio subindo de uma para a outra.
+    const floor = y.facts + 218, x1 = 676, x2 = 914;
+    oText(c, 'Do menor ao maior', x1 - 84, y.facts, oSans(25, 600), OC.accent);
+    c.save(); c.translate(x1 + 20, 0); oThread(c, oCurve([[-20, floor - 50], [60, floor - 62], [120, floor - 112], [218, floor - 130]]), x2 - x1 - 40); c.restore();
+    oCover(c, s.shortestBook, x1, floor - 69, 92, -3, 1); oCover(c, s.longestBook, x2, floor - 108, 144, 3, 0);
+    [[s.shortestBook, x1], [s.longestBook, x2]].forEach(([b, x]) => oText(c, `${oNum(b.pages)} páginas`, x, floor + 46, oSans(25, 600), OC.ink, 'center'));
   }
   function drawOurs(c, index, s) {
     ensureOursFonts();
@@ -1884,6 +1925,7 @@ function getTodayFormatted() {
     applyBookEdits();
     state.stats =buildStatsObject(state.booksAll, state.occasion === 'ours' ? 'annual' : state.occasion, // a nossa usa os dados do ano
       state.occasion === 'ours' ? oursYear() : state.selectedYear, state.selectedMonth, state.selectedBookKey, state.readerName, state.hasAnyDate);
+    if (state.stats && state.occasion === 'ours') state.stats.saga = oursSagaOf(state.booksAll, oursYear());
     refreshStudioProjectUI();
   }
   function computeStatsAndRender() {
@@ -1919,17 +1961,17 @@ function getTodayFormatted() {
     const cur = Math.min(Number(b.pages) || 0, Math.max(0, Number(b.currentPage) || 0));
     return {
       title: b.title, author: b.author, coverUrl: b.coverUrl || '', pages: Number(b.pages) || 0,
-      rating: Number(b.rating) || 0, genre: b.explicitGenre || b.genreResolved || '', year: b.year, month: b.month, date: b.dateFormatted || '', series: b.series || '',
+      rating: Number(b.rating) || 0, genre: b.explicitGenre || b.genreResolved || '', year: b.year, month: b.month, date: b.dateFormatted || '', series: b.series || '', saga: b.saga || null,
       start: b.startDateFormatted || '', isbn: b.isbn13 || b.isbn10 || '', cover0: b.origCover ?? b.coverUrl ?? '',
       status: reading ? 'reading' : (b.status === 'read' ? 'read' : 'other'), csvProgress: !!b.hasCsvProgress,
       currentPage: reading ? cur : Number(b.pages) || 0,
       pct: reading && b.pages > 0 ? Math.round(cur / b.pages * 100) : null
     };
   }).filter(b => b.status !== 'other');
-  // Séries que o servidor achou no Hardcover ({isbn: nome}) entram na estante deste aparelho.
-  window.rbApplySeries = map => {
+  // Séries ({isbn: nome}) e lugar na saga ({isbn: {id, name, pos, total}}) que o servidor achou no Hardcover entram na estante deste aparelho.
+  window.rbApplySeries = (map, sagas = {}) => {
     let n = 0;
-    for (const b of state.booksAll || []) { const s = map[b.isbn13 || b.isbn10 || '']; if (s && !b.series) { b.series = s; n++; } }
+    for (const b of state.booksAll || []) { const k = b.isbn13 || b.isbn10 || '', s = map[k]; if (s && !b.series) { b.series = s; n++; } if (sagas[k]) b.saga = sagas[k]; }
     return n;
   };
   window.rbStudioPost = () => {
@@ -5311,9 +5353,12 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
   }
 
   // Estúdio com login: a retrospectiva sai das leituras salvas na conta (a mesma estante do Perfil).
-  window.rbOpenOurs = () => { if (OURS_SOON) return; switchAppView('studio'); loadAccountInStudio('ours'); };
+  window.rbOpenOurs = () => { switchAppView('studio'); loadAccountInStudio('ours'); };
   async function loadAccountInStudio(occasion) {
-    if (occasion === 'ours' && OURS_SOON) return;
+    if (occasion === 'ours') { // completa o lugar de cada livro na saga antes de montar; se falhar, segue sem a saga
+      showBusyModal('Montando sua retrospectiva...', 'Conferindo as sagas que você leu...', 6);
+      try { await window.rbSyncNow?.(); } finally { hideBusyModal(); }
+    }
     const mine = window.rbMyBooks ? window.rbMyBooks() : [];
     if (!mine.length) {
       alert('Sua conta ainda não tem leituras. Importe sua estante ou registre uma leitura no Perfil.'); return;
@@ -5328,7 +5373,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
           pages, hasExplicitPages: pages > 0, currentPage: reading ? Number(b.currentPage) || 0 : 0, progressPct: null, hasCsvProgress: Boolean(b.csvProgress),
           days: b.start && b.date ? computeDaysBetweenDates(b.start, b.date) : 0, rating: Number(b.rating) || 0,
           status: reading ? 'currently-reading' : 'read', readingState: reading ? 'reading' : 'finished',
-          bookshelves: '', explicitGenre: b.genre || '', series: b.series || '',
+          bookshelves: '', explicitGenre: b.genre || '', series: b.series || '', saga: b.saga || null,
           year: d ? d.year : (b.year || null), month: d ? d.month : 0, dayOfWeek: d ? d.dayOfWeek : null,
           startDateFormatted: b.start || '', dateFormatted: reading ? '' : (b.date || ''),
           coverUrl: b.coverUrl || '', origCover: b.cover0 || b.coverUrl || ''
@@ -5344,8 +5389,9 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       const startTime = performance.now(), fileLabel = 'Leituras da sua conta';
       state.singleOnlyMode = false; state.singleFormat = 'story';
       errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
-      const books = pick.books;
+      let books = pick.books; const saga = occasion === 'ours' ? oursSagaOf(all, year) : null;
       updateLoader(14, 'Carregando as capas...', 1, fileLabel);
+      if (saga) books = [...new Set([...books, ...saga.books])]; // volumes lidos em outros anos: só entram na saga, as contas são do ano
       for (let i = 0; i < books.length; i += 8) {
         await Promise.all(books.slice(i, i + 8).map(async b => { if (b.coverUrl) b.coverImg = await loadCorsImage(b.coverUrl); }));
       }
@@ -5941,7 +5987,7 @@ function getActiveFanSpec() {
     const best = [...monthsPresent].sort((a, b) => b - a)[0] ?? 0; state.selectedMonth = best; monthSelect.value = best;
   }
   function switchOccasion(newOccasion) {
-    if ((state.singleOnlyMode && newOccasion !== 'single') || (newOccasion === 'ours' && OURS_SOON)) return;
+    if (state.singleOnlyMode && newOccasion !== 'single') return;
     state.occasion = newOccasion; state.activeIndex = 0; updateOccasionVisibility();
     computeStatsDataOnly(); buildThumbnailsStrip();
     updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
