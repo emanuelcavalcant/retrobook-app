@@ -1,5 +1,6 @@
 import { currentUser, json, readJson } from '../_auth.js';
 import { deleteImage } from '../_images.js';
+import { noBookDays } from './books.js';
 
 // POST /api/clear {confirm: 'LIMPAR'} -> apaga os dados de leitura da pessoa:
 // estante salva na conta, páginas corrigidas, capas trocadas, dias de leitura, resenhas, estantes (Quero ler e listas)
@@ -11,6 +12,7 @@ export async function onRequestPost({ request, env }) {
   if (d?.confirm !== 'LIMPAR') return json({ error: 'Confirmação inválida.' }, 400);
   const DB = env.DB, id = user.id;
   const stickers = (await DB.prepare(`SELECT id FROM posts WHERE user_id = ? AND kind = 'sticker'`).bind(id).all()).results;
+  await DB.prepare('DELETE FROM book_days WHERE user_id = ?').bind(id).run().catch(noBookDays);
   await DB.batch([
     DB.prepare('DELETE FROM user_library WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM book_edits WHERE user_id = ?').bind(id),

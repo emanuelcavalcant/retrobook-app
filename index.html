@@ -371,6 +371,9 @@
     .rbp-handle { margin: 0; color: var(--muted); font-size: 14px; }
     .rbp-bk { position: relative; padding: 26px 22px 22px; }
     .rbp-bk-bar { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; }
+    .rbp-bk-facts:empty { display: none; }
+    .rbp-bk-want { width: 100%; justify-content: center; margin-top: 18px; }
+    .rbp-ask-un { display: grid; gap: 10px; padding: 24px 22px 20px; } .rbp-ask-un .actions { margin-top: 10px; }
     .rbp-bk-hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 18px; }
     .rbp-bk-hero .rbp-cover { width: 128px; border-radius: 12px; box-shadow: 0 14px 30px rgba(31,27,24,.22); }
     .rbp-dialog .rbp-bk-hero h3 { margin: 26px 0 4px; font-family: 'Fraunces', Georgia, serif; font-size: 1.35rem; line-height: 1.2; }
@@ -443,6 +446,12 @@
     .rbp-ppl-who > span { display: flex; flex-direction: column; min-width: 0; } .rbp-ppl-who small { color: var(--muted); font-size: 12.5px; }
     .rbp-ppl-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rbp-ppl-row .rbp-chipbtn { padding: 6px 14px; font-size: 13px; }
+    .rbp-skel { gap: 10px; min-height: 57px; box-sizing: border-box; animation: rbpSkel .9s ease-in-out infinite alternate; }
+    .rbp-skel i { display: block; height: 10px; width: 70px; border-radius: 99px; background: var(--border-strong); }
+    .rbp-skel > i { width: 30px; height: 30px; flex: none; border-radius: 50%; }
+    .rbp-skel span { display: grid; gap: 8px; } .rbp-skel span i:first-child { width: 130px; }
+    @keyframes rbpSkel { from { opacity: .35; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .rbp-skel { animation: none; } }
     .rbp-ppl-more { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; padding: 6px; } .rbp-ppl-more:hover { color: #C0392B; }
     html[data-theme] .rbp-chipbtn.on, .rbp-chipbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
     .rbp.is-other .rbp-cover { cursor: pointer; }
@@ -516,6 +525,8 @@
     .rbp-months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
     .rbp-months span { aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; background: var(--surface-soft); color: var(--muted); }
     .rbp-months span.on { background: var(--accent); color: var(--on-accent); }
+    .rbp-world { display: block; width: 100%; height: auto; margin: 4px 0 16px; }
+    .rbp-world path { fill: var(--border-strong); stroke: var(--surface); stroke-width: 1; }
     .rbp-hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
     .rbp-hbar + .rbp-hbar { margin-top: 12px; }
     .rbp-hbar strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -525,6 +536,7 @@
     .rbp-cols div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; font-size: 12px; color: var(--muted); }
     .rbp-cols i { width: 100%; max-width: 54px; border-radius: 8px 8px 4px 4px; min-height: 4px; }
     .rbp-authorrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 4px; }
+    .rbp-eta { margin: -4px 0 12px; font-size: 13px; line-height: 1.4; color: var(--muted); } .rbp-eta b { color: var(--text); } .rbp-eta small { display: block; font-size: 12px; }
     .rbp-long { display: grid; grid-template-columns: 90px 1fr; gap: 16px; align-items: center; }
     .rbp-long h4 { margin: 0 0 4px; font-size: 16px; }
     .rbp-empty { text-align: center; padding: 30px 20px; }
@@ -595,7 +607,9 @@
     }
     .rbp-chipbtn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
     .rbp-chipbtn:hover { border-color: var(--accent); color: var(--accent); }
-    .rbp-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+    html[data-theme] .rbp-chipbtn.rbp-dots, .rbp-chipbtn.rbp-dots { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; justify-content: center; flex: none; }
+    .rbp-actions .rbf-menu { left: 50%; transform: translateX(-50%); min-width: 210px; text-align: left; }
+    .rbp-actions { position: relative; align-items: center; display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
     .rbp-banner-edit { position: absolute; top: 10px; right: 10px; z-index: 1; width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(31,27,24,0.55); color: #fff; cursor: pointer; backdrop-filter: blur(6px); }
     .rbp-banner-edit:hover { background: rgba(31,27,24,0.75); }
     .rbp-handle-cta { margin: 0; background: none; border: 0; padding: 0; font: inherit; font-size: 14px; font-weight: 700; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
@@ -1089,14 +1103,6 @@
     .studio-empty-card h2 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.4rem, 2.8vw, 1.9rem); font-weight: 600; }
     .studio-empty-card p { color: var(--muted); font-size: 0.92rem; max-width: 500px; }
 
-    .rb-studio-topbar {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-      padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      box-shadow: var(--shadow-sm);
-    }
-    .studio-context-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .studio-context-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sage); flex-shrink: 0; }
-    .studio-context-info span { font-size: 0.84rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .studio-grid {
       display: grid; grid-template-columns: minmax(320px, 395px) minmax(0, 1fr);
@@ -1117,12 +1123,14 @@
     .sidebar-panel { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .step-label { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .occasion-tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-soft); padding: 4px; border-radius: 14px; border: 1px solid var(--border); gap: 4px; width: 100%; }
+    #occOursBtn { grid-column: 1 / -1; }
     .occasion-tabs.single-only { grid-template-columns: 1fr; }
     .occasion-tabs button { border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.82rem; font-weight: 700; padding: 9px 6px; border-radius: 10px; cursor: pointer; transition: all 0.2s var(--ease); text-align: center; min-width: 0; }
     .occasion-tabs button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 
     .format-tabs, .status-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-soft); padding: 4px; border-radius: 13px; border: 1px solid var(--border); gap: 4px; width: 100%; margin-top: 10px; }
     .format-tabs button, .status-tabs button { border: none; background: transparent; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 700; padding: 8px 6px; border-radius: 9px; cursor: pointer; transition: all 0.2s var(--ease); text-align: center; }
+    .format-tabs.is-3 { grid-template-columns: repeat(3, 1fr); }
     .format-tabs button.active { background: var(--text); color: #FAF9F6; box-shadow: var(--shadow-sm); }
     .status-tabs button.active { background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-sm); }
 
@@ -1187,6 +1195,7 @@
     .thumb-card { flex: 0 0 auto; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; background: transparent; border: none; cursor: pointer; padding: 4px; transition: transform 0.18s var(--ease); }
     .thumb-frame { width: 80px; height: 142px; border-radius: 12px; overflow: hidden; border: 2px solid var(--border); box-shadow: var(--shadow-sm); transition: all 0.2s var(--ease); background: #fff; }
     .thumb-frame.is-sticker { width: 146px; height: 49px; padding: 3px; background-color: #EFECE5; background-image: radial-gradient(rgba(31,27,24,0.12) 1px, transparent 1px); background-size: 8px 8px; }
+    .thumb-frame.is-feed { height: 100px; }
     .thumb-card.active .thumb-frame { border-color: var(--accent); box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 22%, transparent); transform: translateY(-2px); }
     .thumb-card.is-bonus .thumb-frame { border-color: #D9953B; }
     .thumb-card.is-bonus.active .thumb-frame { border-color: #B47B18; box-shadow: 0 8px 22px rgba(217,149,59,0.34); }
@@ -1196,6 +1205,7 @@
     .thumb-card.active .thumb-label { color: var(--accent); font-weight: 700; }
 
     .story-phone-frame { width: 100%; max-width: 315px; aspect-ratio: 9 / 16; background: var(--surface-soft); padding: 8px; border-radius: 26px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(31,27,24,0.09); transition: max-width 0.25s var(--ease), aspect-ratio 0.25s; }
+    .story-phone-frame.is-feed { aspect-ratio: 4 / 5; }
     .story-phone-frame.is-sticker { max-width: 560px; aspect-ratio: 3 / 1; padding: 12px; border-radius: 24px; background-color: #EFECE5; background-image: radial-gradient(rgba(31,27,24,0.11) 1px, transparent 1px); background-size: 14px 14px; }
     canvas#storyCanvas { width: 100%; height: 100%; display: block; border-radius: 19px; object-fit: contain; }
     .story-phone-frame.is-sticker canvas#storyCanvas { border-radius: 16px; }
@@ -1531,7 +1541,6 @@
       .showcase-box { padding: 16px 14px; }
       .showcase-bar h2 { display: none; }
       .showcase-bar .section-eyebrow { display: none; }
-      .rb-studio-topbar { border-radius: 16px; padding: 8px 8px 8px 14px; }
 
       /* Estúdio: barra de download fixa acima da tab bar */
       .download-actions {
@@ -1544,7 +1553,6 @@
       .download-actions .btn { min-height: 48px; }
       .download-actions { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; }
       .download-actions .btn { width: 100%; padding: 10px 12px; font-size: 0.82rem; line-height: 1.2; }
-      .rb-studio-topbar #changeCsvBtn { white-space: nowrap; flex-shrink: 0; padding: 8px 12px; font-size: 0.76rem; }
       .showcase-box { background: transparent; border: none; box-shadow: none; padding: 0; }
       .home-editorial-links .btn { flex: 1 1 100%; }
       .thumbs-strip { scrollbar-width: none; }
@@ -1917,6 +1925,7 @@
     .rbf-retro .covers .rbf-cover { width: 44px; }
     .topbar-search { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: grid; place-items: center; cursor: pointer; transition: transform .15s ease, background .2s ease; }
     .topbar-search:active { transform: scale(.94); }
+    body:not([data-view="feed"]) .topbar-search { display: none !important; } /* a lupa de pessoas é só do feed */
     @media (max-width: 960px) { .sidebar-search { display: none !important; } }
     .rbp-find { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--muted); }
     .rbp-find input { flex: 1; min-width: 0; }
@@ -1987,7 +1996,6 @@
 
     /* ---------- Estúdio no fluxo de passos ---------- */
     .rbs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: 100%; }
-    .rbs #changeCsvBtn { display: none; }
     .rbs-grid.studio-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
     .rbs-grid.studio-grid.hidden { display: none; }
     .rbs-steps { display: grid; gap: 18px; min-width: 0; }
@@ -2020,7 +2028,30 @@
     .rbs-src b { font-size: 14px; color: var(--text); } .rbs-src small { font-size: 12px; color: var(--muted); }
     .rbs-src:hover { border-color: var(--accent); background: var(--accent-soft); }
     .rbs-src:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .rbs-source .rb-studio-topbar { margin: 0; }
+    /* Cartões do Estúdio com login: a Nossa Retrospectiva na frente, as outras três embaixo */
+    body.is-member .rbs-sources { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rbs-acc { align-content: start; border-radius: 20px; transition: transform .18s var(--ease), border-color .18s, background .18s; }
+    .rbs-acc:hover { transform: translateY(-2px); } .rbs-acc:active { transform: scale(.98); }
+    .rbs-acc .ic { width: 42px; height: 42px; margin-bottom: 8px; border-radius: 14px; display: grid; place-items: center; color: #fff; background: var(--c); }
+    .rbs-acc[data-acc="annual"] { --c: #B4552F; } .rbs-acc[data-acc="monthly"] { --c: #3F634D; } .rbs-acc[data-acc="single"] { --c: #7A5C8E; }
+    .rbs-acc.is-on:not(.rb-ours) { border-color: var(--accent); background: var(--accent-soft); }
+    /* Com login o Estúdio é só: os 4 cartões, o formato e os modelos. Livro avulso (.is-loose) mantém os campos, porque não tem dados na conta. */
+    body.is-member .rbs-step-h, body.is-member #occasionTabs, body.is-member .rbs-grid:not(.is-loose) :is(.rbs-custom, #singleStatusTabs),
+    body.is-member .rbs-grid.is-one .rbs-models, body.is-member .rbs-grid:is([data-occ="annual"], [data-occ="monthly"]) .rbs-type { display: none !important; }
+    /* Nossa Retrospectiva: o mesmo cartão no Estúdio e no Perfil */
+    .rb-ours, .rb-ours:hover { box-sizing: border-box; width: 100%; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border: 1.5px solid #4A3A30; border-radius: 22px; overflow: hidden; background: radial-gradient(120% 160% at 100% 0, #B4552F 0, #5A2E1D 42%, #1F1B18 78%); color: #FAF6F0; font: inherit; text-align: left; cursor: pointer; }
+    .rb-ours.is-on, .rb-ours:focus-visible { border-color: #F2BE22; }
+    .rb-ours:disabled, #occOursBtn:disabled { cursor: default; opacity: .72; } .rb-ours:disabled .rb-ours-books i { transform: none; }
+    .rb-ours-t { display: grid; gap: 2px; min-width: 0; }
+    .rb-ours-t small { font-size: 12px; font-weight: 700; color: #F2C879; }
+    .rb-ours-t b { font-family: 'Fraunces', Georgia, serif; font-size: 1.35rem; font-weight: 600; line-height: 1.2; color: #FAF6F0; }
+    .rb-ours-t > span { font-size: 13px; color: #D9CDC2; }
+    .rb-ours-books { flex: none; display: flex; align-items: flex-end; gap: 4px; height: 58px; }
+    .rb-ours-books i { width: 15px; height: 100%; border-radius: 4px; background: #F2BE22; transition: transform .25s var(--ease); }
+    .rb-ours-books i:nth-child(2) { height: 80%; background: #FAF6F0; } .rb-ours-books i:nth-child(3) { height: 90%; background: #E58A5C; transform: rotate(9deg); transform-origin: bottom left; margin-right: 8px; }
+    .rb-ours:hover .rb-ours-books i { transform: translateY(-4px); } .rb-ours:hover .rb-ours-books i:nth-child(3) { transform: rotate(14deg); }
+    @media (max-width: 600px) { .rbs-acc:not(.rb-ours) { padding: 12px; } .rbs-acc:not(.rb-ours) small { display: none; } .rb-ours, .rb-ours:hover { padding: 16px 18px; } }
+    @media (prefers-reduced-motion: reduce) { .rbs-acc, .rb-ours-books i { transition: none; } }
     .rbs-step .thumbs-strip { margin: 0; }
     .rbs-step .format-tabs, .rbs-step .status-tabs { margin-top: 0; }
     .rbs-step .visibility-bar { margin: 0; }
@@ -2028,6 +2059,8 @@
     .rbs-preview .story-phone-frame { margin: 0 auto; }
     .rbs-preview .download-actions { width: 100%; display: grid; gap: 8px; position: static; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
     .rbs-preview .download-actions .btn, .rbs-publish { width: 100%; }
+    .rbs-publish[hidden] { display: none; }
+    .download-actions .btn:has(+ .btn.hidden) { grid-column: 1 / -1; }
     .rbs-publish-note { font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.45; }
     @media (min-width: 961px) {
       .rbs-preview { position: sticky; top: calc(var(--topbar-h, 72px) + 20px); }
@@ -2035,8 +2068,9 @@
     @media (max-width: 960px) {
       .rbs-grid.studio-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
       .rbs-preview { order: -1; }
+      body.is-member .rbs-steps { display: contents; } body.is-member .rbs-type { order: -2; }
       .rbs-step { padding: 16px; border-radius: 20px; }
-      .rbs-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      body:not(.is-member) .rbs-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .rbf-col { width: 100%; max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .rbf-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -2334,7 +2368,7 @@
             <div class="lucky-header-copy">
               <span class="section-eyebrow">[ ESTOU COM SORTE? • DESCOBERTA POR ISBN ]</span>
               <h2>Descubra uma <em>nova leitura</em> ao acaso</h2>
-              <p>Clique no botão para sortear um livro aleatório pelo ISBN — ideal para descobrir e escolher sua próxima leitura.</p>
+              <p>Clique no botão para sortear um livro aleatório.</p>
             </div>
             <button type="button" class="lucky-trigger-btn" id="luckyDrawBtn">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2371,7 +2405,6 @@
             </div>
           </div>
         </section>
-          <p class="rbf-legal">Dados de Open Library e Google Books.</p>
         </div>
       </section>
 
@@ -2546,17 +2579,11 @@
         <div class="rbs">
           <section class="rbs-step rbs-source" aria-labelledby="rbsSrcTitle">
             <div class="rbs-step-h"><span>1</span><h3 id="rbsSrcTitle"><span class="rbs-guest">De onde vêm os livros?</span><span class="rbs-member">Sua retrospectiva</span></h3></div>
-            <div class="rb-studio-topbar hidden" id="studioContextBar">
-          <div class="studio-context-info">
-            <span class="studio-context-dot" aria-hidden="true"></span>
-            <span id="studioContextSummary">Projeto ativo no Estúdio</span>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="changeCsvBtn">⇄ Trocar fonte / Nova busca</button>
-        </div>
             <div class="rbs-sources" id="studioEmptyState">
-              <button type="button" class="rbs-src rbs-acc" data-acc="annual"><b>Retrospectiva anual</b><small>Com as leituras da sua conta</small></button>
-              <button type="button" class="rbs-src rbs-acc" data-acc="monthly"><b>Retrospectiva mensal</b><small>O seu mês de leitura</small></button>
-              <button type="button" class="rbs-src rbs-acc" data-acc="single"><b>Livro único</b><small>Um livro da sua estante</small></button>
+              <button type="button" class="rbs-src rbs-acc rb-ours" data-acc="ours" disabled><span class="rb-ours-t"><small>Em breve</small><b>Nossa Retrospectiva</b><span>Story, carrossel ou feed</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>
+              <button type="button" class="rbs-src rbs-acc" data-acc="annual"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="m8.5 15 2.3 2.3 4.7-4.6"/></svg></i><b>Anual</b><small>Seu ano em livros</small></button>
+              <button type="button" class="rbs-src rbs-acc" data-acc="monthly"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></i><b>Mensal</b><small>O seu mês de leitura</small></button>
+              <button type="button" class="rbs-src rbs-acc" data-acc="single"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19.5V5a2.5 2.5 0 0 1 2.5-2.5H19v19H7.5a2.5 2.5 0 0 1 0-5H19"/><path d="M9.5 7.5h5"/></svg></i><b>Livro único</b><small>Um livro da sua estante</small></button>
               <button type="button" class="rbs-src" data-src="maratona"><b>Maratona.app</b><small>Importar o CSV da sua estante</small></button>
               <button type="button" class="rbs-src" data-src="generic"><b>Skoob / Planilha</b><small>CSV separado por vírgula ou ;</small></button>
               <button type="button" class="rbs-src" data-src="single-search"><b>Buscar um livro</b><small>Por nome ou ISBN</small></button>
@@ -2567,12 +2594,18 @@
 
           <section class="studio-grid rbs-grid hidden" id="studioGrid">
             <div class="rbs-steps">
-              <section class="rbs-step" aria-labelledby="rbsTypeTitle">
+              <section class="rbs-step rbs-type" aria-labelledby="rbsTypeTitle">
                 <div class="rbs-step-h"><span>2</span><h3 id="rbsTypeTitle">O que você quer criar?</h3></div>
                 <div class="occasion-tabs" id="occasionTabs" role="tablist" aria-label="Tipo de retrospectiva">
+                <button type="button" id="occOursBtn" disabled>Nossa Retrospectiva (em breve)</button>
                 <button type="button" id="occAnnualBtn" class="active">Anual</button>
                 <button type="button" id="occMonthlyBtn">Mensal</button>
                 <button type="button" id="occSingleBtn">Livro Único</button>
+              </div>
+                <div class="format-tabs is-3 hidden" id="oursFormatTabs" role="group" aria-label="Formato da Nossa Retrospectiva">
+                <button type="button" data-ours="story">Story</button>
+                <button type="button" data-ours="carousel">Carrossel</button>
+                <button type="button" data-ours="feed">Feed</button>
               </div>
                 <div class="format-tabs hidden" id="singleFormatTabs" role="tablist" aria-label="Formato do modelo individual">
                 <button type="button" id="fmtStoryBtn" class="active">Story (9:16)</button>
@@ -2583,7 +2616,7 @@
                 <button type="button" id="statusReadingBtn">Lendo agora</button>
               </div>
               </section>
-              <section class="rbs-step" aria-labelledby="galleryTitle">
+              <section class="rbs-step rbs-models" aria-labelledby="galleryTitle">
                 <div class="rbs-step-h"><span>3</span><div class="stage-head">
               <div>
                 <h2 id="galleryTitle">Retrospectiva Anual</h2>
@@ -2593,7 +2626,7 @@
             </div></div>
                 <div class="thumbs-strip" id="thumbsStrip"></div>
               </section>
-              <section class="rbs-step" aria-labelledby="rbsCustomTitle">
+              <section class="rbs-step rbs-custom" aria-labelledby="rbsCustomTitle">
                 <div class="rbs-step-h"><span>4</span><h3 id="rbsCustomTitle">Personalize</h3></div>
                 <div id="studioQuickSearchBox" class="hidden">
               <span class="step-label"><span>[ BUSCAR OUTRO LIVRO ]</span><span>NOME / ISBN</span></span>

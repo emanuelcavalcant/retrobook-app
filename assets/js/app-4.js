@@ -185,7 +185,7 @@
     return L;
   }
   const closeMenus = () => document.querySelectorAll('.rbf-menu').forEach(m => m.remove());
-  document.addEventListener('click', e => { if (!e.target.closest('.rbf-menu, [data-repost]')) closeMenus(); });
+  document.addEventListener('click', e => { if (!e.target.closest('.rbf-menu, [data-repost], [data-rbp-action="menu"]')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
 
   function openQuote(o) {
@@ -413,20 +413,20 @@
   // ---------- Estantes: Quero ler + estantes da pessoa ----------
   let shelves = null, shelvesEl = null, organizing = null;
   async function shelvesCall(body) { shelves = (await call(body ? 'POST' : 'GET', '/api/shelves', body)).shelves; renderShelves(); return shelves; }
-  window.rbSaveBook = async (book, pick) => { // pick: sempre perguntar a estante (toque na capa)
+  window.rbSaveBook = async (book, pick) => { // pick: true = sempre perguntar a estante (toque na capa); 'want' = direto em Quero ler
     if (!signedIn()) return needLogin();
     if (!book?.title) return;
     try {
       if (!shelves) await shelvesCall();
-      if (shelves.length === 1 && !pick) { await shelvesCall({ action: 'add', book }); return toast(`“${book.title}” salvo em Quero ler`); }
+      if (pick === 'want' || (!pick && !shelves.some(s => s.kind === 'custom'))) { await shelvesCall({ action: 'add', book }); return toast(`“${book.title}” salvo em Quero ler`); }
       window.rbOpenDialog('Salvar livro', `<div class="rbf-pad">
         <div class="rbp-dlg-head"><h3>Salvar em qual estante?</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <p class="rbf-legal" style="margin:4px 0 14px">${esc(book.title)}${book.author ? ` • ${esc(book.author)}` : ''}</p>
-        <div style="display:grid;gap:8px">${shelves.map(s => `<button type="button" class="rbf-btn" data-pick="${s.id}" style="justify-content:space-between">${esc(s.name)}${s.private ? ' 🔒' : ''}<small class="rbf-legal">${s.books.length}</small></button>`).join('')}</div></div>`, d => {
+        <div style="display:grid;gap:8px">${[...(shelves.some(s => s.kind === 'want') ? [] : [{ id: '', name: 'Quero ler', books: [] }]), ...shelves].map(s => `<button type="button" class="rbf-btn" data-pick="${s.id}" style="justify-content:space-between">${esc(s.name)}${s.private ? ' 🔒' : ''}<small class="rbf-legal">${s.books.length}</small></button>`).join('')}</div></div>`, d => {
         d.addEventListener('click', async e => {
           const b = e.target.closest('[data-pick]'); if (!b) return;
           d.close();
-          try { await shelvesCall({ action: 'add', shelfId: Number(b.dataset.pick), book }); toast(`Salvo em ${shelves.find(s => s.id === Number(b.dataset.pick))?.name || 'sua estante'}`); }
+          try { await shelvesCall({ action: 'add', shelfId: Number(b.dataset.pick), book }); toast(`Salvo em ${shelves.find(s => s.id === Number(b.dataset.pick))?.name || 'Quero ler'}`); }
           catch (ex) { toast(ex.message); }
         });
       });
@@ -434,13 +434,14 @@
   };
   // Estantes de outra pessoa (a API já tira as privadas): só ver e salvar o livro numa estante sua.
   window.rbShowShelvesOf = (el, list, name) => {
+    if (!list.length) { el.innerHTML = ''; return; }
     const books = [];
     el.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Estantes</p><h3 class="rbp-title" style="margin:0">Listas de ${name}</h3></div></div>`
       + list.map(s => `<section class="rbf-card rbf-pad rbf-shelf">
         <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}</small></div></div>
-        ${s.books.length ? `<div class="rbf-shelf-row">${s.books.map(b => `<button type="button" class="rbf-shelf-book" data-save-i="${books.push(b) - 1}" title="Salvar ${esc(b.title)} numa estante sua">${cover(b)}</button>`).join('')}</div>` : '<p class="rbf-legal">Estante vazia.</p>'}
+        ${s.books.length ? `<div class="rbf-shelf-row">${s.books.map(b => `<button type="button" class="rbf-shelf-book" data-save-i="${books.push(b) - 1}" title="Ver ${esc(b.title)}">${cover(b)}</button>`).join('')}</div>` : '<p class="rbf-legal">Estante vazia.</p>'}
       </section>`).join('');
-    el.onclick = e => { const b = books[e.target.closest('[data-save-i]')?.dataset.saveI]; if (b) window.rbSaveBook({ title: b.title, author: b.author, cover: b.cover }, true); };
+    el.onclick = e => { const b = books[e.target.closest('[data-save-i]')?.dataset.saveI]; if (b) window.rbOpenOtherBook({ title: b.title, author: b.author, coverUrl: b.cover }); };
   };
   window.rbMountShelves = async el => {
     shelvesEl = el;
@@ -451,7 +452,7 @@
   function renderShelves() {
     if (!shelvesEl || !shelvesEl.isConnected || !shelves) return;
     const last = shelves.length - 1;
-    shelvesEl.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Minhas estantes</p><h3 class="rbp-title" style="margin:0">Quero ler e suas listas</h3></div>
+    shelvesEl.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Minhas estantes</p><h3 class="rbp-title" style="margin:0">Suas listas de livros</h3></div>
         <button type="button" class="rbf-btn sm primary" data-sh="new">+ Nova estante</button></div>`
       + shelves.map((s, i) => `<section class="rbf-card rbf-pad rbf-shelf" data-sid="${s.id}">
         <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}${s.private ? '<span class="rbf-lock" title="Estante privada: só você vê" aria-label="privada">🔒</span>' : ''}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}${s.private ? ' • só você vê' : ''}</small></div>
@@ -469,8 +470,9 @@
 `
           : s.books.length
             ? `<div class="rbf-shelf-row">${s.books.map(b => `<div class="rbf-shelf-book" title="${esc(b.title)}">${cover(b)}</div>`).join('')}</div>`
-            : `<p class="rbf-legal">${s.kind === 'want' ? 'Viu um livro legal no feed? Toque no marcador do post para salvar aqui.' : 'Estante vazia. Salve livros do feed nela.'}</p>`}
-      </section>`).join('');
+            : `<p class="rbf-legal">Estante vazia. Salve livros do feed nela.</p>`}
+      </section>`).join('')
+      + (shelves.some(s => s.kind === 'want') ? '' : '<p class="rbf-legal">Viu um livro legal? Toque em “Quero ler” e a estante aparece aqui.</p>');
   }
   document.addEventListener('click', async e => {
     if (!shelvesEl || !shelvesEl.contains(e.target)) return;

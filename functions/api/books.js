@@ -4,6 +4,17 @@ import { currentUser, json, readJson } from '../_auth.js';
 
 export const today = (now = new Date()) => now.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD no horário de Brasília
 
+// Enquanto a tabela book_days (migrate-007) não existir no banco, só a previsão de término fica de fora; o resto segue normal.
+export const noBookDays = e => { if (!/no such table: book_days/i.test(String(e?.message))) throw e; return { results: [] }; };
+
+// Páginas avançadas em cada livro nos últimos 14 dias: {bookKey: {dia: páginas}}. Só para a própria pessoa (previsão de término).
+async function recentPages(env, userId) {
+  const out = {};
+  const { results } = await env.DB.prepare('SELECT book_key AS k, day, pages FROM book_days WHERE user_id = ? AND day > ?').bind(userId, today(new Date(Date.now() - 14 * 864e5))).all().catch(noBookDays);
+  for (const r of results) (out[r.k] ||= {})[r.day] = r.pages;
+  return out;
+}
+
 // GET /api/books -> as correções da pessoa logada.
 export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
@@ -25,7 +36,7 @@ export async function onRequestGet({ request, env }) {
   }
   const inDb = (await env.DB.prepare('SELECT hash, book_key, updated_at FROM book_covers WHERE user_id = ?').bind(user.id).all()).results;
   for (const c of inDb) covers.push({ bookKey: c.book_key, cover: `/api/img?u=${user.id}&k=cover&b=${c.hash}&v=${c.updated_at}` });
-  return json({ books: results, days, dayPages, covers });
+  return json({ books: results, days, dayPages, covers, bookDays: await recentPages(env, user.id) });
 }
 
 // PUT /api/books {bookKey, pages, currentPage, baseline?} -> salva a correção de um livro.
@@ -51,6 +62,9 @@ export async function onRequestPut({ request, env }) {
     const read = prev?.cur != null ? Math.max(0, cur - prev.cur) : 0;
     await env.DB.prepare('INSERT INTO reading_days (user_id, day, pages) VALUES (?1, ?2, ?3) ON CONFLICT(user_id, day) DO UPDATE SET pages = pages + excluded.pages')
       .bind(user.id, today(), read).run();
+    // Aqui a diferença pode ser negativa: quem digitou a página errada e corrigiu não fica com ritmo falso.
+    if (prev?.cur != null && cur !== prev.cur) await env.DB.prepare('INSERT INTO book_days (user_id, book_key, day, pages) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, book_key, day) DO UPDATE SET pages = pages + excluded.pages')
+      .bind(user.id, bookKey, today(), cur - prev.cur).run().catch(noBookDays);
   }
-  return json({ ok: true, book: { bookKey, pages, currentPage: cur } });
+  return json({ ok: true, book: { bookKey, pages, currentPage: cur }, bookDays: await recentPages(env, user.id) });
 }

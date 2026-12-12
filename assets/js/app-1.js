@@ -168,7 +168,7 @@
     sourceType: 'maratona', singleOnlyMode: false, rawHeaders: [], rawRows: [], colMap: {}, booksAll: [],
     isbnMeta: new Map(), titleMeta: new Map(), specialArtCache: new Map(),
     apiFoundCovers: 0, apiFoundGenres: 0, hasAnyDate: true,
-    occasion: 'annual', singleFormat: 'story', selectedYear: null, selectedMonth: null, selectedBookKey: null,
+    occasion: 'annual', singleFormat: 'story', oursFormat: 'story', selectedYear: null, selectedMonth: null, selectedBookKey: null,
     readerName: '', activeIndex: 0, activeSpecialKey: null, showStats: true, showStars: true, stats: null
   };
   const demoLanding = { booksAll: [], demoMonth: 9, demoSingleKey: '', statsByOccasion: { annual: null, monthly: null, single: null }, showcaseFilter: 'annual', homeFanMode: 'mix' };
@@ -225,9 +225,6 @@
   const studioEmptyState = document.getElementById('studioEmptyState');
   const emptyOpenStudioBtn = document.getElementById('emptyOpenStudioBtn');
   const emptySampleBtn = document.getElementById('emptySampleBtn');
-  const studioContextBar = document.getElementById('studioContextBar');
-  const studioContextSummary = document.getElementById('studioContextSummary');
-  const changeCsvBtn = document.getElementById('changeCsvBtn');
   const studioGrid = document.getElementById('studioGrid');
 
   const launchMaratonaBtn = document.getElementById('launchMaratonaBtn');
@@ -311,6 +308,8 @@
   const loadingEtaText = document.getElementById('loadingEtaText');
 
   const occasionTabs = document.getElementById('occasionTabs');
+  const occOursBtn = document.getElementById('occOursBtn');
+  const oursFormatTabs = document.getElementById('oursFormatTabs');
   const occAnnualBtn = document.getElementById('occAnnualBtn');
   const occMonthlyBtn = document.getElementById('occMonthlyBtn');
   const occSingleBtn = document.getElementById('occSingleBtn');
@@ -420,7 +419,6 @@
   function refreshStudioProjectUI() {
     const hasProject = Boolean(state.stats && state.booksAll.length > 0);
     studioEmptyState.classList.toggle('hidden', hasProject);
-    studioContextBar.classList.toggle('hidden', !hasProject);
     studioGrid.classList.toggle('hidden', !hasProject);
 
     if (sidebarStudioBadge) sidebarStudioBadge.classList.toggle('hidden', !hasProject);
@@ -432,11 +430,6 @@
         ? (state.stats.singleBook?.title || 'Livro Único')
         : (state.stats.periodShort || 'Retrospectiva');
       if (topbarProjectLabel) topbarProjectLabel.textContent = label;
-      if (studioContextSummary) {
-        studioContextSummary.textContent = state.occasion === 'single'
-          ? `Editando: ${state.stats.singleBook?.title || 'Livro Único'}`
-          : `${state.stats.periodShort} • ${state.stats.totalBooks} ${state.stats.totalBooks === 1 ? 'livro' : 'livros'}`;
-      }
     }
   }
 
@@ -832,10 +825,10 @@ function getTodayFormatted() {
     };
     return {
       bookId: find(['bookid', 'edicaoid', 'editionid']), title: find(['title', 'titulo', 'livro', 'nomedolivro', 'book', 'obra']),
-      author: find(['author', 'autor', 'autores', 'escritor']), isbn13: find(['isbn13', 'ean']), isbn: find(['isbn', 'isbn10']),
+      author: find(['autorretrobook', 'author', 'autor', 'autores', 'escritor']), isbn13: find(['isbn13', 'ean']), isbn: find(['isbn', 'isbn10']),
       pages: find(['numberofpages', 'paginaslidas', 'lidas', 'paginas', 'pages']),
       dateRead: find(['dateread', 'historicoem', 'dataleitura', 'datatermino', 'datafim', 'data', 'date']),
-      dateAdded: find(['dateadded', 'datainicio', 'datacadastro']), rating: find(['myrating', 'nota', 'avaliacao', 'rating']),
+      dateAdded: find(['dateadded', 'datainicio', 'datacadastro']), rating: find(['notaretrobook', 'myrating', 'nota', 'avaliacao', 'rating']),
       series: find(['series', 'serie', 'saga', 'colecao']), exclusiveShelf: find(['exclusiveshelf', 'status', 'situacao', 'estado']), bookshelves: find(['bookshelves', 'estante', 'estantes']),
       genre: find(['genero', 'generos', 'categoria', 'categorias', 'genre']), readCount: find(['readcount']),
       curPage: find(['paginaatual', 'currentpage', 'paginaslidas', 'paginalida', 'lidoate', 'progresso', 'progress', 'porcentagem', 'percentual'])
@@ -990,7 +983,292 @@ function getTodayFormatted() {
     if (item.specialId) return SPECIAL_BOOKS_CATALOG.find(s => s.id === item.specialId) || null;
     return getSpecialBookForBook({ isbns: item.isbns || [], title: item.title || '' });
   }
+  // A Nossa Retrospectiva é de um ano só: a de 2026 vale até novembro de 2027; em dezembro de 2027 entra a de 2027.
+  const oursYear = (now = new Date()) => now.getFullYear() - (now.getMonth() === 11 ? 0 : 1);
+  window.rbOursYear = oursYear;
+  const OURS_SOON = true; // layout ainda em ajuste: para abrir, pôr false e tirar o `disabled` e o "Em breve" dos botões (index.html e app-2.js)
+  // ---------- Nossa Retrospectiva ----------
+  // Parte do visual dos posts do RetroBook: papel creme com manchas de cor, Fraunces com itálico terracota e capas inclinadas.
+  // Um fio em onda liga os slides passando por trás das capas e dos cartões, nunca por cima de um texto.
+  const OURS_LABEL = { story: 'Story', carousel: 'Carrossel', feed: 'Feed' };
+  const oursH = () => state.oursFormat === 'story' ? H : 1350;
+  const OC = { bg: '#FAF9F6', white: '#FFFFFF', warm: '#FBF8F2', line: '#E6DFD4', edge: '#D3C9BA', ink: '#1F1B18', muted: '#726962', accent: '#B85D3B', accentSoft: '#FDF2EC', sage: '#3F634D', sageSoft: '#EBF3ED', amber: '#D9953B' };
+  const OM = 88, OIN = W - OM * 2; // margem e largura útil de cada slide
+  const oSerif = (sz, it) => `${it ? 'italic 500' : '600'} ${sz}px "Fraunces", Georgia, serif`;
+  const oSans = (sz, w = 500) => `${w} ${sz}px "Inter", system-ui, sans-serif`;
+  const oMono = sz => `700 ${sz}px "JetBrains Mono", monospace`;
+  const oNum = (n, d = 0) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d });
+  const oBooks = n => `${oNum(n)} ${n === 1 ? 'livro' : 'livros'}`;
+  const oPlain = t => String(t || '').replace(/\*/g, '');
+
+  // O canvas não espera a fonte da página: carrega as do layout uma vez e redesenha.
+  let oursFontsAsked = false;
+  function ensureOursFonts() {
+    if (oursFontsAsked || !document.fonts?.load) return;
+    oursFontsAsked = true;
+    Promise.all([oSerif(40), oSerif(40, true), oSans(40), oSans(40, 700), oMono(40)].map(f => document.fonts.load(f, 'Aç9★'))).catch(() => {})
+      .then(() => { if (state.occasion === 'ours' && state.stats) { renderAllThumbnails(); renderMainStory(); } });
+  }
+  // A sombra do canvas ignora a escala: sem isto ela sairia 4x maior nas miniaturas.
+  function oShadow(c, blur, dy, color) {
+    const t = c.getTransform(), k = Math.hypot(t.a, t.b);
+    c.shadowColor = color; c.shadowBlur = blur * k; c.shadowOffsetX = 0; c.shadowOffsetY = dy * k;
+  }
+  function oText(c, text, x, y, font, color, align = 'left', spacing = 0) {
+    c.save(); c.font = font; c.fillStyle = color; c.textAlign = align; c.letterSpacing = `${spacing}px`; c.fillText(text, x, y);
+    const w = c.measureText(text).width; c.restore(); return w;
+  }
+  // Uma linha só: diminui até `min` e, se ainda não couber, corta com reticências.
+  function oLine(c, text, x, y, maxW, size, min, fontOf, color, align = 'left') {
+    let sz = size, t = String(text || ''); c.save(); c.font = fontOf(sz);
+    while (sz > min && c.measureText(t).width > maxW) c.font = fontOf(sz -= 1);
+    if (c.measureText(t).width > maxW) { while (t.length > 1 && c.measureText(t + '…').width > maxW) t = t.slice(0, -1).trimEnd(); t += '…'; }
+    c.restore(); oText(c, t, x, y, fontOf(sz), color, align);
+  }
+  // Texto com destaque entre *asteriscos*: no título vira itálico terracota; no texto, negrito. `top` = topo da 1ª linha; devolve onde terminou.
+  function oRich(c, txt, x, top, maxW, size, { title = false, maxLines = 3 } = {}) {
+    const lh = title ? 1.02 : 1.45; let sz = size, lines;
+    const font = em => title ? oSerif(sz, em) : oSans(sz, em ? 700 : 500);
+    let em = false; const words = txt.split(' ').map(w => { if (w.startsWith('*')) em = true; const o = { t: w.replace(/\*/g, ''), em }; if (w.length > 1 && w.indexOf('*', 1) > 0) em = false; return o; });
+    c.save(); c.textAlign = 'left';
+    for (;; sz -= 2) {
+      c.letterSpacing = `${title ? -0.03 * sz : 0}px`; c.font = font(false); const sp = c.measureText(' ').width;
+      lines = [[]]; let x0 = 0, tooWide = false;
+      for (const w of words) {
+        c.font = font(w.em); const ww = c.measureText(w.t).width; if (ww > maxW) tooWide = true;
+        if (x0 && x0 + ww > maxW) { lines.push([]); x0 = 0; }
+        lines[lines.length - 1].push({ ...w, x: x0 }); x0 += ww + sp;
+      }
+      if ((lines.length <= maxLines && !tooWide) || sz <= 24) break;
+    }
+    lines.slice(0, maxLines).forEach((l, i) => l.forEach(w => { c.font = font(w.em); c.fillStyle = title ? (w.em ? OC.accent : OC.ink) : (w.em ? OC.ink : OC.muted); c.fillText(w.t, x + w.x, top + sz * 0.82 + i * sz * lh); }));
+    c.restore(); return top + Math.min(lines.length, maxLines) * sz * lh;
+  }
+  function oEyebrow(c, text, x, y) {
+    c.fillStyle = OC.sage; c.beginPath(); c.arc(x + 7, y + 26, 7, 0, Math.PI * 2); c.fill();
+    oText(c, text, x + 28, y + 35, oSans(27, 600), OC.sage);
+  }
+  function oBrand(c, x, y) {
+    drawRetroBookIconGlyph(c, x, y, 42, { boxTop: OC.ink, boxBot: OC.ink, boxBorder: OC.ink, bookFill: OC.bg, spineColor: OC.ink, bmTop: OC.accent, bmBot: OC.accent });
+    const w = oText(c, 'Retro', x + 54, y + 32, 'italic 600 34px "Fraunces", Georgia, serif', OC.ink, 'left', -0.7);
+    oText(c, 'BOOK', x + 56 + w, y + 32, oSans(28, 800), OC.ink, 'left', 0.5);
+  }
+  function oSign(c, x, cy, align = 'left') {
+    if (!state.readerName) return;
+    c.save(); c.font = oSans(28, 700); const tw = c.measureText(state.readerName).width, av = state.signOn ? 60 : 0; c.restore();
+    const x0 = align === 'right' ? x - tw - av : x;
+    if (av) drawSignAvatar(c, x0, cy, 46);
+    oText(c, state.readerName, x0 + av, cy + 10, oSans(28, 700), OC.ink);
+  }
+  // Capa com centro em (cx, cy). Sem imagem, vira uma capa de cor com o título.
+  function oCover(c, b, cx, cy, w, rot = 0, i = 0) {
+    const h = w * 1.5, r = w * 0.04; c.save(); c.translate(cx, cy); c.rotate(rot * Math.PI / 180);
+    c.save(); oShadow(c, 40, 24, 'rgba(31,27,24,0.4)'); roundRect(c, -w / 2, -h / 2, w, h, r, [OC.accent, OC.sage, OC.amber, OC.ink][i % 4]); c.restore();
+    roundRect(c, -w / 2, -h / 2, w, h, r); c.clip();
+    if (b.coverImg) drawImageCover(c, b.coverImg, -w / 2, -h / 2, w, h);
+    else {
+      c.fillStyle = OC.bg; c.textAlign = 'center'; c.font = oSerif(w * 0.125);
+      const ls = getWrappedLines(c, b.title, w * 0.78, 5); ls.forEach((l, k) => c.fillText(l, 0, -h * 0.2 + k * w * 0.145));
+      oLine(c, b.author, 0, h * 0.4, w * 0.8, w * 0.07, w * 0.05, z => oSans(z, 600), 'rgba(250,249,246,0.8)', 'center');
+    }
+    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(-w / 2, -h / 2, w * 0.025, h);
+    c.restore();
+  }
+  function oCard(c, x, y, w, h, rot, fill, draw) {
+    c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(rot * Math.PI / 180); c.translate(-w / 2, -h / 2);
+    c.save(); oShadow(c, 46, 26, 'rgba(31,27,24,0.3)'); roundRect(c, 0, 0, w, h, 30, OC.white); c.restore();
+    roundRect(c, 0, 0, w, h, 30, null, OC.edge, 1.5); roundRect(c, 10, 10, w - 20, h - 20, 22, fill); draw(); c.restore();
+  }
+  function oPill(c, text, x, y, size, fill, color, align = 'left', font = oSans(size, 700)) {
+    c.save(); c.font = font; const w = c.measureText(text).width + size * 1.9, h = size * 2.1, x0 = align === 'center' ? x - w / 2 : x; c.restore();
+    roundRect(c, x0, y, w, h, h / 2, fill); oText(c, text, x0 + w / 2, y + h / 2 + size * 0.36, font, color, 'center'); return w;
+  }
+  // Fio: cada ponto é um topo ou um vale da onda (tangente horizontal), sempre da esquerda para a direita. Assim não há quina nem volta.
+  function oThread(c, P) {
+    c.save(); c.strokeStyle = OC.accent; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(P[0][0], P[0][1]);
+    for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], m = (a[0] + b[0]) / 2; c.bezierCurveTo(m, a[1], m, b[1], b[0], b[1]); }
+    c.stroke(); c.restore();
+  }
+  // Altura do fio em x, para os meses ficarem em cima dele.
+  function oThreadY(P, x) {
+    const i = Math.max(1, P.findIndex(p => p[0] >= x)), a = P[i - 1], b = P[i], k = (x - a[0]) / (b[0] - a[0]); let lo = 0, hi = 1;
+    for (let n = 0; n < 24; n++) { const t = (lo + hi) / 2; if (1.5 * t * (1 - t) + t ** 3 < k) lo = t; else hi = t; }
+    return a[1] + (b[1] - a[1]) * lo * lo * (3 - 2 * lo);
+  }
+  let oGrainTile = null;
+  function oPaper(c, w, h, auras) {
+    c.fillStyle = OC.bg; c.fillRect(0, 0, w, h);
+    for (const [x, y, rgb] of auras) {
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 900); g.addColorStop(0, `rgba(${rgb},0.2)`); g.addColorStop(1, `rgba(${rgb},0)`);
+      c.save(); c.translate(x, y); c.scale(1, 0.8); c.fillStyle = g; c.fillRect(-900, -900, 1800, 1800); c.restore();
+    }
+    if (!oGrainTile) {
+      oGrainTile = document.createElement('canvas'); oGrainTile.width = oGrainTile.height = 240; const g = oGrainTile.getContext('2d'), d = g.createImageData(240, 240);
+      for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 31; d.data[i + 1] = 27; d.data[i + 2] = 24; d.data[i + 3] = Math.random() * 8; }
+      g.putImageData(d, 0, 0);
+    }
+    c.fillStyle = c.createPattern(oGrainTile, 'repeat'); c.fillRect(0, 0, w, h);
+  }
+  const O_RGB = ['184,93,59', '63,99,77', '217,149,59'];
+
+  // Os 12 meses como nós no fio: quanto mais livros, maior o nó. O melhor mês fica verde.
+  function oMonths(c, s, x0, x1, P) {
+    const max = Math.max(1, ...s.monthBookCounts), best = s.monthBookCounts.indexOf(s.bestMonthCount), step = (x1 - x0) / 11;
+    s.monthBookCounts.forEach((n, i) => {
+      const x = x0 + i * step, y = oThreadY(P, x), r = n ? 12 + 14 * n / max : 9, col = i === best ? OC.sage : OC.accent;
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = n ? col : OC.bg; c.fill(); c.strokeStyle = n ? col : OC.edge; c.lineWidth = 4; c.stroke();
+      if (n) oText(c, String(n), x, y + 7, oMono(20), OC.bg, 'center');
+      oText(c, MONTHS_PT[i][0], x, y + 62, oMono(22), i === best ? OC.sage : OC.muted, 'center');
+    });
+    return { x: x0 + best * step };
+  }
+  // Números do ano, só os que existem.
+  const oStats = s => [
+    [oNum(s.totalBooks), s.totalBooks === 1 ? 'LIVRO LIDO' : 'LIVROS LIDOS', OC.ink],
+    s.totalPages && [oNum(s.totalPages), 'PÁGINAS', OC.accent],
+    s.avgRating ? [oNum(s.avgRating, 1), 'NOTA MÉDIA', OC.sage] : s.avgPages && s.totalBooks > 1 && [oNum(s.avgPages), 'PÁGINAS POR LIVRO', OC.sage]
+  ].filter(Boolean);
+  function oStatRow(c, list, x, y, w, size) {
+    const cw = w / 3;
+    list.forEach(([n, label, col], i) => { oLine(c, n, x + i * cw, y, cw - 50, size, 40, z => oSerif(z), col); oText(c, label, x + i * cw + 2, y + 42, oMono(19), OC.muted, 'left', 0.8); });
+  }
+  const oAuthor = s => s.topAuthors.find(a => a.name) || null;
+  const oSizes = s => s.longestBook && s.shortestBook && s.longestBook.pages > s.shortestBook.pages; // com 1 livro, ou todos iguais, não há comparação
+  const oFanBooks = (s, n) => [...s.topBooks].sort((a, b) => Boolean(b.coverImg) - Boolean(a.coverImg)).slice(0, n);
+  function oFan(c, books, cx, cy, w, gap, tilt) {
+    const m = (books.length - 1) / 2;
+    books.forEach((b, i) => oCover(c, b, cx + (i - m) * gap, cy + Math.abs(i - m) ** 2 * w * 0.05, w, (i - m) * tilt, i));
+  }
+
+  // Slides do carrossel: pts = caminho do fio dentro do slide; draw = conteúdo (x começa em 0).
+  const OURS_SLIDES = [
+    { name: 'Capa', pts: [[330, 1060]], draw(c, s) {
+      oBrand(c, OM, 64); oEyebrow(c, 'Nossa Retrospectiva', OM, 176);
+      const y = oRich(c, `Meu *${oursYear()}* em livros.`, OM, 264, OIN, 168, { title: true, maxLines: 2 });
+      oRich(c, `${s.totalBooks === 1 ? 'Foi' : 'Foram'} *${oBooks(s.totalBooks)}*${s.totalPages ? ` e *${oNum(s.totalPages)} páginas*` : ''} ao longo do ano.`, OM, y + 28, OIN, 38);
+      oSign(c, OM, 1250);
+      oText(c, 'ARRASTE', 866, 1260, oMono(22), OC.muted, 'right', 1.6);
+      c.strokeStyle = c.fillStyle = OC.accent; c.lineWidth = 2.5; c.beginPath(); c.moveTo(886, 1252); c.lineTo(978, 1252); c.stroke(); c.beginPath(); c.moveTo(976, 1244); c.lineTo(992, 1252); c.lineTo(976, 1260); c.fill();
+      const f = oFanBooks(s, 3), pos = [[630, 985, -10], [845, 945, -2], [1070, 925, 7]].slice(3 - f.length); // a última capa atravessa para o slide 2
+      f.forEach((b, i) => oCover(c, b, pos[i][0], pos[i][1], 240, pos[i][2], i));
+    } },
+    { name: 'O ano em números', pts: [[130, 1010], [600, 950], [1000, 1010]], draw(c, s) {
+      const x = OM; oEyebrow(c, 'O ano em números', x, 176);
+      const now = new Date(), y0 = oursYear(), end = now.getFullYear() === y0 ? now : new Date(y0, 11, 31), every = Math.max(1, Math.round((end - new Date(y0, 0, 0)) / 864e5 / s.totalBooks));
+      oRich(c, s.totalBooks > 1 ? `Um livro a cada *${every === 1 ? 'dia.' : `${every} dias.`}*` : 'Um livro que *valeu o ano.*', x, 254, OIN, 100, { title: true, maxLines: 2 });
+      oStatRow(c, oStats(s), x, 620, OIN, 116);
+      const best = oMonths(c, s, 210, 985, this.pts), label = `${s.bestMonth}, com ${oBooks(s.bestMonthCount)}`;
+      c.font = oSerif(36); const half = c.measureText(label).width / 2, bx = Math.min(Math.max(best.x, 200 + half), 975 - half); // sem encostar na capa nem no fio
+      oText(c, 'MELHOR MÊS', bx, 812, oMono(20), OC.sage, 'center', 1);
+      oText(c, label, bx, 858, oSerif(36), OC.ink, 'center');
+    } },
+    { name: 'Favoritos', pts: [[540, 860]], draw(c, s) {
+      const top = s.topBooks.slice(0, 3); oEyebrow(c, top.length > 1 ? 'Os favoritos' : 'O favorito', OM, 176);
+      oRich(c, top.length > 1 ? 'Os livros que *marcaram* o ano.' : 'O livro que *marcou* o ano.', OM, 254, OIN, 100, { title: true, maxLines: 2 });
+      const cw = 300, x0 = (W - top.length * cw - (top.length - 1) * 18) / 2, sty = [[OC.warm, OC.accent, -4], [OC.sageSoft, OC.sage, 1.5], [OC.accentSoft, OC.accent, 4.5]];
+      top.forEach((b, i) => oCard(c, x0 + i * (cw + 18), 585 + (i === 1 ? -20 : 0), cw, 540, sty[i][2], sty[i][0], () => {
+        oCover(c, b, cw / 2, 205, 206, 0, i);
+        oText(c, b.rating ? `★ ${oNum(b.rating, 1)}` : top.length > 1 ? `${i + 1}º LUGAR` : 'LIVRO DO ANO', 30, 410, oMono(20), sty[i][1], 'left', 0.6);
+        c.save(); c.font = oSerif(29); c.fillStyle = OC.ink; c.textAlign = 'left'; getWrappedLines(c, b.title, cw - 56, 2).forEach((l, k) => c.fillText(l, 30, 448 + k * 32)); c.restore();
+        oLine(c, b.author, 30, 514, cw - 56, 19, 17, z => oSans(z, 500), OC.muted);
+      }));
+      if (s.avgRating) oRich(c, `A nota média do ano foi *${oNum(s.avgRating, 1)}* de 5.`, OM, 1215, OIN, 32, { maxLines: 1 });
+    } },
+    { name: 'Gêneros', pts: [[460, 1165]], draw(c, s) {
+      const g = s.topGenres.slice(0, 4), cols = [OC.accent, OC.sage, OC.amber, OC.ink], a = oAuthor(s); oEyebrow(c, 'O que eu mais li', OM, 176);
+      oRich(c, `Meu gênero foi *${oPlain(g[0].name)}.*`, OM, 254, OIN, 100, { title: true, maxLines: 2 });
+      g.forEach((x, i) => {
+        const y = 600 + i * 112;
+        oLine(c, x.name, OM, y, 640, 36, 24, z => oSerif(z), OC.ink); oText(c, oBooks(x.count).toUpperCase(), W - OM, y, oMono(21), OC.muted, 'right', 0.6);
+        roundRect(c, OM, y + 20, OIN, 26, 13, OC.line); roundRect(c, OM, y + 20, Math.max(26, OIN * x.count / s.totalBooks), 26, 13, cols[i]);
+      });
+      if (a) oCard(c, OM, 1070, OIN, 180, -1, OC.sageSoft, () => {
+        oText(c, 'QUEM EU MAIS LI', 44, 72, oMono(21), OC.sage, 'left', 1); oLine(c, a.name, 44, 128, 560, 50, 28, z => oSerif(z), OC.ink);
+        oText(c, oBooks(a.count), OIN - 44, 126, oSerif(44, true), OC.accent, 'right');
+      });
+    } },
+    { name: 'Do menor ao maior', when: oSizes, pts: [[480, 850]], draw(c, s) {
+      const a = s.shortestBook, b = s.longestBook; oEyebrow(c, 'Do menor ao maior', OM, 176);
+      oRich(c, 'Do mais *curto* ao mais *longo.*', OM, 254, OIN, 100, { title: true, maxLines: 2 });
+      c.strokeStyle = c.fillStyle = OC.accent; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(256, 690); c.bezierCurveTo(300, 530, 600, 480, 722, 550); c.stroke();
+      c.save(); c.translate(734, 558); c.rotate(0.6); c.beginPath(); c.moveTo(12, 0); c.lineTo(-14, -13); c.lineTo(-14, 13); c.fill(); c.restore();
+      oPill(c, `+ ${oNum(b.pages - a.pages)} PÁGINAS`, 470, 505, 20, OC.accent, '#FFFFFF', 'center', oMono(20));
+      oCover(c, a, 256, 875, 220, -3, 1); oCover(c, b, 745, 820, 320, 3, 0);
+      [[a, 'MAIS CURTO', OC.sage, OM, 350], [b, 'MAIS LONGO', OC.accent, 560, 432]].forEach(([k, l, col, x, w]) => {
+        oText(c, l, x, 1120, oMono(20), col, 'left', 1); oLine(c, k.title, x, 1165, w, 36, 24, z => oSerif(z), OC.ink); oText(c, `${oNum(k.pages)} páginas`, x, 1205, oSans(26), OC.muted);
+      });
+    } },
+    { name: 'Perfil', pts: [[W / 2, 900]], draw(c, s) {
+      const me = state.signOn && state.readerName, now = (state.booksAll || []).find(b => b.status === 'currently-reading'), f = oFanBooks(s, 4), x = W / 2;
+      oEyebrow(c, me ? 'Meu perfil' : 'Minha estante', OM, 176);
+      oRich(c, me ? `Bora ler juntos em *${oursYear() + 1}?*` : 'E a estante *continua.*', OM, 254, OIN, 112, { title: true, maxLines: 2 });
+      f.forEach((b, i) => { const k = i - (f.length - 1) / 2; oCover(c, b, x + k * 196, 640 + k * k * 12, 190, k * 7, i); });
+      oCard(c, 170, 686, 740, 490, -1.5, OC.warm, () => {
+        if (me) drawSignAvatar(c, 290, 130, 160); else oCover(c, s.topBooks[0], 370, 130, 130);
+        oLine(c, state.readerName || 'Minha estante', 370, 280, 640, 54, 30, z => oSerif(z), OC.ink, 'center');
+        oLine(c, `${oBooks(s.totalBooks)} em ${oursYear()}${now ? `, e agora lendo ${now.title}` : ''}`, 370, 330, 620, 27, 21, z => oSans(z), OC.muted, 'center');
+        if (me) oPill(c, 'Me segue no RetroBook', 370, 372, 30, OC.accent, '#FFFFFF', 'center');
+        else oLine(c, s.totalPages ? `${oNum(s.totalPages)} páginas` : s.topGenres[0].name, 370, 412, 600, 44, 26, z => oSerif(z, true), OC.accent, 'center');
+      });
+      oText(c, 'Faça a sua no RetroBook', x, 1264, oSans(23), OC.muted, 'center');
+    } }
+  ];
+  const oursSlides = s => OURS_SLIDES.filter(x => !x.when || (s && x.when(s)));
+  const oursTemplates = () => (state.oursFormat === 'carousel' ? oursSlides(state.stats) : [0]).map((x, i) => ({
+    id: `${oursYear()}-${state.oursFormat}${x ? `-${i + 1}` : ''}`, name: x ? `${i + 1}. ${x.name}` : OURS_LABEL[state.oursFormat], title: 'Nossa Retrospectiva', sub: `Retrospectiva de ${oursYear()}` }));
+
+  function drawOursSlide(c, index, s) {
+    const list = oursSlides(s), n = list.length;
+    c.beginPath(); c.rect(0, 0, W, 1350); c.clip(); c.translate(-index * W, 0);
+    oPaper(c, W * n, 1350, list.map((_, i) => [i * W + 250, i % 2 ? 980 : 330, O_RGB[i % 3]]));
+    oThread(c, [[-260, 840], ...list.flatMap((x, i) => x.pts.map(([px, py]) => [px + i * W, py]))]);
+    // Desenha também os vizinhos: é o que faz uma capa continuar no slide seguinte.
+    for (let i = Math.max(0, index - 1); i <= Math.min(n - 1, index + 1); i++) {
+      c.save(); c.translate(i * W, 0); list[i].draw(c, s);
+      for (let k = 0; k < n; k++) roundRect(c, W - OM - (n - k) * 34 + 8, 82, 26, 6, 3, k === i ? OC.accent : OC.edge);
+      c.restore();
+    }
+  }
+  // Story e feed: uma página só e nada em caixa. A favorita no centro das capas, os números grandes, os meses na onda e os fatos soltos no papel.
+  function drawOursPoster(c, s) {
+    const feed = state.oursFormat === 'feed', h = oursH(), a = oAuthor(s), fav = s.topBooks[0], top = feed ? 60 : 110;
+    oPaper(c, W, h, [[900, h * 0.12, O_RGB[0]], [120, h * 0.48, O_RGB[2]], [960, h * 0.86, O_RGB[1]]]);
+    const y = feed ? { fan: 345, num: 690, wave: 850, facts: 1010, row: 148 } : { fan: 850, num: 1304, wave: 1470, facts: 1634, row: 150 };
+    const wave = [[-120, y.wave + 34], [330, y.wave - 26], [780, y.wave + 22], [1200, y.wave - 34]];
+    oThread(c, feed ? [[-200, 520], [180, 478], [840, 400], [1240, 520]] : [[-160, 760], [300, 900], [800, 820], [1240, 940]]); oThread(c, wave);
+    oBrand(c, OM, top); oSign(c, W - OM, top + 21, 'right');
+    oRich(c, `Meu *${oursYear()}* em livros.`, OM, feed ? 158 : 226, feed ? 500 : OIN, feed ? 122 : 176, { title: true, maxLines: 2 });
+    // de fora para dentro: a favorita fica por cima, maior
+    const f = [fav, ...oFanBooks(s, 6).filter(b => b !== fav)].slice(0, feed ? 3 : 5), big = feed ? 218 : 300, cx = feed ? 808 : W / 2;
+    f.map((b, i) => [b, i, i % 2 ? -Math.ceil(i / 2) : Math.ceil(i / 2)]).reverse().forEach(([b, i, k]) => {
+      const n = Math.abs(k); oCover(c, b, cx + Math.sign(k) * [0, feed ? 104 : 192, 340][n], y.fan + n * n * 14, big * [1, 0.84, 0.7][n], k * (feed ? 9 : 7), i);
+    });
+    // números: o de livros é o herói
+    const [first, ...more] = oStats(s), size = feed ? 190 : 230;
+    oLine(c, first[0], OM - 6, y.num, 350, size, 90, z => oSerif(z), OC.accent);
+    more.forEach(([n, label], i) => { const x = more.length > 1 ? 480 + i * 300 : 480; oLine(c, n, x, y.num - 46, 250, 92, 44, z => oSerif(z), OC.ink); oText(c, label.toLowerCase(), x + 2, y.num, oSans(28), OC.muted); });
+    c.save(); c.font = oSerif(size); const nw = Math.min(350, c.measureText(first[0]).width); c.restore();
+    oText(c, first[1].toLowerCase(), more.length ? OM : OM + nw + 24, more.length ? y.num + 50 : y.num, oSerif(40, true), OC.accent);
+    oMonths(c, s, 110, W - 110, wave);
+    const facts = [
+      ['Favorito', fav.title, OC.accent], ['Gênero do ano', s.topGenres[0].name, OC.sage], a && ['Quem eu mais li', a.name, OC.sage],
+      oSizes(s) ? ['Do menor ao maior', `${oNum(s.shortestBook.pages)} a ${oNum(s.longestBook.pages)} páginas`, OC.accent] : ['Melhor mês', s.bestMonth, OC.accent]
+    ].filter(Boolean), cw = (OIN - 48) / 2;
+    facts.forEach(([label, main, col], i) => {
+      const w = facts.length % 2 && i === facts.length - 1 ? OIN : cw, x = OM + (i % 2) * (cw + 48), fy = y.facts + Math.floor(i / 2) * y.row;
+      oText(c, label, x, fy, oSans(25, 600), col);
+      c.save(); c.font = oSerif(36); const long = c.measureText(main).width > w; c.font = oSerif(34); const lines = long ? getWrappedLines(c, main, w, 2) : [main]; c.restore();
+      lines.forEach((l, k) => oLine(c, l, x, fy + (long ? 44 + k * 38 : 54), w, long ? 34 : 50, 26, z => oSerif(z), OC.ink));
+    });
+  }
+  function drawOurs(c, index, s) {
+    ensureOursFonts();
+    if (!s || !s.totalBooks) { drawEmptyStory(c); return; }
+    if (state.oursFormat === 'carousel') drawOursSlide(c, index, s); else drawOursPoster(c, s);
+  }
+
   function getTemplatesForOccasion(occasion, singleBook = null) {
+    if (occasion === 'ours') return oursTemplates();
     const base = TEMPLATES_BY_OCCASION[occasion] || [];
     if (occasion !== 'single') return base;
     const isSticker = state.singleFormat === 'sticker';
@@ -1458,6 +1736,8 @@ function getTodayFormatted() {
       const parsed = parseRowsToBooks(rows);
       if (!parsed.length) { loadingPanel.classList.add('hidden'); errorBox.innerHTML = `<strong>Não foi possível ler os livros deste CSV.</strong>`; errorBox.classList.remove('hidden'); return; }
 
+      // Pelo Perfil a pessoa já confirmou ao clicar em importar; o CSV aberto no Estúdio também substitui a estante da conta.
+      if (!toProfile && window.rbConfirmImport && !(await window.rbConfirmImport())) { loadingPanel.classList.add('hidden'); return; }
       state.booksAll = parsed; window.rbShelfFromCsv = true;
       await enrichBooksCascade(parsed, 40, 84, fileLabel, startTime, false);
       if (toProfile) {
@@ -1602,7 +1882,8 @@ function getTodayFormatted() {
   function computeStatsDataOnly() {
     applyMemberSignature();
     applyBookEdits();
-    state.stats =buildStatsObject(state.booksAll, state.occasion, state.selectedYear, state.selectedMonth, state.selectedBookKey, state.readerName, state.hasAnyDate);
+    state.stats =buildStatsObject(state.booksAll, state.occasion === 'ours' ? 'annual' : state.occasion, // a nossa usa os dados do ano
+      state.occasion === 'ours' ? oursYear() : state.selectedYear, state.selectedMonth, state.selectedBookKey, state.readerName, state.hasAnyDate);
     refreshStudioProjectUI();
   }
   function computeStatsAndRender() {
@@ -4780,6 +5061,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
   function renderTemplateByOccasion(c, occasion, index, s, overrideStats = null, overrideStars = null, forceSticker = false, overrideSpec = null) {
     const showStats = overrideStats !== null ? overrideStats : state.showStats;
     const showStars = overrideStars !== null ? overrideStars : state.showStars;
+    if (occasion === 'ours') { c.save(); drawOurs(c, index, s); c.restore(); return; }
     if (!s || (occasion !== 'single' && s.totalBooks === 0) || (occasion === 'single' && !s.singleBook)) { drawEmptyStory(c); return; }
     c.save(); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     if (occasion === 'single') {
@@ -5029,11 +5311,12 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
   }
 
   // Estúdio com login: a retrospectiva sai das leituras salvas na conta (a mesma estante do Perfil).
+  window.rbOpenOurs = () => { if (OURS_SOON) return; switchAppView('studio'); loadAccountInStudio('ours'); };
   async function loadAccountInStudio(occasion) {
+    if (occasion === 'ours' && OURS_SOON) return;
     const mine = window.rbMyBooks ? window.rbMyBooks() : [];
     if (!mine.length) {
-      errorBox.textContent = 'Sua conta ainda não tem leituras. Importe sua estante ou registre uma leitura no Perfil.';
-      errorBox.classList.remove('hidden'); return;
+      alert('Sua conta ainda não tem leituras. Importe sua estante ou registre uma leitura no Perfil.'); return;
     }
     const all = mine.map((b, idx) => {
         const reading = b.status === 'reading', d = parseDateFlexible(reading ? b.start : b.date) || parseDateFlexible(b.start);
@@ -5051,8 +5334,10 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
           coverUrl: b.coverUrl || '', origCover: b.cover0 || b.coverUrl || ''
         };
       });
-    // Primeiro a pessoa escolhe o ano, o mês ou o livro; só depois carrega as capas do que entrou.
-    const pick = await chooseAccountScope(occasion, all);
+    // Primeiro a pessoa escolhe o ano, o mês ou o livro (a nossa já tem o ano certo); só depois carrega as capas do que entrou.
+    const year = oursYear(), ofYear = all.filter(b => b.status === 'read' && b.year === year);
+    if (occasion === 'ours' && !ofYear.length) { alert(`Você ainda não tem livros lidos em ${year}. Registre uma leitura para ver a Nossa Retrospectiva.`); return; }
+    const pick = occasion === 'ours' ? { books: all.filter(b => b.status !== 'read' || b.year === year), year } : await chooseAccountScope(occasion, all);
     if (!pick) return;
     showBusyModal('Montando sua retrospectiva...', 'Usando as leituras da sua conta...', 10);
     try {
@@ -5102,7 +5387,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         <div class="rbs-pick-books">${list.map(b => `<button type="button" data-key="${escapeHtml(b.key)}"><span class="c">${b.coverUrl ? `<img src="${escapeHtml(window.rbThumb ? window.rbThumb(b.coverUrl) : b.coverUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span><span class="t"><b>${escapeHtml(b.title)}</b><small>${escapeHtml(b.author)}${b.status === 'currently-reading' ? ' • Lendo' : (b.dateFormatted ? ` • ${b.dateFormatted}` : '')}</small></span></button>`).join('')}</div>`;
     } else if (!years.length) {
       body = '<p class="rbp-hint">Suas leituras ainda não têm data de término. Use o Livro único.</p>';
-    } else if (occasion === 'annual') {
+    } else if (occasion !== 'monthly') {
       body = `<div class="rbs-pick-grid">${years.map(y => `<button type="button" data-year="${y}"><b>${y}</b><small>${count(reads.filter(b => b.year === y).length)}</small></button>`).join('')}</div>`;
     } else {
       body = years.map(y => `<h4 class="rbs-pick-y">${y}</h4><div class="rbs-pick-grid">${[...new Set(reads.filter(b => b.year === y).map(b => b.month))].sort((a, b) => b - a)
@@ -5547,23 +5832,24 @@ function getActiveFanSpec() {
   function isStickerMode() { return state.occasion === 'single' && state.singleFormat === 'sticker'; }
   function getActiveTemplatesList() { return getTemplatesForOccasion(state.occasion, state.stats?.singleBook || null); }
   function syncCanvasFormatUI() {
-    const sticker = isStickerMode(), targetW = sticker ? SW : W, targetH = sticker ? SH : H;
+    const sticker = isStickerMode(), ours = state.occasion === 'ours', targetW = sticker ? SW : W, targetH = sticker ? SH : (ours ? oursH() : H);
     if (storyCanvas.width !== targetW || storyCanvas.height !== targetH) { storyCanvas.width = targetW; storyCanvas.height = targetH; }
-    storyFrame.classList.toggle('is-sticker', sticker);
+    storyFrame.classList.toggle('is-sticker', sticker); storyFrame.classList.toggle('is-feed', ours && state.oursFormat !== 'story');
+    oursFormatTabs.querySelectorAll('button').forEach(b => { const on = b.dataset.ours === state.oursFormat; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
     fmtStoryBtn.classList.toggle('active', !sticker); fmtStickerBtn.classList.toggle('active', sticker);
-    if (downloadCurrentLabel) downloadCurrentLabel.textContent = sticker ? 'Baixar Adesivo (PNG)' : 'Baixar Story (PNG)';
+    if (downloadCurrentLabel) downloadCurrentLabel.textContent = ours ? { story: 'Baixar Story (PNG)', carousel: 'Baixar este slide (PNG)', feed: 'Baixar Feed (PNG)' }[state.oursFormat] : sticker ? 'Baixar Adesivo (PNG)' : 'Baixar Story (PNG)';
     const pub = document.getElementById('studioPublishBtn'), single = state.occasion === 'single' && state.stats?.singleBook;
     if (pub) {
       pub.hidden = !single;
       pub.textContent = sticker ? 'Publicar adesivo no feed' : 'Postar livro no feed';
-      document.getElementById('studioStoryNote').hidden = Boolean(single);
+      document.getElementById('studioStoryNote').hidden = Boolean(single) || ours;
     }
   }
   function updateStageCounter() {
     const list = getActiveTemplatesList();
     stageCounter.textContent = `( ${String(state.activeIndex + 1).padStart(2, '0')} / ${String(list.length).padStart(2, '0')} )`;
     downloadAllBtn.classList.toggle('hidden', list.length <= 1);
-    downloadAllBtn.textContent = isStickerMode() ? `Baixar os ${list.length} adesivos` : `Baixar os ${list.length} modelos`;
+    downloadAllBtn.textContent = isStickerMode() ? `Baixar os ${list.length} adesivos` : `Baixar os ${list.length} ${state.occasion === 'ours' ? 'slides' : 'modelos'}`;
   }
   function buildThumbnailsStrip() {
     const list = getActiveTemplatesList(), sticker = isStickerMode();
@@ -5574,10 +5860,11 @@ function getActiveFanSpec() {
     gallerySubtitle.textContent = list[state.activeIndex].sub;
     syncCanvasFormatUI(); updateStageCounter();
 
-    const cw = sticker ? 300 : 270, ch = sticker ? 100 : 480;
+    const feed = state.occasion === 'ours' && state.oursFormat !== 'story', cw = sticker ? 300 : 270, ch = sticker ? 100 : (feed ? 338 : 480);
+    studioGrid.classList.toggle('is-one', list.length < 2);
     thumbsStrip.innerHTML = list.map((v, idx) => `
       <button type="button" class="thumb-card ${v.isBonus ? 'is-bonus' : ''} ${idx === state.activeIndex ? 'active' : ''}" data-idx="${idx}">
-        <div class="thumb-frame ${sticker ? 'is-sticker' : ''}"><canvas width="${cw}" height="${ch}" id="thumbCanvas-${idx}"></canvas></div>
+        <div class="thumb-frame ${sticker ? 'is-sticker' : feed ? 'is-feed' : ''}"><canvas width="${cw}" height="${ch}" id="thumbCanvas-${idx}"></canvas></div>
         <span class="thumb-label">${escapeHtml(v.name)}</span>
       </button>
     `).join('');
@@ -5620,6 +5907,10 @@ function getActiveFanSpec() {
     bookSelect.value = state.selectedBookKey || ''; updateOccasionVisibility();
   }
   function updateOccasionVisibility() {
+    document.querySelectorAll('.rbs-acc').forEach(b => b.classList.toggle('is-on', !state.singleOnlyMode && b.dataset.acc === state.occasion));
+    studioGrid.dataset.occ = state.occasion; studioGrid.classList.toggle('is-loose', state.singleOnlyMode); // is-loose: livro avulso, sem dados da conta
+    occOursBtn.classList.toggle('hidden', state.singleOnlyMode); occOursBtn.classList.toggle('active', state.occasion === 'ours');
+    oursFormatTabs.classList.toggle('hidden', state.singleOnlyMode || state.occasion !== 'ours');
     if (state.singleOnlyMode) {
       state.occasion = 'single';
       occAnnualBtn.classList.add('hidden'); occMonthlyBtn.classList.add('hidden');
@@ -5638,7 +5929,7 @@ function getActiveFanSpec() {
     occAnnualBtn.classList.toggle('active', state.occasion === 'annual');
     occMonthlyBtn.classList.toggle('active', state.occasion === 'monthly');
     occSingleBtn.classList.toggle('active', state.occasion === 'single');
-    yearSelect.classList.toggle('hidden', state.occasion === 'single');
+    yearSelect.classList.toggle('hidden', state.occasion === 'single' || state.occasion === 'ours');
     monthSelect.classList.toggle('hidden', state.occasion !== 'monthly' || state.selectedYear === 'all');
     bookSelect.classList.toggle('hidden', state.occasion !== 'single');
     singleStarsPicker.classList.toggle('hidden', state.occasion !== 'single');
@@ -5650,7 +5941,7 @@ function getActiveFanSpec() {
     const best = [...monthsPresent].sort((a, b) => b - a)[0] ?? 0; state.selectedMonth = best; monthSelect.value = best;
   }
   function switchOccasion(newOccasion) {
-    if (state.singleOnlyMode && newOccasion !== 'single') return;
+    if ((state.singleOnlyMode && newOccasion !== 'single') || (newOccasion === 'ours' && OURS_SOON)) return;
     state.occasion = newOccasion; state.activeIndex = 0; updateOccasionVisibility();
     computeStatsDataOnly(); buildThumbnailsStrip();
     updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
@@ -5677,7 +5968,6 @@ function getActiveFanSpec() {
     }
   }
 
-  changeCsvBtn.addEventListener('click', () => openStudioUploadModal());
   srcMaratonaBtn.addEventListener('click', () => setInputSourceMode('maratona'));
   srcGenericBtn.addEventListener('click', () => setInputSourceMode('generic'));
   srcSingleSearchBtn.addEventListener('click', () => setInputSourceMode('single-search'));
@@ -5751,6 +6041,11 @@ function getActiveFanSpec() {
   dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
   dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); const file = e.dataTransfer.files[0]; if (file) processFileWithProgress(file); });
+  occOursBtn.addEventListener('click', () => switchOccasion('ours'));
+  oursFormatTabs.addEventListener('click', e => {
+    const fmt = e.target.closest('[data-ours]')?.dataset.ours; if (!fmt || fmt === state.oursFormat) return;
+    state.oursFormat = fmt; state.activeIndex = 0; buildThumbnailsStrip(); renderAllThumbnails(); renderMainStory();
+  });
   occAnnualBtn.addEventListener('click', () => switchOccasion('annual'));
   occMonthlyBtn.addEventListener('click', () => switchOccasion('monthly'));
   occSingleBtn.addEventListener('click', () => switchOccasion('single'));
@@ -5858,7 +6153,7 @@ function getActiveFanSpec() {
 
   downloadCurrentBtn.addEventListener('click', async () => {
     const list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
-    const filename = `RetroBook-${state.occasion}-${list[state.activeIndex].id}${suffix}.png`;
+    const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[state.activeIndex].id}${suffix}.png`;
     renderMainStory();
 
     if (isDesktopBrowser) {
@@ -5892,7 +6187,7 @@ function getActiveFanSpec() {
     if (isDesktopBrowser) {
       for (let i = 0; i < list.length; i++) {
         renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
-        const filename = `RetroBook-${state.occasion}-${list[i].id}${suffix}.png`;
+        const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
         try { await triggerDesktopDownload(storyCanvas, filename); }
         catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); break; }
         await sleep(500);
@@ -5906,7 +6201,7 @@ function getActiveFanSpec() {
       try {
         for (let i = 0; i < list.length; i++) {
           renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
-          const filename = `RetroBook-${state.occasion}-${list[i].id}${suffix}.png`;
+          const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
           items.push({ filename, ...canvasToPngDataAndBlob(storyCanvas) });
         }
       } catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); }
@@ -5917,7 +6212,7 @@ function getActiveFanSpec() {
 
     for (let i = 0; i < list.length; i++) {
       renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
-      const filename = `RetroBook-${state.occasion}-${list[i].id}${suffix}.png`;
+      const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
       try { const { blob } = canvasToPngDataAndBlob(storyCanvas); triggerBlobDownload(blob, filename); }
       catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); break; }
       await sleep(500);

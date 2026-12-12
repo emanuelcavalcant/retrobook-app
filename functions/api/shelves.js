@@ -1,22 +1,36 @@
 import { currentUser, json, readJson, userIdByHandle, safeCover } from '../_auth.js';
 
-// Estantes da pessoa: "Quero ler" (sempre existe) + estantes criadas por ela, cada uma com sua ordem.
+// Estantes da pessoa: "Quero ler" (nasce no primeiro livro salvo e some quando esvazia) + as criadas por ela, cada uma com sua ordem.
 const MAX_SHELVES = 30, MAX_BOOKS = 1000;
 export const bookKey = (title, author) => `${title}|${author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9|]+/g, ' ').trim();
 
 async function ensureWant(env, userId) {
-  const want = await env.DB.prepare(`SELECT id FROM shelves WHERE user_id = ? AND kind = 'want'`).bind(userId).first();
-  if (want) return want.id;
-  return (await env.DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at) VALUES (?, 'Quero ler', 'want', 0, ?) RETURNING id`).bind(userId, Date.now()).first()).id;
+  // Um comando só: dois pedidos ao mesmo tempo não criam duas estantes.
+  await env.DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at)
+    SELECT ?1, 'Quero ler', 'want', 0, ?2 WHERE NOT EXISTS (SELECT 1 FROM shelves WHERE user_id = ?1 AND kind = 'want')`).bind(userId, Date.now()).run();
+  return (await env.DB.prepare(`SELECT id FROM shelves WHERE user_id = ? AND kind = 'want' ORDER BY id LIMIT 1`).bind(userId).first()).id;
+}
+// Contas antigas podem ter "Quero ler" repetida: junta os livros na mais antiga (privada, se alguma era).
+async function mergeWants(env, userId) {
+  const DB = env.DB, first = `(SELECT MIN(id) FROM shelves WHERE user_id = ?1 AND kind = 'want')`;
+  const extra = `(SELECT id FROM shelves WHERE user_id = ?1 AND kind = 'want' AND id > ${first})`;
+  await DB.batch([
+    `UPDATE OR IGNORE shelf_books SET shelf_id = ${first} WHERE shelf_id IN ${extra}`,
+    `UPDATE shelves SET private = (SELECT MAX(private) FROM shelves WHERE user_id = ?1 AND kind = 'want') WHERE id = ${first}`,
+    `DELETE FROM shelves WHERE id IN ${extra}`
+  ].map(sql => DB.prepare(sql).bind(userId)));
 }
 // Estante privada (private = 1) só aparece para a dona; para os outros, só as públicas.
 async function list(env, userId, onlyPublic = false) {
-  if (!onlyPublic) await ensureWant(env, userId);
-  const shelves = (await env.DB.prepare(`SELECT id, name, kind, position, private FROM shelves WHERE user_id = ? ${onlyPublic ? 'AND private = 0' : ''} ORDER BY position, id`).bind(userId).all()).results;
+  const load = async () => (await env.DB.prepare('SELECT id, name, kind, position, private FROM shelves WHERE user_id = ? ORDER BY position, id').bind(userId).all()).results;
+  let shelves = await load();
+  if (shelves.filter(s => s.kind === 'want').length > 1) { await mergeWants(env, userId); shelves = await load(); }
+  if (onlyPublic) shelves = shelves.filter(s => !s.private);
   const books = (await env.DB.prepare(
     `SELECT b.shelf_id AS shelfId, b.book_key AS key, b.title, b.author, b.cover, b.position FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id
       WHERE s.user_id = ? ORDER BY b.position, b.added_at DESC`).bind(userId).all()).results;
-  return shelves.map(s => ({ ...s, private: !!s.private, books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }));
+  return shelves.map(s => ({ ...s, private: !!s.private, books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }))
+    .filter(s => s.kind !== 'want' || s.books.length);
 }
 const own = (env, userId, id) => env.DB.prepare('SELECT id, kind FROM shelves WHERE id = ? AND user_id = ?').bind(id, userId).first();
 
