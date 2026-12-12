@@ -1,5 +1,5 @@
 import { currentUser, json, publicUser, sha256 } from '../_auth.js';
-import { putImage, getImage, deleteImage } from '../_images.js';
+import { putImage, getImage, deleteImage, moveToR2 } from '../_images.js';
 
 // Foto de perfil e capa enviadas pela pessoa (guardadas pelo _images.js: R2, ou D1 nas antigas).
 // Tamanhos: foto 400 × 400 px, capa 1500 × 500 px (o site recorta e comprime antes de enviar).
@@ -8,22 +8,14 @@ const COVER_MAX = 400_000; // capa de livro trocada pela pessoa (400 × 600 px)
 export const coverKey = async (userId, bookKey) => `cover/${userId}/${(await sha256(bookKey)).slice(0, 32)}`;
 
 // GET /api/img?u=<id>&k=avatar|banner (ou ?p=<post>) -> a imagem. O ?v= na URL muda a cada troca, então pode ficar em cache.
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const q = new URL(request.url).searchParams;
-  if (q.get('k') === 'cover') { // capa de livro que a pessoa trocou
-    const u = q.get('u') || '', b = q.get('b') || '', ok = /^\d+$/.test(u) && /^[0-9a-f]{32}$/.test(b);
-    const head = mime => ({ 'Content-Type': mime || 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' });
-    const o = ok && env.IMAGES && await env.IMAGES.get(`cover/${u}/${b}`);
-    if (o) return new Response(o.body, { headers: head(o.httpMetadata?.contentType) });
-    const row = ok && await env.DB.prepare('SELECT mime, data FROM book_covers WHERE user_id = ? AND hash = ?').bind(Number(u), b).first();
-    if (row) return new Response(new Uint8Array(row.data), { headers: head(row.mime) });
-    return new Response('Not found', { status: 404 });
-  }
-  const post = q.has('p'); // imagem de um adesivo postado no feed
-  const id = Number(post ? q.get('p') : q.get('u')), kind = post ? 'post' : q.get('k');
-  if (!Number.isInteger(id) || !(post || kind in KINDS)) return new Response('Not found', { status: 404 });
-  const img = await getImage(env, kind, id);
+  const post = q.has('p'), cover = !post && q.get('k') === 'cover'; // p: adesivo postado no feed; cover: capa de livro que a pessoa trocou
+  const n = Number(post ? q.get('p') : q.get('u')), kind = post ? 'post' : q.get('k'), b = q.get('b') || '';
+  if (!Number.isInteger(n) || !(post || kind in KINDS || (cover && /^[0-9a-f]{32}$/.test(b)))) return new Response('Not found', { status: 404 });
+  const img = await getImage(env, kind, cover ? `${n}/${b}` : n);
   if (!img) return new Response('Not found', { status: 404 });
+  if (img.old) waitUntil(moveToR2(env)); // ainda há imagens no D1: leva mais um lote para o R2
   return new Response(img.body, { headers: { 'Content-Type': img.mime, 'Cache-Control': 'public, max-age=31536000, immutable' } });
 }
 
@@ -46,8 +38,10 @@ export async function onRequestPut({ request, env }) {
     const bookKey = (q.get('book') || '').slice(0, 300);
     if (!bookKey) return json({ error: 'Livro inválido.' }, 400);
     const key = await coverKey(user.id, bookKey);
-    if (env.IMAGES) await env.IMAGES.put(key, buf, { httpMetadata: { contentType: mime }, customMetadata: { bookKey } });
-    else await env.DB.prepare(`INSERT INTO book_covers (user_id, hash, book_key, mime, data, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+    if (env.IMAGES) {
+      await env.IMAGES.put(key, buf, { httpMetadata: { contentType: mime }, customMetadata: { bookKey } });
+      await env.DB.prepare('DELETE FROM book_covers WHERE user_id = ? AND hash = ?').bind(user.id, key.split('/')[2]).run(); // a cópia antiga não serve mais
+    } else await env.DB.prepare(`INSERT INTO book_covers (user_id, hash, book_key, mime, data, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
       ON CONFLICT(user_id, hash) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, key.split('/')[2], bookKey, mime, buf, now).run();
     return json({ bookKey, cover: `/api/img?u=${user.id}&k=cover&b=${key.split('/')[2]}&v=${now}` });
   }
