@@ -1013,10 +1013,16 @@ function getTodayFormatted() {
     const t = c.getTransform(), k = Math.hypot(t.a, t.b);
     c.shadowColor = color; c.shadowBlur = blur * k; c.shadowOffsetX = 0; c.shadowOffsetY = dy * k;
   }
+  // Réguas: OM à esquerda e W - OM à direita. O que encosta nelas é o desenho da letra, sem a folga que a fonte deixa antes e depois.
   function oText(c, text, x, y, font, color, align = 'left', spacing = 0) {
-    c.save(); c.font = font; c.fillStyle = color; c.textAlign = align; c.letterSpacing = `${spacing}px`; c.fillText(text, x, y);
-    const w = c.measureText(text).width; c.restore(); return w;
+    c.save(); c.font = font; c.fillStyle = color; c.textAlign = align; c.letterSpacing = `${spacing}px`; const m = c.measureText(text);
+    c.fillText(text, x + (align === 'left' ? m.actualBoundingBoxLeft : align === 'right' ? -m.actualBoundingBoxRight : 0), y); c.restore(); return m.width;
   }
+  const oInk = (c, text, font) => { c.save(); c.font = font; c.textAlign = 'left'; const m = c.measureText(text); c.restore(); return m.actualBoundingBoxLeft + m.actualBoundingBoxRight; };
+  // Meia largura de uma capa inclinada: é o que encosta na régua.
+  const oHalf = (w, rot) => { const a = Math.abs(rot) * Math.PI / 180; return (w * Math.cos(a) + w * 1.5 * Math.sin(a)) / 2; };
+  // Blocos de larguras `ws` de régua a régua: o primeiro encosta na esquerda, o último na direita e o espaço entre eles é igual.
+  const oSpread = ws => { const gap = (OIN - ws.reduce((a, b) => a + b, 0)) / Math.max(1, ws.length - 1); let x = OM; return ws.map(w => { const at = x; x += w + gap; return at; }); };
   // Uma linha só: diminui até `min` e, se ainda não couber, corta com reticências.
   function oLine(c, text, x, y, maxW, size, min, fontOf, color, align = 'left') {
     let sz = size, t = String(text || ''); c.save(); c.font = fontOf(sz);
@@ -1040,7 +1046,7 @@ function getTodayFormatted() {
       }
       if ((lines.length <= maxLines && !tooWide) || sz <= 24) break;
     }
-    lines.slice(0, maxLines).forEach((l, i) => { const dx = align === 'center' ? -l[l.length - 1].end / 2 : 0; l.forEach(w => { c.font = font(w.em); c.fillStyle = title ? (w.em ? OC.accent : OC.ink) : (w.em ? OC.ink : OC.muted); c.fillText(w.t, x + dx + w.x, top + sz * 0.82 + i * sz * lh); }); });
+    lines.slice(0, maxLines).forEach((l, i) => { c.font = font(l[0].em); const dx = align === 'center' ? -l[l.length - 1].end / 2 : c.measureText(l[0].t).actualBoundingBoxLeft; l.forEach(w => { c.font = font(w.em); c.fillStyle = title ? (w.em ? OC.accent : OC.ink) : (w.em ? OC.ink : OC.muted); c.fillText(w.t, x + dx + w.x, top + sz * 0.82 + i * sz * lh); }); });
     c.restore(); return top + Math.min(lines.length, maxLines) * sz * lh;
   }
   function oBrand(c, x, y) {
@@ -1051,7 +1057,7 @@ function getTodayFormatted() {
   function oSign(c, x, cy, align = 'left') {
     if (!state.readerName) return;
     c.save(); c.font = oSans(28, 700); const tw = c.measureText(state.readerName).width, av = state.signOn ? 60 : 0; c.restore();
-    const x0 = align === 'right' ? x - tw - av : x;
+    const x0 = align === 'right' ? x - oInk(c, state.readerName, oSans(28, 700)) - av : x;
     if (av) drawSignAvatar(c, x0, cy, 46);
     oText(c, state.readerName, x0 + av, cy + 10, oSans(28, 700), OC.ink);
   }
@@ -1109,10 +1115,11 @@ function getTodayFormatted() {
   const O_RGB = ['184,93,59', '63,99,77', '217,149,59'];
 
   // Os 12 meses como nós no fio: quanto mais livros, maior o nó. O melhor mês fica verde.
-  function oMonths(c, s, x0, x1, yAt) {
-    const max = Math.max(1, ...s.monthBookCounts), best = s.monthBookCounts.indexOf(s.bestMonthCount), step = (x1 - x0) / 11;
+  function oMonths(c, s, yAt) {
+    const max = Math.max(1, ...s.monthBookCounts), best = s.monthBookCounts.indexOf(s.bestMonthCount), rOf = n => n ? 12 + 14 * n / max : 9;
+    const x0 = OM + rOf(s.monthBookCounts[0]) + 2, step = (W - OM - rOf(s.monthBookCounts[11]) - 2 - x0) / 11; // +2: metade do contorno
     s.monthBookCounts.forEach((n, i) => {
-      const x = x0 + i * step, y = yAt(x), r = n ? 12 + 14 * n / max : 9, col = i === best ? OC.sage : OC.accent;
+      const x = x0 + i * step, y = yAt(x), r = rOf(n), col = i === best ? OC.sage : OC.accent;
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = n ? col : OC.bg; c.fill(); c.strokeStyle = n ? col : OC.edge; c.lineWidth = 4; c.stroke();
       if (n) oText(c, String(n), x, y + 7, oMono(20), OC.bg, 'center');
       oText(c, MONTHS_PT[i][0], x, y + 62, oMono(22), i === best ? OC.sage : OC.muted, 'center');
@@ -1129,7 +1136,7 @@ function getTodayFormatted() {
   const oSizes = s => s.longestBook && s.shortestBook && s.longestBook.pages > s.shortestBook.pages; // com 1 livro, ou todos iguais, não há comparação
   const oFanBooks = (s, n) => [...s.topBooks].sort((a, b) => Boolean(b.coverImg) - Boolean(a.coverImg)).slice(0, n);
   function oFan(c, books, cx, cy, w, gap, tilt) {
-    const m = (books.length - 1) / 2;
+    const m = (books.length - 1) / 2; if (m) gap = Math.min(gap, (OIN / 2 - oHalf(w, m * tilt)) / m);
     books.forEach((b, i) => oCover(c, b, cx + (i - m) * gap, cy + Math.abs(i - m) ** 2 * w * 0.05, w, (i - m) * tilt, i));
   }
 
@@ -1166,27 +1173,27 @@ function getTodayFormatted() {
     } },
     // Os meses andam no fio, lá no alto; o total do ano é o herói.
     { name: 'O ano em números', pts: () => [[90, 455], [430, 330], [790, 425]], draw(c, s, yAt) {
-      const best = oMonths(c, s, 185, 985, yAt), n = s.totalBooks, label = `${s.bestMonth}, o melhor mês`;
+      const best = oMonths(c, s, yAt), n = s.totalBooks, label = `${s.bestMonth}, o melhor mês`;
       c.save(); c.font = oSerif(34, true); const half = c.measureText(label).width / 2; c.restore();
       const bx = Math.min(Math.max(best.x, OM + half), W - OM - half); oText(c, label, bx, Math.min(yAt(bx - half), yAt(bx), yAt(bx + half)) - 56, oSerif(34, true), OC.sage, 'center');
-      oLine(c, oNum(n), OM - 16, 940, OIN, 480, 160, z => oSerif(z), OC.accent);
+      oLine(c, oNum(n), OM, 940, OIN, 480, 160, z => oSerif(z), OC.accent);
       oText(c, n === 1 ? 'livro lido.' : 'livros lidos.', OM, 1050, oSerif(104, true), OC.ink, 'left', -3);
       const now = new Date(), y0 = oursYear(), end = now.getFullYear() === y0 ? now : new Date(y0, 11, 31), every = Math.max(1, Math.round((end - new Date(y0, 0, 0)) / 864e5 / n));
-      [s.totalPages && [oNum(s.totalPages), 'páginas'], n > 1 && [every === 1 ? '1 dia' : `${every} dias`, 'para cada livro'], s.avgRating && [`${oNum(s.avgRating, 1)} ★`, 'nota média']].filter(Boolean)
-        .forEach(([a, b], i) => { oLine(c, a, OM + i * 310, 1202, 280, 62, 36, z => oSerif(z), OC.ink); oText(c, b, OM + i * 310 + 2, 1246, oSans(27), OC.muted); });
+      const row = [s.totalPages && [oNum(s.totalPages), 'páginas'], n > 1 && [every === 1 ? '1 dia' : `${every} dias`, 'para cada livro'], s.avgRating && [`${oNum(s.avgRating, 1)} ★`, 'nota média']].filter(Boolean), xs = oSpread(row.map(([a, b]) => Math.max(oInk(c, a, oSerif(62)), oInk(c, b, oSans(27)))));
+      row.forEach(([a, b], i) => { oText(c, a, xs[i], 1202, oSerif(62), OC.ink); oText(c, b, xs[i], 1246, oSans(27), OC.muted); });
     } },
     // Página de revista: a favorita grande de um lado, o texto do outro, as outras duas embaixo.
     { name: 'O favorito', pts: s => [[330, 640], [800, s.topBooks.length > 1 ? 885 : 1010]], draw(c, s) {
       const [b, ...more] = s.topBooks.slice(0, 3), dy = more.length ? 0 : 110, x = 596, w = W - OM - x, ty = dy + (b.title.length < 16 ? 70 : 0); // título curto desce para o meio da capa
-      oCover(c, b, 322, 540 + dy, 420, -4, 0);
+      oCover(c, b, OM + oHalf(420, 4), 540 + dy, 420, -4, 0);
       oText(c, 'O favorito do ano', x, 330 + ty, oSerif(38, true), OC.accent);
       const y = oRich(c, oPlain(b.title), x, 362 + ty, w, 112, { title: true, maxLines: 4 });
       oLine(c, b.author, x, y + 44, w, 30, 22, z => oSans(z), OC.muted);
       if (b.rating) oText(c, `★ ${oNum(b.rating, 1)}`, x, y + (b.author ? 100 : 50), oSerif(44), OC.sage);
       more.forEach((m, i) => {
-        const mx = OM + i * 470; oCover(c, m, mx + 80, 1140, 160, i ? 3 : -3, i + 1);
-        c.save(); c.font = oSerif(34); c.fillStyle = OC.ink; c.textAlign = 'left'; const ls = getWrappedLines(c, m.title, 230, 3); ls.forEach((l, k) => c.fillText(l, mx + 192, 1112 + k * 38)); c.restore();
-        oLine(c, m.author, mx + 192, 1112 + ls.length * 38 + 2, 230, 23, 18, z => oSans(z), OC.muted);
+        const mx = i ? x : OM, tw = i ? 204 : 230; oCover(c, m, mx + oHalf(160, 3), 1140, 160, i ? 3 : -3, i + 1);
+        c.save(); c.font = oSerif(31); const ls = getWrappedLines(c, m.title, tw, 3); c.restore(); ls.forEach((l, k) => oLine(c, l, mx + 192, 1112 + k * 36, tw, 31, 22, z => oSerif(z), OC.ink));
+        oLine(c, m.author, mx + 192, 1112 + ls.length * 36 + 2, tw, 23, 18, z => oSans(z), OC.muted);
       });
     } },
     // Só para quem terminou uma saga: os volumes em escada, do primeiro ao último, subindo com o fio.
@@ -1194,23 +1201,24 @@ function getTodayFormatted() {
       const g = s.saga, vols = g.books.length > 9 ? [...g.books.slice(0, 8), g.books[g.books.length - 1]] : g.books, n = vols.length, pages = g.books.reduce((t, b) => t + (b.pages || 0), 0);
       oText(c, 'Saga completa', OM, 196, oSerif(40, true), OC.sage);
       oRich(c, `Terminei *${g.name.length < 19 ? g.name.replace(/ /g, '\u00a0') : g.name}.*`, OM, 222, OIN, 128, { title: true, maxLines: 2 });
-      const w = n < 4 ? 270 : 236, gap = Math.min(w + 40, (OIN - w) / (n - 1)), x0 = W / 2 - gap * (n - 1) / 2;
+      const w = n < 3 ? 300 : n < 4 ? 270 : 236, x0 = OM + oHalf(w, 5), gap = (W - OM - oHalf(w, 5) - x0) / (n - 1);
       vols.forEach((b, i) => { const k = i / (n - 1) - 0.5; oCover(c, b, x0 + i * gap, 768 - k * (n < 4 ? 60 : 150), w, k * 10, i); });
-      const nw = oLine(c, oNum(g.total), OM - 8, 1250, 300, 250, 120, z => oSerif(z), OC.accent);
+      const nw = oLine(c, oNum(g.total), OM, 1250, 300, 250, 120, z => oSerif(z), OC.accent);
       oText(c, 'livros, do primeiro ao último', OM + nw + 22, pages ? 1180 : 1246, oSerif(44, true), OC.ink);
-      if (pages) oText(c, `${oNum(pages)} páginas de uma história só`, OM + nw + 24, 1240, oSans(30), OC.muted);
+      if (pages) oText(c, `${oNum(pages)} páginas de uma história só`, OM + nw + 22, 1240, oSans(30), OC.muted);
     } },
     // Um círculo por gênero, do tamanho do que foi lido. O fio passa por trás deles.
     { name: 'Gêneros', pts: () => [[210, 800], [620, 720], [1010, 830]], draw(c, s) {
       const g = s.topGenres.slice(0, 4), a = oAuthor(s), cols = [OC.accent, OC.sage, OC.amber, OC.ink];
       oRich(c, `O ano teve *${g[1] && g[0].count > g[1].count ? 'mais ' : ''}${oPlain(g[0].name)}.*`, OM, 160, OIN, 112, { title: true, maxLines: 2 });
       // Área proporcional aos livros (com um mínimo para o nome caber), em zigue-zague e sem um encostar no outro.
-      const rel = g.map(x => Math.max(0.46, Math.sqrt(x.count / g[0].count))); let R = 235, r, xs, dy, total;
-      for (;; R -= 3) {
+      const rel = g.map(x => Math.max(0.46, Math.sqrt(x.count / g[0].count))); let R = g.length > 1 ? 290 : 235, r, xs, dy, total;
+      for (;; R -= 1) {
         r = rel.map(v => v * R); xs = [r[0]]; dy = [0];
         for (let i = 1; i < r.length; i++) { const d = r[i - 1] + r[i] + 14, v = d * 0.75; xs.push(xs[i - 1] + Math.sqrt(d * d - v * v)); dy.push(i % 2 ? dy[i - 1] - v : dy[i - 1] + v); }
-        total = Math.max(...xs.map((x, i) => x + r[i])); if (total <= OIN || R < 90) break;
+        total = Math.max(...xs.map((x, i) => x + r[i])); if ((total <= OIN && Math.max(...dy.map((v, i) => v + r[i])) - Math.min(...dy.map((v, i) => v - r[i])) <= 620) || R < 90) break;
       }
+      if (g.length > 1 && total < OIN) { xs = xs.map((x, i) => x + (OIN - total) * i / (g.length - 1)); total = OIN; } // abre até as réguas
       const top = Math.min(...dy.map((v, i) => v - r[i])), bottom = Math.max(...dy.map((v, i) => v + r[i])), x0 = (W - total) / 2, y0 = 775 - (top + bottom) / 2;
       g.forEach((x, i) => {
         const cx = x0 + xs[i], cy = y0 + dy[i], sz = Math.max(24, Math.min(50, r[i] * 0.24)), ink = cols[i] === OC.amber ? OC.ink : OC.bg;
@@ -1224,8 +1232,9 @@ function getTodayFormatted() {
     // As capas em cima, com o fio subindo da curta para a longa; o título fecha embaixo.
     { name: 'Do menor ao maior', when: oSizes, pts: () => [[250, 660], [740, 470]], draw(c, s) {
       const a = s.shortestBook, b = s.longestBook;
-      oCover(c, a, 222, 672, 216, -4, 1); oCover(c, b, 752, 510, 392, 3, 0);
-      [[a, OM, 350], [b, 560, 432]].forEach(([k, x, w]) => { oLine(c, `${oNum(k.pages)} páginas`, x, 925, w, 56, 34, z => oSerif(z), OC.accent); oLine(c, k.title, x, 972, w, 30, 22, z => oSans(z, 600), OC.ink); });
+      const xb = W - OM - 2 * oHalf(392, 3); // a capa longa encosta na régua direita e o texto dela começa junto com a capa
+      oCover(c, a, OM + oHalf(216, 4), 672, 216, -4, 1); oCover(c, b, xb + oHalf(392, 3), 510, 392, 3, 0);
+      [[a, OM, 350], [b, xb, W - OM - xb]].forEach(([k, x, w]) => { oLine(c, `${oNum(k.pages)} páginas`, x, 925, w, 56, 34, z => oSerif(z), OC.accent); oLine(c, k.title, x, 972, w, 30, 22, z => oSans(z, 600), OC.ink); });
       oRich(c, 'Do mais *curto* ao mais *longo.*', OM, 1046, 720, 112, { title: true, maxLines: 2 });
     } },
     // A pessoa no centro, com os livros do ano atrás.
@@ -1233,7 +1242,8 @@ function getTodayFormatted() {
       const me = state.signOn && state.readerName, now = (state.booksAll || []).find(b => b.status === 'currently-reading'), f = oFanBooks(s, me ? 4 : 5), x = W / 2;
       oRich(c, me ? `Bora ler juntos em *${oursYear() + 1}?*` : 'E a estante *continua.*', x, 160, me ? 660 : 820, 108, { title: true, maxLines: 2, align: 'center' });
       if (me) {
-        f.forEach((b, i) => { const k = i - (f.length - 1) / 2; oCover(c, b, x + k * 236, 610 + k * k * 16, 224, k * 7, i); });
+        const m = (f.length - 1) / 2, gap = m ? Math.min(236, (OIN / 2 - oHalf(224, m * 7)) / m) : 0;
+        f.forEach((b, i) => { const k = i - m; oCover(c, b, x + k * gap, 610 + k * k * 16, 224, k * 7, i); });
         c.save(); oShadow(c, 44, 22, 'rgba(31,27,24,0.4)'); c.fillStyle = OC.bg; c.beginPath(); c.arc(x, 690, 152, 0, Math.PI * 2); c.fill(); c.restore();
         drawSignAvatar(c, x - 140, 690, 280);
       } else oFan(c, f, x, 620, 236, 152, 7);
@@ -1269,17 +1279,23 @@ function getTodayFormatted() {
     oBrand(c, OM, top); oSign(c, W - OM, top + 21, 'right');
     oRich(c, `Meu *${oursYear()}* em livros.`, OM, feed ? 158 : 226, feed ? 500 : OIN, feed ? 122 : 176, { title: true, maxLines: 2 });
     // de fora para dentro: a favorita fica por cima, maior
-    const f = [fav, ...oFanBooks(s, 6).filter(b => b !== fav)].slice(0, feed ? 3 : 5), big = feed ? 218 : 300, cx = feed ? 808 : W / 2;
+    const f = [fav, ...oFanBooks(s, 6).filter(b => b !== fav)].slice(0, feed ? 3 : 5), big = feed ? 190 : 300, n2 = [1, 0.84, 0.7], tilt = feed ? 9 : 7;
+    const gaps = feed ? [0, 92] : [0, 192, OIN / 2 - oHalf(big * n2[2], 2 * tilt)];
+    if (!feed && f.length > 3) gaps[1] = gaps[2] * 0.565;
+    // quanto o leque avança para cada lado: no feed ele encosta na régua direita, no story fica no centro
+    const ext = n => gaps[n] + oHalf(big * n2[n], n * tilt), toL = ext(Math.floor(f.length / 2)), toR = ext(Math.floor((f.length - 1) / 2)), cx = feed ? W - OM - toR : W / 2 + (toL - toR) / 2;
     f.map((b, i) => [b, i, i % 2 ? -Math.ceil(i / 2) : Math.ceil(i / 2)]).reverse().forEach(([b, i, k]) => {
-      const n = Math.abs(k); oCover(c, b, cx + Math.sign(k) * [0, feed ? 104 : 192, 340][n], y.fan + n * n * 14, big * [1, 0.84, 0.7][n], k * (feed ? 9 : 7), i);
+      const n = Math.abs(k); oCover(c, b, cx + Math.sign(k) * gaps[n], y.fan + n * n * 14, big * n2[n], k * tilt, i);
     });
     // números: o de livros é o herói
     const [first, ...more] = oStats(s), size = feed ? 190 : 230;
-    oLine(c, first[0], OM - 6, y.num, 350, size, 90, z => oSerif(z), OC.accent);
-    more.forEach(([n, label], i) => { const x = more.length > 1 ? 480 + i * 300 : 480; oLine(c, n, x, y.num - 46, 250, 92, 44, z => oSerif(z), OC.ink); oText(c, label.toLowerCase(), x + 2, y.num, oSans(28), OC.muted); });
+    const hero = Math.max(Math.min(350, oInk(c, first[0], oSerif(size))), oInk(c, first[1].toLowerCase(), oSerif(40, true)));
+    const xs = oSpread([hero, ...more.map(([n, l]) => Math.max(oInk(c, n, oSerif(92)), oInk(c, l.toLowerCase(), oSans(28))))]);
+    oLine(c, first[0], OM, y.num, 350, size, 90, z => oSerif(z), OC.accent);
+    more.forEach(([n, label], i) => { const x = xs[i + 1]; oText(c, n, x, y.num - 46, oSerif(92), OC.ink); oText(c, label.toLowerCase(), x, y.num, oSans(28), OC.muted); });
     c.save(); c.font = oSerif(size); const nw = Math.min(350, c.measureText(first[0]).width); c.restore();
     oText(c, first[1].toLowerCase(), more.length ? OM : OM + nw + 24, more.length ? y.num + 50 : y.num, oSerif(40, true), OC.accent);
-    oMonths(c, s, 110, W - 110, wave);
+    oMonths(c, s, wave);
     const g = s.saga, sizes = oSizes(s), cw = sizes ? 470 : (OIN - 48) / 2, facts = [ // quem terminou uma saga vê a saga no lugar do autor
       ['Favorito', fav.title, OC.accent], ['Gênero do ano', s.topGenres[0].name, OC.sage], g ? [`Saga completa, ${oBooks(g.total)}`, g.name, OC.accent, g.books] : a && ['Quem eu mais li', a.name, OC.sage], !sizes && ['Melhor mês', s.bestMonth, OC.accent]
     ].filter(Boolean);
@@ -1296,11 +1312,11 @@ function getTodayFormatted() {
     });
     if (!sizes) return;
     // Do menor ao maior: as duas capas em pé no mesmo chão, com o fio subindo de uma para a outra.
-    const floor = y.facts + 218, x1 = 676, x2 = 914;
-    oText(c, 'Do menor ao maior', x1 - 84, y.facts, oSans(25, 600), OC.accent);
-    c.save(); c.translate(x1 + 20, 0); oThread(c, oCurve([[-20, floor - 50], [60, floor - 62], [120, floor - 112], [218, floor - 130]]), x2 - x1 - 40); c.restore();
+    const floor = y.facts + 218, col = 592, x1 = col + oHalf(92, 3), x2 = W - OM - oHalf(144, 3); // `col`: régua da segunda coluna
+    oText(c, 'Do menor ao maior', col, y.facts, oSans(25, 600), OC.accent);
+    c.save(); c.translate(x1 + 20, 0); oThread(c, oCurve([[-20, floor - 50], [(x2 - x1) * 0.28, floor - 62], [(x2 - x1) * 0.56, floor - 112], [x2 - x1 - 20, floor - 130]]), x2 - x1 - 40); c.restore();
     oCover(c, s.shortestBook, x1, floor - 69, 92, -3, 1); oCover(c, s.longestBook, x2, floor - 108, 144, 3, 0);
-    [[s.shortestBook, x1], [s.longestBook, x2]].forEach(([b, x]) => oText(c, `${oNum(b.pages)} páginas`, x, floor + 46, oSans(25, 600), OC.ink, 'center'));
+    [[s.shortestBook, col, 'left'], [s.longestBook, W - OM, 'right']].forEach(([b, x, al]) => oText(c, `${oNum(b.pages)} páginas`, x, floor + 46, oSans(25, 600), OC.ink, al));
   }
   function drawOurs(c, index, s) {
     ensureOursFonts();
