@@ -85,6 +85,11 @@
   const cover = (b, extra = '') => `<div class="rbp-cover" data-key="${esc(bookKey(b))}">${b.coverUrl
     ? `<img src="${esc(window.rbThumb(b.coverUrl))}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer">`
     : `<div class="ph"><b>${esc(b.title)}</b>${esc(b.author)}</div>`}${extra}</div>`;
+  // Lidos do mais recente ao mais antigo; sem data vão no fim, em ordem alfabética.
+  const byRecent = list => {
+    const when = b => dateOf(b.date)?.getTime() ?? 0;
+    return [...list].sort((x, y) => when(y) - when(x) || x.title.localeCompare(y.title, 'pt-BR'));
+  };
   const countBy = (list, fn) => {
     const m = new Map();
     list.forEach(b => { const k = fn(b); if (k) m.set(k, (m.get(k) || 0) + 1); });
@@ -150,8 +155,7 @@
     }
     if (read.length) {
       // Primeiro o que está lendo agora; depois os lidos por data, do mais recente ao mais antigo (sem data vão no fim).
-      const when = b => dateOf(b.date)?.getTime() ?? -Infinity;
-      const shelf = [...reading.map(b => ({ ...b, now: true })), ...[...read].sort((x, y) => when(y) - when(x))];
+      const shelf = [...reading.map(b => ({ ...b, now: true })), ...byRecent(read)];
       const shown = showAllRead ? shelf : shelf.slice(0, 12);
       html += card('Lidos', `${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}`,
         `<div class="rbp-shelf">${shown.map(b => `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
@@ -189,7 +193,7 @@
     if (reviewsError) return card('Resenhas', 'Não foi possível carregar suas resenhas', `<button type="button" class="rbp-more" data-rbp-action="reload-reviews">Tentar de novo</button>`);
     if (!reviews) { loadReviews(); return card('Resenhas', 'Carregando suas resenhas…', ''); }
     let html = '';
-    const todo = read.filter(b => !reviews.has(bookKey(b)));
+    const todo = byRecent(read.filter(b => !reviews.has(bookKey(b))));
     if (todo.length) {
       html += card('Para resenhar', `Você terminou <em>${todo.length} ${todo.length === 1 ? 'livro' : 'livros'}</em> sem resenha`,
         `<div class="rbp-todo">${todo.map(b => `<button type="button" data-rbp-action="review" data-key="${esc(bookKey(b))}">${cover(b)}<span>+ Escrever</span></button>`).join('')}</div>`);

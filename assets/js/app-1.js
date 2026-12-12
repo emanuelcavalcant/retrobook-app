@@ -5414,6 +5414,8 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       state.booksAll = books; window.rbShelfFromCsv = false;
       await enrichBooksCascade(books, 30, 86, fileLabel, startTime, false); // só busca o que faltar (capa ou gênero)
 
+      // Com login, ocultar/revelar só aparece no livro único: nas outras retrospectivas tudo volta a aparecer.
+      if (occasion !== 'single') [toggleStatsBtn, toggleStarsBtn].forEach(b => { if (b.textContent === 'Oculto') b.click(); });
       state.occasion = occasion; state.activeIndex = 0;
       if (pick.year) state.selectedYear = pick.year;
       state.selectedBookKey = (pick.book || books[0]).key;

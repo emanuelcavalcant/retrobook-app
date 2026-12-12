@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F7F4EE" />
   <meta name="color-scheme" content="light" />
   <script>
@@ -46,7 +46,6 @@
       --radius: 22px; --shadow-sm: 0 2px 10px rgba(31,27,24,0.03);
       --shadow-md: 0 14px 36px rgba(31,27,24,0.06); --shadow-lg: 0 24px 64px rgba(31,27,24,0.12);
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
-      --mascote-color: 24, 12%, 11%;
       --sidebar-w: 256px;
       --topbar-h: 64px;
     }
@@ -1039,7 +1038,7 @@
     .insta-mini-story strong { font-family: 'Fraunces', serif; font-size: 0.82rem; line-height: 1.15; }
 
     .about-creator-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: clamp(20px, 4vw, 42px); box-shadow: var(--shadow-md); display: grid; grid-template-columns: 290px 1fr; gap: clamp(22px, 3.6vw, 42px); align-items: center; position: relative; overflow: hidden; background-image: radial-gradient(circle at 0% 100%, var(--sage-soft), transparent 45%); min-width: 0; }
-    @media (max-width: 860px) { .about-creator-panel { grid-template-columns: 1fr; text-align: center; } }
+    @media (max-width: 860px) { .about-creator-panel { grid-template-columns: 1fr; } }
     .creator-polaroid { background: var(--surface-warm); border: 1px solid var(--border-strong); border-radius: 20px; padding: 12px 12px 16px; box-shadow: var(--shadow-md); transform: rotate(-1.6deg); width: 100%; max-width: 290px; margin-inline: auto; transition: transform 0.3s var(--ease); }
     .creator-polaroid:hover { transform: rotate(0deg) translateY(-4px); }
     .creator-photo-wrap { width: 100%; aspect-ratio: 4 / 5; border-radius: 13px; overflow: hidden; background: var(--surface-soft); border: 1px solid var(--border); }
@@ -1048,28 +1047,10 @@
     .creator-polaroid-cap strong { font-family: 'Caveat', cursive; font-size: 1.32rem; color: var(--text); line-height: 1; }
     .creator-polaroid-cap span { font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; font-weight: 700; color: var(--sage); background: var(--sage-soft); padding: 3px 8px; border-radius: 999px; }
     .creator-story { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
-    @media (max-width: 860px) { .creator-story { align-items: center; } }
     .creator-story h2 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.45rem, 3vw, 2.15rem); font-weight: 600; line-height: 1.15; }
     .creator-story h2 em { font-style: italic; color: var(--accent); font-weight: 500; }
     .creator-story p { color: var(--muted); font-size: 0.92rem; line-height: 1.68; }
-    .creator-facts { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 2px; }
-    @media (max-width: 860px) { .creator-facts { justify-content: center; } }
-    .creator-fact-pill { display: inline-flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: var(--text); background: var(--surface-soft); border: 1px solid var(--border); padding: 6px 12px; border-radius: 10px; }
 
-    .creator-apps-block { margin-top: 6px; padding-top: 14px; border-top: 1px dashed var(--border-strong); display: flex; flex-direction: column; gap: 10px; width: 100%; }
-    .creator-apps-label { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
-    .creator-apps-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-    @media (max-width: 860px) { .creator-apps-row { justify-content: center; } }
-    .creator-app-card { display: inline-flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 14px; background: var(--surface-warm); border: 1px solid var(--border-strong); color: var(--text); text-decoration: none; box-shadow: var(--shadow-sm); transition: transform 0.22s var(--ease), border-color 0.22s, box-shadow 0.22s; max-width: 100%; }
-    .creator-app-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-md); --mascote-color: 16, 52%, 48%; }
-    [data-theme="dark"] .creator-app-card:not(:hover) { --mascote-color: 0, 0%, 100%; }
-    .creator-maratona-svg { height: 28px; width: auto; max-width: 160px; display: block; flex-shrink: 0; }
-    .creator-maratona-svg g { opacity: 1 !important; animation: none !important; }
-    .creator-booklog-wrap { display: inline-flex; align-items: center; gap: 10px; }
-    .creator-booklog-img, .creator-booklog-svg-fallback { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; display: block; flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.14); border: 1px solid rgba(31,27,24,0.12); }
-    .creator-booklog-svg-fallback { display: none; }
-    .creator-booklog-name { font-family: 'DM Serif Display', serif; font-size: 1.4rem; line-height: 1; color: var(--text); }
-    .creator-app-ext { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-left: 2px; }
 
     /* MODAIS DE PREVIEW & SALVAMENTO IPHONE */
     html:has(#previewModal:not(.hidden)), html:has(#previewModal:not(.hidden)) body { overflow: hidden; overscroll-behavior: none; } /* com o exemplo aberto, a página de trás não rola */
@@ -1394,7 +1375,7 @@
     @media (hover: none) {
       .quick-dock-item:hover, .real-template-item:hover, .gf-card:hover, .btn-primary:hover, .search-result-card:hover,
       .home-sticker-thumb:hover, .creator-polaroid:hover, .insta-mini-story:hover, .lucky-trigger-btn:hover,
-      .sidebar-primary-btn:hover, .creator-app-card:hover, .topbar-project-chip:hover, .star-pick:hover { transform: none; }
+      .sidebar-primary-btn:hover, .topbar-project-chip:hover, .star-pick:hover { transform: none; }
     }
 
     /* =========================================================================
@@ -2035,7 +2016,7 @@
     .rbs-acc[data-acc="annual"] { --c: #B4552F; } .rbs-acc[data-acc="monthly"] { --c: #3F634D; } .rbs-acc[data-acc="single"] { --c: #7A5C8E; }
     .rbs-acc.is-on:not(.rb-ours) { border-color: var(--accent); background: var(--accent-soft); }
     /* Com login o Estúdio é só: os 4 cartões, o formato e os modelos. Livro avulso (.is-loose) mantém os campos, porque não tem dados na conta. */
-    body.is-member .rbs-step-h, body.is-member #occasionTabs, body.is-member .rbs-grid:not(.is-loose) :is(.rbs-custom, #singleStatusTabs),
+    body.is-member .rbs-step-h, body.is-member #occasionTabs, body.is-member .rbs-grid:not(.is-loose) :is(#singleStatusTabs, .rbs-custom > :not(.visibility-bar)), body.is-member .rbs-grid:not(.is-loose, [data-occ="single"]) .rbs-custom,
     body.is-member .rbs-grid.is-one .rbs-models, body.is-member .rbs-grid:is([data-occ="annual"], [data-occ="monthly"]) .rbs-type { display: none !important; }
     /* Nossa Retrospectiva: o mesmo cartão no Estúdio e no Perfil */
     .rb-ours, .rb-ours:hover { box-sizing: border-box; width: 100%; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border: 1.5px solid #4A3A30; border-radius: 22px; overflow: hidden; background: radial-gradient(120% 160% at 100% 0, #B4552F 0, #5A2E1D 42%, #1F1B18 78%); color: #FAF6F0; font: inherit; text-align: left; cursor: pointer; }
@@ -2066,7 +2047,7 @@
     @media (max-width: 960px) {
       .rbs-grid.studio-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
       .rbs-preview { order: -1; }
-      body.is-member .rbs-steps { display: contents; } body.is-member .rbs-type { order: -2; }
+      body.is-member .rbs-steps { display: contents; } body.is-member .rbs-type, body.is-member .rbs-grid[data-occ="single"]:not(.is-loose) .rbs-custom { order: -2; }
       .rbs-step { padding: 16px; border-radius: 20px; }
       body:not(.is-member) .rbs-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -2191,6 +2172,41 @@
     @media (min-width: 961px) {
       .rbf-hero, .rbf-join, .lucky-panel, .apk-banner-card, .insta-showcase, .about-creator-panel, .showcase-box,
       html[data-theme] .home-editorial-band { padding-inline: 40px; }
+    }
+    /* Ritmo dos textos: a mesma distância, no site todo, entre a linha de cima, o título, o texto e o que vem depois */
+    :root { --t-cima: 10px; --t-texto: 12px; --t-acao: 22px; --lh-titulo: 1.16; --lh-texto: 1.6; --lh-nota: 1.5; }
+    .section-eyebrow, .rbf-eyebrow, .rbp-label { display: block; margin: 0 0 var(--t-cima); line-height: 1.4; }
+    .home-editorial-copy, .insta-copy, .creator-story { gap: 0; }
+    :is(.home-editorial-copy, .insta-copy, .creator-story, .lucky-header-copy, .rbf-join, .rbf-hero, .showcase-bar, .apk-banner-info, .quick-dock-head) :is(h2, h3) { margin: 0; line-height: var(--lh-titulo); text-wrap: balance; }
+    :is(.home-editorial-copy, .insta-copy, .creator-story, .lucky-header-copy, .showcase-bar, .apk-banner-info) p { margin-top: var(--t-texto); line-height: var(--lh-texto); text-wrap: pretty; }
+    .lucky-header-copy h2 em { white-space: nowrap; }
+    .insta-badge + h2 { margin-top: var(--t-cima); }
+    .home-editorial-links, .insta-perks { margin-top: var(--t-acao); } .insta-actions { margin-top: 14px; }
+    .rbf-join ul { margin-top: 18px; gap: 12px; } .rbf-join li { line-height: 1.5; }
+    .quick-dock-section { gap: 16px; } .home-showcase-stage { gap: 14px; }
+    .quick-dock-text strong { line-height: 1.3; } .quick-dock-text span { margin-top: 2px; line-height: 1.4; }
+    .lucky-synopsis, .rbf-desc, .rbf-text, .rbf-book .rbf-text, .rbp-review blockquote { line-height: var(--lh-texto); }
+    .rb-profile-card h2 { line-height: 1.25; } .rb-profile-sub { line-height: var(--lh-texto); }
+    .rb-profile-note, .rbf-legal, .rbp-hint, .rbp-sub, .rbs-publish-note, .rbp-eta { line-height: var(--lh-nota); }
+    .rbp-title { margin-bottom: 16px; } .rbp-title:last-child { margin-bottom: 0; }
+    .rbp-title:has(+ :is(.rbp-sub, .rbp-hint)), .rbp-empty .rbp-title { margin-bottom: 8px; }
+    .rbp-big { margin: 0 0 8px; line-height: 1.1; }
+    .rbp-review h4 { line-height: 1.3; } .rbp-review .by { margin: 4px 0 6px; line-height: 1.4; } .rbp-review :is(blockquote, .meta) { margin-top: 10px; }
+    .rbf-book h3, .rbf-retro h3 { line-height: 1.25; } .rbf-book .au { margin-top: 4px; line-height: 1.4; } .rbf-book .rbf-text { margin-top: 10px; }
+    .rbf-retro .rbf-eyebrow { margin-bottom: -2px; } .rbf-retro .nums b { line-height: 1.3; } .rbf-retro .nums span { display: block; line-height: 1.35; }
+    .rbs-step-h h3, .rbs-step-h #galleryTitle { line-height: 1.3; } .rbs-step-h #gallerySubtitle { margin-top: 4px; line-height: var(--lh-nota); }
+    .rbs-src { align-content: start; } .rbs-src b { line-height: 1.35; } .rbs-src small { line-height: 1.45; }
+    .rb-ours-t { gap: 4px; } .rb-ours-t :is(small, span) { line-height: 1.4; }
+    body.is-member .rbs-grid[data-occ="single"]:not(.is-loose) .visibility-bar { max-width: none; justify-content: space-around; }
+    @media (max-width: 960px) {
+      html { touch-action: pan-x pan-y; } /* sem zoom de pinça */
+      html body :is(input, select, textarea) { font-size: 16px !important; } /* abaixo de 16px o iPhone dá zoom ao tocar no campo */
+      .m-large-title p { margin-top: 8px; line-height: var(--lh-nota); }
+      .app-content { gap: 22px; } .app-view { gap: 28px; } #viewFeed, #viewAbout, #viewStudio { gap: 20px; }
+    }
+    @media (min-width: 961px) {
+      html[data-theme] .m-large-title p { margin-top: 14px; line-height: var(--lh-nota); }
+      :root { --t-cima: 12px; --t-texto: 14px; --t-acao: 26px; }
     }
   </style>
 </head>
@@ -2538,7 +2554,7 @@
         <!-- BANDA EDITORIAL ABERTA + PRÉVIA AO VIVO DE ADESIVOS 3:1 -->
         <section class="home-editorial-band" id="historia">
           <div class="home-editorial-copy">
-            <span class="section-eyebrow" style="margin-bottom:0;">[ ADESIVOS 3:1 &amp; EDIÇÕES ESPECIAIS ]</span>
+            <span class="section-eyebrow">[ ADESIVOS 3:1 &amp; EDIÇÕES ESPECIAIS ]</span>
             <h2>Stories verticais e <em>adesivos 3:1</em> prontos para colar nas suas fotos.</h2>
             <p>
               Além das retrospectivas anual e mensal, gere adesivos horizontais transparentes para usar sobre fotos de leitura no Instagram — com barra de progresso para quem ainda está lendo.
@@ -2759,7 +2775,7 @@
             <div>
               <span class="section-eyebrow">[ GALERIA DE TEMPLATES REAIS ]</span>
               <h2 style="font-family: 'Fraunces', serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 600;">Explore os 37 modelos reais</h2>
-              <p style="font-size: 0.9rem; color: var(--muted); margin-top: 4px;">Toque em qualquer card para ampliar e testar direto no Estúdio.</p>
+              <p style="font-size: 0.9rem; color: var(--muted);">Toque em qualquer card para ampliar e testar direto no Estúdio.</p>
             </div>
             <div class="showcase-pills" role="tablist" aria-label="Ocasiões na galeria">
               <button type="button" class="active" data-preview="annual">Anual (9)</button>
@@ -2811,7 +2827,7 @@
               </svg>
             </div>
             <div>
-              <span class="section-eyebrow" style="margin-bottom: 4px;">[ APP ANDROID • DOWNLOAD DIRETO ]</span>
+              <span class="section-eyebrow">[ APP ANDROID • DOWNLOAD DIRETO ]</span>
               <h3>Baixe o RetroBook para Android (.APK)</h3>
               <p>Instale o aplicativo direto no seu celular. O download começa imediatamente ao clicar no botão.</p>
             </div>
@@ -2898,47 +2914,9 @@
           <div class="creator-story">
             <span class="section-eyebrow">[ SOBRE O CRIADOR ]</span>
             <h2>A história por trás do <em>RetroBook</em></h2>
-            <p>Olá! Eu sou <strong>Emanuel Cavalcante</strong>, tenho <strong>24 anos</strong> e sou de <strong>Senador Lá Rocque, no Maranhão</strong>. Como leitor, eu uso dois aplicativos para catalogar minhas leituras — <strong>Maratona.app</strong> e <strong>Booklog</strong>.</p>
-            <p>Criei o <strong>RetroBook</strong> como uma alternativa com retrospectivas estilizadas, depois de gerar algumas nos apps. Este estúdio é gratuito, privado e cheio de referências visuais para celebrar cada meta e livro concluído.</p>
-            <div class="creator-facts">
-              <span class="creator-fact-pill">Emanuel Cavalcante</span>
-              <span class="creator-fact-pill">24 anos</span>
-              <span class="creator-fact-pill">Senador Lá Rocque — MA</span>
-            </div>
-
-            <div class="creator-apps-block">
-              <span class="creator-apps-label">Apps onde catalogo minhas leituras:</span>
-              <div class="creator-apps-row">
-                <a class="creator-app-card" href="https://maratona.app/@emanuelcavalcante" target="_blank" rel="noopener noreferrer" aria-label="Perfil de Emanuel Cavalcante no Maratona.app">
-                  <svg class="creator-maratona-svg" viewBox="0 0 2781 533" version="1.1" aria-hidden="true">
-                    <g transform="matrix(4.16667,0,0,4.16667,1061.33,117.413)"><path d="M0,68.339L-21.633,68.339C-21.68,67.33 -21.765,66.33 -21.766,65.331C-21.776,53.789 -21.752,42.247 -21.795,30.706C-21.802,29.003 -21.975,27.275 -22.308,25.606C-22.824,23.014 -24.445,21.372 -27.13,21.027C-29.922,20.669 -32.239,21.818 -33.139,24.37C-34.036,26.913 -34.524,29.723 -34.562,32.425C-34.717,43.201 -34.626,53.982 -34.626,64.76L-34.626,68.278L-56.424,68.278L-56.424,65.202C-56.424,53.946 -56.417,42.691 -56.432,31.435C-56.434,29.815 -56.455,28.186 -56.626,26.578C-56.965,23.395 -58.735,21.43 -61.466,21.023C-64.31,20.6 -66.974,21.996 -67.985,24.966C-68.707,27.085 -69.096,29.416 -69.119,31.658C-69.229,42.913 -69.17,54.169 -69.17,65.425L-69.17,68.21L-91.341,68.21L-91.341,64.936C-91.341,53.585 -91.34,42.234 -91.343,30.883C-91.343,29.834 -91.333,28.784 -91.378,27.736C-91.599,22.586 -91.914,22.207 -97.143,20.967C-97.143,15.732 -97.19,10.413 -97.073,5.097C-97.061,4.53 -96.159,3.596 -95.552,3.487C-88.702,2.254 -78.581,2.223 -72.83,11.42C-68.123,6.207 -62.566,2.788 -55.335,2.553C-48.096,2.317 -42.297,4.787 -38.114,11.123C-34.497,7.218 -30.379,4.435 -25.344,3.214C-12.089,0 -1.13,7.12 -0.228,21.199C0.769,36.76 0,52.434 0,68.339" style="fill:hsl(var(--mascote-color))"></path></g>
-                    <g transform="matrix(4.16667,0,0,4.16667,1222.66,234.484)"><path d="M0,15.174C0.183,18.622 -1.162,22.162 -4.746,23.192C-5.411,23.389 -6.152,23.495 -6.984,23.496C-9.858,23.467 -11.84,21.879 -12.235,19.278C-12.538,17.297 -11.858,15.33 -10.361,14.301C-9.877,13.953 -9.303,13.711 -8.637,13.604C-6.202,13.195 -3.6,13.648 -1.09,13.859C-0.681,13.904 -0.015,14.705 0,15.174M26.472,22.453C21.329,21.14 20.769,20.429 20.737,15.362C20.689,9.388 20.807,3.398 20.638,-2.592C20.347,-13.315 14.293,-20.89 3.932,-23.518C-2.694,-25.209 -10.075,-25.327 -16.805,-24.417C-17.803,-24.28 -18.741,-24.144 -19.664,-23.992L-19.709,-23.992C-22.341,-23.598 -24.836,-23.082 -28.027,-22.022C-27.117,-16.835 -26.906,-10.407 -26.087,-5.416C-25.935,-4.433 -24.982,-3.783 -23.999,-3.98C-23.424,-4.116 -22.88,-4.222 -22.336,-4.343C-20.929,-4.646 -19.484,-5.079 -17.843,-5.419C-14.002,-6.328 -9.961,-6.874 -5.953,-5.893C-1.778,-4.881 -0.098,-2.341 -0.762,1.471C-0.853,1.471 -0.928,1.456 -1.019,1.456C-5.133,1.2 -9.263,0.643 -13.331,0.841C-14.435,0.902 -15.524,1.008 -16.583,1.19L-16.659,1.19C-24.962,2.509 -31.494,7.307 -32.715,16.806C-34.373,29.648 -27.033,40.323 -12.982,40.242C-11.621,40.241 -10.305,40.135 -9.035,39.953C-5.163,39.391 -1.76,37.938 0.991,35.426C1.808,34.7 2.549,33.868 3.244,32.945C5.483,34.819 7.345,36.951 9.689,38.175C13.88,40.382 18.403,40.501 22.94,39.773C23.635,39.667 24.342,39.574 25.027,39.379C26.231,39.036 26.403,38.486 26.418,38.002C26.507,32.784 26.474,27.581 26.472,22.453" style="fill:hsl(var(--mascote-color))"></path></g>
-                    <g transform="matrix(4.16667,0,0,4.16667,1542.32,392.1)"><path d="M0,-59.938C-4.901,-60.558 -7.786,-60.904 -11.87,-60.586C-13.322,-60.48 -15.224,-60.111 -16.643,-59.674C-18.977,-58.956 -22.357,-58.124 -24.166,-56.416L-24.281,-62.352L-44.746,-62.352L-44.746,2.414L-22.633,2.414L-22.633,-31.859C-22.633,-34.078 -22.694,-37.472 -19.691,-39.395C-19.454,-39.531 -19.234,-39.673 -18.972,-39.8C-18.942,-39.815 -18.912,-39.83 -18.882,-39.83C-13.815,-42.25 -8.445,-42.22 -3.016,-41.721C-2.456,-41.675 -1.911,-41.63 -1.306,-41.585C-0.323,-41.494 0.539,-42.265 0.569,-43.248C0.69,-47.045 0.66,-51.34 0.751,-55.47L0.751,-55.833C0.781,-57.194 0.999,-59.5 0.895,-59.629C0.746,-59.813 0.746,-59.813 0,-59.938" style="fill:hsl(var(--mascote-color))"></path></g>
-                    <g transform="matrix(4.16667,0,0,4.16667,1685.49,234.522)"><path d="M0,15.17C0.182,18.618 -1.165,22.158 -4.749,23.186C-5.415,23.383 -6.156,23.489 -6.988,23.489C-9.862,23.459 -11.843,21.87 -12.236,19.269C-12.539,17.287 -11.858,15.321 -10.361,14.293C-9.877,13.945 -9.302,13.703 -8.636,13.597C-6.201,13.189 -3.6,13.642 -1.089,13.854C-0.681,13.899 -0.015,14.701 0,15.17M26.469,22.46C21.326,21.144 20.767,20.434 20.736,15.367C20.691,9.392 20.812,3.403 20.646,-2.587C20.358,-13.311 14.308,-20.888 3.948,-23.52C-2.677,-25.214 -10.058,-25.335 -16.789,-24.428C-17.787,-24.291 -18.725,-24.155 -19.648,-24.004L-19.693,-24.004C-22.253,-23.622 -24.683,-23.125 -27.751,-22.124C-27.897,-22.076 -27.993,-21.931 -27.967,-21.779C-27.097,-16.637 -26.882,-10.339 -26.078,-5.43C-25.927,-4.447 -24.974,-3.797 -23.991,-3.994C-23.417,-4.13 -22.872,-4.236 -22.328,-4.357C-20.921,-4.659 -19.476,-5.091 -17.835,-5.43C-13.993,-6.338 -9.952,-6.882 -5.944,-5.899C-1.77,-4.886 -0.091,-2.345 -0.756,1.467L-0.757,1.467C-4.956,1.218 -9.172,0.631 -13.325,0.831C-14.429,0.892 -15.518,0.998 -16.577,1.179L-16.653,1.179C-24.956,2.495 -31.49,7.29 -32.716,16.788C-34.379,29.63 -27.044,40.308 -12.992,40.232C-11.631,40.232 -10.315,40.126 -9.045,39.945C-5.173,39.385 -1.77,37.933 0.983,35.423C1.8,34.696 2.541,33.865 3.237,32.942C5.475,34.818 7.336,36.951 9.68,38.175C13.87,40.384 18.392,40.505 22.93,39.779C23.625,39.673 24.332,39.58 25.017,39.385C26.221,39.043 26.393,38.493 26.408,38.009C26.499,32.791 26.469,27.588 26.469,22.46" style="fill:hsl(var(--mascote-color))"></path></g>
-                    <g transform="matrix(4.16667,0,0,4.16667,1970.5,89.3823)"><path d="M0,73.803C-0.928,74.056 -2.232,74.328 -3.916,74.624C-5.601,74.918 -7.452,75.066 -9.473,75.066C-12.926,75.066 -16.23,74.518 -19.388,73.424C-22.546,72.331 -25.346,70.667 -27.787,68.435C-30.231,66.205 -32.167,63.363 -33.597,59.91C-35.03,56.458 -35.745,52.374 -35.745,47.658L-35.745,27.702L-41.807,27.702L-41.807,10.651L-33.471,10.651C-31.198,10.398 -29.536,9.766 -28.482,8.756C-27.43,7.745 -26.63,6.483 -26.082,4.967C-25.535,3.451 -24.989,1.809 -24.44,0.041C-24.44,0.041 -24.248,-1.263 -21.725,-1.263L-13.641,-1.263L-13.641,10.651L-1.895,10.651L-1.895,27.702L-13.641,27.702L-13.641,48.163C-13.641,49.848 -13.284,51.175 -12.568,52.142C-11.853,53.111 -10.947,53.805 -9.852,54.225C-8.759,54.648 -7.559,54.857 -6.252,54.857C-4.948,54.857 -3.706,54.731 -2.526,54.479L0,73.803Z" style="fill:hsl(var(--mascote-color))"></path></g>
-                    <g transform="matrix(4.16667,0,0,4.16667,2129.6,218.421)"><path d="M0,22.515C0,25.624 -2.52,28.144 -5.629,28.144C-8.737,28.144 -11.257,25.624 -11.257,22.515L-11.257,0C-11.257,-3.108 -8.737,-5.628 -5.629,-5.628C-2.52,-5.628 0,-3.108 0,0L0,22.515ZM23.444,-1.878C22.156,-5.92 20.226,-9.394 17.652,-12.298C15.078,-15.203 11.841,-17.477 7.942,-19.119C4.042,-20.761 -0.481,-21.582 -5.629,-21.582C-10.778,-21.582 -15.302,-20.761 -19.2,-19.119C-23.1,-17.477 -26.337,-15.203 -28.91,-12.298C-31.485,-9.394 -33.416,-5.92 -34.702,-1.878C-35.99,2.163 -36.632,6.543 -36.632,11.257C-36.632,15.974 -35.99,20.351 -34.702,24.393C-33.416,28.435 -31.485,31.908 -28.91,34.814C-26.337,37.719 -23.1,39.992 -19.2,41.633C-15.302,43.276 -10.778,44.097 -5.629,44.097C-0.481,44.097 4.042,43.276 7.942,41.633C11.841,39.992 15.078,37.719 17.652,34.814C20.226,31.908 22.156,28.435 23.444,24.393C24.731,20.351 25.375,15.974 25.375,11.257C25.375,6.543 24.731,2.163 23.444,-1.878" style="fill:hsl(var(--mascote-color))"></path></g>
-                    <g transform="matrix(4.16667,0,0,4.16667,2258.2,133.759)"><path d="M0,64.416L0,1.264L19.703,1.264L22.103,8.716C24.46,5.769 27.093,3.58 29.997,2.148C32.902,0.717 36.502,0 40.797,0C44.585,0 47.743,0.695 50.27,2.085C52.796,3.473 54.817,5.305 56.332,7.579C57.848,9.852 58.921,12.463 59.553,15.41C60.184,18.358 60.5,21.39 60.5,24.504L60.5,64.416L38.397,64.416L38.397,26.145C38.397,22.609 37.68,20.209 36.25,18.946C34.816,17.683 33.133,17.051 31.197,17.051C27.913,17.051 24.882,19.031 22.103,22.988L22.103,64.416L0,64.416Z" style="fill:hsl(var(--mascote-color))"></path></g>
-                    <g transform="matrix(4.16667,0,0,4.16667,2670.43,234.484)"><path d="M0,15.174C0.183,18.622 -1.162,22.162 -4.746,23.192C-5.411,23.389 -6.152,23.495 -6.984,23.496C-9.858,23.467 -11.84,21.879 -12.235,19.278C-12.538,17.297 -11.858,15.33 -10.361,14.301C-9.877,13.953 -9.303,13.711 -8.637,13.604C-6.202,13.195 -3.6,13.648 -1.09,13.859C-0.681,13.904 -0.015,14.705 0,15.174M26.472,22.453C21.329,21.14 20.769,20.429 20.737,15.362C20.689,9.388 20.807,3.398 20.638,-2.592C20.347,-13.315 14.293,-20.89 3.932,-23.518C-2.694,-25.209 -10.075,-25.327 -16.805,-24.417C-17.803,-24.28 -18.741,-24.144 -19.664,-23.992L-19.709,-23.992C-22.341,-23.598 -24.836,-23.082 -28.027,-22.022C-27.117,-16.835 -26.906,-10.407 -26.087,-5.416C-25.935,-4.433 -24.982,-3.783 -23.999,-3.98C-23.424,-4.116 -22.88,-4.222 -22.336,-4.343C-20.929,-4.646 -19.484,-5.079 -17.843,-5.419C-14.002,-6.328 -9.961,-6.874 -5.953,-5.893C-1.778,-4.881 -0.098,-2.341 -0.762,1.471C-0.853,1.471 -0.928,1.456 -1.019,1.456C-5.133,1.2 -9.263,0.643 -13.331,0.841C-14.435,0.902 -15.524,1.008 -16.583,1.19L-16.659,1.19C-24.962,2.509 -31.494,7.307 -32.715,16.806C-34.373,29.648 -27.033,40.323 -12.982,40.242C-11.621,40.241 -10.305,40.135 -9.035,39.953C-5.163,39.391 -1.76,37.938 0.991,35.426C1.808,34.7 2.549,33.868 3.244,32.945C5.483,34.819 7.345,36.951 9.69,38.175C13.88,40.382 18.403,40.501 22.94,39.773C23.635,39.667 24.342,39.574 25.027,39.379C26.231,39.036 26.403,38.486 26.418,38.002C26.507,32.784 26.474,27.581 26.472,22.453" style="fill:hsl(var(--mascote-color))"></path></g>
-                    <g><g transform="matrix(4.16667,0,0,4.16667,339.53,265.662)"><path d="M0,2.297C0,4.972 -2.169,7.141 -4.844,7.141C-7.52,7.141 -9.689,4.972 -9.689,2.297L-9.689,-16.203C-9.689,-18.879 -7.52,-21.048 -4.844,-21.048C-2.169,-21.048 0,-18.879 0,-16.203L0,2.297ZM-33.82,2.305C-33.82,4.98 -35.99,7.15 -38.665,7.15C-41.34,7.15 -43.509,4.98 -43.509,2.305L-43.509,-16.195C-43.509,-18.871 -41.34,-21.04 -38.665,-21.04C-35.99,-21.04 -33.82,-18.871 -33.82,-16.195L-33.82,2.305ZM28.554,-13.994C26.14,-25.515 20.768,-63.671 18.166,-63.757C10.772,-64.002 -0.627,-41.103 -0.627,-41.103C-8.666,-41.721 -15.015,-41.721 -21.27,-41.721C-31.936,-41.721 -42.016,-41.103 -42.016,-41.103C-42.016,-41.103 -53.415,-64.002 -60.808,-63.757C-63.411,-63.671 -68.783,-25.515 -71.197,-13.994C-78.763,22.116 -81.64,23.082 -81.481,28.02C-81.419,29.955 -82.263,33.861 -67.613,37.268C-66.271,37.58 -66.488,46.377 -66.303,47.889C-65.884,51.323 -60.208,52.698 -57.401,53.42C-54.257,54.229 -47.764,53.853 -43.916,53.881C-42.616,53.89 -41.367,54.353 -40.379,55.199C-37.731,57.467 -35.105,61.032 -31.883,62.202C-23.073,66.299 -10.76,62.202 -10.76,62.202C-7.538,61.032 -4.912,57.467 -2.264,55.199C-1.276,54.353 -0.027,53.89 1.274,53.881C5.121,53.853 11.614,54.229 14.759,53.42C17.565,52.698 23.241,51.323 23.661,47.889C23.845,46.377 23.629,37.58 24.971,37.268C39.621,33.861 38.777,29.955 38.839,28.02C38.997,23.082 36.12,22.116 28.554,-13.994" style="fill:hsl(var(--mascote-color))"></path></g></g>
-                  </svg>
-                  <span class="creator-app-ext">↗</span>
-                </a>
-
-                <a class="creator-app-card" href="https://www.booklog.com.br/u/a642913c-10ba-40c0-8f73-7bc43e42bdad" target="_blank" rel="noopener noreferrer" aria-label="Perfil de Emanuel Cavalcante no Booklog">
-                  <span class="creator-booklog-wrap">
-                    <img alt="Booklog" class="creator-booklog-img" src="https://www.booklog.com.br/assets/logo-Cm1dmFoU.jpeg" referrerpolicy="no-referrer" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-                    <svg class="creator-booklog-svg-fallback" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                      <rect width="100" height="100" fill="#131126"/>
-                      <path d="M18 35V19C18 16.5 20 15 23 15.5L50 23L77 15.5C80 15 82 16.5 82 19V35" fill="none" stroke="#9491F2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-                      <path d="M18 66V78C18 80.5 20 82 23 81.5L50 88L77 81.5C80 82 82 80.5 82 78V66" fill="none" stroke="#9491F2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-                      <text x="50" y="57" text-anchor="middle" fill="#FFFFFF" font-family="'DM Serif Display', Georgia, serif" font-size="22" font-weight="700">Booklog</text>
-                    </svg>
-                    <span class="creator-booklog-name">Booklog</span>
-                  </span>
-                  <span class="creator-app-ext">↗</span>
-                </a>
-              </div>
-            </div>
+            <p>Oi! Eu sou <strong>Emanuel Cavalcante</strong>, tenho 24 anos e sou de Senador Lá Rocque, no Maranhão.</p>
+            <p>Sou leitor e, depois de gerar algumas retrospectivas por aí, quis uma com mais estilo, com cara de pôster e de revista. Foi assim que criei o <strong>RetroBook</strong>.</p>
+            <p>Ele é gratuito e existe para celebrar cada meta batida e cada livro terminado.</p>
           </div>
         </section>
       </section>
