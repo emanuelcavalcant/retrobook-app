@@ -380,20 +380,24 @@
     return 1 - d[y.length] / Math.max(x.length, y.length);
   };
   const bare = n => nk(n).split(' ').filter(w => !['of', 'de', 'do', 'da', 'dos', 'das', 'e', 'and'].includes(w)).join(' ');
-  function sameSagaOtherLang(books, find, par, namesOf) {
-    const roots = new Map(); // raiz -> { names, authors }
+  // Também junta quando o nome da saga num idioma é o título de um volume no outro: a saga "Todo Dia" e o livro "Todo dia" de "Every Day".
+  function sameSagaOtherLang(books, find, par, namesOf, tk) {
+    const roots = new Map(); // raiz -> { names, authors, titles }
     books.forEach((b, i) => {
-      const ns = namesOf(b); if (!ns.length && !b.saga?.id) return;
-      const r = find(i), g = roots.get(r) || roots.set(r, { names: new Set(), authors: new Set() }).get(r);
-      ns.forEach(n => g.names.add(n)); const a = lastName(b.author); if (a) g.authors.add(a);
+      const r = find(i), g = roots.get(r) || roots.set(r, { names: new Set(), authors: new Set(), titles: new Set() }).get(r);
+      namesOf(b).forEach(n => g.names.add(n)); const a = lastName(b.author); if (a) g.authors.add(a);
+      for (const t of [nk(cleanTitle(b.title)), tk(cleanTitle(b.title))]) if (t) g.titles.add(t);
+      const cat = b.saga?.id && sagaVols.get(b.saga.id);
+      if (cat) for (const v of cat.vols) for (const t of [v.title, v.alt]) if (t) { g.titles.add(nk(t)); g.titles.add(tk(t)); }
     });
-    const list = [...roots.entries()].filter(([, g]) => g.names.size && g.authors.size);
+    const list = [...roots.entries()].filter(([, g]) => g.authors.size && (g.names.size || g.titles.size));
     for (let x = 0; x < list.length; x++) for (let y = x + 1; y < list.length; y++) {
       const [ra, a] = list[x], [rb, b] = list[y];
       if (find(ra) === find(rb) || ![...a.authors].some(w => b.authors.has(w))) continue;
       const wa = new Set([...a.names].flatMap(sagaWords)), words = [...b.names].flatMap(sagaWords).some(w => wa.has(w));
       const close = [...a.names].some(n => [...b.names].some(m => near(bare(n), bare(m)) >= 0.75));
-      if (words || close) par[find(rb)] = find(ra);
+      const named = [...a.names].some(n => b.titles.has(nk(n))) || [...b.names].some(n => a.titles.has(nk(n)));
+      if (words || close || named) par[find(rb)] = find(ra);
     }
   }
   // Junta na mesma saga os livros que têm o mesmo número de saga do catálogo, o mesmo nome (em inglês ou português)
@@ -413,16 +417,19 @@
     for (const [n, id] of sagaByName) if (id && owner.has(`n:${n}`)) link(`id:${id}`, owner.get(`n:${n}`));
     for (const [id, s] of sagaVols) if (s && owner.has(`id:${id}`)) for (const v of s.vols) for (const t of [v.title, v.alt]) if (t) { link(`t:${nk(t)}`, owner.get(`id:${id}`)); link(`t:${tk(t)}`, owner.get(`id:${id}`)); }
     books.forEach((b, i) => { link(`t:${nk(cleanTitle(b.title))}`, i); link(`t:${tk(cleanTitle(b.title))}`, i); });
-    sameSagaOtherLang(books, find, par, namesOf);
+    sameSagaOtherLang(books, find, par, namesOf, tk);
     const byRoot = new Map();
     books.forEach((b, i) => { const r = find(i); (byRoot.get(r) || byRoot.set(r, []).get(r)).push(b); });
     return [...byRoot.values()].filter(bs => bs.some(b => b.saga?.id || sagaRaw(b))).map(bs => {
       const count = new Map();
       bs.forEach(b => b.saga?.id && count.set(b.saga.id, (count.get(b.saga.id) || 0) + 1));
       const names = [...new Set(bs.flatMap(namesOf))];
-      const id = [...count].sort((x, y) => y[1] - x[1])[0]?.[0] || names.map(n => sagaByName.get(nk(n))).find(Boolean) || 0, cat = id ? sagaVols.get(id) : null;
+      const size = id => sagaVols.get(id)?.vols?.length || Math.max(0, ...bs.filter(b => b.saga?.id === id).map(b => b.saga.total || 0));
+      // Empate (um livro em cada idioma): fica o catálogo mais completo, para os volumes que faltam aparecerem.
+      const id = [...count].sort((x, y) => y[1] - x[1] || size(y[0]) - size(x[0]))[0]?.[0] || names.map(n => sagaByName.get(nk(n))).find(Boolean) || 0, cat = id ? sagaVols.get(id) : null;
       // Nome em português quando algum dos nomes tem tradução; senão o da série do CSV (que costuma vir em português); senão o do catálogo.
-      const name = names.map(sagaPt).find((p, k) => p && p !== names[k]) || bs.map(b => b.series).find(Boolean) || names[0] || cat?.name || '';
+      const asTitle = names.find(n => bs.some(b => tk(cleanTitle(b.title)) === nk(n))); // "Todo Dia", quando o livro lido se chama "Todo dia"
+      const name = names.map(sagaPt).find((p, k) => p && p !== names[k]) || asTitle || bs.map(b => b.series).find(Boolean) || names[0] || cat?.name || '';
       const catPos = b => cat ? cat.vols.find(v => [v.title, v.alt].some(t => t && (nk(t) === nk(cleanTitle(b.title)) || tk(t) === tk(cleanTitle(b.title)))))?.pos || 0 : 0;
       const posOf = b => (b.saga?.pos && b.saga.id === id ? b.saga.pos : 0) || catPos(b) || volOf(b.title) || b.saga?.pos || 0;
       const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo")
