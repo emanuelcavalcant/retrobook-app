@@ -232,7 +232,7 @@
         .sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || (y.b.status === 'read') - (x.b.status === 'read') || x.b.title.localeCompare(y.b.title, 'pt-BR'))
         .filter(x => { const k = x.pos ? `#${x.pos}` : bookKey(x.b); return !seen.has(k) && seen.add(k); });
       const have = new Set(vols.map(x => Math.floor(x.pos)));
-      const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => ({ lock: true, pos: v.pos, title: v.title, cover: v.cover })) : [];
+      const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => ({ lock: true, pos: v.pos, title: v.title, cover: v.cover, author: v.author, pages: v.pages })) : [];
       const all = [...vols, ...locked].sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4));
       const done = vols.filter(x => x.b.status === 'read').length;
       const total = cat ? Math.max(cat.vols.length, ...vols.map(x => Math.floor(x.pos)))
@@ -240,6 +240,7 @@
       return { key: `n:${nk(name)}`, id, names, name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
     }).filter(g => g.done > 0 || g.reading).sort((a, b) => b.done - a.done || a.name.localeCompare(b.name, 'pt-BR'));
   }
+  const lockedVols = new Map(); // volume bloqueado -> dados do livro, para abrir os detalhes
   const lockSvg = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
   function sagasPanel(read, reading) {
     const all = sagaGroups(read, reading);
@@ -259,7 +260,8 @@
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
         <div class="rbp-saga-row">${g.vols.map(x => x.lock
-          ? `<div class="rbp-shelf-btn rbp-locked" title="${esc(x.title)}, ainda não lido">${cover({ title: x.title, author: '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}<small>${esc(x.title)}</small></div>`
+          ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0 }),
+            `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, ainda não lido">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}<small>${esc(x.title)}</small></button>`)
           : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(x.b.title)}">${cover(x.b,
           `${vol(x)}${x.b.status === 'reading' ? '<span class="rbp-stars">Lendo</span>' : ''}`)}<small>${esc(cleanTitle(x.b.title))}</small></button>`).join('')}</div></section>`;
     }).join('');
@@ -1508,6 +1510,7 @@
       activeTab = tab.dataset.rbpTab; return renderProfile();
     }
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
+    if (action === 'saga-vol') { const v = lockedVols.get(e.target.closest('[data-vol]').dataset.vol); return v && openOtherBook(v); } // volume ainda não lido: detalhes e Quero ler
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return closeOther(true);
       if (action === 'follow') return other.followed ? askUnfollow() : toggleFollow();

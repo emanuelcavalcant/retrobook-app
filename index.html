@@ -577,12 +577,11 @@
     .rbp-saga-row .rbp-cover img { position: absolute; top: 0; left: 0; }
     .rbp-saga-row small { min-height: 2.6em; }
     /* Volume da saga ainda não lido: capa desfocada com cadeado. */
-    .rbp-locked { cursor: default; }
+    .rbp-locked { cursor: pointer; }
     .rbp-locked .rbp-cover img, .rbp-locked .rbp-cover .ph { filter: blur(2.5px) grayscale(.35); opacity: .55; transform: scale(1.06); }
     .rbp-locked .rbp-lock { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
     .rbp-locked .rbp-lock svg { width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: rgba(31,27,24,.62); box-sizing: border-box; }
     .rbp-locked small { opacity: .7; }
-    .rbp-shelf-btn.rbp-locked:hover .rbp-cover { transform: none; }
     .rbp-years { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none; }
     .rbp-years button { flex-shrink: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
     .rbp-years button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }

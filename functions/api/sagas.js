@@ -1,21 +1,21 @@
-// GET /api/sagas?ids=1,2,3&n=The Folk of the Air|O Povo do Ar -> {sagas: {id: {name, vols: [{pos, title, alt, cover}]}}, byName: {n: id}}
+// GET /api/sagas?ids=1,2,3&n=The Folk of the Air|O Povo do Ar -> {sagas: {id: {name, vols: [{pos, title, alt, cover, author, pages}]}}, byName: {n: id}}
 // Todos os volumes de cada saga, no catálogo do Hardcover. `n` serve para a saga que só tem o nome (veio da série do CSV, sem número do catálogo):
 // procura pelo nome (cada nome separado por | é uma tentativa, na ordem) e devolve o número achado em byName.
 // Serve para a aba Sagas lidas mostrar, bloqueados, os volumes que a pessoa ainda não leu. Título e capa da edição em português quando existe.
 // Cada saga fica 30 dias em cache; uma saga nova gasta 2 consultas das 5.000 do dia do plano grátis. Sem chave ou com erro, volta vazio.
 const API = 'https://api.hardcover.app/v1/graphql', MAX = 30;
-const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v1/${id}`);
+const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v2/${id}`);
 const SERIES = `query($ids: [Int!]) {
   series(where: {id: {_in: $ids}}) {
     id name
     book_series(where: {compilation: {_eq: false}, position: {_gt: 0}, book: {canonical_id: {_is_null: true}}}, order_by: {position: asc}) {
-      position book { id title users_count image { url } }
+      position book { id title pages users_count image { url } contributions(limit: 1) { author { name } } }
     }
   }
 }`;
 const PT = `query($ids: [Int!]) {
   editions(where: {book_id: {_in: $ids}, language: {language: {_eq: "Portuguese"}}}, order_by: {users_count: desc_nulls_last}) {
-    book_id title isbn_13 image { url }
+    book_id title pages isbn_13 image { url }
   }
 }`;
 const SEARCH = 'query($q: String!) { search(query: $q, query_type: "Series", per_page: 5, page: 1) { results } }';
@@ -89,7 +89,8 @@ export async function onRequestGet({ request, env }) {
         const s = picked.get(id);
         const data = s ? { name: s.name, vols: s.vols.map(([pos, b]) => {
           const e = pt.get(b.id);
-          return { pos, title: e?.title || b.title || '', alt: e?.title && b.title !== e.title ? b.title : '', cover: e?.image?.url || b.image?.url || '' };
+          return { pos, title: e?.title || b.title || '', alt: e?.title && b.title !== e.title ? b.title : '', cover: e?.image?.url || b.image?.url || '',
+            author: b.contributions?.[0]?.author?.name || '', pages: e?.pages || b.pages || 0 };
         }) } : { name: '', vols: [] };
         out[id] = data;
         await cache.put(cacheKey(id), new Response(JSON.stringify(data), { headers: { 'Cache-Control': `public, max-age=${data.vols.length ? 2592000 : 86400}` } }));
