@@ -56,7 +56,7 @@
       const hit = said(new RegExp(`\\b${KIND}(?: (?:literaria|de|do|da|the|o|a|os|as|best|seller))* ${n}\\b|\\b${PART}(?: \\d+)? (?:de|do|da|of|in)(?: (?:the|o|a|os|as))? ${n}\\b|\\b${n} ${KIND}\\b`, 'g'));
       if (hit) return { score: 1, num: num || numIn(hit) };
     }
-    for (const v of new Set(vols.map(bareName))) if (v.length > 3 && said(new RegExp(`\\b${SEQUEL}(?: [a-z]+){0,4} ${v}\\b`, 'g'))) return { score: 1, num };
+    for (const v of new Set(vols.map(bareName))) if (v.length > 3 && said(new RegExp(`\\b${SEQUEL}(?: [a-z]+){0,9} ${v}\\b`, 'g'))) return { score: 1, num };
     return null;
   };
 
