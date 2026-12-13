@@ -2,7 +2,7 @@
 // Modelo próprio: fundo escuro com a capa desfocada, cartão claro no centro com quem postou e o conteúdo.
 (() => {
   const W = 1080, H = 1920, CARD_X = 90, CARD_W = 900, PAD = 64, INNER = CARD_W - PAD * 2;
-  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: 'postou', quote: 'repostou com comentário' };
+  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: 'postou', citation: 'citou um livro', quote: 'repostou com comentário' };
   const AV = ['#B4552F', '#0A6EBD', '#7C3AED', '#0E8A5F', '#DB2777', '#D62828', '#EA580C'];
   const hash = s => [...String(s || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   // Cores do story: seguem o tema que a pessoa está usando no site (claro ou escuro).
@@ -53,7 +53,27 @@
       if (draw) { c.fillStyle = color; c.textAlign = 'left'; c.textBaseline = 'top'; ls.forEach((l, i) => c.fillText(l, x, y + h + i * lh)); }
       h += ls.length * lh;
     };
-    if (p.kind === 'text') { text(p.body, `500 ${f(44)}px "Plus Jakarta Sans", sans-serif`, T.fg, f(60), small ? 6 : 12); return h; }
+    // Texto livre: diminui a letra até o texto inteiro caber na altura; só corta se nem na menor couber.
+    const fit = (str, fontOf, color, sizes, lh, maxH) => {
+      const sz = sizes.find(n => { c.font = fontOf(n); return lines(c, str, w, 999).length * n * lh <= maxH; }) || sizes[sizes.length - 1];
+      text(str, fontOf(sz), color, Math.round(sz * lh), Math.floor(maxH / Math.round(sz * lh)));
+    };
+    if (p.kind === 'text') { fit(p.body, n => `500 ${n}px "Plus Jakarta Sans", sans-serif`, T.fg, small ? [36] : [44, 40, 36, 33, 30], 1.34, small ? 300 : 980); return h; }
+    if (p.kind === 'citation') {
+      if (draw) { c.fillStyle = T.book; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = `600 ${f(190)}px "Fraunces", Georgia, serif`; c.fillText('“', x + c.measureText('“').actualBoundingBoxLeft, y + f(144)); }
+      h += f(104);
+      fit(p.body, n => `italic 500 ${n}px "Fraunces", Georgia, serif`, T.fg, small ? [38] : [60, 54, 48, 43, 38, 34, 30], 1.3, small ? 250 : 800);
+      h += f(44);
+      const cw = f(116), ch = Math.round(cw * 1.5), tx = x + cw + f(28), tw = w - cw - f(28), rows = [];
+      c.font = `600 ${f(38)}px "Fraunces", Georgia, serif`; lines(c, p.title, tw, 2).forEach(l => rows.push([l, c.font, T.fg, f(46)]));
+      c.font = `500 ${f(28)}px "Plus Jakarta Sans", sans-serif`; [p.author, p.extra?.page && `Página ${Number(p.extra.page).toLocaleString('pt-BR')}`].filter(Boolean).forEach(t => rows.push([lines(c, t, tw, 1)[0], c.font, T.muted, f(38)]));
+      if (draw) {
+        cover(c, imgs.cover, x, y + h, cw, ch, 10);
+        let ty = y + h + (ch - rows.reduce((a, r) => a + r[3], 0)) / 2; c.textAlign = 'left'; c.textBaseline = 'top';
+        rows.forEach(([t, font, color, lh]) => { c.font = font; c.fillStyle = color; c.fillText(t, tx, ty); ty += lh; });
+      }
+      return h + ch;
+    }
     if (p.kind === 'sticker') {
       const sh = Math.round(w / 3);
       if (draw) cover(c, imgs.sticker, x, y, w, sh, 18);

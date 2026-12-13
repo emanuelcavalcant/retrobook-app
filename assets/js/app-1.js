@@ -224,16 +224,13 @@
   const gfStoryRoot = document.getElementById('gfStoryRoot');
   const studioEmptyState = document.getElementById('studioEmptyState');
   const emptyOpenStudioBtn = document.getElementById('emptyOpenStudioBtn');
-  const emptySampleBtn = document.getElementById('emptySampleBtn');
   const studioGrid = document.getElementById('studioGrid');
 
   const launchMaratonaBtn = document.getElementById('launchMaratonaBtn');
   const launchGenericBtn = document.getElementById('launchGenericBtn');
   const launchSingleBtn = document.getElementById('launchSingleBtn');
-  const launchSampleBtn = document.getElementById('launchSampleBtn');
   const homeGoGalleryBtn = document.getElementById('homeGoGalleryBtn');
   const homeGoLuckyBtn = document.getElementById('homeGoLuckyBtn');
-  const homeStickerTryBtn = document.getElementById('homeStickerTryBtn');
   const homeStickerPreview0 = document.getElementById('homeStickerPreview0');
   const homeStickerPreview1 = document.getElementById('homeStickerPreview1');
   const homeFanModePills = document.getElementById('homeFanModePills');
@@ -290,7 +287,6 @@
   const pasteBox = document.getElementById('pasteBox');
   const pasteTextarea = document.getElementById('pasteTextarea');
   const processPasteBtn = document.getElementById('processPasteBtn');
-  const loadSampleBtn = document.getElementById('loadSampleBtn');
   const errorBox = document.getElementById('errorBox');
   const singleSearchPanel = document.getElementById('singleSearchPanel');
   const singleSearchForm = document.getElementById('singleSearchForm');
@@ -518,10 +514,8 @@
   if (launchMaratonaBtn) launchMaratonaBtn.addEventListener('click', () => openStudioUploadModal('maratona'));
   if (launchGenericBtn) launchGenericBtn.addEventListener('click', () => openStudioUploadModal('generic'));
   if (launchSingleBtn) launchSingleBtn.addEventListener('click', () => openStudioUploadModal('single-search'));
-  if (launchSampleBtn) launchSampleBtn.addEventListener('click', () => loadRandomSampleInStudio());
   if (homeGoGalleryBtn) homeGoGalleryBtn.addEventListener('click', () => switchAppView('gallery'));
   if (homeGoLuckyBtn) homeGoLuckyBtn.addEventListener('click', () => switchAppView('lucky'));
-  if (homeStickerTryBtn) homeStickerTryBtn.addEventListener('click', () => openRandomSingleExample('sticker', 0));
   if (homeStickerPreview0) {
     homeStickerPreview0.addEventListener('click', () => openTemplatePreviewModal('sticker', 0));
     homeStickerPreview0.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTemplatePreviewModal('sticker', 0); } });
@@ -531,7 +525,6 @@
     homeStickerPreview1.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTemplatePreviewModal('sticker', 6); } });
   }
   if (emptyOpenStudioBtn) emptyOpenStudioBtn.addEventListener('click', () => openStudioUploadModal());
-  if (emptySampleBtn) emptySampleBtn.addEventListener('click', () => loadRandomSampleInStudio());
   document.querySelectorAll('.rbs-acc').forEach(b => b.addEventListener('click', () => loadAccountInStudio(b.dataset.acc)));
 
   if (copyInstaBtn) {
@@ -578,9 +571,10 @@
   let savedModalScrollY = null;
   // Importar pelo Perfil: só traz as leituras (perfil e estatísticas). Os modelos só são montados quando a pessoa cria no Estúdio.
   let importToProfile = false;
-  window.rbImportForProfile = () => { openStudioUploadModal('maratona'); importToProfile = true; loadSampleBtn.hidden = true; };
+  let wantedTemplate = null; // modelo escolhido em "Criar o meu" antes de a pessoa trazer os livros: {occasion, index, format}
+  window.rbImportForProfile = () => { openStudioUploadModal('maratona'); importToProfile = true; };
   function openStudioUploadModal(preferredMode = null) {
-    importToProfile = false; loadSampleBtn.hidden = false;
+    importToProfile = false; wantedTemplate = null;
     if (preferredMode && typeof setInputSourceMode === 'function') {
       setInputSourceMode(preferredMode);
     }
@@ -929,7 +923,7 @@ function getTodayFormatted() {
   }
   async function loadCorsImage(url) {
     if (!url) return null;
-    const httpsUrl = url.replace(/^http:\/\//i, 'https://');
+    const httpsUrl = url.replace(/^http:\/\//i, 'https://').replace(/^https:\/\/assets\.hardcover\.app(\/[^?]+).*$/, (_, p) => `/api/cover?hc=${encodeURIComponent(p)}`);
     if (httpsUrl.startsWith('data:') || httpsUrl.startsWith('blob:')) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -1159,6 +1153,16 @@ function getTodayFormatted() {
     'Red Queen': 'A Rainha Vermelha', 'The Folk of the Air': 'O Povo do Ar', 'Shatter Me': 'Estilhaça-me', 'The Inheritance Cycle': 'Ciclo A Herança', 'Dune': 'Duna', 'It Ends with Us': 'É Assim que Acaba', 'Foundation': 'Fundação'
   };
 
+  // Maior sequência de dias seguidos e dia com mais páginas em `year` (dias em AAAA-MM-DD). null = a pessoa não registrou leitura no app.
+  function oursHabitOf({ days = [], dayPages = {} }, year) {
+    const inYear = d => d.startsWith(`${year}-`); let streak = 0, run = 0, prev = NaN;
+    for (const d of [...new Set(days)].filter(inYear).sort()) { const t = Date.parse(d) / 864e5; run = t === prev + 1 ? run + 1 : 1; prev = t; streak = Math.max(streak, run); }
+    const top = Object.entries(dayPages).filter(([d, n]) => inYear(d) && n > 0).sort((a, b) => b[1] - a[1])[0];
+    if (streak < 2) streak = 0; // um dia só não é sequência
+    return streak || top ? { streak, best: top ? { pages: top[1], day: Number(top[0].slice(8)), month: Number(top[0].slice(5, 7)) - 1, weekday: new Date(`${top[0]}T12:00`).toLocaleDateString('pt-BR', { weekday: 'long' }) } : null } : null;
+  }
+  const oPages = n => `${oNum(n)} ${n === 1 ? 'página' : 'páginas'}`;
+
   // Slides do carrossel, cada um com uma composição. pts = por onde o fio passa; draw = conteúdo (x começa em 0; yAt = altura do fio em x).
   const OURS_SLIDES = [
     { name: 'Capa', pts: () => [[-140, 330], [170, 580], [600, 440]], draw(c, s) {
@@ -1181,6 +1185,26 @@ function getTodayFormatted() {
       const now = new Date(), y0 = oursYear(), end = now.getFullYear() === y0 ? now : new Date(y0, 11, 31), every = Math.max(1, Math.round((end - new Date(y0, 0, 0)) / 864e5 / n));
       const row = [s.totalPages && [oNum(s.totalPages), 'páginas'], n > 1 && [every === 1 ? '1 dia' : `${every} dias`, 'para cada livro'], s.avgRating && [`${oNum(s.avgRating, 1)} ★`, 'nota média']].filter(Boolean), xs = oSpread(row.map(([a, b]) => Math.max(oInk(c, a, oSerif(62)), oInk(c, b, oSans(27)))));
       row.forEach(([a, b], i) => { oText(c, a, xs[i], 1202, oSerif(62), OC.ink); oText(c, b, xs[i], 1246, oSans(27), OC.muted); });
+    } },
+    // Só para quem registra a leitura no app: cada dia da maior sequência é uma conta no fio; embaixo, a folha do calendário do melhor dia.
+    { name: 'Ritmo de leitura', when: s => s.habit, pts: ({ habit: h }) => { const d = h.streak && h.best ? 0 : h.best ? 75 : 220; return [[120, 800 + d], [520, 742 + d], [940, 812 + d]]; }, draw(c, s, yAt) {
+      const { streak, best } = s.habit, beads = Math.min(streak, 24), dy = streak && best ? 0 : best ? 80 : 330; // com um dado só, o conteúdo desce para o meio
+      oText(c, streak ? 'Minha maior sequência' : 'O dia em que mais li', OM, 196 + dy / 2, oSerif(40, true), OC.sage);
+      oLine(c, oNum(streak || best.pages), OM, 560 + dy / 2, OIN, 430, 160, z => oSerif(z), OC.accent);
+      oText(c, streak ? 'dias seguidos lendo.' : best.pages === 1 ? 'página num dia só.' : 'páginas num dia só.', OM, 668 + dy / 2, oSerif(84, true), OC.ink, 'left', -2);
+      for (let i = 0; i < beads; i++) {
+        const r = beads > 14 ? 13 : 17, x = beads > 1 ? OM + r + i * (OIN - 2 * r) / (beads - 1) : OM + r;
+        c.beginPath(); c.arc(x, yAt(x), r, 0, Math.PI * 2); c.fillStyle = i === beads - 1 ? OC.sage : OC.accent; c.fill(); c.strokeStyle = OC.bg; c.lineWidth = 5; c.stroke();
+      }
+      if (!best) return;
+      const w = 236, h = 268, cx = OM + (w * Math.cos(0.07) + h * Math.sin(0.07)) / 2, cy = 1082, x = OM + w + 82;
+      c.save(); c.translate(cx, cy); c.rotate(-0.07);
+      c.save(); oShadow(c, 40, 22, 'rgba(31,27,24,0.28)'); roundRect(c, -w / 2, -h / 2, w, h, 22, '#FFFFFF'); c.restore();
+      c.save(); roundRect(c, -w / 2, -h / 2, w, h, 22); c.clip(); c.fillStyle = OC.sage; c.fillRect(-w / 2, -h / 2, w, 70); c.restore();
+      oText(c, MONTHS_PT[best.month].toUpperCase(), 0, -h / 2 + 46, oMono(25), OC.bg, 'center', 1); oText(c, String(best.day), 0, h / 2 - 52, oSerif(150), OC.ink, 'center'); c.restore();
+      if (streak) oText(c, 'O dia em que mais li', x, 1012, oSerif(40, true), OC.sage);
+      const pw = W - OM - x; oLine(c, streak ? oPages(best.pages) : `${best.day} de ${MONTHS_PT[best.month].toLowerCase()}`, x, 1108, pw, 92, 46, z => oSerif(z), OC.ink);
+      oText(c, streak ? `${best.weekday}, ${best.day} de ${MONTHS_PT[best.month].toLowerCase()}` : best.weekday, x, 1164, oSans(30), OC.muted);
     } },
     // Página de revista: a favorita grande de um lado, o texto do outro, as outras duas embaixo.
     { name: 'O favorito', pts: s => [[330, 640], [800, s.topBooks.length > 1 ? 885 : 1010]], draw(c, s) {
@@ -1273,13 +1297,15 @@ function getTodayFormatted() {
   function drawOursPoster(c, s) {
     const feed = state.oursFormat === 'feed', h = oursH(), a = oAuthor(s), fav = s.topBooks[0], top = feed ? 60 : 110;
     oPaper(c, W, h, [[900, h * 0.12, O_RGB[0]], [120, h * 0.48, O_RGB[2]], [960, h * 0.86, O_RGB[1]]]);
-    const y = feed ? { fan: 345, num: 690, wave: 845, facts: 1000 } : { fan: 845, num: 1290, wave: 1444, facts: 1594 };
+    // com sequência e melhor dia, tudo sobe um pouco para a linha deles caber embaixo
+    const hb = s.habit, y = feed ? (hb ? { fan: 335, num: 660, wave: 792, facts: 922, habit: 1236 } : { fan: 345, num: 690, wave: 845, facts: 1000 })
+      : hb ? { fan: 806, num: 1200, wave: 1350, facts: 1484, habit: 1802 } : { fan: 845, num: 1290, wave: 1444, facts: 1594 };
     const wave = oCurve([[-120, y.wave + 34], [330, y.wave - 26], [780, y.wave + 22], [1200, y.wave - 34]]);
-    oThread(c, oCurve(feed ? [[-200, 520], [180, 484], [840, 400], [1240, 520]] : [[-160, 760], [300, 900], [800, 820], [1240, 940]]), W); oThread(c, wave, W);
+    oThread(c, oCurve(feed ? [[-200, 520], [180, 484], [840, 400], [1240, 520]] : [[-160, y.fan - 85], [300, y.fan + 55], [800, y.fan - 25], [1240, y.fan + 95]]), W); oThread(c, wave, W);
     oBrand(c, OM, top); oSign(c, W - OM, top + 21, 'right');
     oRich(c, `Meu *${oursYear()}* em livros.`, OM, feed ? 158 : 226, feed ? 500 : OIN, feed ? 122 : 176, { title: true, maxLines: 2 });
     // de fora para dentro: a favorita fica por cima, maior
-    const f = [fav, ...oFanBooks(s, 6).filter(b => b !== fav)].slice(0, feed ? 3 : 5), big = feed ? 190 : 300, n2 = [1, 0.84, 0.7], tilt = feed ? 9 : 7;
+    const f = [fav, ...oFanBooks(s, 6).filter(b => b !== fav)].slice(0, feed ? 3 : 5), big = feed ? (hb ? 178 : 190) : hb ? 268 : 300, n2 = [1, 0.84, 0.7], tilt = feed ? 9 : 7;
     const gaps = feed ? [0, 92] : [0, 192, OIN / 2 - oHalf(big * n2[2], 2 * tilt)];
     if (!feed && f.length > 3) gaps[1] = gaps[2] * 0.565;
     // quanto o leque avança para cada lado: no feed ele encosta na régua direita, no story fica no centro
@@ -1288,7 +1314,7 @@ function getTodayFormatted() {
       const n = Math.abs(k); oCover(c, b, cx + Math.sign(k) * gaps[n], y.fan + n * n * 14, big * n2[n], k * tilt, i);
     });
     // números: o de livros é o herói
-    const [first, ...more] = oStats(s), size = feed ? 190 : 230;
+    const [first, ...more] = oStats(s), size = feed ? (hb ? 170 : 190) : 230;
     const hero = Math.max(Math.min(350, oInk(c, first[0], oSerif(size))), oInk(c, first[1].toLowerCase(), oSerif(40, true)));
     const xs = oSpread([hero, ...more.map(([n, l]) => Math.max(oInk(c, n, oSerif(92)), oInk(c, l.toLowerCase(), oSans(28))))]);
     oLine(c, first[0], OM, y.num, 350, size, 90, z => oSerif(z), OC.accent);
@@ -1310,6 +1336,10 @@ function getTodayFormatted() {
       c.save(); c.font = oSerif(36); const long = c.measureText(main).width > w; c.font = oSerif(34); const lines = long ? getWrappedLines(c, main, w, 2) : [main]; c.restore();
       lines.forEach((l, k) => oLine(c, l, x, fy + (long ? 44 + k * 38 : 54), w, long ? 34 : 50, 26, z => oSerif(z), OC.ink));
     });
+    if (hb) {
+      const { streak, best } = hb, row = [streak && ['Maior sequência', `${streak} dias seguidos`, OC.accent], best && ['Dia em que mais li', `${oPages(best.pages)}, ${best.day} de ${MONTHS_PT[best.month].slice(0, 3).toLowerCase()}`, OC.sage]].filter(Boolean);
+      row.forEach(([label, main, col], i) => { const x = i ? (sizes ? 592 : OM + cw + 48) : OM; oText(c, label, x, y.habit, oSans(25, 600), col); oLine(c, main, x, y.habit + 46, i ? W - OM - x : row.length > 1 ? 470 : OIN, 44, 26, z => oSerif(z), OC.ink); });
+    }
     if (!sizes) return;
     // Do menor ao maior: as duas capas em pé no mesmo chão, com o fio subindo de uma para a outra.
     const floor = y.facts + 218, col = 592, x1 = col + oHalf(92, 3), x2 = W - OM - oHalf(144, 3); // `col`: régua da segunda coluna
@@ -1779,11 +1809,12 @@ function getTodayFormatted() {
     }
   }
 
-  async function processRawTextWithProgress(rawText, fileLabel, startTime = performance.now(), startPct = 10, targetOccasion = null, targetIndex = null, targetFormat = 'story') {
+  async function processRawTextWithProgress(rawText, fileLabel, startTime = performance.now(), startPct = 10) {
+    const want = wantedTemplate; wantedTemplate = null;
     const toProfile = importToProfile; importToProfile = false;
     showBusyModal(toProfile ? 'Importando sua estante...' : 'Gerando seu layout...', 'Analisando os livros e buscando capas...', startPct);
     try {
-      state.singleOnlyMode = false; state.singleFormat = targetFormat || 'story';
+      state.singleOnlyMode = false; state.singleFormat = want?.format || 'story';
       errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
       updateLoader(startPct, 'Analisando colunas do CSV...', 1.2, fileLabel); await sleep(60);
       const { headers, rows } = parseRawCSV(rawText);
@@ -1806,7 +1837,7 @@ function getTodayFormatted() {
         setTimeout(() => window.rbAskCurrentPages && window.rbAskCurrentPages(), 700);
         return;
       }
-      state.occasion = targetOccasion || 'annual'; state.activeIndex = targetIndex !== null ? targetIndex : 0;
+      state.occasion = want?.occasion || 'annual'; state.activeIndex = want?.index || 0;
 
       refreshContextSelectors(); updateLoader(88, 'Montando seus modelos...', 0.3, fileLabel);
       computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
@@ -1941,7 +1972,7 @@ function getTodayFormatted() {
     applyBookEdits();
     state.stats =buildStatsObject(state.booksAll, state.occasion === 'ours' ? 'annual' : state.occasion, // a nossa usa os dados do ano
       state.occasion === 'ours' ? oursYear() : state.selectedYear, state.selectedMonth, state.selectedBookKey, state.readerName, state.hasAnyDate);
-    if (state.stats && state.occasion === 'ours') state.stats.saga = oursSagaOf(state.booksAll, oursYear());
+    if (state.stats && state.occasion === 'ours') { state.stats.saga = oursSagaOf(state.booksAll, oursYear()); state.stats.habit = oursHabitOf(window.rbReadingLog?.() || {}, oursYear()); }
     refreshStudioProjectUI();
   }
   function computeStatsAndRender() {
@@ -5220,7 +5251,8 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       const chosen = items[Number(btn.dataset.ridx)]; if (!chosen) return;
       const choice = await askReadingState(chosen);
       if (!choice) return;
-      await openSingleSearchedBook(chosen, statusEl);
+      const want = wantedTemplate; wantedTemplate = null;
+      await openSingleSearchedBook(chosen, statusEl, want?.format, want ? want.index : null);
       if (choice === 'reading') statusReadingBtn.click();
     }));
   }
@@ -5309,68 +5341,9 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     }
   }
 
-  async function openRandomSingleExample(targetFormat = 'story', targetIndex = 0) {
-    const chosen = pickRandomCatalogEntry();
-    const pair = extractIsbnPair('', chosen.isbn);
-    const day = 4 + Math.floor(Math.random() * 20), month = Math.floor(Math.random() * 12);
-    const startDay = Math.max(1, day - (2 + Math.floor(Math.random() * 6)));
-    await openSingleSearchedBook({
-      title: chosen.title, author: chosen.author, pages: chosen.pages, genre: chosen.genre,
-      hasExplicitTitle: false, hasExplicitAuthor: false, hasExplicitPages: false,
-      isbn10: pair.isbn10, isbn13: pair.isbn13 || chosen.isbn, isbns: pair.list.length ? pair.list : [chosen.isbn],
-      rating: [4.5, 5][Math.floor(Math.random() * 2)],
-      startDateFormatted: `${String(startDay).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}/2026`,
-      dateFormatted: `${String(day).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}/2026`,
-      coverUrl: '', source: ''
-    }, null, targetFormat, targetIndex);
-  }
-
-  async function loadRandomSampleInStudio(targetOccasion = null, targetIndex = null, targetFormat = 'story') {
-    showBusyModal('Gerando retrospectiva 2026...', 'Sorteando leituras reais e preparando capas...', 10);
-    try {
-      const startTime = performance.now();
-      const fileLabel = 'Exemplo Aleatório 2026 (Busca por ISBN)';
-      state.singleOnlyMode = false; state.singleFormat = targetFormat || 'story';
-      errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
-      updateLoader(12, 'Sorteando leituras aleatórias de 2026...', 1.4, fileLabel);
-      await sleep(60);
-
-      const { books, highlightMonth } = createRandom2026Books(16);
-      state.booksAll = books; window.rbShelfFromCsv = false;
-      await enrichBooksCascade(books, 18, 86, fileLabel, startTime, false);
-
-      state.occasion = targetOccasion || 'annual';
-      state.activeIndex = targetIndex !== null ? targetIndex : 0;
-
-      refreshContextSelectors();
-      if (state.occasion === 'monthly' && state.selectedYear === 2026) {
-        state.selectedMonth = highlightMonth;
-        monthSelect.value = highlightMonth;
-      }
-
-      updateLoader(92, 'Montando seus modelos...', 0.2, fileLabel);
-      computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
-
-      closeStudioUploadModal(false);
-      switchAppView('studio');
-      renderAllThumbnails(); renderMainStory();
-      updateLoader(100, 'Pronto!', 0, fileLabel); loadingPanel.classList.add('hidden');
-      if (state.apiFoundCovers > 0 || state.apiFoundGenres > 0) {
-        apiStatusLine.textContent = `${state.apiFoundCovers} capa(s) e ${state.apiFoundGenres} gênero(s) encontrados por ISBN`;
-        apiStatusLine.classList.remove('hidden');
-      }
-    } catch (err) {
-      console.error(err); loadingPanel.classList.add('hidden');
-      errorBox.textContent = `Erro ao gerar exemplo aleatório: ${err.message || 'tente novamente.'}`;
-      errorBox.classList.remove('hidden');
-    } finally {
-      hideBusyModal();
-    }
-  }
-
   // Estúdio com login: a retrospectiva sai das leituras salvas na conta (a mesma estante do Perfil).
   window.rbOpenOurs = () => { switchAppView('studio'); loadAccountInStudio('ours'); };
-  async function loadAccountInStudio(occasion) {
+  async function loadAccountInStudio(occasion, index = 0, format = 'story') {
     if (occasion === 'ours') { // completa o lugar de cada livro na saga antes de montar; se falhar, segue sem a saga
       showBusyModal('Montando sua retrospectiva...', 'Conferindo as sagas que você leu...', 6);
       try { await window.rbSyncNow?.(); } finally { hideBusyModal(); }
@@ -5403,7 +5376,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     showBusyModal('Montando sua retrospectiva...', 'Usando as leituras da sua conta...', 10);
     try {
       const startTime = performance.now(), fileLabel = 'Leituras da sua conta';
-      state.singleOnlyMode = false; state.singleFormat = 'story';
+      state.singleOnlyMode = false; state.singleFormat = format;
       errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
       let books = pick.books; const saga = occasion === 'ours' ? oursSagaOf(all, year) : null;
       updateLoader(14, 'Carregando as capas...', 1, fileLabel);
@@ -5416,7 +5389,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
 
       // Com login, ocultar/revelar só aparece no livro único: nas outras retrospectivas tudo volta a aparecer.
       if (occasion !== 'single') [toggleStatsBtn, toggleStarsBtn].forEach(b => { if (b.textContent === 'Oculto') b.click(); });
-      state.occasion = occasion; state.activeIndex = 0;
+      state.occasion = occasion; state.activeIndex = index;
       if (pick.year) state.selectedYear = pick.year;
       state.selectedBookKey = (pick.book || books[0]).key;
       refreshContextSelectors();
@@ -5851,17 +5824,17 @@ function getActiveFanSpec() {
 
   modalTryStudioBtn.addEventListener('click', () => {
     closePreviewModal();
-    showBusyModal('Gerando seu layout...', 'Preparando o modelo selecionado no Estúdio...', 16);
     if (modalContext.specialSpec) {
+      showBusyModal('Gerando seu layout...', 'Preparando o modelo selecionado no Estúdio...', 16);
       const sp = modalContext.specialSpec, i13 = sp.isbns.find(x => x.length === 13) || '', i10 = sp.isbns.find(x => x.length === 10) || '';
       openSingleSearchedBook({ specialId: sp.id, title: sp.title, author: sp.author, pages: sp.pages, days: sp.days, genre: sp.genre, isbn10: i10, isbn13: i13, isbns: [...sp.isbns], coverUrl: sp.artUrl, source: 'Edição Especial' }, null, modalContext.isSticker ? 'sticker' : 'story');
       return;
     }
-    if (modalContext.occasion === 'single' || modalContext.isSticker) {
-      openRandomSingleExample(modalContext.isSticker ? 'sticker' : 'story', modalContext.index);
-      return;
-    }
-    loadRandomSampleInStudio(modalContext.occasion, modalContext.index, 'story');
+    // Com livros na conta, monta com eles; sem, a pessoa importa a estante ou busca um livro e o modelo escolhido já abre pronto.
+    const { occasion, index, isSticker } = modalContext, format = isSticker ? 'sticker' : 'story';
+    if (window.rbMyBooks?.().length && window.rbMe) { switchAppView('studio'); loadAccountInStudio(occasion, index, format); return; }
+    openStudioUploadModal(occasion === 'single' ? 'single-search' : 'maratona');
+    wantedTemplate = { occasion, index, format };
   });
 
   // Demonstrações da página inicial e da Galeria: só na primeira vez que alguém abre uma delas
@@ -6284,7 +6257,6 @@ function getActiveFanSpec() {
     renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
   });
 
-  loadSampleBtn.addEventListener('click', () => loadRandomSampleInStudio());
   runSplashIntro();
   if (startView() === 'home') ensureLandingDemos();
   // Quem já entrou na conta abre no Feed; visitantes veem a página inicial.

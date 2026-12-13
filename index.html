@@ -2173,8 +2173,44 @@
       .rbf-hero, .rbf-join, .lucky-panel, .apk-banner-card, .insta-showcase, .about-creator-panel, .showcase-box,
       html[data-theme] .home-editorial-band { padding-inline: 40px; }
     }
+    /* Citações e "Ver mais" */
+    .rbf-cite-btn { display: grid; place-items: center; width: 44px; height: 44px; margin: -5px auto -5px 37px; border: 0; border-radius: 12px; background: transparent; color: var(--accent); cursor: pointer; }
+    .rbf-cite-btn:hover { background: var(--surface-soft); }
+    .rbf-cite { margin: 0; display: grid; gap: 14px; justify-items: start; }
+    .rbf-cite-t { margin: 0; padding-left: 16px; border-left: 3px solid var(--accent); font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 1.16rem; line-height: 1.32; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .rbf-cite .rbf-book { width: 100%; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; } .rbf-cite .rbf-book h3 { font-size: 1rem; }
+    .rbf-post > .rbf-vermais { margin-top: -10px; } .rbf-cite .rbf-vermais { margin: -12px 0 0 19px; }
+    :is(.rbf-cite, .rbf-cite-book, .rbp-reg-item) .rbf-cover .ph { font-size: 8px; padding: 5px; }
+    .rbp-reg .actions button { height: 44px; }
+    .rbf-vermais { justify-self: start; border: 0; background: none; padding: 8px 0; font: inherit; font-size: 14px; font-weight: 700; color: var(--accent); cursor: pointer; }
+    .rbf-cite-book { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 14px 8px 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-warm); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+    .rbf-cite-book span { flex: 1; min-width: 0; display: grid; } .rbf-cite-book small { color: var(--muted); font-size: 12.5px; } .rbf-cite-book em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--accent); }
+    .rbp-reg [data-step="write"]:not(.actions):not([hidden]) { display: grid; gap: 14px; } .rbf-cite-pg { max-width: 180px; }
+
+    /* Animações de leitura (app-6.js) */
+    .rbc { margin: auto; inset: 0; border: 0; padding: 0; width: min(88vw, 360px); max-height: none; background: transparent; color: var(--text); overflow: visible; }
+    .rbc:focus-visible, .rbc-go:focus:not(:focus-visible) { outline: none; }
+    .rbc::backdrop { background: rgba(31,27,24,.5); backdrop-filter: blur(6px); }
+    .rbc-card { display: grid; gap: 18px; padding: 34px 26px 16px; border-radius: 30px; background: var(--surface); box-shadow: 0 30px 80px rgba(31,27,24,.35); text-align: center; cursor: pointer; }
+    .rbc-scene { position: relative; display: grid; justify-items: center; align-content: center; min-height: 322px; } .rbc-scene p { margin: 0; }
+    .rbc-cover { position: relative; width: 104px; margin-bottom: 14px; } .rbc-cover.is-big { width: 148px; margin-bottom: 22px; } .rbc-cover > * { width: 100%; box-shadow: 0 16px 34px rgba(31,27,24,.28); }
+    .rbc-big { position: relative; font-family: 'Fraunces', Georgia, serif; font-size: 4.4rem; font-weight: 600; line-height: 1.05; letter-spacing: -.04em; color: var(--accent); font-variant-numeric: lining-nums tabular-nums; }
+    .rbc-sub { font-size: 1.05rem; font-weight: 600; line-height: 1.25; }
+    .rbc-bar { width: 100%; height: 12px; margin: 20px 0 10px; border-radius: 99px; background: var(--surface-soft); overflow: hidden; } .rbc-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+    .rbc-note { max-width: 100%; font-size: 14px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; } .rbc-note b { color: var(--text); }
+    .rbc-title { font-family: 'Fraunces', Georgia, serif; font-size: 2rem; font-weight: 600; line-height: 1.1; letter-spacing: -.03em; } .rbc-title em { color: var(--accent); font-weight: 500; } .rbc-title + .rbc-note { margin-top: 10px; }
+    .rbc-burst { position: absolute; left: 50%; top: 40%; } .rbc-burst i { position: absolute; width: 10px; height: 14px; margin: -7px -5px; border-radius: 3px; }
+    .rbc-flame { width: 92px; } .rbc-flame svg { display: block; width: 100%; overflow: visible; } .rbc-flame path { transform-box: fill-box; transform-origin: 50% 100%; } .rbc-flame .f1 { fill: var(--accent); } .rbc-flame .f2 { fill: #F0B45A; }
+    .rbc-roll { display: grid; } .rbc-roll span { grid-area: 1 / 1; }
+    .rbc-week { display: flex; justify-content: space-between; width: 100%; margin-top: 22px; } .rbc-week span { display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    .rbc-week span::before { content: ''; grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-soft); } .rbc-week i { grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%; } .rbc-week .on i { background: var(--accent); } .rbc-week .on { color: var(--text); }
+    .rbc-go { justify-self: center; min-height: 44px; padding: 0 18px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; }
+
     /* Ritmo dos textos: a mesma distância, no site todo, entre a linha de cima, o título, o texto e o que vem depois */
-    :root { --t-cima: 10px; --t-texto: 12px; --t-acao: 22px; --lh-titulo: 1.16; --lh-texto: 1.6; --lh-nota: 1.5; }
+    :root { --t-cima: 10px; --t-texto: 12px; --t-acao: 22px; --lh-titulo: 1.12; --lh-texto: 1.19; --lh-nota: 1.2; }
+    body { line-height: 1.3; letter-spacing: -0.02em; word-spacing: 0.05em; }
+    :where(p, li, dd, label, small, blockquote, button, input, textarea, select) { letter-spacing: -0.028em; word-spacing: 0.06em; } /* por elemento, para acompanhar o tamanho de cada letra; o espaço entre palavras compensa o aperto */
+    .rbf-compose textarea, .rbp-dialog textarea, .rbf-note p, .rbf-cm p, .rbf-empty, .home-hero-sub, .flow-step-item p, .insta-profile-bio, .summary-box, .alert-warm, .site-footer-brand p, .rbp-clear-list, .ios-save-hint, .rbf-cite-t { line-height: var(--lh-texto); }
     .section-eyebrow, .rbf-eyebrow, .rbp-label { display: block; margin: 0 0 var(--t-cima); line-height: 1.4; }
     .home-editorial-copy, .insta-copy, .creator-story { gap: 0; }
     :is(.home-editorial-copy, .insta-copy, .creator-story, .lucky-header-copy, .rbf-join, .rbf-hero, .showcase-bar, .apk-banner-info, .quick-dock-head) :is(h2, h3) { margin: 0; line-height: var(--lh-titulo); text-wrap: balance; }
@@ -2182,9 +2218,9 @@
     .lucky-header-copy h2 em { white-space: nowrap; }
     .insta-badge + h2 { margin-top: var(--t-cima); }
     .home-editorial-links, .insta-perks { margin-top: var(--t-acao); } .insta-actions { margin-top: 14px; }
-    .rbf-join ul { margin-top: 18px; gap: 12px; } .rbf-join li { line-height: 1.5; }
+    .rbf-join ul { margin-top: 18px; gap: 12px; } .rbf-join li { line-height: var(--lh-texto); }
     .quick-dock-section { gap: 16px; } .home-showcase-stage { gap: 14px; }
-    .quick-dock-text strong { line-height: 1.3; } .quick-dock-text span { margin-top: 2px; line-height: 1.4; }
+    .quick-dock-text strong { line-height: 1.3; } .quick-dock-text span { margin-top: 2px; line-height: var(--lh-nota); }
     .lucky-synopsis, .rbf-desc, .rbf-text, .rbf-book .rbf-text, .rbp-review blockquote { line-height: var(--lh-texto); }
     .rb-profile-card h2 { line-height: 1.25; } .rb-profile-sub { line-height: var(--lh-texto); }
     .rb-profile-note, .rbf-legal, .rbp-hint, .rbp-sub, .rbs-publish-note, .rbp-eta { line-height: var(--lh-nota); }
@@ -2195,10 +2231,11 @@
     .rbf-book h3, .rbf-retro h3 { line-height: 1.25; } .rbf-book .au { margin-top: 4px; line-height: 1.4; } .rbf-book .rbf-text { margin-top: 10px; }
     .rbf-retro .rbf-eyebrow { margin-bottom: -2px; } .rbf-retro .nums b { line-height: 1.3; } .rbf-retro .nums span { display: block; line-height: 1.35; }
     .rbs-step-h h3, .rbs-step-h #galleryTitle { line-height: 1.3; } .rbs-step-h #gallerySubtitle { margin-top: 4px; line-height: var(--lh-nota); }
-    .rbs-src { align-content: start; } .rbs-src b { line-height: 1.35; } .rbs-src small { line-height: 1.45; }
+    .rbs-src { align-content: start; } .rbs-src b { line-height: 1.25; } .rbs-src small { line-height: var(--lh-nota); }
     .rb-ours-t { gap: 4px; } .rb-ours-t :is(small, span) { line-height: 1.4; }
     body.is-member .rbs-grid[data-occ="single"]:not(.is-loose) .visibility-bar { max-width: none; justify-content: space-around; }
     @media (max-width: 960px) {
+      .rbs-src[data-src="single-search"] { grid-column: 1 / -1; } /* são três fontes em duas colunas: a última ocupa a linha */
       html { touch-action: pan-x pan-y; } /* sem zoom de pinça */
       html body :is(input, select, textarea) { font-size: 16px !important; } /* abaixo de 16px o iPhone dá zoom ao tocar no campo */
       .m-large-title p { margin-top: 8px; line-height: var(--lh-nota); }
@@ -2374,7 +2411,7 @@
           </div>
           <form class="rbf-card rbf-compose" id="rbfCompose">
             <div class="rbf-compose-row"><span id="rbfComposeAv"></span><textarea name="body" maxlength="1000" rows="2" placeholder="O que você está lendo? Conte para quem te segue…" aria-label="Escrever um post"></textarea></div>
-            <div class="rbf-compose-foot"><button type="submit" class="rbf-btn primary sm">Publicar</button></div>
+            <div class="rbf-compose-foot"><button type="button" class="rbf-cite-btn" id="rbfCite" aria-label="Postar uma citação de livro" title="Postar citação"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.5 5.5C6.6 6.7 4 9.8 4 14.2V18h6.5v-6.6H7.4c.2-1.9 1.4-3.2 3.1-3.9zM20 5.5c-3.9 1.2-6.5 4.3-6.5 8.7V18H20v-6.6h-3.1c.2-1.9 1.4-3.2 3.1-3.9z"/></svg></button><button type="submit" class="rbf-btn primary sm">Publicar</button></div>
           </form>
           <div id="rbfFeed" class="rbf-list"></div>
         </div>
@@ -2453,9 +2490,6 @@
             <button type="button" class="btn btn-primary" id="heroOpenStudioBtn">
               Criar minha Retro <span>→</span>
             </button>
-            <button type="button" class="btn btn-ghost" id="launchSampleBtn">
-              Testar Exemplo 2026
-            </button>
             <a class="gf-apk-pill" id="heroApkBtn" data-site-only href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk" style="height:44px; border-radius:999px;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>Baixar APK</span>
@@ -2494,7 +2528,7 @@
               <button type="button" class="home-mode-pill" data-fan="single">Livro Único</button>
               <button type="button" class="home-mode-pill" data-fan="special">Edições Especiais ★</button>
             </div>
-            <span class="home-stage-hint">Toque em qualquer card para ampliar e testar</span>
+            <span class="home-stage-hint">Toque em qualquer card para ver de perto</span>
           </div>
 
           <div class="gf-deck-strip" id="gfDeckStrip">
@@ -2561,7 +2595,6 @@
             </p>
             <div class="home-editorial-links">
               <button type="button" class="btn btn-primary btn-sm" id="homeGoGalleryBtn">Explorar os 37 Modelos →</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="homeStickerTryBtn">Testar Adesivo 3:1</button>
             </div>
           </div>
 
@@ -2618,7 +2651,6 @@
               <button type="button" class="rbs-src" data-src="maratona"><b>Maratona.app</b><small>Importar o CSV da sua estante</small></button>
               <button type="button" class="rbs-src" data-src="generic"><b>Skoob / Planilha</b><small>CSV separado por vírgula ou ;</small></button>
               <button type="button" class="rbs-src" data-src="single-search"><b>Buscar um livro</b><small>Por nome ou ISBN</small></button>
-              <button type="button" class="rbs-src" id="emptySampleBtn"><b>Testar com exemplo</b><small>Estante pronta de 2026</small></button>
               <button type="button" id="emptyOpenStudioBtn" hidden></button>
             </div>
           </section>
@@ -2775,7 +2807,7 @@
             <div>
               <span class="section-eyebrow">[ GALERIA DE TEMPLATES REAIS ]</span>
               <h2 style="font-family: 'Fraunces', serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 600;">Explore os 37 modelos reais</h2>
-              <p style="font-size: 0.9rem; color: var(--muted);">Toque em qualquer card para ampliar e testar direto no Estúdio.</p>
+              <p style="font-size: 0.9rem; color: var(--muted);">Toque em qualquer modelo para ver de perto e criar o seu.</p>
             </div>
             <div class="showcase-pills" role="tablist" aria-label="Ocasiões na galeria">
               <button type="button" class="active" data-preview="annual">Anual (9)</button>
@@ -2977,7 +3009,6 @@
       <div class="btn-group">
         <label for="csvInput" class="btn btn-primary">Enviar meu CSV</label>
         <button type="button" class="btn btn-ghost" id="togglePasteBtn">Colar texto</button>
-        <button type="button" class="btn btn-ghost" id="loadSampleBtn">Testar com exemplo pronto</button>
       </div>
       <input type="file" id="csvInput" accept=".csv,.txt,text/csv,text/plain,application/vnd.ms-excel,application/csv,*/*" class="hidden" />
     </div>
@@ -3047,7 +3078,7 @@
   <div class="preview-modal-card">
     <div class="preview-modal-head"><strong id="previewModalTitle">Template</strong><button type="button" class="btn btn-ghost btn-sm" id="closeModalBtn">Fechar ✕</button></div>
     <div class="preview-modal-canvas-wrap" id="modalCanvasWrap"><canvas id="modalCanvas" width="1080" height="1920"></canvas></div>
-    <div style="display:flex; gap:10px; width:100%;"><button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="modalTryStudioBtn">Testar este modelo no Estúdio</button></div>
+    <div style="display:flex; gap:10px; width:100%;"><button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="modalTryStudioBtn">Criar o meu</button></div>
   </div>
 </div>
 
@@ -3122,5 +3153,6 @@
 <script defer src="/assets/js/app-3.js"></script>
 <script defer src="/assets/js/app-4.js"></script>
 <script defer src="/assets/js/app-5.js"></script>
+<script defer src="/assets/js/app-6.js"></script>
 </body>
 </html>

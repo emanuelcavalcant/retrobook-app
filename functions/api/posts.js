@@ -30,7 +30,7 @@ const NB = NOT_BLOCKED('p.user_id');
 function shape(r, meId) {
   let extra = null;
   try { extra = r.extra ? JSON.parse(r.extra) : null; } catch {}
-  return { ...r, extra, liked: !!r.liked, reposted: !!r.reposted, following: !!r.following, mine: r.userId === meId, userId: undefined };
+  return { ...r, extra, kind: r.kind === 'text' && extra?.cite ? 'citation' : r.kind, liked: !!r.liked, reposted: !!r.reposted, following: !!r.following, mine: r.userId === meId, userId: undefined };
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 
@@ -91,7 +91,7 @@ export async function onRequestGet({ request, env }) {
   return json({ posts: rows.map(r => shape(r, user.id)), refs: refs.map(r => shape(r, user.id)), more });
 }
 
-// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}
+// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; citação: {kind: 'citation', title, author, cover, genre, body, page}
 // POST /api/posts?title=&author=&cover=&genre=  (corpo: PNG/WebP do adesivo 3:1 feito no Estúdio).
 async function postSticker(request, env, user, mime) {
   const q = new URL(request.url).searchParams, str = (k, max) => (q.get(k) || '').trim().slice(0, max);
@@ -112,22 +112,24 @@ export async function onRequestPost({ request, env }) {
   if (!user) return json({ error: 'Entre na sua conta para postar.' }, 401);
   const ctype = (request.headers.get('Content-Type') || '').split(';')[0];
   if (ctype === 'image/png' || ctype === 'image/webp') return postSticker(request, env, user, ctype);
-  const d = await readJson(request, 6000);
+  const d = await readJson(request, 12000);
   if (!d) return json({ error: 'json' }, 400);
   const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
-  const kind = KINDS.includes(d.kind) ? d.kind : '';
-  const body = str(d.body, 1000), title = str(d.title, 300), author = str(d.author, 200), genre = str(d.genre, 80);
+  // Citação: no banco é um post de texto com livro e extra.cite (a coluna kind só aceita os tipos antigos).
+  const cite = d.kind === 'citation', kind = cite ? 'text' : KINDS.includes(d.kind) ? d.kind : '';
+  const body = str(d.body, kind === 'review' ? 2000 : 1000), title = str(d.title, 300), author = str(d.author, 200), genre = str(d.genre, 80);
   const cover = safeCover(d.cover);
   const rating = d.rating == null ? null : Number(d.rating);
   const pct = d.pct == null ? null : Number(d.pct);
   const refId = d.refId == null ? null : Number(d.refId);
   let extra = null;
-  if (d.extra != null) { extra = JSON.stringify(d.extra); if (extra.length > 3000) return json({ error: 'Dados grandes demais.' }, 400); }
+  if (cite) { const page = Number(d.page); extra = JSON.stringify({ cite: 1, page: Number.isInteger(page) && page > 0 && page <= 20000 ? page : null }); }
+  else if (d.extra != null && kind !== 'text') { extra = JSON.stringify(d.extra); if (extra.length > 3000) return json({ error: 'Dados grandes demais.' }, 400); }
 
   if (!kind) return json({ error: 'Tipo de post inválido.' }, 400);
   if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) return json({ error: 'A nota vai de 1 a 5.' }, 400);
   if (pct !== null && (!Number.isInteger(pct) || pct < 0 || pct > 100)) return json({ error: 'Porcentagem inválida.' }, 400);
-  if ((kind === 'review' || kind === 'reading') && !title) return json({ error: 'Informe o livro.' }, 400);
+  if ((cite || kind === 'review' || kind === 'reading') && !title) return json({ error: 'Informe o livro.' }, 400);
   if ((kind === 'text' || kind === 'quote') && !body) return json({ error: 'Escreva alguma coisa.' }, 400);
 
   if (kind === 'repost' || kind === 'quote') {

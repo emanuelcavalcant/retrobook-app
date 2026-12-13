@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
   let myCounts = null; // seus seguidores/seguindo (do /api/follows)
-  let me = null, showAllRead = false, activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {}, bookDays = {};
+  let me = null, showAllRead = false, activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
   let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
@@ -540,13 +540,29 @@
   window.rbBookKey = b => bookKey(b);
   function loadBookEdits() {
     fetch('/api/books', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-      readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; refreshMyCounts();
+      daysLoaded = Boolean(d); readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; refreshMyCounts();
       (d?.covers || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), cover: c.cover }));
       if (!d?.books?.length && !d?.covers?.length) return renderProfile();
       (d.books || []).forEach(e => window.rbBookEdits.set(e.bookKey, { ...(window.rbBookEdits.get(e.bookKey) || {}), ...e }));
       window.rbRefreshStats && window.rbRefreshStats();
       renderProfile();
     }).catch(() => {});
+  }
+  window.rbReadingLog = () => ({ days: readingDays, dayPages });
+  // Marca hoje como dia de leitura também aqui (o servidor já marcou). Devolve a sequência nova, ou 0 se hoje já contava.
+  function markToday(pages = 0) {
+    if (!daysLoaded) return 0; // sem saber os dias anteriores, o número sairia errado
+    const k = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), fresh = !readingDays.includes(k);
+    if (fresh) readingDays = [k, ...readingDays];
+    if (pages > 0) dayPages = { ...dayPages, [k]: (dayPages[k] || 0) + pages };
+    return fresh ? streakOf(readingDays) : 0;
+  }
+  const streakScene = n => n ? [['streak', { streak: n }]] : [];
+  window.rbDayRead = () => { const n = markToday(); if (n) { renderProfile(); window.rbCelebrate(streakScene(n)); } };
+  // Depois de salvar a página: `b` é o livro como estava antes; `counted` = páginas que o servidor somou no dia.
+  function celebrateProgress(b, pages, cur, counted) {
+    const n = markToday(counted), from = Math.min(b.currentPage || 0, pages), scene = { cover: cover(b), title: b.title, from, to: cur, total: pages };
+    return () => window.rbCelebrate([...(cur > from ? [[cur === pages ? 'finish' : 'pages', scene]] : []), ...streakScene(n)]);
   }
   function openPagesDialog(b) {
     const key = bookKey(b), reading = b.status === 'reading';
@@ -579,12 +595,14 @@
         try {
           const body = { bookKey: key, pages: Number(form.pages.value), currentPage: form.cur ? Number(form.cur.value) : null };
           const { book, bookDays: bd } = await api('/api/books', body); bookDays = bd || bookDays;
-          window.rbBookEdits.set(key, book);
+          const last = window.rbBookEdits.get(key)?.currentPage, party = body.currentPage !== null && celebrateProgress(b, body.pages, body.currentPage, last == null ? 0 : body.currentPage - last);
+          window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...book });
           window.rbRefreshStats && window.rbRefreshStats();
           if (form.share?.checked && window.rbPost && body.currentPage !== null) {
             window.rbPost({ kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || '', pct: Math.min(100, Math.round(body.currentPage / body.pages * 100)), body: `Página ${body.currentPage} de ${body.pages}.` });
           }
           d.close(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
+          party && party();
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
       });
@@ -703,14 +721,16 @@
             await fetch(`/api/img?k=cover&book=${encodeURIComponent(key)}`, { method: 'DELETE', credentials: 'same-origin' });
             next.cover = '';
           }
-          const pages = Number(f.elements.pages.value), cur = f.elements.cur ? Number(f.elements.cur.value) : null;
+          const pages = Number(f.elements.pages.value), cur = f.elements.cur ? Number(f.elements.cur.value) : null; let party;
           if (pages && (pages !== b.pages || (cur !== null && cur !== b.currentPage))) {
             const { book, bookDays: bd } = await api('/api/books', { bookKey: key, pages, currentPage: cur }); bookDays = bd || bookDays;
+            if (cur !== null) party = celebrateProgress({ ...b, coverUrl: next.cover || b.coverUrl }, pages, cur, next.currentPage == null ? 0 : cur - next.currentPage);
             Object.assign(next, book);
           }
           window.rbBookEdits.set(key, next);
           window.rbRefreshStats && window.rbRefreshStats();
           d.close(); renderProfile(); window.rbSyncLibrary();
+          party && party();
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
       });
@@ -833,6 +853,7 @@
             window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed });
           }
           d.close(); renderProfile();
+          if (st === 'read' && end === todayIso) window.rbCelebrate([['finish', { cover: cover(book), title: book.title, total: pages }]]); // leitura antiga entra sem festa
         } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
       });
       setTimeout(() => f.elements.q.focus(), 50);

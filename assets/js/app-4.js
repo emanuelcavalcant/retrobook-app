@@ -47,25 +47,44 @@
   }
 
   // ---------- Desenho de um post ----------
-  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', quote: 'repostou com comentário' };
+  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', citation: 'citou um livro', quote: 'repostou com comentário' };
   const who = p => `data-user="${esc(p.handle || '')}"`;
   const head = (p, sm) => `<div class="rbf-head"><button type="button" class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}">${av(p, sm ? 'sm' : '')}</button>
     <div class="rbf-meta"><p class="rbf-line1"><button type="button" class="rbf-who rbf-name" ${who(p)}>${esc(p.name)}</button> <span class="act">${ACT[p.kind] || ''}</span></p>
       <small>${p.handle ? `@${esc(p.handle)} · ` : ''}<time datetime="${new Date(p.createdAt).toISOString()}">${ago(p.createdAt)}</time></small></div>
     ${!sm && !p.mine && !p.following && p.handle ? `<button type="button" class="rbf-follow" data-follow="${esc(p.handle)}">Seguir</button>` : ''}</div>`;
+  // Texto longo: mostra o começo e o botão "Ver mais". Quem já foi aberto continua aberto quando a lista é redesenhada.
+  const LONG = 500, opened = new Set();
+  function textOf(p, tag = 'p', cls = 'rbf-text') {
+    const s = p.body || '';
+    if (s.length <= LONG || opened.has(p.id)) return `<${tag} class="${cls}">${esc(s)}</${tag}>`;
+    const cut = s.slice(0, LONG).replace(/[\s.,;:!?]+\S*$|[\uD800-\uDBFF]$/, '');
+    return `<${tag} class="${cls}">${esc(cut)}<span data-dots>…</span><span data-rest hidden>${esc(s.slice(cut.length))}</span></${tag}><button type="button" class="rbf-vermais" data-more="${p.id}">Ver mais</button>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-more]'); if (!b) return;
+    const box = b.previousElementSibling, from = box.offsetHeight;
+    opened.add(Number(b.dataset.more));
+    box.querySelector('[data-dots]').remove(); box.querySelector('[data-rest]').hidden = false; b.remove();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    box.style.overflow = 'hidden';
+    box.animate([{ height: `${from}px` }, { height: `${box.offsetHeight}px` }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => { box.style.overflow = ''; };
+  });
   function body(p) {
-    if (p.kind === 'text') return `<p class="rbf-text">${esc(p.body)}</p>`;
+    if (p.kind === 'text') return textOf(p);
+    if (p.kind === 'citation') return `<figure class="rbf-cite">${textOf(p, 'blockquote', 'rbf-cite-t')}
+      <figcaption class="rbf-book">${cover(p)}<div><h3>${esc(p.title)}</h3>${p.author ? `<div class="au">${esc(p.author)}</div>` : ''}${p.extra?.page ? `<div class="au">Página ${fmt(p.extra.page)}</div>` : ''}</div></figcaption></figure>`;
     if (p.kind === 'sticker') return `<img class="rbf-sticker" src="/api/img?p=${p.id}" alt="Adesivo de ${esc(p.title || 'livro')}" loading="lazy" width="1500" height="500">`;
     if (p.kind === 'retro') {
       const x = p.extra || {};
       return `<div class="rbf-retro"><p class="rbf-eyebrow" style="color:rgba(255,255,255,.65)">Retrospectiva literária</p><h3>${esc(x.label || 'Minhas leituras')}</h3>
         <div class="nums">${(x.nums || []).slice(0, 3).map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
-        <div class="covers">${(x.covers || []).slice(0, 6).map(c => cover({ title: '', cover: c }, 44)).join('')}</div></div>${p.body ? `<p class="rbf-text">${esc(p.body)}</p>` : ''}`;
+        <div class="covers">${(x.covers || []).slice(0, 6).map(c => cover({ title: '', cover: c }, 44)).join('')}</div></div>${p.body ? textOf(p) : ''}`;
     }
     return `<div class="rbf-book">${cover(p)}<div><h3>${esc(p.title)}</h3>${p.author ? `<div class="au">${esc(p.author)}</div>` : ''}
       ${p.rating ? `<div style="margin-top:6px">${stars(p.rating)}</div>` : ''}
       ${p.pct != null ? `<div class="rbf-pct"><div class="rbf-bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso"><i style="width:${p.pct}%"></i></div><b>${p.pct}%</b></div>` : ''}
-      ${p.body ? `<p class="rbf-text">${esc(p.body)}</p>` : ''}</div></div>`;
+      ${p.body ? textOf(p) : ''}</div></div>`;
   }
   const foot = t => `<div class="rbf-foot">
       <button type="button" data-like aria-pressed="${t.liked}" aria-label="Curtir">${ICON.heart}<span>${t.likes}</span></button>
@@ -119,7 +138,7 @@
         return `<article class="rbf-card rbf-post" data-id="${o.id}" data-by="${esc(p.mine ? 'Você' : p.name)}"><div class="rbf-tag">${ICON.repost.replace(/18/g, '14')}${p.mine ? 'Você repostou' : `${esc(p.name)} repostou`} • ${ago(p.createdAt)}</div>${head(o)}${body(o)}${foot(o)}</article>`;
       }
       const inner = p.kind === 'quote'
-        ? `${head(p)}<p class="rbf-text">${esc(p.body)}</p>${o ? `<div class="rbf-quoted">${head(o, true)}${body(o)}</div>` : '<div class="rbf-quoted rbf-empty" style="padding:14px">Esse post foi apagado.</div>'}`
+        ? `${head(p)}${textOf(p)}${o ? `<div class="rbf-quoted">${head(o, true)}${body(o)}</div>` : '<div class="rbf-quoted rbf-empty" style="padding:14px">Esse post foi apagado.</div>'}`
         : `${head(p)}${body(p)}`;
       return `<article class="rbf-card rbf-post" data-id="${p.id}">${inner}${foot(p)}</article>`;
     };
@@ -372,6 +391,53 @@
     btn.disabled = false;
   });
 
+  // Citação: escolhe o livro (da estante ou buscando), escreve o trecho, informa a página e publica.
+  $('rbfCite').addEventListener('click', () => {
+    if (!signedIn()) return needLogin();
+    const flat = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const mine = (window.rbMyBooks ? window.rbMyBooks() : []).map(b => ({ title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || '', pages: b.pages || 0, now: b.status === 'reading' })).sort((a, b) => b.now - a.now);
+    let list = [], picked = null, timer;
+    window.rbOpenDialog('Postar citação', `<form class="rbp-bked rbp-reg">
+      <div class="rbp-dlg-head"><h3>Postar citação</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div data-step="pick"><label class="rbp-reg-l"><span class="rbp-flabel">De qual livro?</span><span class="rbp-input"><input name="q" type="search" placeholder="Buscar na sua estante ou por título" autocomplete="off"></span></label>
+        <div class="rbp-reg-res" data-res></div></div>
+      <div data-step="write" hidden><button type="button" class="rbf-cite-book" data-back></button>
+        <label class="rbp-reg-l"><span class="rbp-flabel">Citação</span><textarea name="body" maxlength="1000" placeholder="Digite o trecho como está no livro"></textarea></label>
+        <label class="rbp-reg-l rbf-cite-pg"><span class="rbp-flabel">Página (opcional)</span><span class="rbp-input"><input name="page" type="number" inputmode="numeric" min="1" max="20000" step="1"></span></label></div>
+      <div class="actions" data-step="write" hidden><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Publicar</button></div></form>`, d => {
+      const f = d.querySelector('form'), res = d.querySelector('[data-res]'), q = f.elements.q;
+      const step = n => d.querySelectorAll('[data-step]').forEach(x => { x.hidden = x.dataset.step !== n; });
+      const draw = note => { res.innerHTML = list.map((b, i) => `<button type="button" class="rbp-reg-item" data-i="${i}">${cover(b, 44)}<span><strong>${esc(b.title)}</strong><small>${esc(b.author)}</small></span></button>`).join('') + (note ? `<p class="rbp-hint">${note}</p>` : ''); };
+      const search = () => {
+        clearTimeout(timer); const t = q.value.trim(), own = mine.filter(b => flat(`${b.title} ${b.author}`).includes(flat(t)));
+        list = own; draw(t.length > 2 ? 'Buscando outros livros…' : own.length ? '' : 'Digite o título do livro para buscar.');
+        if (t.length < 3) return;
+        timer = setTimeout(async () => {
+          const found = window.rbSearchBooks ? await window.rbSearchBooks(t).catch(() => []) : [];
+          if (q.value.trim() !== t || !d.open) return;
+          const has = new Set(own.map(b => flat(b.title)));
+          list = [...own, ...found.filter(b => !has.has(flat(b.title))).map(b => ({ title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || '', pages: b.pages || 0 }))];
+          draw(list.length ? '' : 'Nenhum livro encontrado. Tente outro título.');
+        }, 450);
+      };
+      q.addEventListener('input', search); search();
+      d.addEventListener('click', e => {
+        if (e.target.closest('[data-back]')) { step('pick'); q.focus(); return; }
+        const it = e.target.closest('[data-i]'); if (!it) return;
+        picked = list[+it.dataset.i];
+        d.querySelector('[data-back]').innerHTML = `${cover(picked, 44)}<span><strong>${esc(picked.title)}</strong><small>${esc(picked.author)}</small></span><em>Trocar</em>`;
+        step('write'); f.elements.body.focus();
+      });
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); if (!picked) return;
+        const text = f.elements.body.value.trim(); if (!text) return f.elements.body.focus();
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        if (await window.rbPost({ kind: 'citation', title: picked.title, author: picked.author, cover: picked.cover, genre: picked.genre, body: text, page: Number(f.elements.page.value) || null })) d.close();
+        btn.disabled = false;
+      });
+    });
+  });
+
   // Usado pelo Perfil (resenha, progresso), Livros e Estúdio para publicar.
   window.rbPost = async payload => {
     if (!signedIn()) { needLogin(); return false; }
@@ -382,6 +448,7 @@
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível publicar.');
       } else await call('POST', '/api/posts', payload);
       toast('Publicado no feed');
+      if (payload.kind === 'review' || payload.kind === 'reading') window.rbDayRead?.(); // esses posts contam como dia de leitura
       tab = 'following'; sessionStorage.setItem('rb_feed_tab', tab); paintTabs(); reloadAll(); loadRings();
       return true;
     } catch (e) { toast(e.message); return false; }
