@@ -33,6 +33,15 @@
     else { c.fillStyle = T.ph; c.fillRect(x, y, w, h); }
     c.restore();
   }
+  // Capa desfocada sem depender do filtro do canvas (o iPhone ignora c.filter): reduz a imagem e amplia de novo, suavizando.
+  const BG_BLUR = 14; // quanto maior, mais desfocado
+  function softCover(c, img, x, y, w, h, k) {
+    const step = (src, sw, sh) => { const t = document.createElement('canvas'); t.width = Math.max(1, Math.round(sw)); t.height = Math.max(1, Math.round(sh)); const tc = t.getContext('2d'); tc.imageSmoothingQuality = 'high'; tc.drawImage(src, 0, 0, t.width, t.height); return t; };
+    const big = document.createElement('canvas'); big.width = Math.round(w / 2); big.height = Math.round(h / 2); cover(big.getContext('2d'), img, 0, 0, big.width, big.height, 0);
+    let small = big; for (let f = 2; f < k; f *= 2) small = step(small, small.width / 2, small.height / 2); // reduz aos poucos para não serrilhar
+    small = step(small, w / k, h / k);
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(small, x, y, w, h);
+  }
   function avatar(c, p, img, x, y, size) {
     c.save(); c.beginPath(); c.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2); c.closePath();
     if (img) { c.clip(); cover(c, img, x, y, size, size, 0); }
@@ -160,7 +169,7 @@
     // Fundo: a capa desfocada (ou um degradê quente) com um véu escuro
     const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, T.bg1); g.addColorStop(1, T.bg2);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    if (bgImg) { c.save(); c.filter = 'blur(60px) saturate(1.3)'; c.globalAlpha = T === THEMES.dark ? 0.75 : 0.5; cover(c, bgImg, -200, -200, W + 400, H + 400, 0); c.restore(); }
+    if (bgImg) { c.save(); c.globalAlpha = T === THEMES.dark ? 0.75 : 0.5; softCover(c, bgImg, -200, -200, W + 400, H + 400, BG_BLUR); c.restore(); }
     c.fillStyle = T.veil; c.fillRect(0, 0, W, H);
 
     // Medir o cartão para centralizar
