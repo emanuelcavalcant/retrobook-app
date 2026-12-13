@@ -163,8 +163,8 @@
       const shown = showAllRead ? shelf : shelf.slice(0, 12);
       const sw = `<div class="rbp-seg rbp-read-seg" role="tablist" aria-label="Livros">${[['read', 'Lidos'], ['mine', 'Meus livros']].map(([v, l]) =>
         `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${readView === v}">${l}</button>`).join('')}</div>`;
-      const sub = readView === 'mine' ? `<p class="rbp-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? `, ${reading.length} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
-        : `<p class="rbp-sub">${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}</p>`;
+      const sub = readView === 'mine' ? `<p class="rbp-sub rbp-read-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? `, ${reading.length} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
+        : `<p class="rbp-sub rbp-read-sub">${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}</p>`;
       const add = !other ? '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add">+ Adicionar livro</button>' : '';
       const empty = readView === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque em Adicionar livro para colocar os livros que você tem e ainda não leu.</p>' : '';
       html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}${add}</div>${sub}${empty}
