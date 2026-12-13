@@ -18,7 +18,7 @@
     'The Vampire Diaries': 'Diários do Vampiro', 'Diary of a Wimpy Kid': 'Diário de um Banana', 'Earthsea Cycle': 'Ciclo Terramar', 'The Wheel of Time': 'A Roda do Tempo',
     'The First Law': 'A Primeira Lei', 'Red Rising': 'Fúria Vermelha', 'Daughter of Smoke & Bone': 'Filha da Fumaça e do Osso', 'Mortal Engines': 'Máquinas Mortais',
     "Miss Peregrine's Peculiar Children": 'O Orfanato da Srta. Peregrine para Crianças Peculiares', 'Uglies': 'Feios', 'Anne of Green Gables': 'Anne de Green Gables',
-    'Wings of Fire': 'Asas de Fogo'
+    'Wings of Fire': 'Asas de Fogo', 'We Were Liars': 'Mentirosos'
   };
   const KEY = 'rb_saga_pt';
   let cache = {};

@@ -173,38 +173,81 @@
   const cleanTitle = t => String(t || '').replace(/\s*\([^()]*#\s*[\d.]+\)\s*$/, '');
   const sagaRaw = b => b.saga?.name || b.series || seriesOf(b.title);
   const sagaPt = n => (window.rbSagaPt ? window.rbSagaPt(n) : n);
-  function sagaGroups(read, reading) {
-    const groups = new Map();
-    for (const b of [...read, ...reading]) {
-      const raw = sagaRaw(b); if (!raw) continue;
-      const k = raw.toLowerCase().trim(), g = groups.get(k) || groups.set(k, { raw, total: 0, vols: [] }).get(k);
-      g.total = Math.max(g.total, b.saga?.total || 0);
-      g.vols.push({ b, pos: b.saga?.pos || volOf(b.title) || 0 });
-    }
-    return [...groups.values()].map(g => {
-      const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo")
-      const vols = g.vols.sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || (y.b.status === 'read') - (x.b.status === 'read') || x.b.title.localeCompare(y.b.title, 'pt-BR'))
-        .filter(x => { const id = x.pos ? `#${x.pos}` : bookKey(x.b); return !seen.has(id) && seen.add(id); });
-      const done = vols.filter(x => x.b.status === 'read').length;
-      return { raw: g.raw, name: sagaPt(g.raw), total: Math.max(g.total, ...vols.map(x => Math.floor(x.pos))), vols, done };
-    }).filter(g => g.done > 0).sort((a, b) => b.done - a.done || a.name.localeCompare(b.name, 'pt-BR'));
+  // Nome comparável: sem acento, sem pontuação, sem artigo e sem "saga/série/trilogia" ("O Povo do Ar" = "Povo do Ar").
+  const nk = t => ` ${String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' e ').replace(/[^a-z0-9]+/g, ' ')} `
+    .replace(/ (the|a|an|o|os|as|um|uma|series|serie|saga|trilogy|trilogia) /g, ' ').replace(/ (the|a|an|o|os|as|um|uma|series|serie|saga|trilogy|trilogia) /g, ' ').trim();
+  // Volumes de cada saga no catálogo (para mostrar bloqueados os que ainda não foram lidos). null = carregando, false = sem dados.
+  const sagaVols = new Map();
+  function loadSagaVols(ids) {
+    const todo = ids.filter(id => !sagaVols.has(id)).slice(0, 30);
+    if (!todo.length) return;
+    todo.forEach(id => sagaVols.set(id, null));
+    fetch(`/api/sagas?ids=${todo.join(',')}`).then(r => (r.ok ? r.json() : {})).catch(() => ({})).then(d => {
+      let got = false;
+      for (const id of todo) { const v = d?.sagas?.[id]; sagaVols.set(id, v?.vols?.length ? v : false); got = got || !!v?.vols?.length; }
+      if (got && activeTab === 'shelf' && shelfView === 'sagas') renderProfile();
+    });
   }
+  // Junta na mesma saga os livros que têm o mesmo número de saga do catálogo, o mesmo nome (em inglês ou português)
+  // ou o título de um dos volumes dela. Antes, "The Folk of the Air" e "O Povo do Ar" viravam duas sagas.
+  function sagaGroups(read, reading) {
+    const books = [...read, ...reading].filter(b => b.saga?.id || sagaRaw(b));
+    const par = books.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i])));
+    const owner = new Map();
+    const link = (key, i) => { if (!key || key.endsWith(':')) return; if (owner.has(key)) par[find(i)] = find(owner.get(key)); else owner.set(key, i); };
+    const namesOf = b => [b.saga?.name, b.series, seriesOf(b.title)].filter(Boolean);
+    books.forEach((b, i) => {
+      if (b.saga?.id) link(`id:${b.saga.id}`, i);
+      for (const n of namesOf(b)) { link(`n:${nk(n)}`, i); link(`n:${nk(sagaPt(n))}`, i); }
+    });
+    for (const [id, s] of sagaVols) if (s && owner.has(`id:${id}`)) for (const v of s.vols) for (const t of [v.title, v.alt]) if (t) link(`t:${nk(t)}`, owner.get(`id:${id}`));
+    books.forEach((b, i) => link(`t:${nk(cleanTitle(b.title))}`, i));
+    const byRoot = new Map();
+    books.forEach((b, i) => { const r = find(i); (byRoot.get(r) || byRoot.set(r, []).get(r)).push(b); });
+    return [...byRoot.values()].map(bs => {
+      const count = new Map();
+      bs.forEach(b => b.saga?.id && count.set(b.saga.id, (count.get(b.saga.id) || 0) + 1));
+      const id = [...count].sort((x, y) => y[1] - x[1])[0]?.[0] || 0, cat = id ? sagaVols.get(id) : null;
+      const names = bs.flatMap(namesOf);
+      // Nome em português quando algum dos nomes tem tradução; senão o da série do CSV (que costuma vir em português); senão o do catálogo.
+      const name = names.map(sagaPt).find((p, k) => p && p !== names[k]) || bs.map(b => b.series).find(Boolean) || names[0] || cat?.name || '';
+      const catPos = b => cat ? cat.vols.find(v => [v.title, v.alt].some(t => t && nk(t) === nk(cleanTitle(b.title))))?.pos || 0 : 0;
+      const posOf = b => (b.saga?.pos && b.saga.id === id ? b.saga.pos : 0) || catPos(b) || volOf(b.title) || b.saga?.pos || 0;
+      const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo")
+      const vols = bs.map(b => ({ b, pos: posOf(b) }))
+        .sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || (y.b.status === 'read') - (x.b.status === 'read') || x.b.title.localeCompare(y.b.title, 'pt-BR'))
+        .filter(x => { const k = x.pos ? `#${x.pos}` : bookKey(x.b); return !seen.has(k) && seen.add(k); });
+      const have = new Set(vols.map(x => Math.floor(x.pos)));
+      const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => ({ lock: true, pos: v.pos, title: v.title, cover: v.cover })) : [];
+      const all = [...vols, ...locked].sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4));
+      const done = vols.filter(x => x.b.status === 'read').length;
+      const total = cat ? Math.max(cat.vols.length, ...vols.map(x => Math.floor(x.pos)))
+        : Math.max(0, ...bs.filter(b => !id || b.saga?.id === id).map(b => b.saga?.total || 0), ...vols.map(x => Math.floor(x.pos)));
+      return { key: id ? `id:${id}` : `n:${nk(name)}`, id, names, name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
+    }).filter(g => g.done > 0 || g.reading).sort((a, b) => b.done - a.done || a.name.localeCompare(b.name, 'pt-BR'));
+  }
+  const lockSvg = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
   function sagasPanel(read, reading) {
     const all = sagaGroups(read, reading);
-    window.rbSagaPtFill?.(all.map(g => g.raw), () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); });
+    const rerender = () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); };
+    window.rbSagaPtFill?.([...new Set(all.flatMap(g => g.names))], rerender);
+    loadSagaVols([...new Set(all.map(g => g.id).filter(Boolean))]);
     if (!all.length) return card('Sagas lidas', 'Nenhuma saga por aqui ainda', `<p class="rbp-sub">${T('Quando você ler livros de uma saga, eles aparecem aqui juntos, na ordem dos volumes.', `Quando ${first()} ler livros de uma saga, eles aparecem aqui.`)}</p>`);
-    if (sagaFilter && !all.some(g => g.raw === sagaFilter)) sagaFilter = '';
-    const chips = `<div class="rbp-years rbp-sagachips" role="group" aria-label="Filtrar por saga">${[['', `Todas (${all.length})`], ...all.map(g => [g.raw, g.name])]
+    if (sagaFilter && !all.some(g => g.key === sagaFilter)) sagaFilter = '';
+    const chips = `<div class="rbp-years rbp-sagachips" role="group" aria-label="Filtrar por saga">${[['', `Todas (${all.length})`], ...all.map(g => [g.key, g.name])]
       .map(([v, l]) => `<button type="button" data-rbp-action="saga-filter" data-saga="${esc(v)}" aria-pressed="${sagaFilter === v}">${esc(l)}</button>`).join('')}</div>`;
     const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-    return chips + (sagaFilter ? all.filter(g => g.raw === sagaFilter) : all).map(g => {
+    const vol = x => (x.pos ? `<span class="rbp-rank">Vol. ${n1(x.pos)}</span>` : '');
+    return chips + (sagaFilter ? all.filter(g => g.key === sagaFilter) : all).map(g => {
       const full = g.total > 1 && g.done >= g.total;
       return `<section class="rbp-card rbp-saga"><p class="rbp-label">Saga${full ? ' • completa' : ''}</p>
         <h3 class="rbp-title">${esc(g.name)}</h3>
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
-        <div class="rbp-saga-row">${g.vols.map(x => `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(x.b.title)}">${cover(x.b,
-          `${x.pos ? `<span class="rbp-rank">Vol. ${n1(x.pos)}</span>` : ''}${x.b.status === 'reading' ? '<span class="rbp-stars">Lendo</span>' : ''}`)}<small>${esc(cleanTitle(x.b.title))}</small></button>`).join('')}</div></section>`;
+        <div class="rbp-saga-row">${g.vols.map(x => x.lock
+          ? `<div class="rbp-shelf-btn rbp-locked" title="${esc(x.title)}, ainda não lido">${cover({ title: x.title, author: '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}<small>${esc(x.title)}</small></div>`
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(x.b.title)}">${cover(x.b,
+          `${vol(x)}${x.b.status === 'reading' ? '<span class="rbp-stars">Lendo</span>' : ''}`)}<small>${esc(cleanTitle(x.b.title))}</small></button>`).join('')}</div></section>`;
     }).join('');
   }
 
