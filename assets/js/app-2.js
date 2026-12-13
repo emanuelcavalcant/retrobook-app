@@ -206,10 +206,15 @@
       if (dnf.length) await window.rbShelvesCall({ action: 'addMany', abandoned: true, books: dnf });
     } catch {}
   };
-  function minePanel(read, reading) {
+  // Os livros de Meus livros que a pessoa ainda não leu (nem está lendo nem abandonou).
+  function ownedUnread(read, reading) {
     const owned = shelvesNow().find(sh => sh.owned);
     const have = new Set([...read, ...reading, ...abandonedList].map(bookKey));
     ownedList = (owned?.books || []).filter(b => !have.has(bookKey(b))).map((b, i) => ({ title: b.title, author: b.author || '', coverUrl: b.cover || '', key: b.key, shelfId: owned.id, owned: true, i }));
+    return ownedList;
+  }
+  function minePanel(read, reading) {
+    ownedUnread(read, reading);
     // Ordem: lendo, depois os não lidos, depois os lidos do mais recente ao mais antigo.
     const shelf = [...reading.map(b => ({ ...b, now: true })), ...ownedList, ...byRecent(read)];
     return { shelf, unread: ownedList.length, count: read.length + reading.length + ownedList.length };
@@ -1269,7 +1274,7 @@
     if (!list.length) return '';
     const total = list.reduce((s, b) => s + priceOf(b), 0), top = [...list].sort((a, b) => priceOf(b) - priceOf(a))[0];
     return card('Valor da estante', `${T('Sua estante', 'A estante')} vale cerca de <em>${brl(total)}</em>`,
-      `<p class="rbp-sub">${fmt(list.length)} ${list.length === 1 ? 'livro' : 'livros'} • média de ${brl(total / list.length)} por livro${top ? ` • o mais caro deve ser <b>${esc(cleanTitle(top.title))}</b> (${brl(priceOf(top))})` : ''}</p>
+      `<p class="rbp-sub">${fmt(list.length)} ${list.length === 1 ? 'livro' : 'livros'}${list.some(b => b.owned) ? `, incluindo ${fmt(list.filter(b => b.owned).length)} não ${list.filter(b => b.owned).length === 1 ? 'lido' : 'lidos'} de Meus livros` : ''} • média de ${brl(total / list.length)} por livro${top ? ` • o mais caro deve ser <b>${esc(cleanTitle(top.title))}</b> (${brl(priceOf(top))})` : ''}</p>
        <p class="rbp-sub" style="margin-top:8px;font-size:12px">Estimativa pelo preço médio de livros novos no Brasil, conforme o número de páginas de cada um.</p>`);
   }
   function statsPanel(books, allRead) {
@@ -1307,7 +1312,8 @@
       html += card('Abandonados', `<span class="rbp-big">${fmt(n)}</span>`, `<p class="rbp-sub">${n === 1 ? 'livro abandonado' : 'livros abandonados'} • ${rate}% dos livros que ${T('você', first())} começou e não terminou</p>`);
     }
     if (!read.length) return html;
-    html += shelfValueCard(statsYear === 'all' ? [...read, ...books.filter(b => b.status === 'reading')] : read);
+    // No Geral, o valor conta também o que está lendo e os não lidos de Meus livros.
+    html += shelfValueCard(statsYear === 'all' ? [...read, ...books.filter(b => b.status === 'reading'), ...ownedUnread(read, books.filter(b => b.status === 'reading'))] : read);
 
     const sagas = countBy(read, sagaRaw);
     if (sagas.length && sagas[0][1] > 1) {
