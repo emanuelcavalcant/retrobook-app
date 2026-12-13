@@ -369,6 +369,33 @@
       if (got && activeTab === 'shelf' && shelfView === 'sagas') renderProfile();
     });
   }
+  // Mesma saga com o nome em inglês num livro e em português no outro ("The Chronicles of Narnia" e "As Crônicas de Nárnia"):
+  // junta quando o autor é o mesmo e os nomes têm uma palavra própria em comum ("narnia") ou são quase iguais ("chronicles narnia" / "cronicas narnia").
+  const GENERIC = new Set('chronicles cronicas cronica books livro livros series serie cycle ciclo universe universo world mundo tales contos stories historias historia legends lendas novels romances collection colecao edition edicao volume volumes'.split(' '));
+  const sagaWords = n => nk(n).split(' ').filter(w => w.length >= 5 && !/^\d+$/.test(w) && !GENERIC.has(w));
+  const lastName = a => String(a || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]+/g, ' ').trim().split(/\s+/).pop() || '';
+  const near = (x, y) => { // parecido de 0 a 1 (distância de edição)
+    if (!x || !y) return 0; const d = Array.from({ length: y.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= x.length; i++) { let prev = d[0]; d[0] = i; for (let j = 1; j <= y.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (x[i - 1] === y[j - 1] ? 0 : 1)); prev = t; } }
+    return 1 - d[y.length] / Math.max(x.length, y.length);
+  };
+  const bare = n => nk(n).split(' ').filter(w => !['of', 'de', 'do', 'da', 'dos', 'das', 'e', 'and'].includes(w)).join(' ');
+  function sameSagaOtherLang(books, find, par, namesOf) {
+    const roots = new Map(); // raiz -> { names, authors }
+    books.forEach((b, i) => {
+      const ns = namesOf(b); if (!ns.length && !b.saga?.id) return;
+      const r = find(i), g = roots.get(r) || roots.set(r, { names: new Set(), authors: new Set() }).get(r);
+      ns.forEach(n => g.names.add(n)); const a = lastName(b.author); if (a) g.authors.add(a);
+    });
+    const list = [...roots.entries()].filter(([, g]) => g.names.size && g.authors.size);
+    for (let x = 0; x < list.length; x++) for (let y = x + 1; y < list.length; y++) {
+      const [ra, a] = list[x], [rb, b] = list[y];
+      if (find(ra) === find(rb) || ![...a.authors].some(w => b.authors.has(w))) continue;
+      const wa = new Set([...a.names].flatMap(sagaWords)), words = [...b.names].flatMap(sagaWords).some(w => wa.has(w));
+      const close = [...a.names].some(n => [...b.names].some(m => near(bare(n), bare(m)) >= 0.75));
+      if (words || close) par[find(rb)] = find(ra);
+    }
+  }
   // Junta na mesma saga os livros que têm o mesmo número de saga do catálogo, o mesmo nome (em inglês ou português)
   // ou o título de um dos volumes dela. Antes, "The Folk of the Air" e "O Povo do Ar" viravam duas sagas.
   function sagaGroups(read, reading) {
@@ -386,6 +413,7 @@
     for (const [n, id] of sagaByName) if (id && owner.has(`n:${n}`)) link(`id:${id}`, owner.get(`n:${n}`));
     for (const [id, s] of sagaVols) if (s && owner.has(`id:${id}`)) for (const v of s.vols) for (const t of [v.title, v.alt]) if (t) { link(`t:${nk(t)}`, owner.get(`id:${id}`)); link(`t:${tk(t)}`, owner.get(`id:${id}`)); }
     books.forEach((b, i) => { link(`t:${nk(cleanTitle(b.title))}`, i); link(`t:${tk(cleanTitle(b.title))}`, i); });
+    sameSagaOtherLang(books, find, par, namesOf);
     const byRoot = new Map();
     books.forEach((b, i) => { const r = find(i); (byRoot.get(r) || byRoot.set(r, []).get(r)).push(b); });
     return [...byRoot.values()].filter(bs => bs.some(b => b.saga?.id || sagaRaw(b))).map(bs => {
