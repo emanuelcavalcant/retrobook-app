@@ -443,7 +443,7 @@
       reviews = new Map((await r.json()).reviews.map(x => [x.bookKey, x]));
     } catch { reviewsError = true; reviews = null; }
     reviewsLoading = false;
-    if (activeTab === 'reviews') renderProfile();
+    renderProfile(); // as notas das estrelas entram na nota média, no top 3 e nas estatísticas
   }
 
   function reviewsPanel(read) {
@@ -496,7 +496,7 @@
       if (!r.ok) throw new Error(r.status);
       const { updatedAt } = await r.json();
       if (reviews) reviews = new Map([[payload.bookKey, { ...payload, createdAt: updatedAt, updatedAt }], ...reviews]);
-      setTimeout(renderProfile, 350);
+      setTimeout(renderProfile, 350); window.rbSyncLibrary();
     } catch { group?.querySelectorAll('button').forEach(x => { x.classList.remove('on'); x.disabled = false; }); alert('Não foi possível salvar a nota. Verifique a internet e tente de novo.'); }
   }
 
@@ -539,7 +539,7 @@
             reviews = new Map([[payload.bookKey, { ...payload, createdAt: prev?.createdAt || updatedAt, updatedAt }], ...reviews]);
           }
           if (form.share.checked && window.rbPost) window.rbPost({ kind: 'review', title: payload.title, author: payload.author, cover: payload.coverUrl, genre: editing.genre || (window.rbGenreOf && window.rbGenreOf(payload.title)) || '', rating, body: payload.body });
-          dlg.close(); renderProfile();
+          dlg.close(); renderProfile(); window.rbSyncLibrary();
         } catch { err.textContent = 'Não foi possível salvar. Verifique a internet e tente de novo.'; err.hidden = false; }
         finally { $('rbpDlgSave').disabled = false; }
       });
@@ -1511,7 +1511,10 @@
     });
     return [...out, ...base.filter(b => !seen.has(bookKey(b)))];
   }
-  function myBooks() {
+  // Nota dada com as estrelas (resenha) vale mais que a do CSV: é a mais nova.
+  const withRates = (list, rv) => rv ? list.map(b => { const r = rv.get(bookKey(b))?.rating; return r && r !== b.rating ? { ...b, rating: r } : b; }) : list;
+  function myBooks() { return withRates(myBooksBase(), reviews); }
+  function myBooksBase() {
     let local = window.rbGetShelf ? window.rbGetShelf() : [];
     if (local.length && window.rbShelfFromCsv && mergeBase?.length) local = mergeShelf(local, mergeBase);
     if ((local.length && window.rbShelfFromCsv) || !myLibrary) return local; // o Estúdio pode ter só uma parte da estante: o perfil usa a da conta
@@ -1553,7 +1556,8 @@
     if (!me && !other) return;
     const P = other || me;
     abandonedOf();
-    const books = notAbandoned(other ? other.books : myBooks());
+    if (!other && !reviews && !reviewsLoading && !reviewsError) loadReviews();
+    const books = notAbandoned(other ? withRates(other.books, other.reviews) : myBooks());
     shelfByKey = new Map([...(other ? [...other.reviews.values()].map(r => [bookKey(r), { title: r.title, author: r.author, coverUrl: r.coverUrl }]) : []), ...books.map(b => [bookKey(b), b])]);
     const revs = other ? other.reviews : reviews;
     const read = books.filter(b => b.status === 'read');
