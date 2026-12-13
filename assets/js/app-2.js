@@ -14,18 +14,20 @@
   const tapRate = (e, btn) => { const n = Number(btn.dataset.n), r = btn.getBoundingClientRect(); return e.detail && e.clientX < r.left + r.width * 0.6 ? n - 0.5 : n; };
   const paintStars = (btns, v) => btns.forEach((x, i) => { x.classList.toggle('on', i + 1 <= v); x.classList.toggle('half', v === i + 0.5); });
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
-  // Cada perfil tem o seu link (/@usuario), que continua aberto ao recarregar. Chamado pelo switchAppView a cada troca de tela.
-  // Abrir o perfil de alguém cria um passo no histórico (o voltar do navegador funciona); as outras telas só trocam o endereço.
+  // Cada página (/feed, /livros… em app-1) e cada perfil (/@usuario) tem o seu link, que continua aberto ao recarregar. Chamado pelo switchAppView.
+  // Trocar de página cria um passo no histórico (o voltar do navegador funciona); ao abrir o site ou voltar, só acerta o endereço.
   const handleInUrl = () => { const u = new URL(location.href), m = /^\/(?:@|%40)([a-z0-9._]{3,20})\/?$/i.exec(u.pathname); return (m ? m[1] : u.searchParams.get('u') || '').toLowerCase(); };
   let routing = !!handleInUrl(); // a página abriu num link de perfil que ainda está carregando: não mexe no endereço
+  let shownPage = '', popping = false; // shownPage: última página com o endereço certo; popping: veio do voltar/avançar do navegador
   window.rbSyncUrl = () => {
-    if (routing) return;
-    const about = document.body.dataset.view === 'about';
+    if (routing || location.protocol === 'file:') return;
+    const view = document.body.dataset.view, about = view === 'about';
     if (about && !other && !me && document.body.classList.contains('is-member')) return; // o seu perfil, com a conta ainda carregando
     const h = about ? (other || me)?.handle : '', u = new URL(location.href), old = u.pathname + u.search;
-    u.pathname = h ? `/@${h}` : '/'; u.searchParams.delete('u');
+    const page = `${view}:${(about && other?.handle) || ''}`, isNew = shownPage && page !== shownPage && !popping; shownPage = page;
+    u.pathname = h ? `/@${h}` : window.rbPagePath(view); u.searchParams.delete('u'); u.hash = '';
     if (u.pathname + u.search === old) return;
-    if (about && other) history.pushState({ rbProfile: true }, '', u); else history.replaceState(null, '', u);
+    history[isNew ? 'pushState' : 'replaceState'](isNew && about && other ? { rbProfile: true } : null, '', u);
   };
 
   // shortcut: Google bloqueia login dentro do WebView do APK; no app mostramos um aviso até ter navegador externo + deep link.
@@ -69,7 +71,7 @@
   fetch('/api/me', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : { user: null })
     .then(({ user }) => {
-      if (!user) { document.body.classList.remove('is-member'); if (!other && !routing) window.rbStartView && window.rbStartView(); return; }
+      if (!user) { document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|books)$/.test(document.body.dataset.view)) window.rbStartView(); else window.rbSyncUrl(); return; } // a sessão venceu: Feed e Livros são só de quem entrou
       if (user.avatar) {
         $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
@@ -78,7 +80,7 @@
       me = user; window.rbMe = user;
       document.querySelector('.rb-profile-card').hidden = true;
       $('rbProfile').hidden = false;
-      renderProfile();
+      renderProfile(); window.rbSyncUrl();
       loadBookEdits();
       fetch('/api/library', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => { if (d?.books?.length) { myLibrary = d.books; renderProfile(); } }).catch(() => {});
       window.rbOnLogin && window.rbOnLogin();
@@ -1825,13 +1827,18 @@
     else renderProfile();
   }
   // Link de perfil aberto direto (ou recarregado) e os botões voltar e avançar do navegador.
-  window.rbOpenFromUrl = () => { const h = handleInUrl(); if (h) window.rbOpenProfileOf(h); };
+  window.rbOpenFromUrl = () => { const h = handleInUrl(); if (h) window.rbOpenProfileOf(h); else window.rbSyncUrl(); };
   addEventListener('popstate', () => {
-    const h = handleInUrl(); openSeq++;
-    if (!h) { if (other) closeOther(true); return; }
-    if (other?.handle === h && document.body.dataset.view === 'about') return;
-    if (h === me?.handle) { if (other) closeOther(false); return openProfile(); }
-    window.rbOpenProfileOf(h);
+    const h = handleInUrl(); openSeq++; routing = false;
+    document.querySelectorAll('dialog[open]').forEach(d => d.close()); // janelas abertas são da página que ficou para trás
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); // e as janelas do Estúdio (app-1)
+    if (h && (other || me)?.handle === h && document.body.dataset.view === 'about') return;
+    popping = true;
+    try {
+      if (!h) { if (other) closeOther(false); window.rbOpenPageInUrl(); window.rbSyncUrl(); }
+      else if (h === me?.handle) { if (other) closeOther(false); openProfile(); }
+      else window.rbOpenProfileOf(h);
+    } finally { popping = false; }
   });
   // Tocar em qualquer item do menu sai do perfil da outra pessoa (o Perfil volta a ser o seu).
   document.addEventListener('click', e => { if (other && !opening && e.target.closest('.app-nav-item[data-view], .mtb-btn[data-view]')) closeOther(false); }, true);

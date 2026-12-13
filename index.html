@@ -1523,6 +1523,22 @@
       .mtb-btn.is-active svg { transform: translateY(-1px) scale(1.06); }
       .mtb-btn span { font-size: 0.66rem; letter-spacing: 0.01em; }
 
+      /* Rolar para baixo encolhe a barra num círculo só com o ícone da aba aberta (.is-min, posto pelo app-1.js); rolar para cima ou tocar volta. */
+      .mobile-tabbar {
+        --mtb-move: .4s cubic-bezier(.32,.72,0,1);
+        right: auto; width: calc(100% - 28px); height: var(--tabbar-h); box-sizing: border-box; overflow: hidden;
+        display: flex; border-radius: calc(var(--tabbar-h) / 2); transition: width var(--mtb-move), padding var(--mtb-move);
+      }
+      .mtb-btn { flex: 1 1 0; min-width: 0; padding: 4px 0; transition: color .18s, transform .18s, opacity .25s, flex-grow var(--mtb-move), gap var(--mtb-move); }
+      .mtb-btn > * { flex: none; }
+      .mtb-btn span:not(.mtb-dot) { height: 11px; white-space: nowrap; transition: opacity .2s, height var(--mtb-move); }
+      .mobile-tabbar.is-min { width: var(--tabbar-h); padding-inline: 0; cursor: pointer; }
+      .is-min .mtb-btn { gap: 0; }
+      .is-min .mtb-btn:not(.is-active) { flex-grow: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+      .is-min .mtb-btn span:not(.mtb-dot) { opacity: 0; height: 0; }
+      .mobile-tabbar.is-min .mtb-indicator { opacity: 0; }
+      @media (prefers-reduced-motion: reduce) { .mobile-tabbar, .mtb-btn, .mtb-btn span:not(.mtb-dot) { transition: none; } }
+
       /* Início */
       .home-hero-open { padding-top: 10px; gap: 12px; }
       .home-hero-title { font-size: clamp(1.9rem, 8.4vw, 2.6rem); }
@@ -2279,6 +2295,52 @@
     .rbc-week span::before { content: ''; grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-soft); } .rbc-week i { grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%; } .rbc-week .on i { background: var(--accent); } .rbc-week .on { color: var(--text); }
     .rbc-go { justify-self: center; min-height: 44px; padding: 0 18px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; }
 
+    /* Início: apresentação do site (ht-) */
+    .home-hero-sub { text-wrap: balance; }
+    .ht { display: grid; gap: 22px; min-width: 0; }
+    .ht-head { max-width: 720px; } .ht-head p { margin-top: var(--t-texto); color: var(--muted); line-height: var(--lh-texto); text-wrap: pretty; }
+    .ht-head h2, .ht-h, .ht-copy h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; letter-spacing: -.03em; line-height: var(--lh-titulo); text-wrap: balance; }
+    .ht-head h2, .ht-h { font-size: clamp(1.6rem, 3.2vw, 2.4rem); } .ht-h { margin-bottom: 18px; }
+    .ht-copy h3 { font-size: clamp(1.45rem, 2.6vw, 2rem); } :is(.ht-head, .ht-copy) em { color: var(--accent); font-weight: 500; }
+    .ht-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
+    .ht-copy > p { margin-top: var(--t-texto); line-height: var(--lh-texto); }
+    .ht-copy ul { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 14.5px; color: var(--muted); }
+    .ht-copy li { position: relative; padding-left: 18px; line-height: var(--lh-texto); } .ht-copy li::before { content: ''; position: absolute; left: 0; top: .42em; width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
+    .ht-art { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: center; padding: 16px; border-radius: 20px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--surface-soft)), var(--surface-soft)); min-width: 0; }
+    .ht-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); min-width: 0; }
+    .ht-card :is(small, span) { font-size: 12.5px; color: var(--muted); line-height: 1.3; } .ht-card strong { font-size: 15px; line-height: 1.25; } .ht-card .ht-t { font-family: 'Fraunces', Georgia, serif; font-size: 1.3rem; font-weight: 600; }
+    .ht-now { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; } .ht-now > div { display: grid; gap: 6px; } .ht-now p { font-size: 13.5px; line-height: 1.3; }
+    .ht-bar { height: 7px; border-radius: 99px; background: var(--surface-soft); overflow: hidden; } .ht-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+    .ht-books { display: flex; gap: 8px; } .ht-books > * { flex: 1 1 0; }
+    @media (max-width: 560px) { .ht-books.is-saga { display: grid; grid-template-columns: 1fr 1fr; width: 208px; max-width: 100%; margin: 4px auto 0; } }
+    .ht-bk { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-width: 0; aspect-ratio: 2 / 3; padding: 8px 7px 8px 10px; border-radius: 4px 8px 8px 4px; overflow: hidden; font-style: normal; color: #FFF8EC; background: var(--bk-art), var(--bk); box-shadow: inset 3px 0 0 rgba(0,0,0,.22), 0 4px 10px rgba(31,27,24,.22); }
+    .ht-bk b { font-family: 'Fraunces', Georgia, serif; font-size: 11.5px; font-weight: 600; line-height: 1.12; letter-spacing: -.01em; } .ht-bk u { font-size: 8px; text-decoration: none; opacity: .85; line-height: 1.2; }
+    .ht-bk q { position: absolute; top: 6px; left: 8px; padding: 2px 6px; border-radius: 99px; background: rgba(20,16,14,.72); font-size: 9px; font-weight: 700; quotes: none; white-space: nowrap; }
+    .ht-bk img { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: cover; } .ht-bk.is-off img { filter: grayscale(1) brightness(.55); } .ht-bk q { z-index: 1; } /* capa real (Open Library); o desenho de baixo só aparece se ela não carregar */
+    .k1 { --bk: #1F4A43; --bk-art: radial-gradient(circle at 32% 40%, #E8C27A 0 11%, transparent 11.5%), radial-gradient(circle at 70% 40%, #E8C27A 0 11%, transparent 11.5%), radial-gradient(circle at 70% 40%, #16352F 0 5%, transparent 5.5%); }
+    .k2 { --bk: #B5622E; --bk-art: radial-gradient(circle at 66% 34%, #F6D08A 0 17%, transparent 17.5%), linear-gradient(168deg, transparent 54%, #7A3A1B 54.5% 70%, #4F2412 70.5%); }
+    .k3 { --bk: #7C1F27; --bk-art: linear-gradient(90deg, transparent 47%, #E9D3B0 47% 53%, transparent 53%) 0 12% / 100% 46% no-repeat, linear-gradient(transparent 26%, #E9D3B0 26% 30%, transparent 30%) center / 50% 100% no-repeat; }
+    .k4 { --bk: #C28A2C; --bk-art: linear-gradient(90deg, #5A3414 20%, transparent 20% 30%, #5A3414 30% 52%, transparent 52% 62%, #5A3414 62% 86%, transparent 86%) 0 34% / 100% 30% no-repeat, linear-gradient(transparent 60%, #43260E 60%); }
+    .k5 { --bk: #26365E; --bk-art: conic-gradient(from 45deg at 50% 36%, #D9B25F 25%, #3F5490 0 50%, #D9B25F 0 75%, #3F5490 0) center 24% / 56% 38% no-repeat; }
+    .k6 { --bk: #8A2A2A; --bk-art: radial-gradient(circle at 46% 36%, transparent 0 15%, #F0D9B5 15.5% 20%, transparent 20.5%), linear-gradient(-135deg, transparent 47%, #F0D9B5 47% 53%, transparent 53%) 78% 56% / 24% 16% no-repeat; }
+    .ht-bk.is-off { color: var(--muted); background: transparent; box-shadow: none; border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent); } .ht-bk.is-off q { background: var(--surface-soft); color: var(--muted); }
+    .ht-rings { display: flex; gap: 14px; } .ht-rings i, .ht-who > i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font-style: normal; font-weight: 700; font-size: 15px; }
+    .ht-rings i { background: radial-gradient(var(--surface-soft) 0 59%, var(--surface) 60% 64%, transparent 65%), conic-gradient(var(--accent) var(--p), var(--border-strong) 0); }
+    .ht-who { display: flex; align-items: center; gap: 10px; } .ht-who > i { width: 36px; height: 36px; background: var(--accent); color: #fff; } .ht-who div { display: grid; }
+    .ht-card .ht-stars { color: var(--amber); font-size: 14px; } .ht-acts { display: flex; gap: 16px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .ht-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .ht-card .ht-big { font-family: 'Fraunces', Georgia, serif; font-size: 2.4rem; font-weight: 600; line-height: 1; color: var(--accent); font-variant-numeric: lining-nums; }
+    .ht-chart { display: flex; gap: 8px; height: 120px; } .ht-chart i { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; font-style: normal; font-size: 11px; color: var(--muted); }
+    .ht-chart i::before { content: ''; width: 100%; height: calc(var(--h) - 20px); border-radius: 6px; background: color-mix(in srgb, var(--accent) 35%, var(--surface-soft)); min-height: 0; flex-shrink: 1; } .ht-chart .on::before { background: var(--accent); }
+    .ht-faq details { border-bottom: 1px solid var(--border); } .ht-faq summary { display: flex; justify-content: space-between; gap: 16px; padding: 16px 2px; font-weight: 700; line-height: 1.3; cursor: pointer; list-style: none; }
+    .ht-faq summary::-webkit-details-marker { display: none; } .ht-faq summary::after { content: '+'; color: var(--accent); font-size: 1.3em; line-height: 1; } .ht-faq [open] summary::after { content: '–'; }
+    .ht-faq details p { max-width: 680px; padding: 0 2px 18px; color: var(--muted); line-height: 1.35; }
+    @media (min-width: 961px) {
+      .ht { gap: 28px; } .ht-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: center; padding: 28px 28px 28px 40px; } .ht-art { padding: 28px; min-height: 340px; }
+      .ht-row:nth-of-type(even) { padding: 28px 40px 28px 28px; } .ht-row:nth-of-type(even) .ht-art { order: -1; }
+      .ht-copy ul { font-size: 15px; } .ht-bk b { font-size: 13px; } .ht-bk u { font-size: 9px; } .ht-now { grid-template-columns: 84px minmax(0, 1fr); }
+      .ht-faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px; }
+    }
+
     /* Ritmo dos textos: a mesma distância, no site todo, entre a linha de cima, o título, o texto e o que vem depois */
     :root { --t-cima: 10px; --t-texto: 12px; --t-acao: 22px; --lh-titulo: 1.12; --lh-texto: 1.19; --lh-nota: 1.2; }
     body { line-height: 1.3; letter-spacing: -0.02em; word-spacing: 0.05em; }
@@ -2554,15 +2616,14 @@
            =============================================================== -->
       <section class="app-view" id="viewHome">
         <div class="home-hero-open" id="gfStoryRoot">
-          <span class="hero-eyebrow-pill"><span class="hero-live-dot" aria-hidden="true"></span> ESTÚDIO LITERÁRIO • 37 MODELOS REAIS</span>
-          <h2 class="home-hero-title">Da sua estante ao Story pronto com visual de <em>pôster e revista</em>.</h2>
+          <span class="hero-eyebrow-pill"><span class="hero-live-dot" aria-hidden="true"></span> A REDE SOCIAL DE QUEM LÊ</span>
+          <h2 class="home-hero-title">Tudo o que você lê, num <em>só lugar</em>.</h2>
           <p class="home-hero-sub">
-            Transforme leituras do Maratona.app, Skoob, planilhas ou busca por nome/ISBN em Stories 9:16 e Adesivos 3:1 com capas automáticas.
+            No RetroBook você organiza sua estante, acompanha suas leituras e sagas, troca resenhas com outros leitores e transforma seus livros em Stories. É gratuito.
           </p>
           <div class="home-hero-cta-row">
-            <button type="button" class="btn btn-primary" id="heroOpenStudioBtn">
-              Criar minha Retro <span>→</span>
-            </button>
+            <a class="btn btn-primary" href="/api/auth/login" data-login data-guest-only>Entrar com Google</a>
+            <button type="button" class="btn btn-ghost" id="heroOpenStudioBtn">Criar um Story sem conta</button>
             <a class="gf-apk-pill" id="heroApkBtn" data-site-only href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk" style="height:44px; border-radius:999px;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>Baixar APK</span>
@@ -2570,26 +2631,110 @@
           </div>
         </div>
 
-        <!-- CONVITE PARA ENTRAR (só para visitantes) -->
-        <section class="rbf-join" data-guest-only aria-labelledby="rbfJoinTitle">
-          <div class="rbf-join-copy">
-            <p class="rbf-eyebrow">A rede social de quem lê</p>
-            <h2 id="rbfJoinTitle">Entre e descubra o que <em>os leitores</em> estão lendo</h2>
-            <ul>
-              <li><b>Feed Para você e Seguindo</b> com resenhas, progresso e retrospectivas.</li>
-              <li><b>Curta, reposte e comente</b> as avaliações de quem você segue.</li>
-              <li><b>Acompanhe as leituras</b> dos amigos nas rodinhas de progresso.</li>
-              <li><b>Busque livros</b> por nome ou ISBN e baixe clássicos grátis.</li>
-            </ul>
+        <!-- O QUE O SITE FAZ: um bloco por área, com a tela desenhada em HTML (segue o tema claro/escuro; capas reais da Open Library) -->
+        <section class="ht" aria-labelledby="htTitle">
+          <div class="ht-head">
+            <h2 id="htTitle">O que dá para fazer no RetroBook</h2>
+            <p>Sua conta junta quatro coisas: a estante, as sagas, o feed e as estatísticas. As telas abaixo são ilustrativas.</p>
           </div>
-          <div class="rbf-join-cta">
-            <a class="rbf-google" href="/api/auth/login" data-login>
-              <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-              Entrar com Google
-            </a>
-            <p class="rbf-legal">Sem conta você ainda pode criar e baixar seus Stories no Estúdio. Para publicar no feed, entre com o Google.</p>
-          </div>
+
+          <article class="ht-row">
+            <div class="ht-copy">
+              <h3>Sua estante, sempre <em>em dia</em></h3>
+              <p>Guarde o que já leu, o que está lendo e o que quer ler. Atualize a página em que parou e escolha os três livros favoritos que aparecem no seu perfil.</p>
+              <ul>
+                <li>Traga sua lista do Maratona.app, do Skoob, do Goodreads ou de uma planilha</li>
+                <li>Ou adicione livro por livro, pelo nome, autor ou ISBN</li>
+                <li>Compartilhe tudo pelo link do seu perfil</li>
+              </ul>
+            </div>
+            <div class="ht-art" aria-hidden="true">
+              <div class="ht-card">
+                <small>Lendo agora</small>
+                <div class="ht-now"><i class="ht-bk k4"><img src="https://covers.openlibrary.org/b/id/13938346-M.jpg" srcset="https://covers.openlibrary.org/b/id/13938346-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>O Cortiço</b><u>Aluísio Azevedo</u></i>
+                  <div><strong>O Cortiço</strong><span>Página 168 de 280</span><div class="ht-bar"><i style="width:60%"></i></div><span>60% lido</span></div></div>
+              </div>
+              <div class="ht-card">
+                <small>Top 3 livros</small>
+                <div class="ht-books">
+                  <i class="ht-bk k1"><img src="https://covers.openlibrary.org/b/id/15156099-M.jpg" srcset="https://covers.openlibrary.org/b/id/15156099-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Dom Casmurro</b><u>Machado de Assis</u><q>1º</q></i>
+                  <i class="ht-bk k2"><img src="https://covers.openlibrary.org/b/id/13015719-M.jpg" srcset="https://covers.openlibrary.org/b/id/13015719-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Iracema</b><u>José de Alencar</u><q>2º</q></i>
+                  <i class="ht-bk k3"><img src="https://covers.openlibrary.org/b/id/15123803-M.jpg" srcset="https://covers.openlibrary.org/b/id/15123803-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Drácula</b><u>Bram Stoker</u><q>3º</q></i>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="ht-row">
+            <div class="ht-copy">
+              <h3>Sagas montadas <em>sozinhas</em></h3>
+              <p>Leu um volume? O RetroBook reconhece a saga, coloca os livros na ordem e mostra quais ainda faltam.</p>
+              <ul>
+                <li>Vale para edições em português e em inglês</li>
+                <li>Você vê quantos volumes já leu de cada saga</li>
+              </ul>
+            </div>
+            <div class="ht-art" aria-hidden="true">
+              <div class="ht-card">
+                <small>Saga</small><strong class="ht-t">Sherlock Holmes</strong><span>3 de 4 romances lidos</span>
+                <div class="ht-bar"><i style="width:75%"></i></div>
+                <div class="ht-books is-saga">
+                  <i class="ht-bk k6"><img src="https://covers.openlibrary.org/b/id/15131496-M.jpg" srcset="https://covers.openlibrary.org/b/id/15131496-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Um Estudo em Vermelho</b><q>Vol. 1</q></i>
+                  <i class="ht-bk k5"><img src="https://covers.openlibrary.org/b/id/12370470-M.jpg" srcset="https://covers.openlibrary.org/b/id/12370470-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>O Signo dos Quatro</b><q>Vol. 2</q></i>
+                  <i class="ht-bk k2"><img src="https://covers.openlibrary.org/b/id/15131498-M.jpg" srcset="https://covers.openlibrary.org/b/id/15131498-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>O Cão dos Baskerville</b><q>Vol. 3</q></i>
+                  <i class="ht-bk is-off"><img src="https://covers.openlibrary.org/b/id/15131504-M.jpg" srcset="https://covers.openlibrary.org/b/id/15131504-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>O Vale do Medo</b><q>Falta ler</q></i>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="ht-row">
+            <div class="ht-copy">
+              <h3>Um feed <em>só de livros</em></h3>
+              <p>Siga outros leitores e veja o que eles estão lendo. Publique resenhas, trechos e o progresso das suas leituras.</p>
+              <ul>
+                <li>Dê notas de meia em meia estrela</li>
+                <li>Curta, comente e reposte</li>
+                <li>Veja o progresso de quem você segue nas rodinhas do topo</li>
+              </ul>
+            </div>
+            <div class="ht-art" aria-hidden="true">
+              <div class="ht-card">
+                <div class="ht-rings"><i style="--p:72%">L</i><i style="--p:35%">C</i><i style="--p:90%">R</i><i style="--p:54%">T</i></div>
+              </div>
+              <div class="ht-card">
+                <div class="ht-who"><i>L</i><div><strong>Leitora</strong><span>publicou uma resenha</span></div></div>
+                <div class="ht-now"><i class="ht-bk k1"><img src="https://covers.openlibrary.org/b/id/15156099-M.jpg" srcset="https://covers.openlibrary.org/b/id/15156099-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Dom Casmurro</b><u>Machado de Assis</u></i>
+                  <div><strong>Dom Casmurro</strong><span class="ht-stars">★★★★★</span><p>Terminei e continuo sem saber se confio no Bentinho.</p></div></div>
+                <div class="ht-acts"><span>♡ Curtir</span><span>Comentar</span><span>Repostar</span></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="ht-row">
+            <div class="ht-copy">
+              <h3>Seu ano <em>em números</em></h3>
+              <p>As estatísticas aparecem conforme você registra suas leituras: quantos livros e páginas leu, seu ritmo e seus gêneros preferidos.</p>
+              <ul>
+                <li>Sequência de dias lendo sem parar</li>
+                <li>Mapa com os países dos autores que você leu</li>
+                <li>Autor favorito, maior saga e livro mais longo</li>
+              </ul>
+            </div>
+            <div class="ht-art" aria-hidden="true">
+              <div class="ht-nums"><div class="ht-card"><small>Livros lidos</small><strong class="ht-big">24</strong></div><div class="ht-card"><small>Dias seguidos</small><strong class="ht-big">12</strong></div></div>
+              <div class="ht-card">
+                <small>Páginas nesta semana</small>
+                <div class="ht-chart"><i style="--h:38%">S</i><i style="--h:62%">T</i><i style="--h:30%">Q</i><i style="--h:80%">Q</i><i style="--h:52%">S</i><i style="--h:100%" class="on">S</i><i style="--h:70%">D</i></div>
+              </div>
+            </div>
+          </article>
         </section>
+
+        <div class="ht-head">
+          <h2>E, no Estúdio, seus livros viram <em>Stories</em></h2>
+          <p>São 37 modelos com cara de pôster e de revista, para o ano, o mês ou um livro só. Você monta e baixa a imagem, mesmo sem conta.</p>
+        </div>
 
         <!-- FAIXA INTERATIVA AO VIVO (TROCA DE TEMA + CARDS CLICÁVEIS) -->
         <div class="home-showcase-stage">
@@ -2683,6 +2828,7 @@
 
         <!-- FLUXO 01 · 02 · 03 SEM CAIXAS -->
         <section id="como-funciona">
+          <h2 class="ht-h">Como criar um Story</h2>
           <div class="home-flow-line">
             <div class="flow-step-item">
               <span class="flow-step-num">01</span>
@@ -2705,6 +2851,40 @@
                 <p>Baixe direto no PC, Android ou iPhone em PNG pronto para postar nos Stories.</p>
               </div>
             </div>
+          </div>
+        </section>
+
+        <!-- CONVITE PARA ENTRAR (só para visitantes) -->
+        <section class="rbf-join" data-guest-only aria-labelledby="rbfJoinTitle">
+          <div class="rbf-join-copy">
+            <p class="rbf-eyebrow">A rede social de quem lê</p>
+            <h2 id="rbfJoinTitle">Entre e descubra o que <em>os leitores</em> estão lendo</h2>
+            <ul>
+              <li><b>Feed Para você e Seguindo</b> com resenhas, progresso e retrospectivas.</li>
+              <li><b>Curta, reposte e comente</b> as avaliações de quem você segue.</li>
+              <li><b>Acompanhe as leituras</b> dos amigos nas rodinhas de progresso.</li>
+              <li><b>Busque livros</b> por nome ou ISBN e baixe clássicos grátis.</li>
+            </ul>
+          </div>
+          <div class="rbf-join-cta">
+            <a class="rbf-google" href="/api/auth/login" data-login>
+              <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+              Entrar com Google
+            </a>
+            <p class="rbf-legal">Sem conta você ainda pode criar e baixar seus Stories no Estúdio. Para publicar no feed, entre com o Google.</p>
+          </div>
+        </section>
+
+        <!-- PERGUNTAS COMUNS -->
+        <section class="ht-faq" aria-labelledby="htFaqTitle">
+          <h2 class="ht-h" id="htFaqTitle">Perguntas comuns</h2>
+          <div>
+            <details><summary>O RetroBook é gratuito?</summary><p>Sim. O site, o Estúdio e o aplicativo para Android são gratuitos.</p></details>
+            <details><summary>Preciso criar uma conta?</summary><p>Só para ter estante, perfil e feed. Para criar e baixar Stories no Estúdio, não precisa.</p></details>
+            <details><summary>O que vocês usam da minha conta Google?</summary><p>Só seu nome, e-mail e foto. Nada é publicado em seu nome.</p></details>
+            <details><summary>Quem pode ver meu perfil?</summary><p>Qualquer pessoa com o link vê sua estante, suas resenhas e suas estatísticas, mesmo sem ter conta. Seu e-mail não aparece.</p></details>
+            <details><summary>Já uso outro aplicativo. Perco minha lista?</summary><p>Não. Exporte a lista em um arquivo CSV (do Maratona.app, do Skoob, do Goodreads ou de uma planilha) e envie para o RetroBook.</p></details>
+            <details><summary>Funciona no celular?</summary><p>Sim. Abra o site no navegador do Android ou do iPhone. Para Android também há um aplicativo.</p></details>
           </div>
         </section>
       </section>

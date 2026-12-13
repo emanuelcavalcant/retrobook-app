@@ -176,7 +176,7 @@
   const VIEW_META = {
     feed: { title: 'Feed', sub: 'O que os leitores estão lendo' },
     books: { title: 'Livros', sub: 'Busque por nome, autor ou ISBN' },
-    home: { title: 'Início', sub: 'Estúdio Editorial • Stories 9:16 & Adesivos 3:1' },
+    home: { title: 'Início', sub: 'Conheça o RetroBook' },
     studio: { title: 'Estúdio', sub: 'Seu template de leitura, do seu jeito' },
     gallery: { title: 'Galeria de Modelos', sub: '37 layouts reais para Stories 9:16 e Adesivos 3:1' },
     lucky: { title: 'Estou com sorte?', sub: 'Descoberta literária aleatória' },
@@ -404,8 +404,11 @@
     if (!mobileTabBar || !mtbIndicator || window.innerWidth > 960) return;
     const activeBtn = mobileTabBar.querySelector(`.mtb-btn[data-view="${state.activeView}"]`);
     if (!activeBtn) return;
-    const w = Math.min(54, Math.max(40, activeBtn.offsetWidth - 14));
-    const x = activeBtn.offsetLeft + (activeBtn.offsetWidth - w) / 2;
+    // Conta pela barra inteira, não pelo tamanho de agora: ela pode estar encolhida ou no meio da animação.
+    const btns = [...mobileTabBar.querySelectorAll('.mtb-btn')].filter(b => getComputedStyle(b).display !== 'none');
+    const pad = 6, full = document.documentElement.clientWidth - 2 * mobileTabBar.offsetLeft - 2 - 2 * pad, btnW = full / btns.length; // 2 = bordas
+    const w = Math.min(54, Math.max(40, btnW - 14));
+    const x = pad + btnW * btns.indexOf(activeBtn) + (btnW - w) / 2;
     mtbIndicator.style.transition = instant ? 'none' : 'transform 0.26s var(--ease), width 0.26s var(--ease), opacity 0.2s';
     mtbIndicator.style.width = `${w}px`;
     mtbIndicator.style.transform = `translate3d(${x}px, 0, 0)`;
@@ -468,7 +471,7 @@
     if (mLT) mLT.textContent = meta.title;
     if (mLS) mLS.textContent = meta.sub;
 
-    window.rbSyncUrl?.(); // endereço do perfil aberto (app-2)
+    window.rbSyncUrl?.(); // endereço da página ou do perfil aberto (app-2)
 
     refreshStudioProjectUI();
 
@@ -509,6 +512,11 @@
   }
   const startView = () => document.body.classList.contains('is-member') ? 'feed' : 'home';
   window.rbStartView = () => switchAppView(startView());
+  // Cada página tem o seu link. "/" é a tela inicial de cada um: o Feed para quem entrou, o Início para visitantes. Perfis (/@usuario): app-2.
+  const PAGE_PATHS = { feed: '/feed', books: '/livros', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
+  const viewInUrl = () => { const p = window.location.pathname.toLowerCase().replace(/\/+$/, ''); return Object.keys(PAGE_PATHS).find(k => PAGE_PATHS[k] === p) || startView(); };
+  window.rbPagePath = view => view === 'home' && startView() === 'home' ? '/' : PAGE_PATHS[view] || '/';
+  window.rbOpenPageInUrl = () => { if (viewInUrl() !== state.activeView) switchAppView(viewInUrl()); };
   if (sidebarBrandBtn) sidebarBrandBtn.addEventListener('click', (e) => { e.preventDefault(); switchAppView(startView()); });
   if (topbarBrandBtn) topbarBrandBtn.addEventListener('click', (e) => { e.preventDefault(); switchAppView(startView()); });
   if (topbarProjectChip) topbarProjectChip.addEventListener('click', () => switchAppView('studio'));
@@ -619,8 +627,23 @@
     const progress = maxScroll <= 2 ? 0 : Math.max(0, Math.min(1, y / maxScroll));
     if (scrollProgressFill) scrollProgressFill.style.transform = `scaleX(${progress.toFixed(4)})`;
     document.body.classList.toggle('is-scrolled', y > 24);
+    shrinkTabBar(Math.min(Math.max(0, y), maxScroll)); // sem o "elástico" do iPhone nas pontas da página
     positionMobileTabIndicator(); // sem "instant": a rolagem ao trocar de aba não pode cortar o deslize
   }
+  // Barra de abas do celular: encolhe num círculo ao rolar para baixo; volta ao rolar para cima, no topo ou com um toque.
+  let tabBarY = 0;
+  function shrinkTabBar(y) {
+    if (!mobileTabBar) return;
+    if (y < 60) { tabBarY = y; return mobileTabBar.classList.remove('is-min'); }
+    if (Math.abs(y - tabBarY) < 6) return; // soma os passos pequenos, para a rolagem lenta também contar
+    mobileTabBar.classList.toggle('is-min', y > tabBarY); tabBarY = y;
+  }
+  // Tocar no círculo só abre a barra. Na captura da janela, antes de qualquer outro clique: a aba não pode ser acionada junto.
+  window.addEventListener('click', e => {
+    if (!mobileTabBar?.classList.contains('is-min') || !mobileTabBar.contains(e.target)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); mobileTabBar.classList.remove('is-min');
+  }, true);
+  mobileTabBar?.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) mobileTabBar.classList.remove('is-min'); }); // navegação pelo teclado
   window.addEventListener('scroll', scheduleScrollSync, { passive: true });
   window.addEventListener('resize', () => { scheduleScrollSync(); positionMobileTabIndicator(true); }, { passive: true });
 
@@ -6310,8 +6333,8 @@ function getActiveFanSpec() {
 
   runSplashIntro();
   if (startView() === 'home') ensureLandingDemos();
-  // Quem já entrou na conta abre no Feed; visitantes veem a página inicial.
-  switchAppView(startView(), { instant: true, keepScroll: true });
+  // Abre a página do link; sem página no link, quem já entrou na conta vê o Feed e visitantes, a página inicial.
+  switchAppView(viewInUrl(), { instant: true, keepScroll: true });
   scheduleScrollSync();
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
