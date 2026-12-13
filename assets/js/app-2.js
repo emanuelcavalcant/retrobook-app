@@ -1304,11 +1304,9 @@
   function shelfValueCard(list) {
     if (!list.length) return '';
     const total = list.reduce((s, b) => s + priceOf(b), 0), top = [...list].sort((a, b) => priceOf(b) - priceOf(a))[0];
-    const nOwn = list.filter(b => b.owned).length, nAb = list.filter(b => b.abandoned).length;
-    const parts = [nOwn && `${fmt(nOwn)} não ${nOwn === 1 ? 'lido' : 'lidos'} de Meus livros`, nAb && `${fmt(nAb)} ${nAb === 1 ? 'abandonado' : 'abandonados'}`].filter(Boolean);
-    const extra = parts.length ? `, incluindo ${parts.join(' e ')}` : '';
+    const low = [...list].sort((a, b) => priceOf(a) - priceOf(b))[0];
     return card('Valor da estante', `${T('Sua estante', 'A estante')} vale cerca de <em>${brl(total)}</em>`,
-      `<p class="rbp-sub">${fmt(list.length)} ${list.length === 1 ? 'livro' : 'livros'}${extra} • média de ${brl(total / list.length)} por livro${top ? ` • o mais caro deve ser <b>${esc(cleanTitle(top.title))}</b> (${brl(priceOf(top))})` : ''}</p>
+      `<p class="rbp-sub">${fmt(list.length)} ${list.length === 1 ? 'livro' : 'livros'} • média de ${brl(total / list.length)} por livro${list.length > 1 ? ` • o mais caro deve ser <b>${esc(cleanTitle(top.title))}</b> (${brl(priceOf(top))}) • o mais barato, <b>${esc(cleanTitle(low.title))}</b> (${brl(priceOf(low))})` : ''}</p>
        <p class="rbp-sub" style="margin-top:8px;font-size:12px">Estimativa pelo preço médio de livros novos no Brasil, conforme o número de páginas de cada um.</p>`);
   }
   function statsPanel(books, allRead) {
