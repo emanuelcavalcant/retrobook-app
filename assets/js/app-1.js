@@ -3381,8 +3381,8 @@ function getTodayFormatted() {
     const bg = isDark ? '#141413' : '#EAEAE4', fg = isDark ? '#F5F5F0' : '#111111', muted = isDark ? '#A3A39E' : '#4B4B48', accent = isDark ? '#E8FF5A' : '#F44322', stripeColor = isDark ? '#2A2A27' : '#111111';
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
     c.save(); c.beginPath(); c.rect(380, 120, 700, 760); c.clip(); c.strokeStyle = stripeColor; c.lineWidth = 28;
-    // Atrás da capa só os círculos (sem as listras verticais); no Editorial claro eles ficam em 30% de opacidade.
-    if (!isDark) c.globalAlpha = 0.3;
+    // Atrás da capa só os círculos (sem as listras verticais); no Editorial claro eles ficam em 15% de opacidade.
+    if (!isDark) c.globalAlpha = 0.15;
     for (let r = 80; r < 680; r += 56) { c.beginPath(); c.arc(980, 540, r, 0, Math.PI * 2); c.stroke(); }
     c.restore();
     c.save(); c.translate(215, 865); c.rotate(-Math.PI / 2); c.fillStyle = accent; c.font = '800 210px "Plus Jakarta Sans", sans-serif'; c.fillText(s.heroStamp.slice(0, 5), 0, 0); c.restore();
