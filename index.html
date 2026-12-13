@@ -546,6 +546,13 @@
     .rbp-todo { display: grid; grid-auto-flow: column; grid-auto-columns: 96px; gap: 12px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
     .rbp-todo button { background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
     .rbp-todo span { font-size: 12px; font-weight: 700; color: var(--accent); }
+    .rbp-todo { grid-auto-columns: 104px; }
+    .rbp-todo-it { display: flex; flex-direction: column; gap: 6px; }
+    .rbp-qstars { display: flex; justify-content: space-between; }
+    .rbp-todo .rbp-qstars button { flex: 1; display: grid; place-items: center; padding: 2px 0; font-size: 19px; line-height: 1; color: var(--border); }
+    .rbp-qstars:hover button { color: var(--amber); } .rbp-qstars button:hover ~ button { color: var(--border); }
+    .rbp-qstars button.on { color: var(--amber); }
+    .rbp-todo .rbp-todo-w { font-size: 12px; font-weight: 700; color: var(--accent); }
     .rbp-review { display: grid; grid-template-columns: 70px 1fr; gap: 14px; }
     .rbp-review + .rbp-review { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
     .rbp-review h4 { margin: 0; font-size: 15.5px; }
@@ -557,6 +564,13 @@
     .rbp-review .meta button { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
 
     .rbp-dialog { margin: auto; inset: 0; max-height: 92vh; overflow: auto; border: 0; border-radius: 24px; padding: 0; width: min(94vw, 480px); background: var(--surface); color: var(--text); box-shadow: 0 30px 80px rgba(31,27,24,0.3); }
+    /* Estante | Sagas lidas */
+    .rbp-seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 999px; background: var(--surface-soft); border: 1px solid var(--border); width: fit-content; max-width: 100%; }
+    .rbp-seg button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; font-size: 14px; padding: 8px 18px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+    .rbp-seg button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+    .rbp-saga + .rbp-saga { margin-top: 14px; }
+    .rbp-saga-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 10px; margin-top: 14px; }
+    .rbp-saga-row small { display: block; margin-top: 6px; font-size: 12px; line-height: 1.3; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .rbp-years { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none; }
     .rbp-years button { flex-shrink: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
     .rbp-years button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
@@ -2125,6 +2139,29 @@
     .rbf-st-pct { position: relative; z-index: 1; font-size: 13px; font-weight: 700; letter-spacing: .04em; margin-top: -2px; }
     .rbf-st-pct span { font-weight: 500; opacity: .75; }
     .rbf-st-pg { font-size: 13.5px; opacity: .85; }
+    /* Dois stories por pessoa: leitura atual e semana de leitura */
+    .rbf-st-bars { position: absolute; z-index: 3; top: 12px; left: 20px; right: 20px; display: flex; gap: 4px; }
+    .rbf-st-bars span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; }
+    .rbf-st-bars i { display: block; height: 100%; width: 0; background: #fff; }
+    .rbf-st .rbf-st-in { padding-top: 26px; }
+    .rbf-st .rbf-st-in[hidden] { display: none; }
+    .rbf-st-nav { position: absolute; z-index: 2; top: 76px; bottom: 84px; width: 32%; border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .rbf-st-nav.prev { left: 0; } .rbf-st-nav.next { right: 0; }
+    .rbf-st-nav:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: -4px; border-radius: 12px; }
+    .rbf-st-wk { justify-content: flex-start; }
+    .rbf-st-wk-total { margin-top: 26px; display: grid; gap: 4px; }
+    .rbf-st-wk-total b { font-family: 'Fraunces', Georgia, serif; font-size: 4.2rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+    .rbf-st-wk-total span { font-size: 14px; opacity: .8; }
+    .rbf-st-week { width: 100%; height: 250px; margin-top: 26px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end; }
+    .rbf-st-week > div { height: 100%; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 6px; font-size: 12px; }
+    .rbf-st-week b { font-size: 12.5px; min-height: 1em; }
+    .rbf-st-week .bar { width: 100%; max-width: 32px; height: 100%; display: flex; align-items: flex-end; border-radius: 8px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .rbf-st-week .bar i { display: block; width: 100%; height: var(--h); border-radius: 8px; background: rgba(255,255,255,.5); transition: height .8s cubic-bezier(.2,.8,.2,1); }
+    .rbf-st-week .best .bar i { background: #EA580C; }
+    .rbf-st-week .best b, .rbf-st-week .best span:last-child { color: #FDBA74; font-weight: 800; }
+    .rbf-st-wk-best { margin-top: 18px; font-size: 14.5px; opacity: .92; }
+    .rbf-st-wk-best b { color: #FDBA74; }
+    @media (prefers-reduced-motion: reduce) { .rbf-st-week .bar i { transition: none; } }
     .rbf-st-save { margin-top: auto; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 14px; cursor: pointer; backdrop-filter: blur(6px); }
     .rbf-st-save:hover { background: rgba(255,255,255,.22); }
     .rbf-story { display: grid; gap: 8px; }
@@ -2434,7 +2471,7 @@
           <section id="sorte" class="lucky-panel">
           <div class="lucky-header">
             <div class="lucky-header-copy">
-              <span class="section-eyebrow">[ ESTOU COM SORTE? • DESCOBERTA POR ISBN ]</span>
+              <span class="section-eyebrow">[ ESTOU COM SORTE? ]</span>
               <h2>Descubra uma <em>nova leitura</em> ao acaso</h2>
               <p>Clique no botão para sortear um livro aleatório.</p>
             </div>
@@ -3148,6 +3185,7 @@
     <span>Sobre</span>
   </button>
 </nav>
+<script defer src="/assets/js/app-7.js"></script>
 <script defer src="/assets/js/app-1.js"></script>
 <script defer src="/assets/js/app-2.js"></script>
 <script defer src="/assets/js/app-3.js"></script>

@@ -75,9 +75,14 @@ export async function onRequestGet({ request, env }) {
       WHERE l.user_id IN (${FOLLOWED}) AND ${NOT_BLOCKED('l.user_id')} AND json_extract(j.value, '$.status') = 'reading'
       ORDER BY l.updated_at DESC LIMIT 200`).bind(user.id).all()).results;
     const seen = new Set(), withLib = new Set((await env.DB.prepare(`SELECT user_id FROM user_library WHERE user_id IN (${FOLLOWED})`).bind(user.id).all()).results.map(r => r.user_id));
-    const fromLib = lib.filter(r => !seen.has(r.uid) && seen.add(r.uid)).map(({ uid, cur, pages, ...r }) => ({ ...r, kind: 'reading', pct: r.pct ?? 0, body: pages ? `Página ${cur || 0} de ${pages}` : '' }));
+    // Segundo story: páginas lidas em cada dia desta semana (segunda a domingo, horário de Brasília). Zera toda segunda.
+    const t0 = today(), dow = new Date(`${t0}T12:00:00Z`).getUTCDay(), monday = new Date(Date.parse(`${t0}T12:00:00Z`) - ((dow + 6) % 7) * 864e5).toISOString().slice(0, 10);
+    const week = new Map();
+    for (const r of (await env.DB.prepare(`SELECT user_id AS uid, day, pages FROM reading_days WHERE user_id IN (${FOLLOWED}) AND day >= ?2 AND pages > 0`).bind(user.id, monday).all()).results)
+      (week.get(r.uid) || week.set(r.uid, {}).get(r.uid))[r.day] = r.pages;
+    const fromLib = lib.filter(r => !seen.has(r.uid) && seen.add(r.uid)).map(({ uid, cur, pages, ...r }) => ({ ...r, kind: 'reading', pct: r.pct ?? 0, body: pages ? `Página ${cur || 0} de ${pages}` : '', week: week.get(uid) || {}, weekStart: monday }));
     const fromPosts = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) AND ${NB} ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results
-      .filter(r => !withLib.has(r.userId)).map(r => shape(r, user.id));
+      .filter(r => !withLib.has(r.userId)).map(r => ({ ...shape(r, user.id), week: week.get(r.userId) || {}, weekStart: monday }));
     return json({ posts: [...fromLib, ...fromPosts].slice(0, 30), refs: [], more: false });
   } else {
     rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before).all()).results;

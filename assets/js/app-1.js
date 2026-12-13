@@ -177,9 +177,9 @@
     feed: { title: 'Feed', sub: 'O que os leitores estão lendo' },
     books: { title: 'Livros', sub: 'Busque por nome, autor ou ISBN' },
     home: { title: 'Início', sub: 'Estúdio Editorial • Stories 9:16 & Adesivos 3:1' },
-    studio: { title: 'Estúdio', sub: 'Edição ao vivo • Exporte em PNG de alta resolução' },
+    studio: { title: 'Estúdio', sub: 'Seu template de leitura, do seu jeito' },
     gallery: { title: 'Galeria de Modelos', sub: '37 layouts reais para Stories 9:16 e Adesivos 3:1' },
-    lucky: { title: 'Estou com sorte?', sub: 'Descoberta literária aleatória por ISBN' },
+    lucky: { title: 'Estou com sorte?', sub: 'Descoberta literária aleatória' },
     about: { title: 'Perfil', sub: 'Sua conta RetroBook • Comunidade e App Android' },
     sobre: { title: 'Sobre', sub: 'A história por trás do RetroBook' }
   };
@@ -1142,7 +1142,7 @@ function getTodayFormatted() {
       const v = (sagas.get(s.id) || sagas.set(s.id, { name: s.name, total: 0, vols: new Map() }).get(s.id)); v.total = Math.max(v.total, s.total);
       if (!v.vols.has(s.pos) || at < v.vols.get(s.pos).at) v.vols.set(s.pos, { b, at }); // releitura não conta: vale a primeira vez
     }
-    return [...sagas.values()].filter(v => v.vols.size === v.total).map(v => ({ name: OURS_SAGAS[v.name] || v.name, total: v.total, end: Math.max(...[...v.vols.values()].map(x => x.at)), books: [...v.vols].sort((a, b) => a[0] - b[0]).map(x => x[1].b) }))
+    return [...sagas.values()].filter(v => v.vols.size === v.total).map(v => ({ name: (window.rbSagaPt && window.rbSagaPt(v.name)) || OURS_SAGAS[v.name] || v.name, total: v.total, end: Math.max(...[...v.vols.values()].map(x => x.at)), books: [...v.vols].sort((a, b) => a[0] - b[0]).map(x => x[1].b) }))
       .filter(v => v.end >= year * 12 && v.end < (year + 1) * 12).sort((a, b) => b.total - a.total || b.end - a.end)[0] || null;
   }
   // O catálogo dá o nome em inglês; estas são as sagas mais lidas com outro nome no Brasil.
@@ -3381,8 +3381,10 @@ function getTodayFormatted() {
     const bg = isDark ? '#141413' : '#EAEAE4', fg = isDark ? '#F5F5F0' : '#111111', muted = isDark ? '#A3A39E' : '#4B4B48', accent = isDark ? '#E8FF5A' : '#F44322', stripeColor = isDark ? '#2A2A27' : '#111111';
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
     c.save(); c.beginPath(); c.rect(380, 120, 700, 760); c.clip(); c.strokeStyle = stripeColor; c.lineWidth = 28;
+    // Atrás da capa só os círculos (sem as listras verticais); no Editorial claro eles ficam em 30% de opacidade.
+    if (!isDark) c.globalAlpha = 0.3;
     for (let r = 80; r < 680; r += 56) { c.beginPath(); c.arc(980, 540, r, 0, Math.PI * 2); c.stroke(); }
-    for (let x = 350; x < 720; x += 48) { c.fillStyle = stripeColor; c.fillRect(x, 120, 22, 220); } c.restore();
+    c.restore();
     c.save(); c.translate(215, 865); c.rotate(-Math.PI / 2); c.fillStyle = accent; c.font = '800 210px "Plus Jakarta Sans", sans-serif'; c.fillText(s.heroStamp.slice(0, 5), 0, 0); c.restore();
     c.save(); c.strokeStyle = fg; c.lineWidth = 3;
     for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(40, 260 + i * 150); c.bezierCurveTo(220, 180 + i * 120, 320, 480 + i * 90, 520, 340 + i * 110); c.stroke(); } c.restore();

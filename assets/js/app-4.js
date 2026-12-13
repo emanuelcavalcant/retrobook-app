@@ -342,9 +342,10 @@
   });
 
   // Rodinhas: a sua leitura atual e a de quem você segue.
-  let rings = [];
+  let rings = [], ringsAt = Date.now();
   async function loadRings() {
     if (!signedIn()) return;
+    ringsAt = Date.now();
     try { rings = (await call('GET', '/api/posts?tab=rings')).posts; } catch { rings = []; }
     renderRings();
   }
@@ -361,25 +362,79 @@
       return;
     }
     const r = e.target.closest('[data-ring]'); if (!r) return;
-    const p = rings[Number(r.dataset.ring)];
-    const pages = /Página (\d+) de (\d+)/.exec(p.body || '');
-    window.rbOpenDialog(`Leitura de ${p.name}`, `<div class="rbf-st">
+    openStories(rings[Number(r.dataset.ring)]);
+  });
+
+  // Stories de uma pessoa: 1) a leitura atual (porcentagem e página sobem de 0 até o valor de agora);
+  // 2) páginas lidas em cada dia desta semana, de segunda a domingo, com o dia em que ela mais leu em destaque. Zera toda segunda.
+  // Os dois vêm da estante e dos dias de leitura dela: mudam sozinhos quando ela atualiza o progresso.
+  const STORY_MS = 8000;
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function countUp(el, to, ms = 1400) {
+    if (!el) return;
+    if (still()) { el.textContent = fmt(to); return; }
+    const t0 = performance.now();
+    const tick = now => { const k = Math.min(1, (now - t0) / ms); el.textContent = fmt(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1 && el.isConnected) requestAnimationFrame(tick); };
+    el.textContent = '0'; requestAnimationFrame(tick);
+  }
+  function weekRows(p) {
+    const key = d => d.toISOString().slice(0, 10), mon = p.weekStart ? new Date(`${p.weekStart}T12:00:00Z`) : (() => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d; })();
+    return ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((l, i) => { const d = new Date(mon); d.setUTCDate(mon.getUTCDate() + i); return { l, n: Number(p.week?.[key(d)]) || 0 }; });
+  }
+  const DAY_NAMES = { Seg: 'segunda', Ter: 'terça', Qua: 'quarta', Qui: 'quinta', Sex: 'sexta', 'Sáb': 'sábado', Dom: 'domingo' };
+  function openStories(p) {
+    const pages = /Página (\d+) de (\d+)/i.exec(p.body || ''), pct = Math.max(0, Math.min(100, Number(p.pct) || 0));
+    const week = weekRows(p), total = week.reduce((s, w) => s + w.n, 0), max = Math.max(...week.map(w => w.n)), best = max > 0 ? week.find(w => w.n === max) : null;
+    const top = (sub, tag) => `<div class="rbf-st-top"><div><b>${esc(p.name)}</b><small>${sub}</small></div>${tag || ''}<button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+    window.rbOpenDialog(`Stories de ${p.name}`, `<div class="rbf-st">
       <div class="rbf-st-bg" aria-hidden="true">${p.cover ? `<img src="${esc(p.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
-      <div class="rbf-st-in">
-        <div class="rbf-st-bar"><i></i></div>
-        <div class="rbf-st-top"><div><b>${esc(p.name)}</b><small>está lendo • ${ago(p.createdAt)}</small></div><button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbf-st-bars" aria-hidden="true"><span><i></i></span><span><i></i></span></div>
+      <div class="rbf-st-in" data-st="0">
+        ${top(`está lendo • ${ago(p.createdAt)}`)}
         <div class="rbf-st-cover">${cover(p)}</div>
         <h3>${esc(p.title)}</h3>${p.author ? `<p class="rbf-st-au">${esc(p.author)}</p>` : ''}
-        <div class="rbf-st-ring" style="--p:${p.pct ?? 0}">${av(p)}</div>
-        <p class="rbf-st-pct">${p.pct ?? 0}% <span>lido</span></p>
-        ${pages ? `<p class="rbf-st-pg">página ${fmt(pages[1])} de ${fmt(pages[2])}</p>` : (p.body ? `<p class="rbf-st-pg">${esc(p.body)}</p>` : '')}
+        <div class="rbf-st-ring" style="--p:0">${av(p)}</div>
+        <p class="rbf-st-pct"><span data-count="${pct}">0</span>% <span>lido</span></p>
+        ${pages ? `<p class="rbf-st-pg">página <b data-count="${Number(pages[1])}">0</b> de ${fmt(pages[2])}</p>` : (p.body ? `<p class="rbf-st-pg">${esc(p.body)}</p>` : '')}
         <button type="button" class="rbf-st-save" data-save-book>＋ Quero ler</button>
-      </div></div>`, d => {
+      </div>
+      <div class="rbf-st-in rbf-st-wk" data-st="1" hidden>
+        ${top('páginas lidas esta semana')}
+        <p class="rbf-st-wk-total"><b data-count="${total}">0</b><span>${total === 1 ? 'página' : 'páginas'} desde segunda</span></p>
+        <div class="rbf-st-week">${week.map(w => `<div class="${best === w ? 'best' : ''}"><b>${w.n ? fmt(w.n) : ''}</b><span class="bar"><i style="--h:${max ? Math.max(4, Math.round(w.n / max * 100)) : 4}%"></i></span><span>${w.l}</span></div>`).join('')}</div>
+        <p class="rbf-st-wk-best">${best ? `Dia em que mais leu: <b>${DAY_NAMES[best.l]}</b>, com ${fmt(best.n)} ${best.n === 1 ? 'página' : 'páginas'}` : 'Ainda sem páginas registradas esta semana'}</p>
+      </div>
+      <button type="button" class="rbf-st-nav prev" data-st-nav="-1" aria-label="Story anterior"></button>
+      <button type="button" class="rbf-st-nav next" data-st-nav="1" aria-label="Próximo story"></button>
+    </div>`, d => {
       d.classList.add('rbf-st-dlg');
-      d.querySelector('.rbf-st-bar i').addEventListener('animationend', () => d.open && d.close());
-      d.addEventListener('click', e => { if (e.target.closest('[data-save-book]')) { d.close(); window.rbSaveBook && window.rbSaveBook({ title: p.title, author: p.author, cover: p.cover }); } });
+      const views = d.querySelectorAll('[data-st]'), bars = d.querySelectorAll('.rbf-st-bars i');
+      let at = -1, anim = null;
+      const show = i => {
+        if (i < 0) i = 0;
+        if (i >= views.length) return d.open && d.close();
+        at = i; anim?.cancel();
+        views.forEach((v, k) => { v.hidden = k !== i; });
+        bars.forEach((b, k) => { b.getAnimations().forEach(a => a.cancel()); b.style.width = k < i ? '100%' : '0%'; });
+        anim = bars[i].animate([{ width: '0%' }, { width: '100%' }], { duration: STORY_MS, easing: 'linear', fill: 'forwards' });
+        anim.onfinish = () => show(at + 1);
+        const v = views[i];
+        v.querySelectorAll('[data-count]').forEach(el => countUp(el, Number(el.dataset.count)));
+        if (i === 0) { // o anel laranja enche junto com a porcentagem
+          const ring = v.querySelector('.rbf-st-ring');
+          if (still()) ring.style.setProperty('--p', pct);
+          else { const t0 = performance.now(); const tick = now => { const k = Math.min(1, (now - t0) / 1400); ring.style.setProperty('--p', (pct * (1 - (1 - k) ** 3)).toFixed(1)); if (k < 1 && ring.isConnected) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+        } else v.querySelectorAll('.rbf-st-week i').forEach((el, k) => { el.style.height = '0%'; requestAnimationFrame(() => setTimeout(() => { el.style.height = el.style.getPropertyValue('--h'); }, 60 + k * 70)); });
+      };
+      d.addEventListener('click', e => {
+        if (e.target.closest('[data-save-book]')) { d.close(); window.rbSaveBook && window.rbSaveBook({ title: p.title, author: p.author, cover: p.cover }); return; }
+        const nav = e.target.closest('[data-st-nav]'); if (nav) show(at + Number(nav.dataset.stNav));
+      });
+      d.addEventListener('keydown', e => { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
+      d.addEventListener('close', () => anim?.cancel());
+      show(0);
     });
-  });
+  }
 
   // Escrever um post de texto.
   const compose = $('rbfCompose');
@@ -469,7 +524,7 @@
     L.load(true);
   };
 
-  window.rbFeedShow = () => { renderRings(); $('rbfComposeAv').innerHTML = window.rbMe ? av({ name: window.rbMe.name, handle: window.rbMe.handle, avatar: window.rbMe.avatar }) : ''; };
+  window.rbFeedShow = () => { if (Date.now() - ringsAt > 60000) loadRings(); renderRings(); $('rbfComposeAv').innerHTML = window.rbMe ? av({ name: window.rbMe.name, handle: window.rbMe.handle, avatar: window.rbMe.avatar }) : ''; };
   window.rbFeedRefreshRail = window.rbFeedShow;
   const sharedHandle = new URLSearchParams(location.search).get('u');
   if (sharedHandle) setTimeout(() => openUser(sharedHandle.toLowerCase()), 600);
