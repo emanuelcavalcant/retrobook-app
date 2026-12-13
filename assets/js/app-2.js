@@ -1155,14 +1155,15 @@
     if (!me) return true;
     const lib = await fetch('/api/library', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
     const n = lib?.books.length;
+    mergeBase = lib?.books?.length ? lib.books : (myLibrary || mergeBase); // a importação junta com isso
     if (n === 0) return true; // sem resposta da conta, avisa do mesmo jeito
     return new Promise(resolve => {
       let ok = false;
-      openDialog('Substituir leituras', `<form>
-        <div class="rbp-dlg-head"><h3>Substituir suas leituras?</h3>${X_BTN}</div>
-        <p class="rbp-hint" style="font-size:14px">${n ? `Sua conta já tem <b>${fmt(n)} ${n === 1 ? 'livro' : 'livros'}</b>.` : 'Sua conta pode já ter leituras salvas.'} O CSV vai <b>sobrescrever todos os livros lidos e lendo</b>, inclusive os registrados à mão. Não dá para desfazer.</p>
-        <p class="rbp-hint">Ficam: resenhas, estantes, posts, capas trocadas e páginas corrigidas. Se quiser guardar uma cópia, exporte suas leituras antes.</p>
-        <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill rbp-danger-pill">Sim, substituir</button></div>
+      openDialog('Atualizar leituras', `<form>
+        <div class="rbp-dlg-head"><h3>Atualizar suas leituras?</h3>${X_BTN}</div>
+        <p class="rbp-hint" style="font-size:14px">${n ? `Sua conta já tem <b>${fmt(n)} ${n === 1 ? 'livro' : 'livros'}</b>.` : 'Sua conta pode já ter leituras salvas.'} O CSV vai <b>se juntar</b> ao que já está na conta: livros novos entram e, em cada livro, fica a informação mais recente (a página mais adiantada; lido ganha de lendo).</p>
+        <p class="rbp-hint">Nada se perde: sequência, páginas por dia, livros registrados à mão, resenhas, estantes, posts, capas trocadas e páginas corrigidas. Os não lidos vão para Meus livros e os abandonados para Abandonados.</p>
+        <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Importar</button></div>
       </form>`, d => {
         d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); ok = true; d.close(); });
         d.addEventListener('close', () => resolve(ok));
@@ -1373,8 +1374,34 @@
   }
 
   // Livros do seu perfil: os do CSV aberto neste aparelho ou, sem CSV, a cópia salva na conta (com as páginas corrigidas).
+  // Importar um CSV junta com o que já está na conta, livro a livro, e fica a informação mais nova:
+  // lido ganha de lendo, a página mais adiantada fica, e o que só está na conta (registrado à mão, terminado aqui) continua.
+  // Sequência e páginas por dia ficam guardadas à parte na conta e não mudam com a importação.
+  let mergeBase = null;
+  function mergeShelf(csv, base) {
+    const byKey = new Map(base.map(b => [bookKey(b), b])), seen = new Set();
+    const out = csv.map(c => {
+      const k = bookKey(c), a = byKey.get(k); seen.add(k);
+      if (!a) return c;
+      const e = window.rbBookEdits.get(k) || {};
+      if (a.status === 'read' && c.status === 'reading') return { ...c, ...a }; // terminou aqui depois do CSV
+      const m = { ...c };
+      for (const f of ['date', 'start', 'genre', 'isbn', 'series', 'coverUrl', 'cover0']) if (!m[f] && a[f]) m[f] = a[f];
+      if (!m.rating && a.rating) m.rating = a.rating;
+      if (!m.saga && a.saga) m.saga = a.saga;
+      if (!m.pages && a.pages) m.pages = a.pages;
+      if (m.status === 'reading') {
+        const page = Math.max(Number(c.currentPage) || 0, a.status === 'reading' ? Number(a.currentPage) || 0 : 0, Number(e.currentPage) || 0);
+        m.currentPage = m.pages ? Math.min(page, m.pages) : page;
+        m.pct = m.pages ? Math.round(m.currentPage / m.pages * 100) : m.pct;
+      }
+      return m;
+    });
+    return [...out, ...base.filter(b => !seen.has(bookKey(b)))];
+  }
   function myBooks() {
-    const local = window.rbGetShelf ? window.rbGetShelf() : [];
+    let local = window.rbGetShelf ? window.rbGetShelf() : [];
+    if (local.length && window.rbShelfFromCsv && mergeBase?.length) local = mergeShelf(local, mergeBase);
     if ((local.length && window.rbShelfFromCsv) || !myLibrary) return local; // o Estúdio pode ter só uma parte da estante: o perfil usa a da conta
     return myLibrary.map(b => {
       const e = window.rbBookEdits.get(bookKey(b)); if (!e) return b;
