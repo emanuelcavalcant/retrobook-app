@@ -58,20 +58,20 @@
     }
   };
 
-  // scenes: [['pages', {...}], ['streak', {...}]]. Passa sozinha; tocar, Enter ou Esc adianta.
+  // scenes: [['pages', {...}], ['finish', {...}], ['streak', {...}]]. Cada uma fica até tocar em Continuar; Esc fecha.
   window.rbCelebrate = scenes => {
     const list = scenes.map(([k, data]) => SCENES[k](data)); if (!list.length) return;
-    const d = document.createElement('dialog'); let timer;
+    const d = document.createElement('dialog');
     d.className = 'rbc'; d.setAttribute('aria-label', list.map(s => s.say).join('. '));
     d.innerHTML = '<div class="rbc-card"><div class="rbc-scene"></div><button type="button" class="rbc-go">Continuar</button></div>';
     const box = d.querySelector('.rbc-scene');
     const next = () => {
-      clearTimeout(timer); const s = list.shift();
+      const s = list.shift();
       if (!s) { if (still() || !d.open) return d.close(); d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => d.close(); return; }
-      box.innerHTML = s.html; s.play(box); timer = setTimeout(next, s.ms);
+      box.innerHTML = s.html; s.play(box);
     };
-    d.addEventListener('click', next);
-    d.addEventListener('close', () => { clearTimeout(timer); d.remove(); });
+    d.querySelector('.rbc-go').addEventListener('click', next);
+    d.addEventListener('close', () => d.remove());
     document.body.append(d); d.showModal(); next();
   };
 })();

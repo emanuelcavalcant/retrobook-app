@@ -849,7 +849,20 @@
   // Depois de salvar a página: `b` é o livro como estava antes; `counted` = páginas que o servidor somou no dia.
   function celebrateProgress(b, pages, cur, counted) {
     const n = markToday(counted), from = Math.min(b.currentPage || 0, pages), scene = { cover: cover(b), title: b.title, from, to: cur, total: pages };
-    return () => window.rbCelebrate([...(cur > from ? [[cur === pages ? 'finish' : 'pages', scene]] : []), ...streakScene(n)]);
+    // Ordem: progresso, depois livro concluído (se chegou na última página), depois a sequência (só na primeira leitura do dia).
+    return () => window.rbCelebrate([...(cur > from ? [['pages', scene]] : []), ...(cur > from && cur === pages ? [['finish', scene]] : []), ...streakScene(n)]);
+  }
+  // Chegou na última página: o livro sai de Lendo e vai para os lidos, com a data de hoje.
+  async function finishBook(b, pages, cur) {
+    if (!pages || cur !== pages) return;
+    const k = bookKey(b), all = myBooks(), prev = all.find(x => bookKey(x) === k);
+    if (!prev || prev.status !== 'reading') return;
+    const [y, m, dd] = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).split('-').map(Number);
+    const book = { ...prev, status: 'read', pages, currentPage: pages, pct: null, date: `${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`, year: y, month: m - 1 };
+    const books = all.map(x => bookKey(x) === k ? book : x);
+    const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'O progresso foi salvo, mas não deu para mover o livro para os lidos. Tente de novo.');
+    myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
   }
   function openPagesDialog(b) {
     const key = bookKey(b), reading = b.status === 'reading';
@@ -884,6 +897,7 @@
           const { book, bookDays: bd } = await api('/api/books', body); bookDays = bd || bookDays;
           const last = window.rbBookEdits.get(key)?.currentPage, party = body.currentPage !== null && celebrateProgress(b, body.pages, body.currentPage, last == null ? 0 : body.currentPage - last);
           window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...book });
+          if (reading) await finishBook(b, body.pages, body.currentPage);
           window.rbRefreshStats && window.rbRefreshStats();
           if (form.share?.checked && window.rbPost && body.currentPage !== null) {
             window.rbPost({ kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || '', pct: Math.min(100, Math.round(body.currentPage / body.pages * 100)), body: `Página ${body.currentPage} de ${body.pages}.` });
@@ -1078,6 +1092,7 @@
             Object.assign(next, book);
           }
           window.rbBookEdits.set(key, next);
+          if (cur !== null && b.status === 'reading') await finishBook(b, pages, cur);
           window.rbRefreshStats && window.rbRefreshStats();
           d.close(); renderProfile(); window.rbSyncLibrary();
           party && party();
