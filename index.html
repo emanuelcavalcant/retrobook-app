@@ -571,6 +571,11 @@
     .rbp-saga + .rbp-saga { margin-top: 14px; }
     .rbp-saga-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 10px; margin-top: 14px; }
     .rbp-saga-row small { display: block; margin-top: 6px; font-size: 12px; line-height: 1.3; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    /* Capas da saga sempre do mesmo tamanho (qualquer proporção de imagem, em qualquer navegador) e título com lugar para 2 linhas: a fileira de baixo desce em vez de ficar por cima. */
+    .rbp-saga-row { align-items: start; }
+    .rbp-saga-row .rbp-cover { aspect-ratio: auto; height: 0; padding-bottom: 150%; }
+    .rbp-saga-row .rbp-cover img { position: absolute; top: 0; left: 0; }
+    .rbp-saga-row small { min-height: 2.6em; }
     /* Volume da saga ainda não lido: capa desfocada com cadeado. */
     .rbp-locked { cursor: default; }
     .rbp-locked .rbp-cover img, .rbp-locked .rbp-cover .ph { filter: blur(2.5px) grayscale(.35); opacity: .55; transform: scale(1.06); }

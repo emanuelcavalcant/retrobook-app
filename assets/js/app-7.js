@@ -26,6 +26,8 @@
   const pending = new Set();
 
   window.rbSagaPt = name => KNOWN[name] || cache[name] || name || '';
+  // Ao contrário: o nome em inglês de uma saga que está em português (para procurar no catálogo, que é em inglês).
+  window.rbSagaEn = name => Object.keys(KNOWN).find(k => KNOWN[k] === name) || Object.keys(cache).find(k => cache[k] === name) || '';
 
   // Procura no Wikidata as sagas que ainda não têm nome em português; chama `done` se achou alguma nova.
   window.rbSagaPtFill = async (names, done) => {

@@ -1,4 +1,6 @@
-// GET /api/sagas?ids=1,2,3 -> {sagas: {id: {name, vols: [{pos, title, alt, cover}]}}}: todos os volumes de cada saga, no catálogo do Hardcover.
+// GET /api/sagas?ids=1,2,3&n=The Folk of the Air|O Povo do Ar -> {sagas: {id: {name, vols: [{pos, title, alt, cover}]}}, byName: {n: id}}
+// Todos os volumes de cada saga, no catálogo do Hardcover. `n` serve para a saga que só tem o nome (veio da série do CSV, sem número do catálogo):
+// procura pelo nome (cada nome separado por | é uma tentativa, na ordem) e devolve o número achado em byName.
 // Serve para a aba Sagas lidas mostrar, bloqueados, os volumes que a pessoa ainda não leu. Título e capa da edição em português quando existe.
 // Cada saga fica 30 dias em cache; uma saga nova gasta 2 consultas das 5.000 do dia do plano grátis. Sem chave ou com erro, volta vazio.
 const API = 'https://api.hardcover.app/v1/graphql', MAX = 30;
@@ -16,6 +18,9 @@ const PT = `query($ids: [Int!]) {
     book_id title isbn_13 image { url }
   }
 }`;
+const SEARCH = 'query($q: String!) { search(query: $q, query_type: "Series", per_page: 5, page: 1) { results } }';
+const nameKey = n => new Request(`https://retrobook.cache/hardcover-saga-name-v1/${encodeURIComponent(n.toLowerCase().trim())}`);
+const norm = t => ` ${String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ')} `.replace(/ (the|a|an|o|os|as|series|serie|saga|trilogy|trilogia) /g, ' ').replace(/\s+/g, ' ').trim();
 const brFirst = e => (/^97(885|865)/.test(e.isbn_13 || '') ? 0 : 1) + (e.image?.url ? 0 : 0.5);
 
 async function hc(token, query, variables) {
@@ -29,14 +34,36 @@ async function hc(token, query, variables) {
   return d.data;
 }
 
+// Procura a saga pelo nome; aceita só uma saga de verdade (2 volumes ou mais) cujo nome bate com o procurado.
+async function findByName(token, cache, names) {
+  for (const n of names) {
+    const hit = await cache.match(nameKey(n));
+    if (hit) { const { id } = await hit.json(); if (id) return id; continue; }
+    const { search } = await hc(token, SEARCH, { q: n });
+    const r = typeof search?.results === 'string' ? JSON.parse(search.results) : search?.results;
+    const doc = (r?.hits || []).map(h => h.document || {}).find(d => (d.primary_books_count || d.books_count || 0) > 1 && norm(d.name) && (norm(d.name) === norm(n) || norm(d.name).includes(norm(n)) || norm(n).includes(norm(d.name))));
+    const id = Number(doc?.id) || 0;
+    await cache.put(nameKey(n), new Response(JSON.stringify({ id }), { headers: { 'Cache-Control': `public, max-age=${id ? 2592000 : 86400}` } }));
+    if (id) return id;
+  }
+  return 0;
+}
+
 export async function onRequestGet({ request, env }) {
-  const ids = [...new Set((new URL(request.url).searchParams.get('ids') || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, MAX);
-  const out = {}, todo = [], cache = caches.default;
-  for (const id of ids) {
+  const params = new URL(request.url).searchParams, token = (env.HARDCOVER_TOKEN || '').trim(), cache = caches.default;
+  const ids = [...new Set((params.get('ids') || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0))];
+  const byName = {};
+  let failed = false;
+  if (token) for (const n of [...new Set(params.getAll('n'))].slice(0, 15)) {
+    try { const id = await findByName(token, cache, n.split('|').map(x => x.trim()).filter(Boolean).slice(0, 3)); byName[n] = id; if (id) ids.push(id); }
+    catch { failed = true; }
+  }
+  const want = [...new Set(ids)].slice(0, MAX);
+  const out = {}, todo = [];
+  for (const id of want) {
     const hit = await cache.match(cacheKey(id));
     if (hit) out[id] = await hit.json(); else todo.push(id);
   }
-  const token = (env.HARDCOVER_TOKEN || '').trim();
   if (token && todo.length) {
     try {
       const { series } = await hc(token, SERIES, { ids: todo });
@@ -67,7 +94,9 @@ export async function onRequestGet({ request, env }) {
         out[id] = data;
         await cache.put(cacheKey(id), new Response(JSON.stringify(data), { headers: { 'Cache-Control': `public, max-age=${data.vols.length ? 2592000 : 86400}` } }));
       }
-    } catch { /* limite ou erro do catálogo: volta o que estava em cache e tenta de novo na próxima vez */ }
+    } catch { failed = true; /* limite ou erro do catálogo: volta o que estava em cache e tenta de novo na próxima vez */ }
   }
-  return Response.json({ sagas: out }, { headers: { 'Cache-Control': 'public, max-age=3600' } });
+  // Com erro (ou sem a chave do catálogo), o aparelho não guarda a resposta, para tentar de novo logo.
+  const ok = token && !failed;
+  return Response.json({ sagas: out, byName, ...(ok ? {} : { error: token ? 'catalogo' : 'sem-chave' }) }, { headers: { 'Cache-Control': ok ? 'public, max-age=600' : 'no-store' } });
 }
