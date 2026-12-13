@@ -171,10 +171,11 @@
           ${other ? '' : `<button type="button" class="rbp-chipbtn rbp-upd" data-rbp-action="pages" data-key="${esc(bookKey(b))}">Atualizar progresso</button>`}
         </div></div>`).join(''));
     }
-    const top = read.filter(b => b.rating > 0).sort((a, b) => b.rating - a.rating).slice(0, 3);
-    if (top.length) {
-      html += card('Top 3 livros', T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas'),
-        `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span><span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>`)).join('')}</div>`);
+    const top = topThree(read), picked = read.some(b => b.top);
+    if (top.length || (read.length && !other)) {
+      html += `<section class="rbp-card"><div class="rbp-top-head"><div><p class="rbp-label">Top 3 livros</p><h3 class="rbp-title">${!top.length ? 'Escolha seus livros favoritos' : picked ? T('Seus livros favoritos', `Livros favoritos de ${first()}`) : T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas')}</h3></div>
+        ${other ? '' : `<button type="button" class="rbp-chipbtn" data-rbp-action="edit-top">${top.length ? 'Editar' : 'Escolher'}</button>`}</div>
+        ${top.length ? `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span>${b.rating > 0 ? `<span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>` : ''}`)).join('')}</div>` : ''}</section>`;
     }
     // Card dos lidos com a chave Lidos | Meus livros: Meus livros junta os lidos, o que está lendo e os que a pessoa tem e ainda não leu.
     const mine = minePanel(read, reading);
@@ -198,6 +199,58 @@
         `<div class="rbp-shelf">${abandonedList.map(b => `<button type="button" class="rbp-shelf-btn rbp-ab" data-rbp-action="ab-book" data-i="${b.i}" title="${esc(b.title)} • abandonado">${cover(b, '<span class="rbp-rank rbp-unread">Abandonado</span>')}</button>`).join('')}</div>`);
     }
     return html;
+  }
+
+  // ---------- Top 3: os livros que a pessoa escolheu (b.top = 1, 2 ou 3, salvo com a estante); lugar vazio fica com o mais bem avaliado ----------
+  function topThree(read) {
+    const slots = [1, 2, 3].map(n => read.find(b => b.top === n)), used = new Set(slots.filter(Boolean).map(bookKey));
+    const best = read.filter(b => b.rating > 0).sort((a, b) => b.rating - a.rating).filter(b => { const k = bookKey(b); return !used.has(k) && used.add(k); });
+    return slots.map(b => b || best.shift()).filter(Boolean);
+  }
+  function openEditTop() {
+    const seen = new Set(), read = byRecent(window.rbMyBooks().filter(b => b.status === 'read')).filter(b => { const k = bookKey(b); return !seen.has(k) && seen.add(k); });
+    const byKey = new Map(read.map(b => [bookKey(b), b]));
+    const slots = [1, 2, 3].map(n => { const b = read.find(x => x.top === n); return b ? bookKey(b) : ''; });
+    let at = Math.max(0, slots.indexOf(''));
+    openDialog('Editar Top 3', `<form class="rbp-topf">
+      <div class="rbp-dlg-head"><h3>Seu Top 3</h3>${X_BTN}</div>
+      <p class="rbp-hint">Toque num lugar e depois no livro. Lugar vazio fica com o seu livro mais bem avaliado.</p>
+      <div class="rbp-top3" data-slots></div>
+      <div class="rbp-input"><input name="q" type="search" placeholder="Buscar nos seus lidos" aria-label="Buscar nos seus lidos" autocomplete="off"></div>
+      <div class="rbp-shelf rbp-top-list" data-list></div>
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err'), list = d.querySelector('[data-list]');
+      const drawSlots = () => { d.querySelector('[data-slots]').innerHTML = slots.map((k, i) => `<div class="rbp-top-slot"><button type="button" class="rbp-shelf-btn" data-slot="${i}" aria-pressed="${at === i}" aria-label="${i + 1}º lugar: ${k ? esc(byKey.get(k).title) : 'vazio'}">${k
+        ? cover(byKey.get(k), `<span class="rbp-rank">#${i + 1}</span>`) : `<div class="rbp-cover rbp-top-empty"><span>${i + 1}º</span></div>`}</button>${k ? `<button type="button" class="rbp-bked-link" data-off="${i}">Tirar</button>` : ''}</div>`).join(''); };
+      const drawList = () => {
+        const flat = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+        const q = flat(f.q.value), hits = read.filter(b => flat(`${b.title} ${b.author}`).includes(q)).slice(0, 60); // shortcut: 60 capas por vez; o resto pela busca
+        list.innerHTML = hits.length ? hits.map(b => { const k = bookKey(b), n = slots.indexOf(k) + 1; return `<button type="button" class="rbp-shelf-btn" data-pick="${esc(k)}" title="${esc(b.title)}">${cover(b, n ? `<span class="rbp-rank">#${n}</span>` : '')}</button>`; }).join('') : '<p class="rbp-hint">Nenhum livro lido com esse nome.</p>';
+      };
+      drawSlots(); drawList();
+      f.q.addEventListener('input', drawList);
+      d.addEventListener('click', e => {
+        const s = e.target.closest('[data-slot]'), off = e.target.closest('[data-off]'), p = e.target.closest('[data-pick]');
+        if (s) { at = Number(s.dataset.slot); return drawSlots(); }
+        if (off) { at = Number(off.dataset.off); slots[at] = ''; }
+        else if (p) {
+          const from = slots.indexOf(p.dataset.pick); // livro que já está em outro lugar: os dois trocam
+          if (from >= 0) slots[from] = slots[at];
+          slots[at] = p.dataset.pick;
+          const free = slots.indexOf(''); if (free >= 0) at = free;
+        } else return;
+        drawSlots(); drawList();
+      });
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        const books = myBooks().map(b => ({ ...b, top: b.status === 'read' ? slots.indexOf(bookKey(b)) + 1 : 0 }));
+        try { await api('/api/library', books); myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books; d.close(); renderProfile(); }
+        catch (ex) { err.textContent = ex.message || 'Não foi possível salvar. Tente de novo.'; err.hidden = false; btn.disabled = false; }
+      });
+    });
   }
 
   // ---------- Meus livros: os lidos, o que está lendo e os que a pessoa tem e ainda não leu ----------
@@ -1624,6 +1677,7 @@
       for (const f of ['date', 'start', 'genre', 'isbn', 'series', 'coverUrl', 'cover0']) if (!m[f] && a[f]) m[f] = a[f];
       if (!m.rating && a.rating) m.rating = a.rating;
       if (!m.saga && a.saga) m.saga = a.saga;
+      if (a.top) m.top = a.top; // lugar no Top 3 escolhido pela pessoa
       if (a.pages && (!m.pages || !c.csvPages)) m.pages = a.pages; // páginas que já estavam na conta ficam; o CSV só troca se trouxer o número
       if (m.status === 'reading') {
         const page = Math.max(Number(c.currentPage) || 0, a.status === 'reading' ? Number(a.currentPage) || 0 : 0, Number(e.currentPage) || 0);
@@ -1949,6 +2003,7 @@
     if (action === 'logout') logout();
     if (action === 'read-view') { readView = e.target.closest('[data-v]').dataset.v; showAllRead = false; renderProfile(); }
     if (action === 'more') { showAllRead = !showAllRead; renderProfile(); }
+    if (action === 'edit-top') openEditTop();
     if (action === 'import') importCsv();
     if (action === 'register') openRegisterReading();
     if (action === 'reload-reviews') { reviewsError = false; renderProfile(); }
