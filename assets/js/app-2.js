@@ -207,12 +207,20 @@
   // Ao importar o CSV: os não lidos vão para Meus livros e os abandonados para Abandonados.
   window.rbImportExtras = async list => {
     if (!me || !window.rbShelvesCall) return;
-    const pick = st => list.filter(b => b.status === st && b.title).map(b => ({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }));
+    const rows = list.filter(b => (b.status === 'to-read' || b.status === 'dnf') && b.title);
+    const pick = st => rows.filter(b => b.status === st).map(b => ({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }));
     const unread = pick('to-read'), dnf = pick('dnf');
     try {
       if (unread.length) await window.rbShelvesCall({ action: 'addMany', owned: true, books: unread });
       if (dnf.length) await window.rbShelvesCall({ action: 'addMany', abandoned: true, books: dnf });
     } catch {}
+    // Páginas: as do CSV; sem elas, busca pelo ISBN. Livro que já tem páginas salvas na conta fica como está.
+    const todo = rows.filter(b => !window.rbBookEdits.get(bookKey(b))?.pages && (b.pages > 0 || (b.isbns || []).length));
+    for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async b => {
+      const pages = b.pages > 0 ? b.pages : await window.rbFindPages?.(b.isbns).catch(() => 0);
+      if (pages > 0 && pages <= 20000) await savePagesOnly(bookKey(b), Math.round(pages));
+    }));
+    if (todo.length) window.rbRenderProfile?.();
   };
   // Os livros de Meus livros que a pessoa ainda não leu (nem está lendo nem abandonou).
   function ownedUnread(read, reading) {
@@ -276,6 +284,10 @@
     });
   }
   const openOwnedBook = openShelfBook, openAbandonedBook = openShelfBook;
+  // Páginas de um livro que ainda não está sendo lido (Meus livros, Abandonados): fica nas correções, sem página atual.
+  async function savePagesOnly(k, pages) {
+    try { const { book: ed } = await api('/api/books', { bookKey: k, pages, currentPage: null, baseline: true }); window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed }); } catch {}
+  }
   // Adicionar a Meus livros: busca por nome ou ISBN e um toque em Adicionar.
   function openAddOwned() {
     openDialog('Adicionar a Meus livros', `<form class="rbp-mine-form">
@@ -292,10 +304,13 @@
         e.preventDefault();
         const q = f.q.value.trim(); if (!q) return;
         box.innerHTML = '<p class="rbp-hint rbp-mine-wait">Buscando…</p>';
-        try { found = window.rbSearchBooks ? await window.rbSearchBooks(q) : []; } catch { found = []; }
+        // Cada edição vem numa linha, com o número de páginas, para escolher a edição certa.
+        try { found = await window.rbSearchHardcover(q, true); if (!found.length && window.rbSearchBooks) found = await window.rbSearchBooks(q); } catch { found = []; }
+        found = found.slice(0, 12);
         const mine = new Set([...myBooks().map(bookKey), ...ownedList.map(bookKey)]);
         box.innerHTML = found.length ? found.map((b, i) => `<div class="rbp-mine-hit">${cover({ title: b.title, author: b.author, coverUrl: b.coverUrl })}
-            <div><b>${esc(b.title)}</b><span>${esc(b.author || '')}${b.year ? ` • ${esc(b.year)}` : ''}${b.pages ? ` • ${fmt(b.pages)} páginas` : ''}</span></div>
+            <div><b>${esc(b.title)}</b><span>${esc(b.author || '')}</span>
+              <span class="rbp-mine-ed">${b.pages ? `<strong>${fmt(b.pages)} páginas</strong>` : 'Páginas não informadas'}${b.publisher ? ` • ${esc(b.publisher)}` : ''}${b.year ? ` • ${esc(b.year)}` : ''}</span></div>
             ${mine.has(bookKey(b)) ? '<em>Já está</em>' : `<button type="button" class="rbp-chipbtn" data-add="${i}">Adicionar</button>`}</div>`).join('')
           : '<p class="rbp-hint rbp-mine-wait">Nenhum livro encontrado. Tente outro nome ou o ISBN com 13 números.</p>';
       });
@@ -303,6 +318,9 @@
         const btn = e.target.closest('[data-add]'); if (!btn) return;
         const b = found[Number(btn.dataset.add)]; btn.disabled = true; btn.textContent = 'Adicionando…';
         try {
+          // Guarda as páginas da edição escolhida (sem mexer numa correção que a pessoa já tenha feito).
+          const k = bookKey(b);
+          if (b.pages && !window.rbBookEdits.get(k)?.pages) await savePagesOnly(k, b.pages);
           await window.rbShelvesCall({ action: 'add', owned: true, book: { title: b.title, author: b.author || '', cover: b.coverUrl || '' } });
           btn.replaceWith(Object.assign(document.createElement('em'), { textContent: 'Adicionado' }));
         } catch (ex) { btn.disabled = false; btn.textContent = 'Adicionar'; window.rbToast?.(ex.message); }
@@ -1423,7 +1441,7 @@
       for (const f of ['date', 'start', 'genre', 'isbn', 'series', 'coverUrl', 'cover0']) if (!m[f] && a[f]) m[f] = a[f];
       if (!m.rating && a.rating) m.rating = a.rating;
       if (!m.saga && a.saga) m.saga = a.saga;
-      if (!m.pages && a.pages) m.pages = a.pages;
+      if (a.pages && (!m.pages || !c.csvPages)) m.pages = a.pages; // páginas que já estavam na conta ficam; o CSV só troca se trouxer o número
       if (m.status === 'reading') {
         const page = Math.max(Number(c.currentPage) || 0, a.status === 'reading' ? Number(a.currentPage) || 0 : 0, Number(e.currentPage) || 0);
         m.currentPage = m.pages ? Math.min(page, m.pages) : page;

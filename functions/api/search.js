@@ -27,9 +27,10 @@ const book = (b, e) => {
 
 export async function onRequestGet({ request, env }) {
   const q = (new URL(request.url).searchParams.get('q') || '').trim().slice(0, 120);
+  const all = new URL(request.url).searchParams.get('ed') === '1'; // ed=1: cada edição em português vira um resultado (para escolher pela quantidade de páginas)
   const token = (env.HARDCOVER_TOKEN || '').trim();
   if (q.length < 2 || !token) return Response.json({ books: [] });
-  const key = new Request(`https://retrobook.cache/search-v2/${encodeURIComponent(q.toLowerCase())}`);
+  const key = new Request(`https://retrobook.cache/search-v2${all ? '-ed' : ''}/${encodeURIComponent(q.toLowerCase())}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
   let books = [];
@@ -48,8 +49,14 @@ export async function onRequestGet({ request, env }) {
         for (const e of d.editions || []) (pt.get(e.book_id) || pt.set(e.book_id, []).get(e.book_id)).push(e);
       }
       // Edição em português primeiro; descarta registro sem autor e sem capa (costuma ser cópia malfeita do mesmo livro).
-      books = docs.filter(x => (x.author_names || []).length || x.image?.url).sort((x, y) => (pt.has(Number(y.id)) ? 1 : 0) - (pt.has(Number(x.id)) ? 1 : 0)).map(x => book({ title: x.title, author: (x.author_names || [])[0], pages: x.pages, year: x.release_year ? String(x.release_year) : '', genre: (x.genres || [])[0] || '', cover: x.image?.url },
-        (pt.get(Number(x.id)) || []).sort((a, b) => brFirst(a) - brFirst(b))[0]));
+      books = docs.filter(x => (x.author_names || []).length || x.image?.url).sort((x, y) => (pt.has(Number(y.id)) ? 1 : 0) - (pt.has(Number(x.id)) ? 1 : 0)).flatMap(x => {
+        const base = { title: x.title, author: (x.author_names || [])[0], pages: x.pages, year: x.release_year ? String(x.release_year) : '', genre: (x.genres || [])[0] || '', cover: x.image?.url };
+        const eds = (pt.get(Number(x.id)) || []).sort((a, b) => brFirst(a) - brFirst(b));
+        if (!all || eds.length < 2) return [book(base, eds[0])];
+        // Uma linha por edição diferente (páginas ou editora), até 4 por livro.
+        const seen = new Set();
+        return eds.filter(e => { const k = `${e.pages || 0}|${e.publisher?.name || ''}`; return !seen.has(k) && seen.add(k); }).slice(0, 4).map(e => book(base, e));
+      });
     }
   } catch { return Response.json({ books: [], error: 'hardcover' }); } // sem cache: tenta de novo na próxima busca
   const res = Response.json({ books }, { headers: { 'Cache-Control': 'public, max-age=3600' } });

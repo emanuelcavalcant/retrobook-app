@@ -1571,7 +1571,17 @@ function getTodayFormatted() {
   }
 
   // Busca de livros: primeiro a do site (Hardcover, edição em português); se não achar, Google Books + Open Library.
-  window.rbSearchHardcover = q => fetch(`/api/search?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => d?.books || []).catch(() => []);
+  window.rbSearchHardcover = (q, editions) => fetch(`/api/search?q=${encodeURIComponent(q)}${editions ? '&ed=1' : ''}`, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => d?.books || []).catch(() => []);
+  // Páginas pelo ISBN, quando o CSV não traz: catálogo do site (Hardcover, edição exata), depois BrasilAPI, Google Books e Open Library.
+  window.rbFindPages = async isbns => {
+    const list = (isbns || []).filter(x => /^\d{13}$/.test(x)).concat((isbns || []).filter(x => !/^\d{13}$/.test(x))).slice(0, 3);
+    for (const [n, i] of list.entries()) {
+      const meta = state.isbnMeta.get(i); if (meta?.pages) return meta.pages;
+      if (n === 0) { const hc = (await window.rbSearchHardcover(i))[0]; if (hc?.pages) return hc.pages; }
+      for (const fn of [tryBrasilAPI, tryGoogleBooks, tryOpenLibrary]) { const r = await fn(i).catch(() => null); if (r?.pages) return r.pages; }
+    }
+    return 0;
+  };
   window.rbSearchBooks = async q => {
     const hc = await window.rbSearchHardcover(q);
     if (hc.length) return hc.slice(0, 8);
@@ -1798,6 +1808,8 @@ function getTodayFormatted() {
           const fb = await findCoverByTitleFallback(bestTitle || book.title, bestAuthor || book.author);
           if (fb) { bestCover = fb.coverImg; bestCoverUrl = fb.coverUrl; coverSource = fb.coverSource; if (!bestGenre && fb.genre) bestGenre = fb.genre; if (!bestPages && fb.pages) bestPages = fb.pages; }
         }
+        // A capa pode ter vindo de uma fonte sem número de páginas: busca as páginas pelo ISBN (o que veio no CSV fica).
+        if (!bestPages && !book.hasExplicitPages && book.isbns.length) bestPages = await window.rbFindPages(book.isbns);
         if (bestTitle && !book.hasExplicitTitle) book.title = bestTitle;
         if (bestAuthor && !book.hasExplicitAuthor) book.author = bestAuthor;
         if (bestPages && !book.hasExplicitPages) book.pages = bestPages;
@@ -2025,7 +2037,7 @@ function getTodayFormatted() {
       title: b.title, author: b.author, coverUrl: b.coverUrl || '', pages: Number(b.pages) || 0,
       rating: Number(b.rating) || 0, genre: b.explicitGenre || b.genreResolved || '', year: b.year, month: b.month, date: b.dateFormatted || '', series: b.series || '', saga: b.saga || null,
       start: b.startDateFormatted || '', isbn: b.isbn13 || b.isbn10 || '', cover0: b.origCover ?? b.coverUrl ?? '',
-      status: reading ? 'reading' : (b.status === 'read' ? 'read' : 'other'), csvProgress: !!b.hasCsvProgress,
+      status: reading ? 'reading' : (b.status === 'read' ? 'read' : 'other'), csvProgress: !!b.hasCsvProgress, csvPages: !!b.hasExplicitPages,
       currentPage: reading ? cur : Number(b.pages) || 0,
       pct: reading && b.pages > 0 ? Math.round(cur / b.pages * 100) : null
     };
