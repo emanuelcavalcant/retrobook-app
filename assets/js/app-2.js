@@ -190,9 +190,17 @@
     return list || [];
   }
   // Abandonados: estante "Abandonados" da conta. Esses livros saem de Lendo e de Lidos.
+  // Livro de estante com as edições da pessoa (capa trocada e páginas da edição).
+  const shelfBook = (b, sh, i, extra) => {
+    const x = { title: b.title, author: b.author || '', coverUrl: b.cover || '', cover0: b.cover || '', pages: 0, key: b.key, shelfId: sh.id, i, ...extra };
+    const e = window.rbBookEdits.get(bookKey(x)); if (!e) return x;
+    if (e.pages) x.pages = e.pages;
+    if (e.cover) x.coverUrl = e.cover;
+    return x;
+  };
   function abandonedOf() {
     const ab = shelvesNow().find(sh => sh.abandoned);
-    abandonedList = (ab?.books || []).map((b, i) => ({ title: b.title, author: b.author || '', coverUrl: b.cover || '', key: b.key, shelfId: ab.id, i }));
+    abandonedList = (ab?.books || []).map((b, i) => shelfBook(b, ab, i, { abandoned: true }));
     return abandonedList;
   }
   const notAbandoned = list => { const ks = new Set(abandonedList.map(bookKey)); return ks.size ? list.filter(b => !ks.has(bookKey(b))) : list; };
@@ -210,7 +218,7 @@
   function ownedUnread(read, reading) {
     const owned = shelvesNow().find(sh => sh.owned);
     const have = new Set([...read, ...reading, ...abandonedList].map(bookKey));
-    ownedList = (owned?.books || []).filter(b => !have.has(bookKey(b))).map((b, i) => ({ title: b.title, author: b.author || '', coverUrl: b.cover || '', key: b.key, shelfId: owned.id, owned: true, i }));
+    ownedList = (owned?.books || []).filter(b => !have.has(bookKey(b))).map((b, i) => shelfBook(b, owned, i, { owned: true }));
     return ownedList;
   }
   function minePanel(read, reading) {
@@ -219,45 +227,55 @@
     const shelf = [...reading.map(b => ({ ...b, now: true })), ...ownedList, ...byRecent(read)];
     return { shelf, unread: ownedList.length, count: read.length + reading.length + ownedList.length };
   }
-  // Livro que a pessoa tem e não leu: ver os detalhes e, se for o seu, tirar de Meus livros.
-  function openOwnedBook(b) {
+  // Começar a ler (de Meus livros) ou voltar a ler (de Abandonados): o livro entra em Lendo e sai da estante de onde veio.
+  async function startReading(b) {
+    const k = bookKey(b), prev = myBooks().find(x => bookKey(x) === k);
+    const e = window.rbBookEdits.get(k) || {}, pages = e.pages || b.pages || prev?.pages || 0;
+    const cur = prev?.status === 'reading' ? Math.min(prev.currentPage || 0, pages || Infinity) : 0;
+    const today = new Date().toLocaleDateString('sv-SE').split('-').reverse().join('/');
+    const book = { title: b.title, author: b.author || '', coverUrl: String(b.cover0 || b.coverUrl || '').startsWith('https://') ? (b.cover0 || b.coverUrl) : (prev?.coverUrl || ''), pages,
+      isbn: prev?.isbn || '', genre: prev?.genre || '', start: prev?.status === 'reading' && prev.start ? prev.start : today, status: 'reading', rating: 0,
+      date: '', year: null, month: null, series: prev?.series || '', saga: prev?.saga || null, currentPage: cur, pct: pages ? Math.round(cur / pages * 100) : null };
+    const books = [...myBooks().filter(x => bookKey(x) !== k), book];
+    const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
+    myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
+    if (pages && !prev) { const { book: ed } = await api('/api/books', { bookKey: k, pages, currentPage: 0, baseline: true }); window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed }); }
+    await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); // já renderiza de novo
+  }
+  // Pop-up de um livro de Meus livros (não lido) ou de Abandonados: detalhes, lápis para capa e páginas, e começar ou voltar a ler.
+  function openShelfBook(b) {
     if (other) return openOtherBook(b);
+    const owned = !!b.owned;
     openDialog(b.title, `<div class="rbp-bk">
-      <div class="rbp-bk-bar">${X_BTN}</div>
+      <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
-      <dl class="rbp-bk-facts"></dl>
-      <p class="rbp-hint" style="text-align:center;margin-top:14px">Está em Meus livros, ainda não lido.</p>
-      <button type="button" class="gf-apk-pill rbp-bk-want" data-remove>Tirar de Meus livros</button>
+      <dl class="rbp-bk-facts">${b.pages ? `<div><dt>Páginas</dt><dd>${fmt(b.pages)}</dd></div>` : ''}</dl>
+      <p class="rbp-hint" style="text-align:center;margin-top:14px">${owned ? 'Está em Meus livros, ainda não lido.' : 'Você abandonou este livro.'}</p>
+      <button type="button" class="gf-pill rbp-bk-want" data-start>${owned ? 'Começar a ler' : 'Voltar a ler'}</button>
+      ${owned ? '' : '<button type="button" class="gf-apk-pill rbp-bk-want" data-back style="margin-top:8px">Tirar de Abandonados</button>'}
     </div>`, d => {
       d.addEventListener('click', async e => {
-        if (!e.target.closest('[data-remove]')) return;
-        d.close();
-        try { await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); window.rbToast?.(`“${b.title}” saiu de Meus livros`); } catch (ex) { window.rbToast?.(ex.message); }
+        if (e.target.closest('[data-edit]')) { d.close(); return openBookEdit(b); }
+        if (e.target.closest('[data-start]')) {
+          const btn = e.target.closest('[data-start]'); btn.disabled = true;
+          try { await startReading(b); d.close(); window.rbToast?.(`“${b.title}” agora está em Lendo`); }
+          catch (ex) { btn.disabled = false; window.rbToast?.(ex.message); }
+        }
+        if (e.target.closest('[data-back]')) {
+          d.close();
+          try { await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); window.rbToast?.(`“${b.title}” saiu de Abandonados`); } catch (ex) { window.rbToast?.(ex.message); }
+        }
       });
-      if (!window.rbSearchBooks) return;
+      if (b.pages || !window.rbSearchBooks) return;
       const plain = x => bookKey({ title: String(x || '').replace(/\s*[(:].*$/, '') });
       window.rbSearchBooks(`${b.title} ${b.author || ''}`.trim()).then(list => {
         const hit = list.find(x => plain(x.title) === plain(b.title) && x.pages);
-        if (hit) d.querySelector('.rbp-bk-facts').innerHTML = `<div><dt>Páginas</dt><dd>${fmt(hit.pages)}</dd></div>${hit.year ? `<div><dt>Ano</dt><dd>${esc(hit.year)}</dd></div>` : ''}`;
+        if (hit) { b.pages = hit.pages; d.querySelector('.rbp-bk-facts').innerHTML = `<div><dt>Páginas</dt><dd>${fmt(hit.pages)}</dd></div>${hit.year ? `<div><dt>Ano</dt><dd>${esc(hit.year)}</dd></div>` : ''}`; }
       }).catch(() => {});
     });
   }
-  // Livro abandonado: ver os detalhes e, se for o seu, voltar com ele para a estante.
-  function openAbandonedBook(b) {
-    if (other) return openOtherBook(b);
-    openDialog(b.title, `<div class="rbp-bk">
-      <div class="rbp-bk-bar">${X_BTN}</div>
-      <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
-      <p class="rbp-hint" style="text-align:center;margin-top:14px">Você abandonou este livro.</p>
-      <button type="button" class="gf-apk-pill rbp-bk-want" data-back>Tirar de Abandonados</button>
-    </div>`, d => {
-      d.addEventListener('click', async e => {
-        if (!e.target.closest('[data-back]')) return;
-        d.close();
-        try { await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); window.rbToast?.(`“${b.title}” saiu de Abandonados`); } catch (ex) { window.rbToast?.(ex.message); }
-      });
-    });
-  }
+  const openOwnedBook = openShelfBook, openAbandonedBook = openShelfBook;
   // Adicionar a Meus livros: busca por nome ou ISBN e um toque em Adicionar.
   function openAddOwned() {
     openDialog('Adicionar a Meus livros', `<form class="rbp-mine-form">
