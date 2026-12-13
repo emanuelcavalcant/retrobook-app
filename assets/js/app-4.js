@@ -536,8 +536,7 @@
 
   window.rbFeedShow = () => { if (Date.now() - ringsAt > 60000) loadRings(); renderRings(); $('rbfComposeAv').innerHTML = window.rbMe ? av({ name: window.rbMe.name, handle: window.rbMe.handle, avatar: window.rbMe.avatar }) : ''; };
   window.rbFeedRefreshRail = window.rbFeedShow;
-  const sharedHandle = new URLSearchParams(location.search).get('u');
-  if (sharedHandle) setTimeout(() => openUser(sharedHandle.toLowerCase()), 600);
+  setTimeout(() => window.rbOpenFromUrl(), 0); // a página abriu num link de perfil: /@usuario (ou o antigo ?u=usuario)
   window.rbOnLogin = () => { paintTabs(); window.rbFeedShow(); feed.load(true); loadRings(); };
   paintTabs();
 

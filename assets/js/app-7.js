@@ -29,6 +29,37 @@
   // Ao contrário: o nome em inglês de uma saga que está em português (para procurar no catálogo, que é em inglês).
   window.rbSagaEn = name => Object.keys(KNOWN).find(k => KNOWN[k] === name) || Object.keys(cache).find(k => cache[k] === name) || '';
 
+  // O livro faz parte desta saga, pelo que o Google Books diz dele? g = {titles, text, num} do /api/gbooks; names = nomes da saga (inglês e português);
+  // vols = títulos dos volumes dela. Quem chama já conferiu que o autor é o mesmo. Devolve {score, num} ou null.
+  // Na descrição, só vale o nome da saga dito como saga deste livro: "da autora da série X", "para fãs de X" e "no universo de X" não contam.
+  const plain = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9|]+/g, ' ').trim();
+  const bareName = n => plain(n).replace(/\|/g, ' ').replace(/^(the|a|an|o|os|as) /, '').replace(/ (series|serie|saga|trilogy|trilogia)$/, '');
+  const KIND = '(?:series|serie|saga|trilogy|trilogia|tetralogia|duology|duologia|cycle|ciclo|colecao)', PART = '(?:volume|vol|livro|book|titulo|installment|parte|part)';
+  const SEQUEL = '(?:continuacao|sequencia|sequel|follow up)';
+  // Quem é citado antes do nome, na mesma frase: o autor (pode vir longe) ou outra obra dele (logo antes).
+  const ABOUT_OTHER = /\b(autora?|autores|authors?|criadora?|creator|criou|escritora?|escreveu|writer|wrote|bestselling|conhecid[oa]|famos[oa]|consagrad[oa]|known)( [a-z0-9]+){0,9} ?$|\b(fas|fans|leitores|readers|universo|universe|mundo|world|eventos|events|spin|depois|apos|after|alem|besides|como|like)( [a-z0-9]+){0,2} ?$/;
+  const ORDINALS = [['primeir[oa]', 'first'], ['segund[oa]', 'second'], ['terceir[oa]', 'third'], ['quart[oa]', 'fourth'], ['quint[oa]', 'fifth'], ['sext[oa]', 'sixth'], ['setim[oa]', 'seventh'], ['oitav[oa]', 'eighth'], ['non[oa]', 'ninth'], ['decim[oa]', 'tenth']];
+  const numIn = t => {
+    const d = new RegExp(`\\b${PART} (\\d{1,2})\\b`).exec(t); if (d) return Number(d[1]);
+    return ORDINALS.findIndex(o => new RegExp(`\\b(?:${o.join('|')}) (?:[a-z]+ )?${PART}\\b`).test(t)) + 1;
+  };
+  window.rbSagaCheck = (g, names, vols) => {
+    if (!g) return null;
+    const own = g.titles.map(plain), text = plain(String(g.text || '').replace(/[.!?]+(?=["”’)]*\s+["“‘(]*\p{Lu})/gu, '|')), num = g.num || own.map(numIn).find(Boolean) || 0;
+    const said = re => { // trecho da descrição que fala deste livro, com o começo da frase
+      for (const m of text.matchAll(re)) { const before = text.slice(Math.max(0, m.index - 70), m.index).split('|').pop(); if (!ABOUT_OTHER.test(before)) return `${before}${m[0]}`; }
+      return '';
+    };
+    const ns = [...new Set(names.map(bareName))].filter(n => n.length > 3);
+    if (ns.some(n => own.some(t => ` ${t} `.includes(` ${n} `)))) return { score: 2, num };
+    for (const n of ns) {
+      const hit = said(new RegExp(`\\b${KIND}(?: (?:literaria|de|do|da|the|o|a|os|as|best|seller))* ${n}\\b|\\b${PART}(?: \\d+)? (?:de|do|da|of|in)(?: (?:the|o|a|os|as))? ${n}\\b|\\b${n} ${KIND}\\b`, 'g'));
+      if (hit) return { score: 1, num: num || numIn(hit) };
+    }
+    for (const v of new Set(vols.map(bareName))) if (v.length > 3 && said(new RegExp(`\\b${SEQUEL}(?: [a-z]+){0,4} ${v}\\b`, 'g'))) return { score: 1, num };
+    return null;
+  };
+
   // Procura no Wikidata as sagas que ainda não têm nome em português; chama `done` se achou alguma nova.
   window.rbSagaPtFill = async (names, done) => {
     const todo = [...new Set(names)].filter(n => n && !KNOWN[n] && !(n in cache) && !pending.has(n)).slice(0, 15); // shortcut: 15 sagas por vez

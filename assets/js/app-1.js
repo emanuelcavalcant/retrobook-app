@@ -468,6 +468,8 @@
     if (mLT) mLT.textContent = meta.title;
     if (mLS) mLS.textContent = meta.sub;
 
+    window.rbSyncUrl?.(); // endereço do perfil aberto (app-2)
+
     refreshStudioProjectUI();
 
     if (viewKey === 'home' && window.__rbResizeGf) {

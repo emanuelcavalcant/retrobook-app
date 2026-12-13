@@ -14,6 +14,19 @@
   const tapRate = (e, btn) => { const n = Number(btn.dataset.n), r = btn.getBoundingClientRect(); return e.detail && e.clientX < r.left + r.width * 0.6 ? n - 0.5 : n; };
   const paintStars = (btns, v) => btns.forEach((x, i) => { x.classList.toggle('on', i + 1 <= v); x.classList.toggle('half', v === i + 0.5); });
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
+  // Cada perfil tem o seu link (/@usuario), que continua aberto ao recarregar. Chamado pelo switchAppView a cada troca de tela.
+  // Abrir o perfil de alguém cria um passo no histórico (o voltar do navegador funciona); as outras telas só trocam o endereço.
+  const handleInUrl = () => { const u = new URL(location.href), m = /^\/(?:@|%40)([a-z0-9._]{3,20})\/?$/i.exec(u.pathname); return (m ? m[1] : u.searchParams.get('u') || '').toLowerCase(); };
+  let routing = !!handleInUrl(); // a página abriu num link de perfil que ainda está carregando: não mexe no endereço
+  window.rbSyncUrl = () => {
+    if (routing) return;
+    const about = document.body.dataset.view === 'about';
+    if (about && !other && !me && document.body.classList.contains('is-member')) return; // o seu perfil, com a conta ainda carregando
+    const h = about ? (other || me)?.handle : '', u = new URL(location.href), old = u.pathname + u.search;
+    u.pathname = h ? `/@${h}` : '/'; u.searchParams.delete('u');
+    if (u.pathname + u.search === old) return;
+    if (about && other) history.pushState({ rbProfile: true }, '', u); else history.replaceState(null, '', u);
+  };
 
   // shortcut: Google bloqueia login dentro do WebView do APK; no app mostramos um aviso até ter navegador externo + deep link.
   // Roda no fim do script (boot()), depois de todas as funções e constantes existirem.
@@ -56,7 +69,7 @@
   fetch('/api/me', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : { user: null })
     .then(({ user }) => {
-      if (!user) { document.body.classList.remove('is-member'); window.rbStartView && window.rbStartView(); return; }
+      if (!user) { document.body.classList.remove('is-member'); if (!other && !routing) window.rbStartView && window.rbStartView(); return; }
       if (user.avatar) {
         $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
@@ -366,7 +379,8 @@
       todo.forEach(id => { if (!sagaVols.get(id)) sagaVols.set(id, d?.error ? undefined : false); });
       named.forEach(g => { const id = Number(d?.byName?.[tries(g)]) || 0; g.names.forEach(n => (id || !d?.error ? sagaByName.set(nk(n), id) : sagaByName.delete(nk(n)))); got = got || !!id; });
       todo.forEach(id => { if (sagaVols.get(id) === undefined) sagaVols.delete(id); }); // erro do catálogo: tenta de novo na próxima vez que abrir a aba
-      if (got && activeTab === 'shelf' && shelfView === 'sagas') renderProfile();
+      const rerender = () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); };
+      if (got) rerender(); else loadGoogle(rerender);
     });
   }
   // Mesma saga com o nome em inglês num livro e em português no outro ("The Chronicles of Narnia" e "As Crônicas de Nárnia"):
@@ -417,6 +431,48 @@
       if (words || close || named) par[find(rb)] = find(ra);
     }
   }
+  // ---------- Google Books: livro lido que ficou sem saga, de um autor que tem saga na estante ----------
+  const gbInfo = new Map(); // bookKey -> o que o Google diz do livro (null = carregando ou não achou)
+  let gbOff = false, gbAsk = []; // gbOff: Google sem cota agora; gbAsk: livros a perguntar, montado pelo addByGoogle
+  // Compara cada livro sem saga com as sagas do mesmo autor (títulos, ISBNs e nome da saga em inglês ou português) e junta na que bater melhor.
+  // Devolve Map(livro -> {num, sure}) com o volume dele na saga, quando dá para saber.
+  function addByGoogle(books, find, par, namesOf) {
+    const pos = new Map(), sagas = new Map(), loose = [];
+    const inSaga = new Set(books.flatMap((b, i) => (b.saga?.id || sagaRaw(b) ? [find(i)] : [])));
+    books.forEach((b, i) => {
+      const r = find(i); if (!inSaga.has(r)) return loose.push([b, i]);
+      const g = sagas.get(r) || sagas.set(r, { authors: new Set(), names: new Set(), titles: new Set(), vols: [], ids: new Set() }).get(r);
+      if (lastName(b.author)) g.authors.add(lastName(b.author));
+      g.titles.add(cleanTitle(b.title));
+      const id = b.saga?.id || namesOf(b).map(n => sagaByName.get(nk(n))).find(Boolean), cat = id && sagaVols.get(id);
+      for (const n of [...namesOf(b), cat?.name]) if (n) [n, sagaPt(n), window.rbSagaEn?.(n)].forEach(x => x && g.names.add(x));
+      if (cat && !g.ids.has(id)) { g.ids.add(id); g.vols.push(...cat.vols); cat.vols.forEach(v => volTitles(v).forEach(t => g.titles.add(t))); }
+    });
+    gbAsk = [];
+    for (const [b, i] of loose) {
+      const near = [...sagas].filter(([, g]) => g.authors.has(lastName(b.author))); if (!near.length) continue;
+      const info = gbInfo.get(bookKey(b)); if (info === undefined) gbAsk.push(b); if (!info) continue;
+      let best = null;
+      for (const [r, g] of near) {
+        const v = g.vols.find(v => info.titles.some(title => isVol(v, { title, author: b.author })) || info.isbns.some(isbn => isVol(v, { title: '', isbn, author: b.author })));
+        const hit = v ? { score: 3, num: v.pos, sure: true } : window.rbSagaCheck?.(info, [...g.names], [...g.titles]);
+        if (hit && (!best || hit.score > best.score)) best = { ...hit, r };
+      }
+      if (best) { par[find(i)] = find(best.r); if (best.num) pos.set(b, best); }
+    }
+    return pos;
+  }
+  function loadGoogle(rerender) {
+    const ask = gbAsk.slice(0, 10); if (gbOff || !ask.length) return;
+    ask.forEach(b => gbInfo.set(bookKey(b), null));
+    const part = v => String(v || '').replace(/\|/g, ' ');
+    const qs = new URLSearchParams(ask.map(b => ['b', [isbn13(b.isbn), part(cleanTitle(b.title)), part(b.author)].join('|')]));
+    fetch(`/api/gbooks?${qs}`).then(r => (r.ok ? r.json() : null)).catch(() => null).then(d => {
+      if (!d || d.error) gbOff = true; // sem cota ou sem internet: tenta de novo na próxima visita
+      ask.forEach((b, k) => gbInfo.set(bookKey(b), d?.books?.[k] || null));
+      rerender(); // mostra o que entrou e pergunta os próximos
+    });
+  }
   // Junta na mesma saga os livros que têm o mesmo número de saga do catálogo, o mesmo nome (em inglês ou português)
   // ou o título de um dos volumes dela. Antes, "The Folk of the Air" e "O Povo do Ar" viravam duas sagas.
   function sagaGroups(read, reading) {
@@ -437,6 +493,7 @@
     // Livro lido com o nome em português quando o catálogo da saga só tem o nome em inglês: entra pelo ISBN ou pelo título de outra edição.
     for (const [id, s] of sagaVols) if (s && owner.has(`id:${id}`)) for (const v of s.vols) books.forEach((b, i) => { if (!b.saga?.id && isVol(v, b)) par[find(i)] = find(owner.get(`id:${id}`)); });
     sameSagaOtherLang(books, find, par, namesOf, tk);
+    const gbPos = addByGoogle(books, find, par, namesOf);
     const byRoot = new Map();
     books.forEach((b, i) => { const r = find(i); (byRoot.get(r) || byRoot.set(r, []).get(r)).push(b); });
     return [...byRoot.values()].filter(bs => bs.some(b => b.saga?.id || sagaRaw(b))).map(bs => {
@@ -452,7 +509,10 @@
       const catPos = b => cat ? cat.vols.find(v => [v.title, v.alt].some(t => t && (nk(t) === nk(cleanTitle(b.title)) || tk(t) === tk(cleanTitle(b.title)))))?.pos || cat.vols.find(v => isVol(v, b))?.pos || 0 : 0;
       const posOf = b => (b.saga?.pos && b.saga.id === id ? b.saga.pos : 0) || catPos(b) || volOf(b.title) || b.saga?.pos || 0;
       const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo")
-      const vols = bs.map(b => ({ b, pos: posOf(b) }))
+      // Número que veio do Google: o do catálogo vale sempre; o lido na descrição só se nenhum outro livro já estiver nesse lugar.
+      const placed = bs.map(b => ({ b, pos: posOf(b) })), taken = new Set(placed.map(x => x.pos));
+      for (const x of placed) { const p = !x.pos && gbPos.get(x.b); if (p && (p.sure || !taken.has(p.num))) { x.pos = p.num; taken.add(p.num); } }
+      const vols = placed
         .sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || (y.b.status === 'read') - (x.b.status === 'read') || x.b.title.localeCompare(y.b.title, 'pt-BR'))
         .filter(x => { const k = x.pos ? `#${x.pos}` : bookKey(x.b); return !seen.has(k) && seen.add(k); });
       const have = new Set(vols.map(x => Math.floor(x.pos)));
@@ -471,6 +531,7 @@
     const rerender = () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); };
     window.rbSagaPtFill?.([...new Set(all.flatMap(g => g.names))], rerender);
     loadSagaVols([...new Set(all.map(g => g.id).filter(Boolean))], all);
+    if (![...sagaVols.values(), ...sagaByName.values()].includes(null)) loadGoogle(rerender); // só depois do catálogo, para perguntar ao Google apenas o que sobrou
     if (!all.length) return card('Sagas lidas', 'Nenhuma saga por aqui ainda', `<p class="rbp-sub">${T('Quando você ler livros de uma saga, eles aparecem aqui juntos, na ordem dos volumes.', `Quando ${first()} ler livros de uma saga, eles aparecem aqui.`)}</p>`);
     if (sagaFilter && !all.some(g => g.key === sagaFilter)) sagaFilter = '';
     const chips = `<div class="rbp-years rbp-sagachips" role="group" aria-label="Filtrar por saga">${[['', `Todas (${all.length})`], ...all.map(g => [g.key, g.name])]
@@ -774,7 +835,7 @@
           const h = form.handle && !form.handle.disabled ? form.handle.value.trim().replace(/^@+/, '').toLowerCase() : '';
           if (h && h !== me.handle) {
             if (me.handle && !confirm(`Trocar @${me.handle} por @${h}? Você não poderá voltar para @${me.handle} e só poderá trocar de novo em 30 dias.`)) { btn.disabled = false; return; }
-            me = (await api('/api/handle', { handle: h })).user;
+            me = (await api('/api/handle', { handle: h })).user; window.rbSyncUrl();
           }
           d.close(); renderProfile();
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
@@ -877,7 +938,7 @@
       form.addEventListener('submit', async e => {
         e.preventDefault();
         err.hidden = true;
-        try { me = (await api('/api/handle', { handle: form.handle.value })).user; d.close(); renderProfile(); }
+        try { me = (await api('/api/handle', { handle: form.handle.value })).user; window.rbSyncUrl(); d.close(); renderProfile(); }
         catch (ex) { err.textContent = ex.message; err.hidden = false; }
       });
     });
@@ -1676,19 +1737,21 @@
   }
   window.rbRenderProfile = renderProfile;
   async function shareProfile() {
-    const P = other || me, url = `${location.origin}/?u=${encodeURIComponent(P.handle)}`;
+    const P = other || me, url = `${location.origin}/@${P.handle}`;
     try {
       if (navigator.share) await navigator.share({ title: `${P.name} no RetroBook`, text: `Veja o que @${P.handle} está lendo no RetroBook`, url });
       else { await navigator.clipboard.writeText(url); alert(`Link do perfil copiado:\n${url}`); }
     } catch (e) { if (e.name !== 'AbortError') prompt('Copie o link do seu perfil:', url); }
   }
   // ---------- Perfil de outra pessoa: o mesmo perfil, só para ver (e seguir) ----------
-  let opening = false, otherFrom = 'feed', ownState = null;
+  let opening = false, otherFrom = 'feed', ownState = null, openSeq = 0; // openSeq: só o último perfil pedido abre
   window.rbOpenProfileOf = async handle => {
     const q = encodeURIComponent(handle), get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(r));
-    let card, lib, sh, rv;
+    let card, lib, sh, rv; const seq = ++openSeq;
     try { [card, lib, sh, rv] = await Promise.all([get(`/api/follows?handle=${q}`), get(`/api/library?handle=${q}`), get(`/api/shelves?handle=${q}`), get(`/api/reviews?handle=${q}`)]); }
-    catch { return alert('Não foi possível abrir este perfil. Tente de novo.'); }
+    catch { if (seq !== openSeq) return; if (routing) { routing = false; window.rbStartView(); } return alert('Não foi possível abrir este perfil. Tente de novo.'); }
+    if (seq !== openSeq) return;
+    routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
     if (!other) { ownState = { activeTab, statsYear, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
     other = { ...card.user, books: lib.books, days: lib.days, dayPages: lib.dayPages || {}, shelves: sh.shelves, reviews: new Map(rv.reviews.map(r => [r.bookKey, r])) };
@@ -1707,6 +1770,15 @@
     if (goBack) document.querySelector(`.app-nav-item[data-view="${otherFrom === 'about' ? 'feed' : otherFrom}"]`)?.click();
     else renderProfile();
   }
+  // Link de perfil aberto direto (ou recarregado) e os botões voltar e avançar do navegador.
+  window.rbOpenFromUrl = () => { const h = handleInUrl(); if (h) window.rbOpenProfileOf(h); };
+  addEventListener('popstate', () => {
+    const h = handleInUrl(); openSeq++;
+    if (!h) { if (other) closeOther(true); return; }
+    if (other?.handle === h && document.body.dataset.view === 'about') return;
+    if (h === me?.handle) { if (other) closeOther(false); return openProfile(); }
+    window.rbOpenProfileOf(h);
+  });
   // Tocar em qualquer item do menu sai do perfil da outra pessoa (o Perfil volta a ser o seu).
   document.addEventListener('click', e => { if (other && !opening && e.target.closest('.app-nav-item[data-view], .mtb-btn[data-view]')) closeOther(false); }, true);
   const refreshMyCounts = () => me?.handle && fetch(`/api/follows?handle=${encodeURIComponent(me.handle)}`, { credentials: 'same-origin' })
@@ -1858,7 +1930,7 @@
     if (action === 'ab-book') { const b = abandonedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openAbandonedBook(b); }
     if (action === 'saga-vol') { const v = lockedVols.get(e.target.closest('[data-vol]').dataset.vol); return v && openOtherBook(v); } // volume ainda não lido: detalhes e Quero ler
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
-      if (action === 'back') return closeOther(true);
+      if (action === 'back') return history.state?.rbProfile ? history.back() : closeOther(true);
       if (action === 'follow') return other.followed ? askUnfollow() : toggleFollow();
       if (action === 'menu') return toggleProfileMenu(e.target.closest('[data-rbp-action]'));
       if (action === 'people') return me ? openPeople(other.handle, e.target.closest('[data-list]').dataset.list) : null;
