@@ -1582,6 +1582,19 @@ function getTodayFormatted() {
     }
     return 0;
   };
+  // Livro sem ISBN (importação): acha a edição pelo nome (catálogo do site, Google Books, Open Library) para buscar capa e páginas pelo ISBN.
+  window.rbFindEdition = async (title, author) => {
+    const clean = String(title || '').replace(/\s*\([^)]*\)/g, '').trim(); if (!clean) return null;
+    const au = author && author !== 'Autor Desconhecido' ? author.trim() : '', q = au ? `${clean} ${au}` : clean;
+    const last = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, ' ').trim().split(/\s+/).pop();
+    const sameAuthor = c => !au || !c.author || c.author === 'Autor Desconhecido' || last(c.author) === last(au);
+    const hc = await window.rbSearchHardcover(q);
+    let hits = hc.filter(c => titlesMatch(c.title, clean) && sameAuthor(c) && (c.isbns || []).length);
+    if (!hits.length) { const [gb, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q)]); hits = [...gb, ...ol].filter(c => titlesMatch(c.title, clean) && sameAuthor(c) && (c.isbns || []).length); }
+    const e = hits[0]; if (!e) return null;
+    const pair = extractIsbnPair(e.isbn10 || '', e.isbn13 || e.isbns[0] || '');
+    return { isbns: pair.list.length ? pair.list : e.isbns, isbn13: pair.isbn13, isbn10: pair.isbn10, pages: Number(e.pages) || 0, coverUrl: e.coverUrl || '' };
+  };
   window.rbSearchBooks = async q => {
     const hc = await window.rbSearchHardcover(q);
     if (hc.length) return hc.slice(0, 8);
@@ -1638,8 +1651,8 @@ function getTodayFormatted() {
     const cleanTitle = title.replace(/\s*\([^)]*\)/g, '').trim(), authorClean = author && author !== 'Autor Desconhecido' ? author.trim() : '';
     const q = authorClean ? `${cleanTitle} ${authorClean}` : cleanTitle;
     const sameBook = (c) => c.coverUrl && titlesMatch(c.title, cleanTitle);
-    const [gb, ap, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchAppleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
-    let candidates = [...gb, ...ap, ...ol].filter(sameBook);
+    const [hc, gb, ap, ol] = await Promise.all([window.rbSearchHardcover(q), searchGoogleBooksByTitle(q), searchAppleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
+    let candidates = [...hc, ...gb, ...ap, ...ol].filter(sameBook);
     if (!candidates.length && authorClean) {
       const [gb2, ol2] = await Promise.all([searchGoogleBooksByTitle(cleanTitle), searchOpenLibraryByTitle(cleanTitle)]);
       candidates = [...gb2, ...ol2].filter(sameBook);
@@ -1768,6 +1781,12 @@ function getTodayFormatted() {
         let bestGenre = book.explicitGenre || '', bestCover = book.coverImg || null, bestCoverUrl = book.coverUrl || '', coverSource = book.coverSource || '';
         let bestTitle = book.hasExplicitTitle ? book.title : '', bestAuthor = book.hasExplicitAuthor ? book.author : '';
         let bestPages = book.hasExplicitPages ? (book.pages || 0) : 0;
+        // Sem ISBN no CSV: acha a edição pelo nome e segue o caminho do ISBN (capa e páginas em todas as fontes).
+        let byName = null;
+        if (!book.isbns.length && book.title) {
+          byName = await window.rbFindEdition(book.title, book.author).catch(() => null);
+          if (byName) { book.isbns = byName.isbns; book.isbn13 = book.isbn13 || byName.isbn13; book.isbn10 = book.isbn10 || byName.isbn10; if (!bestPages && byName.pages) bestPages = byName.pages; }
+        }
 
         for (const isbn of book.isbns) {
           const cached = state.isbnMeta.get(isbn);
@@ -1786,7 +1805,6 @@ function getTodayFormatted() {
           if (cachedT) {
             if (!bestGenre && cachedT.genre) bestGenre = cachedT.genre;
             if (!bestCover && cachedT.coverImg) { bestCover = cachedT.coverImg; bestCoverUrl = cachedT.coverUrl || ''; coverSource = cachedT.coverSource || ''; }
-            if (!bestPages && cachedT.pages) bestPages = cachedT.pages;
           }
         }
         if (!bestCover && book.isbns.length > 0) {
@@ -1804,10 +1822,12 @@ function getTodayFormatted() {
             if (bestCover) break;
           }
         }
-        if (!bestCover && !book.isbns.length && (bestTitle || book.title)) {
+        // Capa pode vir de qualquer jeito: sem nada pelo ISBN, busca pelo nome e autor. Páginas só pelo ISBN (não pega as do resultado pelo nome).
+        if (!bestCover && (bestTitle || book.title)) {
           const fb = await findCoverByTitleFallback(bestTitle || book.title, bestAuthor || book.author);
-          if (fb) { bestCover = fb.coverImg; bestCoverUrl = fb.coverUrl; coverSource = fb.coverSource; if (!bestGenre && fb.genre) bestGenre = fb.genre; if (!bestPages && fb.pages) bestPages = fb.pages; }
+          if (fb) { bestCover = fb.coverImg; bestCoverUrl = fb.coverUrl; coverSource = fb.coverSource; if (!bestGenre && fb.genre) bestGenre = fb.genre; }
         }
+        if (!bestCover && byName?.coverUrl) { const img = await loadCorsImage(byName.coverUrl); if (img) { bestCover = img; bestCoverUrl = byName.coverUrl; coverSource = 'Hardcover'; } }
         // A capa pode ter vindo de uma fonte sem número de páginas: busca as páginas pelo ISBN (o que veio no CSV fica).
         if (!bestPages && !book.hasExplicitPages && book.isbns.length) bestPages = await window.rbFindPages(book.isbns);
         if (bestTitle && !book.hasExplicitTitle) book.title = bestTitle;

@@ -215,9 +215,11 @@
       if (dnf.length) await window.rbShelvesCall({ action: 'addMany', abandoned: true, books: dnf });
     } catch {}
     // Páginas: as do CSV; sem elas, busca pelo ISBN. Livro que já tem páginas salvas na conta fica como está.
-    const todo = rows.filter(b => !window.rbBookEdits.get(bookKey(b))?.pages && (b.pages > 0 || (b.isbns || []).length));
+    const todo = rows.filter(b => !window.rbBookEdits.get(bookKey(b))?.pages);
     for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async b => {
-      const pages = b.pages > 0 ? b.pages : await window.rbFindPages?.(b.isbns).catch(() => 0);
+      let isbns = b.isbns || [], pages = b.pages > 0 ? b.pages : 0;
+      if (!pages && !isbns.length) { const ed = await window.rbFindEdition?.(b.title, b.author).catch(() => null); isbns = ed?.isbns || []; pages = ed?.pages || 0; } // sem ISBN: acha a edição pelo nome
+      if (!pages && isbns.length) pages = await window.rbFindPages?.(isbns).catch(() => 0);
       if (pages > 0 && pages <= 20000) await savePagesOnly(bookKey(b), Math.round(pages));
     }));
     if (todo.length) window.rbRenderProfile?.();
@@ -980,6 +982,36 @@
       search(b.isbn || b.title, false);
     });
   }
+  // Trocar edição: busca as edições pelo nome ou ISBN, cada uma com páginas, editora e ano. Devolve a edição escolhida.
+  function pickEdition(b) {
+    return new Promise(resolve => {
+      let chosen = null, found = [];
+      const dlg = openDialog('Trocar edição', `<form class="rbp-mine-form">
+        <div class="rbp-dlg-head"><h3>Trocar edição</h3>${X_BTN}</div>
+        <p class="rbp-hint" style="margin:2px 0 12px">Escolha a edição com o número de páginas do seu livro${b.pages ? ` (hoje: ${fmt(b.pages)} páginas)` : ''}.</p>
+        <div class="rbp-ask-in" style="margin:0"><div class="rbp-input"><input name="q" type="search" placeholder="Nome do livro ou ISBN" autocomplete="off" enterkeyhint="search" required value="${esc(b.title)}"></div>
+          <button type="submit" class="gf-pill">Buscar</button></div>
+        <div class="rbp-mine-results" data-results></div>
+      </form>`, d => {
+        const f = d.querySelector('form'), box = d.querySelector('[data-results]');
+        const run = async () => {
+          const q = f.q.value.trim(); if (!q) return;
+          box.innerHTML = '<p class="rbp-hint rbp-mine-wait">Buscando edições…</p>';
+          try { found = await window.rbSearchHardcover(q, true); if (!found.length && window.rbSearchBooks) found = await window.rbSearchBooks(q); } catch { found = []; }
+          found = found.slice(0, 12);
+          box.innerHTML = found.length ? found.map((e, i) => `<div class="rbp-mine-hit">${cover({ title: e.title, author: e.author, coverUrl: e.coverUrl })}
+              <div><b>${esc(e.title)}</b><span>${esc(e.author || '')}</span>
+                <span class="rbp-mine-ed">${e.pages ? `<strong>${fmt(e.pages)} páginas</strong>` : 'Páginas não informadas'}${e.publisher ? ` • ${esc(e.publisher)}` : ''}${e.year ? ` • ${esc(e.year)}` : ''}</span></div>
+              <button type="button" class="rbp-chipbtn" data-pick="${i}">Escolher</button></div>`).join('')
+            : '<p class="rbp-hint rbp-mine-wait">Nenhuma edição encontrada. Tente outro nome ou o ISBN.</p>';
+        };
+        f.addEventListener('submit', e => { e.preventDefault(); run(); });
+        box.addEventListener('click', e => { const i = e.target.closest('[data-pick]')?.dataset.pick; if (i != null) { chosen = found[Number(i)]; d.close(); } });
+        d.addEventListener('close', () => resolve(chosen));
+        run();
+      });
+    });
+  }
   function openBookEdit(b) {
     const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading';
     let blob = null, reset = false;
@@ -987,7 +1019,8 @@
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
       <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
         <div class="rbp-bked-side"><strong>${esc(b.title)}</strong>${b.author ? `<span>${esc(b.author)}</span>` : ''}
-          <div class="rbp-bked-btns"><button type="button" class="rbp-bked-btn" data-find>Buscar capa</button><button type="button" class="rbp-bked-btn" data-pick>Enviar foto</button></div>
+          <div class="rbp-bked-btns"><button type="button" class="rbp-bked-btn" data-find>Buscar capa</button><button type="button" class="rbp-bked-btn" data-pick>Enviar foto</button><button type="button" class="rbp-bked-btn" data-edition>Trocar edição</button></div>
+          <p class="rbp-hint" data-ed-note hidden></p>
           ${edit.cover ? '<button type="button" class="rbp-bked-link" data-reset>Voltar à capa original</button>' : ''}</div></div>
       <p class="rbp-hint">A capa nova aparece no seu perfil e nos seus posts sobre este livro.</p>
       <div class="rbp-bked-fields">
@@ -1011,6 +1044,17 @@
           if (url && !out) { err.textContent = 'Não foi possível usar essa capa. Tente outra.'; err.hidden = false; }
           if (out) { blob = out; reset = false; err.hidden = true; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
         }
+        if (e.target.closest('[data-edition]')) {
+          const ed = await pickEdition({ ...b, pages: Number(f.elements.pages.value) || b.pages });
+          if (ed) {
+            if (ed.pages) f.elements.pages.value = ed.pages;
+            if (f.elements.cur && ed.pages && Number(f.elements.cur.value) > ed.pages) f.elements.cur.value = ed.pages;
+            const note = d.querySelector('[data-ed-note]');
+            note.textContent = `Edição escolhida: ${[ed.pages ? `${fmt(ed.pages)} páginas` : '', ed.publisher, ed.year].filter(Boolean).join(' • ')}. Toque em Salvar para trocar.`; note.hidden = false;
+            const out = ed.coverUrl && await window.rbCoverBlob(ed.coverUrl);
+            if (out) { blob = out; reset = false; err.hidden = true; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
+          }
+        }
         if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); e.target.closest('[data-reset]').hidden = true; }
       });
       f.addEventListener('submit', async e => {
@@ -1028,8 +1072,9 @@
           }
           const pages = Number(f.elements.pages.value), cur = f.elements.cur ? Number(f.elements.cur.value) : null; let party;
           if (pages && (pages !== b.pages || (cur !== null && cur !== b.currentPage))) {
-            const { book, bookDays: bd } = await api('/api/books', { bookKey: key, pages, currentPage: cur }); bookDays = bd || bookDays;
-            if (cur !== null) party = celebrateProgress({ ...b, coverUrl: next.cover || b.coverUrl }, pages, cur, next.currentPage == null ? 0 : cur - next.currentPage);
+            const same = cur !== null && cur === (next.currentPage ?? b.currentPage); // só trocou as páginas (ex.: outra edição): não conta como leitura do dia
+            const { book, bookDays: bd } = await api('/api/books', { bookKey: key, pages, currentPage: cur, ...(same ? { baseline: true } : {}) }); bookDays = bd || bookDays;
+            if (cur !== null && !same) party = celebrateProgress({ ...b, coverUrl: next.cover || b.coverUrl }, pages, cur, next.currentPage == null ? 0 : cur - next.currentPage);
             Object.assign(next, book);
           }
           window.rbBookEdits.set(key, next);
