@@ -576,6 +576,17 @@
     .rbp-saga-row .rbp-cover { aspect-ratio: auto; height: 0; padding-bottom: 150%; }
     .rbp-saga-row .rbp-cover img { position: absolute; top: 0; left: 0; }
     .rbp-saga-row small { min-height: 2.6em; }
+    /* Meus livros: cabeçalho com o botão de adicionar e a busca por nome ou ISBN. */
+    .rbp-mine-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .rbp-mine-head + .rbp-card { margin-top: 14px; }
+    .rbp-unread { background: rgba(255,255,255,.92); color: #1f1a17; }
+    .rbp-mine-results { display: grid; gap: 10px; margin-top: 14px; max-height: 56vh; overflow-y: auto; }
+    .rbp-mine-hit { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; }
+    .rbp-mine-hit > div:nth-child(2) { min-width: 0; display: grid; gap: 2px; }
+    .rbp-mine-hit b { font-size: 14px; line-height: 1.3; }
+    .rbp-mine-hit span { font-size: 12.5px; color: var(--muted); }
+    .rbp-mine-hit em { font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    .rbp-mine-wait { text-align: center; padding: 14px 0; }
     /* Volume da saga ainda não lido: capa desfocada com cadeado. */
     .rbp-locked { cursor: pointer; }
     .rbp-locked .rbp-cover img, .rbp-locked .rbp-cover .ph { filter: blur(2.5px) grayscale(.35); opacity: .55; transform: scale(1.06); }

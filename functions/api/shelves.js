@@ -2,6 +2,12 @@ import { currentUser, json, readJson, userIdByHandle, safeCover } from '../_auth
 
 // Estantes da pessoa: "Quero ler" (nasce no primeiro livro salvo e some quando esvazia) + as criadas por ela, cada uma com sua ordem.
 const MAX_SHELVES = 30, MAX_BOOKS = 1000;
+// "Meus livros" (os livros que a pessoa tem, lidos ou não) é uma estante comum com esse nome; o perfil mostra na aba Meus livros, não na lista de estantes.
+const OWNED = 'Meus livros', isOwned = s => s.kind === 'custom' && String(s.name || '').trim().toLowerCase() === OWNED.toLowerCase();
+async function ensureOwned(env, userId) {
+  const find = async () => (await env.DB.prepare(`SELECT id FROM shelves WHERE user_id = ? AND kind = 'custom' AND lower(trim(name)) = lower(?) ORDER BY id LIMIT 1`).bind(userId, OWNED).first())?.id;
+  return (await find()) || (await env.DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at) VALUES (?, ?, 'custom', 0, ?) RETURNING id`).bind(userId, OWNED, Date.now()).first()).id;
+}
 export const bookKey = (title, author) => `${title}|${author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9|]+/g, ' ').trim();
 
 async function ensureWant(env, userId) {
@@ -29,7 +35,7 @@ async function list(env, userId, onlyPublic = false) {
   const books = (await env.DB.prepare(
     `SELECT b.shelf_id AS shelfId, b.book_key AS key, b.title, b.author, b.cover, b.position FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id
       WHERE s.user_id = ? ORDER BY b.position, b.added_at DESC`).bind(userId).all()).results;
-  return shelves.map(s => ({ ...s, private: !!s.private, books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }))
+  return shelves.map(s => ({ ...s, private: !!s.private, owned: isOwned(s), books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }))
     .filter(s => s.kind !== 'want' || s.books.length);
 }
 const own = (env, userId, id) => env.DB.prepare('SELECT id, kind FROM shelves WHERE id = ? AND user_id = ?').bind(id, userId).first();
@@ -49,7 +55,7 @@ export async function onRequestGet({ request, env }) {
 
 // POST /api/shelves {action, ...}
 //   create {name} | rename {id, name} | private {id, on} | delete {id} | order {ids:[...]}
-//   add {shelfId?, book:{title, author, cover}} (sem shelfId = Quero ler) | remove {shelfId, key} | sort {shelfId, keys:[...]}
+//   add {shelfId?, owned?, book:{title, author, cover}} (sem shelfId = Quero ler; owned = Meus livros) | remove {shelfId, key} | sort {shelfId, keys:[...]}
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para salvar livros.' }, 401);
@@ -84,7 +90,7 @@ export async function onRequestPost({ request, env }) {
     const title = str(d.book?.title, 300), author = str(d.book?.author, 200);
     const cover = safeCover(d.book?.cover);
     if (!title) return json({ error: 'Livro inválido.' }, 400);
-    const shelfId = d.shelfId ? Number(d.shelfId) : await ensureWant(env, user.id);
+    const shelfId = d.shelfId ? Number(d.shelfId) : d.owned ? await ensureOwned(env, user.id) : await ensureWant(env, user.id);
     if (!(await own(env, user.id, shelfId))) return json({ error: 'Estante não encontrada.' }, 404);
     const n = await DB.prepare('SELECT COUNT(*) AS n FROM shelf_books WHERE shelf_id = ?').bind(shelfId).first();
     if (n.n >= MAX_BOOKS) return json({ error: 'Essa estante está cheia.' }, 400);

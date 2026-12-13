@@ -136,9 +136,10 @@
           <button type="button" class="gf-apk-pill" data-rbp-action="register">Registrar primeira leitura</button>
         </div></section>`;
     }
-    const seg = `<div class="rbp-seg" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Sagas lidas']].map(([v, l]) =>
+    const seg = `<div class="rbp-seg" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Sagas lidas'], ['mine', 'Meus livros']].map(([v, l]) =>
       `<button type="button" role="tab" data-rbp-action="shelf-view" data-v="${v}" aria-selected="${shelfView === v}">${l}</button>`).join('')}</div>`;
     if (shelfView === 'sagas') return seg + sagasPanel(read, reading);
+    if (shelfView === 'mine') return seg + minePanel(read, reading);
     let html = seg;
     if (reading.length) {
       html += card('Lendo agora', `${reading.length === 1 ? T('Sua leitura atual', 'Leitura atual') : `${reading.length} leituras em andamento`}`,
@@ -165,6 +166,86 @@
          ${shelf.length > 12 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}`);
     }
     return html;
+  }
+
+  // ---------- Meus livros: os lidos, o que está lendo e os que a pessoa tem e ainda não leu ----------
+  // Os não lidos ficam na estante "Meus livros" (na conta); quem adiciona é a própria pessoa, buscando por nome ou ISBN.
+  let ownedList = [], shelvesAsked = false;
+  window.rbShelvesChanged = () => { if (activeTab === 'shelf' && shelfView === 'mine' && !other) renderProfile(); };
+  function minePanel(read, reading) {
+    const shelvesNow = other ? other.shelves : window.rbMyShelves?.();
+    if (!other && !shelvesNow && !shelvesAsked && window.rbShelvesCall) { shelvesAsked = true; window.rbShelvesCall().catch(() => {}); }
+    const owned = (shelvesNow || []).find(sh => sh.owned);
+    const have = new Set([...read, ...reading].map(bookKey));
+    ownedList = (owned?.books || []).filter(b => !have.has(bookKey(b))).map(b => ({ title: b.title, author: b.author || '', coverUrl: b.cover || '', key: b.key, shelfId: owned.id }));
+    const total = read.length + reading.length + ownedList.length;
+    const head = `<section class="rbp-card rbp-mine-head"><div><p class="rbp-label">Meus livros</p>
+        <h3 class="rbp-title">${total} ${total === 1 ? 'livro' : 'livros'}</h3>
+        <p class="rbp-sub">${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? ` • ${reading.length} lendo` : ''} • ${ownedList.length} ${ownedList.length === 1 ? 'não lido' : 'não lidos'}</p></div>
+        ${other ? '' : '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add">+ Adicionar livro</button>'}</section>`;
+    const tile = (b, extra, attrs) => `<button type="button" class="rbp-shelf-btn" ${attrs} title="${esc(b.title)}">${cover(b, extra)}<small>${esc(cleanTitle(b.title))}</small></button>`;
+    const grid = (label, sub, items) => items ? card(label, sub, `<div class="rbp-saga-row">${items}</div>`) : '';
+    return head
+      + grid('Lendo agora', T('Sua leitura atual', 'Leitura atual'), reading.map(b => tile(b, '<span class="rbp-rank">Lendo</span>', `data-rbp-action="book" data-key="${esc(bookKey(b))}"`)).join(''))
+      + (ownedList.length ? grid('Ainda não lidos', T('Livros que você tem e ainda vai ler', 'Livros que ainda vai ler'), ownedList.map((b, i) => tile(b, '<span class="rbp-rank rbp-unread">Não lido</span>', `data-rbp-action="owned-book" data-i="${i}"`)).join(''))
+        : other ? '' : card('Ainda não lidos', 'Nenhum livro aqui ainda', '<p class="rbp-sub">Toque em Adicionar livro para colocar os livros que você tem e ainda não leu.</p>'))
+      + grid('Lidos', `${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}`, byRecent(read).map(b => tile(b, '', `data-rbp-action="book" data-key="${esc(bookKey(b))}"`)).join(''));
+  }
+  // Livro que a pessoa tem e não leu: ver os detalhes e, se for o seu, tirar de Meus livros.
+  function openOwnedBook(b) {
+    if (other) return openOtherBook(b);
+    openDialog(b.title, `<div class="rbp-bk">
+      <div class="rbp-bk-bar">${X_BTN}</div>
+      <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
+      <dl class="rbp-bk-facts"></dl>
+      <p class="rbp-hint" style="text-align:center;margin-top:14px">Está em Meus livros, ainda não lido.</p>
+      <button type="button" class="gf-apk-pill rbp-bk-want" data-remove>Tirar de Meus livros</button>
+    </div>`, d => {
+      d.addEventListener('click', async e => {
+        if (!e.target.closest('[data-remove]')) return;
+        d.close();
+        try { await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); window.rbToast?.(`“${b.title}” saiu de Meus livros`); } catch (ex) { window.rbToast?.(ex.message); }
+      });
+      if (!window.rbSearchBooks) return;
+      const plain = x => bookKey({ title: String(x || '').replace(/\s*[(:].*$/, '') });
+      window.rbSearchBooks(`${b.title} ${b.author || ''}`.trim()).then(list => {
+        const hit = list.find(x => plain(x.title) === plain(b.title) && x.pages);
+        if (hit) d.querySelector('.rbp-bk-facts').innerHTML = `<div><dt>Páginas</dt><dd>${fmt(hit.pages)}</dd></div>${hit.year ? `<div><dt>Ano</dt><dd>${esc(hit.year)}</dd></div>` : ''}`;
+      }).catch(() => {});
+    });
+  }
+  // Adicionar a Meus livros: busca por nome ou ISBN e um toque em Adicionar.
+  function openAddOwned() {
+    openDialog('Adicionar a Meus livros', `<form class="rbp-mine-form">
+      <div class="rbp-dlg-head"><h3>Adicionar a Meus livros</h3>${X_BTN}</div>
+      <p class="rbp-hint" style="margin:2px 0 12px">Busque pelo nome do livro, pelo autor ou pelo ISBN.</p>
+      <div class="rbp-ask-in" style="margin:0"><div class="rbp-input"><input name="q" type="search" placeholder="Ex.: O Rei Perverso ou 9788501116536" autocomplete="off" enterkeyhint="search" required></div>
+        <button type="submit" class="gf-pill">Buscar</button></div>
+      <div class="rbp-mine-results" data-results></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), box = d.querySelector('[data-results]');
+      let found = [];
+      setTimeout(() => f.q.focus(), 50);
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const q = f.q.value.trim(); if (!q) return;
+        box.innerHTML = '<p class="rbp-hint rbp-mine-wait">Buscando…</p>';
+        try { found = window.rbSearchBooks ? await window.rbSearchBooks(q) : []; } catch { found = []; }
+        const mine = new Set([...myBooks().map(bookKey), ...ownedList.map(bookKey)]);
+        box.innerHTML = found.length ? found.map((b, i) => `<div class="rbp-mine-hit">${cover({ title: b.title, author: b.author, coverUrl: b.coverUrl })}
+            <div><b>${esc(b.title)}</b><span>${esc(b.author || '')}${b.year ? ` • ${esc(b.year)}` : ''}${b.pages ? ` • ${fmt(b.pages)} páginas` : ''}</span></div>
+            ${mine.has(bookKey(b)) ? '<em>Já está</em>' : `<button type="button" class="rbp-chipbtn" data-add="${i}">Adicionar</button>`}</div>`).join('')
+          : '<p class="rbp-hint rbp-mine-wait">Nenhum livro encontrado. Tente outro nome ou o ISBN com 13 números.</p>';
+      });
+      box.addEventListener('click', async e => {
+        const btn = e.target.closest('[data-add]'); if (!btn) return;
+        const b = found[Number(btn.dataset.add)]; btn.disabled = true; btn.textContent = 'Adicionando…';
+        try {
+          await window.rbShelvesCall({ action: 'add', owned: true, book: { title: b.title, author: b.author || '', cover: b.coverUrl || '' } });
+          btn.replaceWith(Object.assign(document.createElement('em'), { textContent: 'Adicionado' }));
+        } catch (ex) { btn.disabled = false; btn.textContent = 'Adicionar'; window.rbToast?.(ex.message); }
+      });
+    });
   }
 
   // ---------- Sagas lidas: todos os volumes de cada saga juntos, na ordem da saga ----------
@@ -1510,6 +1591,7 @@
       activeTab = tab.dataset.rbpTab; return renderProfile();
     }
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
+    if (action === 'owned-book') { const b = ownedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openOwnedBook(b); }
     if (action === 'saga-vol') { const v = lockedVols.get(e.target.closest('[data-vol]').dataset.vol); return v && openOtherBook(v); } // volume ainda não lido: detalhes e Quero ler
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return closeOther(true);
@@ -1526,6 +1608,7 @@
       if (b) openOtherBook(b);
       return;
     }
+    if (action === 'mine-add') openAddOwned();
     if (action === 'logout') logout();
     if (action === 'more') { showAllRead = !showAllRead; renderProfile(); }
     if (action === 'import') importCsv();

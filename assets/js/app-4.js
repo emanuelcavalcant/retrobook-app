@@ -544,7 +544,10 @@
 
   // ---------- Estantes: Quero ler + estantes da pessoa ----------
   let shelves = null, shelvesEl = null, organizing = null;
-  async function shelvesCall(body) { shelves = (await call(body ? 'POST' : 'GET', '/api/shelves', body)).shelves; renderShelves(); return shelves; }
+  async function shelvesCall(body) { shelves = (await call(body ? 'POST' : 'GET', '/api/shelves', body)).shelves; renderShelves(); window.rbShelvesChanged?.(); return shelves; }
+  window.rbMyShelves = () => shelves;
+  window.rbShelvesCall = body => shelvesCall(body);
+  window.rbToast = msg => toast(msg);
   window.rbSaveBook = async (book, pick) => { // pick: true = sempre perguntar a estante (toque na capa); 'want' = direto em Quero ler
     if (!signedIn()) return needLogin();
     if (!book?.title) return;
@@ -566,6 +569,7 @@
   };
   // Estantes de outra pessoa (a API já tira as privadas): só ver e salvar o livro numa estante sua.
   window.rbShowShelvesOf = (el, list, name) => {
+    list = list.filter(s => !s.owned); // Meus livros aparece na aba própria da estante
     if (!list.length) { el.innerHTML = ''; return; }
     const books = [];
     el.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Estantes</p><h3 class="rbp-title" style="margin:0">Listas de ${name}</h3></div></div>`
@@ -583,10 +587,10 @@
   };
   function renderShelves() {
     if (!shelvesEl || !shelvesEl.isConnected || !shelves) return;
-    const last = shelves.length - 1;
+    const vis = shelves.filter(s => !s.owned), last = vis.length - 1; // Meus livros aparece na aba própria da estante
     shelvesEl.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Minhas estantes</p><h3 class="rbp-title" style="margin:0">Suas listas de livros</h3></div>
         <button type="button" class="rbf-btn sm primary" data-sh="new">+ Nova estante</button></div>`
-      + shelves.map((s, i) => `<section class="rbf-card rbf-pad rbf-shelf" data-sid="${s.id}">
+      + vis.map((s, i) => `<section class="rbf-card rbf-pad rbf-shelf" data-sid="${s.id}">
         <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}${s.private ? '<span class="rbf-lock" title="Estante privada: só você vê" aria-label="privada">🔒</span>' : ''}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}${s.private ? ' • só você vê' : ''}</small></div>
           <div class="rbf-shelf-tools">
             <button type="button" data-sh="edit" aria-label="Editar estante ${esc(s.name)}" title="Renomear ou deixar privada">Editar</button>
@@ -604,7 +608,7 @@
             ? `<div class="rbf-shelf-row">${s.books.map(b => `<div class="rbf-shelf-book" title="${esc(b.title)}">${cover(b)}</div>`).join('')}</div>`
             : `<p class="rbf-legal">Estante vazia. Salve livros do feed nela.</p>`}
       </section>`).join('')
-      + (shelves.some(s => s.kind === 'want') ? '' : '<p class="rbf-legal">Viu um livro legal? Toque em “Quero ler” e a estante aparece aqui.</p>');
+      + (vis.some(s => s.kind === 'want') ? '' : '<p class="rbf-legal">Viu um livro legal? Toque em “Quero ler” e a estante aparece aqui.</p>');
   }
   document.addEventListener('click', async e => {
     if (!shelvesEl || !shelvesEl.contains(e.target)) return;
@@ -614,8 +618,8 @@
       if (sh === 'new') { const name = prompt('Nome da nova estante:'); if (name && name.trim()) { await shelvesCall({ action: 'create', name }); toast('Estante criada'); } return; }
       if (!s) return;
       if (sh === 'up' || sh === 'down') {
-        const ids = shelves.map(x => x.id), i = ids.indexOf(s.id), j = sh === 'up' ? i - 1 : i + 1;
-        [ids[i], ids[j]] = [ids[j], ids[i]]; await shelvesCall({ action: 'order', ids });
+        const ids = shelves.filter(x => !x.owned).map(x => x.id), i = ids.indexOf(s.id), j = sh === 'up' ? i - 1 : i + 1;
+        [ids[i], ids[j]] = [ids[j], ids[i]]; await shelvesCall({ action: 'order', ids: [...ids, ...shelves.filter(x => x.owned).map(x => x.id)] });
       }
       if (sh === 'org') { organizing = organizing === s.id ? null : s.id; renderShelves(); }
       if (sh === 'edit') editShelf(s);
