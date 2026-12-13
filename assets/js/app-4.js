@@ -569,7 +569,7 @@
   };
   // Estantes de outra pessoa (a API já tira as privadas): só ver e salvar o livro numa estante sua.
   window.rbShowShelvesOf = (el, list, name) => {
-    list = list.filter(s => !s.owned); // Meus livros aparece na aba própria da estante
+    list = list.filter(s => !s.owned && !s.abandoned); // Meus livros e Abandonados aparecem na estante do perfil
     if (!list.length) { el.innerHTML = ''; return; }
     const books = [];
     el.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Estantes</p><h3 class="rbp-title" style="margin:0">Listas de ${name}</h3></div></div>`
@@ -587,7 +587,7 @@
   };
   function renderShelves() {
     if (!shelvesEl || !shelvesEl.isConnected || !shelves) return;
-    const vis = shelves.filter(s => !s.owned), last = vis.length - 1; // Meus livros aparece na aba própria da estante
+    const vis = shelves.filter(s => !s.owned && !s.abandoned), last = vis.length - 1; // Meus livros e Abandonados aparecem na estante do perfil
     shelvesEl.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Minhas estantes</p><h3 class="rbp-title" style="margin:0">Suas listas de livros</h3></div>
         <button type="button" class="rbf-btn sm primary" data-sh="new">+ Nova estante</button></div>`
       + vis.map((s, i) => `<section class="rbf-card rbf-pad rbf-shelf" data-sid="${s.id}">
@@ -618,8 +618,8 @@
       if (sh === 'new') { const name = prompt('Nome da nova estante:'); if (name && name.trim()) { await shelvesCall({ action: 'create', name }); toast('Estante criada'); } return; }
       if (!s) return;
       if (sh === 'up' || sh === 'down') {
-        const ids = shelves.filter(x => !x.owned).map(x => x.id), i = ids.indexOf(s.id), j = sh === 'up' ? i - 1 : i + 1;
-        [ids[i], ids[j]] = [ids[j], ids[i]]; await shelvesCall({ action: 'order', ids: [...ids, ...shelves.filter(x => x.owned).map(x => x.id)] });
+        const ids = shelves.filter(x => !x.owned && !x.abandoned).map(x => x.id), i = ids.indexOf(s.id), j = sh === 'up' ? i - 1 : i + 1;
+        [ids[i], ids[j]] = [ids[j], ids[i]]; await shelvesCall({ action: 'order', ids: [...ids, ...shelves.filter(x => x.owned || x.abandoned).map(x => x.id)] });
       }
       if (sh === 'org') { organizing = organizing === s.id ? null : s.id; renderShelves(); }
       if (sh === 'edit') editShelf(s);

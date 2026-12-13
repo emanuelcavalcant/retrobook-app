@@ -1828,6 +1828,7 @@ function getTodayFormatted() {
       if (!toProfile && window.rbConfirmImport && !(await window.rbConfirmImport())) { loadingPanel.classList.add('hidden'); return; }
       state.booksAll = parsed; window.rbShelfFromCsv = true;
       await enrichBooksCascade(parsed, 40, 84, fileLabel, startTime, false);
+      window.rbImportExtras && window.rbImportExtras(parsed); // não lidos vão para Meus livros e abandonados para Abandonados
       if (toProfile) {
         state.stats = null; applyBookEdits(); refreshStudioProjectUI(); // Estúdio fica vazio até a pessoa criar um modelo
         window.rbSyncLibrary && window.rbSyncLibrary();

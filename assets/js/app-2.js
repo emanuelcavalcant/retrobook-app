@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
   let myCounts = null; // seus seguidores/seguindo (do /api/follows)
-  let me = null, showAllRead = false, shelfView = 'all', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
+  let me = null, showAllRead = false, shelfView = 'all', readView = 'read', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
   let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
@@ -136,10 +136,9 @@
           <button type="button" class="gf-apk-pill" data-rbp-action="register">Registrar primeira leitura</button>
         </div></section>`;
     }
-    const seg = `<div class="rbp-seg" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Sagas lidas'], ['mine', 'Meus livros']].map(([v, l]) =>
+    const seg = `<div class="rbp-seg" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Sagas lidas']].map(([v, l]) =>
       `<button type="button" role="tab" data-rbp-action="shelf-view" data-v="${v}" aria-selected="${shelfView === v}">${l}</button>`).join('')}</div>`;
     if (shelfView === 'sagas') return seg + sagasPanel(read, reading);
-    if (shelfView === 'mine') return seg + minePanel(read, reading);
     let html = seg;
     if (reading.length) {
       html += card('Lendo agora', `${reading.length === 1 ? T('Sua leitura atual', 'Leitura atual') : `${reading.length} leituras em andamento`}`,
@@ -157,39 +156,63 @@
       html += card('Top 3 livros', T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas'),
         `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span><span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>`)).join('')}</div>`);
     }
-    if (read.length) {
-      // Primeiro o que está lendo agora; depois os lidos por data, do mais recente ao mais antigo (sem data vão no fim).
-      const shelf = [...reading.map(b => ({ ...b, now: true })), ...byRecent(read)];
+    // Card dos lidos com a chave Lidos | Meus livros: Meus livros junta os lidos, o que está lendo e os que a pessoa tem e ainda não leu.
+    const mine = minePanel(read, reading);
+    if (read.length || mine.count) {
+      const shelf = readView === 'mine' ? mine.shelf : [...reading.map(b => ({ ...b, now: true })), ...byRecent(read)];
       const shown = showAllRead ? shelf : shelf.slice(0, 12);
-      html += card('Lidos', `${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}`,
-        `<div class="rbp-shelf">${shown.map(b => `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
-         ${shelf.length > 12 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}`);
+      const sw = `<div class="rbp-seg rbp-read-seg" role="tablist" aria-label="Livros">${[['read', 'Lidos'], ['mine', 'Meus livros']].map(([v, l]) =>
+        `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${readView === v}">${l}</button>`).join('')}</div>`;
+      const sub = readView === 'mine' ? `<p class="rbp-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? `, ${reading.length} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
+        : `<p class="rbp-sub">${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}</p>`;
+      const add = !other ? '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add">+ Adicionar livro</button>' : '';
+      const empty = readView === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque em Adicionar livro para colocar os livros que você tem e ainda não leu.</p>' : '';
+      html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}${add}</div>${sub}${empty}
+        <div class="rbp-shelf">${shown.map(b => b.owned
+          ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido">${cover(b, '<span class="rbp-rank rbp-unread">Não lido</span>')}</button>`
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
+         ${shelf.length > 12 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}</section>`;
+    }
+    if (abandonedList.length) {
+      html += card('Abandonados', `${abandonedList.length} ${abandonedList.length === 1 ? 'livro abandonado' : 'livros abandonados'}`,
+        `<div class="rbp-shelf">${abandonedList.map(b => `<button type="button" class="rbp-shelf-btn rbp-ab" data-rbp-action="ab-book" data-i="${b.i}" title="${esc(b.title)} • abandonado">${cover(b, '<span class="rbp-rank rbp-unread">Abandonado</span>')}</button>`).join('')}</div>`);
     }
     return html;
   }
 
   // ---------- Meus livros: os lidos, o que está lendo e os que a pessoa tem e ainda não leu ----------
   // Os não lidos ficam na estante "Meus livros" (na conta); quem adiciona é a própria pessoa, buscando por nome ou ISBN.
-  let ownedList = [], shelvesAsked = false;
-  window.rbShelvesChanged = () => { if (activeTab === 'shelf' && shelfView === 'mine' && !other) renderProfile(); };
+  let ownedList = [], abandonedList = [], shelvesAsked = false;
+  window.rbShelvesChanged = () => { if ((activeTab === 'shelf' || activeTab === 'stats') && !other) renderProfile(); };
+  function shelvesNow() {
+    const list = other ? other.shelves : window.rbMyShelves?.();
+    if (!other && !list && !shelvesAsked && window.rbShelvesCall) { shelvesAsked = true; window.rbShelvesCall().catch(() => {}); }
+    return list || [];
+  }
+  // Abandonados: estante "Abandonados" da conta. Esses livros saem de Lendo e de Lidos.
+  function abandonedOf() {
+    const ab = shelvesNow().find(sh => sh.abandoned);
+    abandonedList = (ab?.books || []).map((b, i) => ({ title: b.title, author: b.author || '', coverUrl: b.cover || '', key: b.key, shelfId: ab.id, i }));
+    return abandonedList;
+  }
+  const notAbandoned = list => { const ks = new Set(abandonedList.map(bookKey)); return ks.size ? list.filter(b => !ks.has(bookKey(b))) : list; };
+  // Ao importar o CSV: os não lidos vão para Meus livros e os abandonados para Abandonados.
+  window.rbImportExtras = async list => {
+    if (!me || !window.rbShelvesCall) return;
+    const pick = st => list.filter(b => b.status === st && b.title).map(b => ({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }));
+    const unread = pick('to-read'), dnf = pick('dnf');
+    try {
+      if (unread.length) await window.rbShelvesCall({ action: 'addMany', owned: true, books: unread });
+      if (dnf.length) await window.rbShelvesCall({ action: 'addMany', abandoned: true, books: dnf });
+    } catch {}
+  };
   function minePanel(read, reading) {
-    const shelvesNow = other ? other.shelves : window.rbMyShelves?.();
-    if (!other && !shelvesNow && !shelvesAsked && window.rbShelvesCall) { shelvesAsked = true; window.rbShelvesCall().catch(() => {}); }
-    const owned = (shelvesNow || []).find(sh => sh.owned);
-    const have = new Set([...read, ...reading].map(bookKey));
-    ownedList = (owned?.books || []).filter(b => !have.has(bookKey(b))).map(b => ({ title: b.title, author: b.author || '', coverUrl: b.cover || '', key: b.key, shelfId: owned.id }));
-    const total = read.length + reading.length + ownedList.length;
-    const head = `<section class="rbp-card rbp-mine-head"><div><p class="rbp-label">Meus livros</p>
-        <h3 class="rbp-title">${total} ${total === 1 ? 'livro' : 'livros'}</h3>
-        <p class="rbp-sub">${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? ` • ${reading.length} lendo` : ''} • ${ownedList.length} ${ownedList.length === 1 ? 'não lido' : 'não lidos'}</p></div>
-        ${other ? '' : '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add">+ Adicionar livro</button>'}</section>`;
-    const tile = (b, extra, attrs) => `<button type="button" class="rbp-shelf-btn" ${attrs} title="${esc(b.title)}">${cover(b, extra)}<small>${esc(cleanTitle(b.title))}</small></button>`;
-    const grid = (label, sub, items) => items ? card(label, sub, `<div class="rbp-saga-row">${items}</div>`) : '';
-    return head
-      + grid('Lendo agora', T('Sua leitura atual', 'Leitura atual'), reading.map(b => tile(b, '<span class="rbp-rank">Lendo</span>', `data-rbp-action="book" data-key="${esc(bookKey(b))}"`)).join(''))
-      + (ownedList.length ? grid('Ainda não lidos', T('Livros que você tem e ainda vai ler', 'Livros que ainda vai ler'), ownedList.map((b, i) => tile(b, '<span class="rbp-rank rbp-unread">Não lido</span>', `data-rbp-action="owned-book" data-i="${i}"`)).join(''))
-        : other ? '' : card('Ainda não lidos', 'Nenhum livro aqui ainda', '<p class="rbp-sub">Toque em Adicionar livro para colocar os livros que você tem e ainda não leu.</p>'))
-      + grid('Lidos', `${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}`, byRecent(read).map(b => tile(b, '', `data-rbp-action="book" data-key="${esc(bookKey(b))}"`)).join(''));
+    const owned = shelvesNow().find(sh => sh.owned);
+    const have = new Set([...read, ...reading, ...abandonedList].map(bookKey));
+    ownedList = (owned?.books || []).filter(b => !have.has(bookKey(b))).map((b, i) => ({ title: b.title, author: b.author || '', coverUrl: b.cover || '', key: b.key, shelfId: owned.id, owned: true, i }));
+    // Ordem: lendo, depois os não lidos, depois os lidos do mais recente ao mais antigo.
+    const shelf = [...reading.map(b => ({ ...b, now: true })), ...ownedList, ...byRecent(read)];
+    return { shelf, unread: ownedList.length, count: read.length + reading.length + ownedList.length };
   }
   // Livro que a pessoa tem e não leu: ver os detalhes e, se for o seu, tirar de Meus livros.
   function openOwnedBook(b) {
@@ -212,6 +235,22 @@
         const hit = list.find(x => plain(x.title) === plain(b.title) && x.pages);
         if (hit) d.querySelector('.rbp-bk-facts').innerHTML = `<div><dt>Páginas</dt><dd>${fmt(hit.pages)}</dd></div>${hit.year ? `<div><dt>Ano</dt><dd>${esc(hit.year)}</dd></div>` : ''}`;
       }).catch(() => {});
+    });
+  }
+  // Livro abandonado: ver os detalhes e, se for o seu, voltar com ele para a estante.
+  function openAbandonedBook(b) {
+    if (other) return openOtherBook(b);
+    openDialog(b.title, `<div class="rbp-bk">
+      <div class="rbp-bk-bar">${X_BTN}</div>
+      <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
+      <p class="rbp-hint" style="text-align:center;margin-top:14px">Você abandonou este livro.</p>
+      <button type="button" class="gf-apk-pill rbp-bk-want" data-back>Tirar de Abandonados</button>
+    </div>`, d => {
+      d.addEventListener('click', async e => {
+        if (!e.target.closest('[data-back]')) return;
+        d.close();
+        try { await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); window.rbToast?.(`“${b.title}” saiu de Abandonados`); } catch (ex) { window.rbToast?.(ex.message); }
+      });
     });
   }
   // Adicionar a Meus livros: busca por nome ou ISBN e um toque em Adicionar.
@@ -833,8 +872,16 @@
         <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
         ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${stars} de 5">${'★'.repeat(stars)}<s>${'★'.repeat(5 - stars)}</s></div>` : ''}</div>
       ${facts.length ? `<dl class="rbp-bk-facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+      ${b.status === 'reading' && !other ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-abandon>Abandonar leitura</button>' : ''}
     </div>`, d => {
-      d.addEventListener('click', e => { if (e.target.closest('[data-edit]')) { d.close(); openBookEdit(b); } });
+      d.addEventListener('click', async e => {
+        if (e.target.closest('[data-edit]')) { d.close(); openBookEdit(b); }
+        if (e.target.closest('[data-abandon]')) {
+          d.close();
+          try { await window.rbShelvesCall({ action: 'add', abandoned: true, book: { title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' } }); window.rbToast?.(`“${b.title}” foi para Abandonados`); }
+          catch (ex) { window.rbToast?.(ex.message); }
+        }
+      });
     });
   }
   // Livro no perfil de outra pessoa: só ver e guardar em Quero ler. Livro de estante não traz páginas nem gênero: busca na hora.
@@ -1255,6 +1302,10 @@
       ${card('Livros lidos', `<span class="rbp-big">${fmt(read.length)}</span>`, `<p class="rbp-sub">${statsYear !== 'all' ? `em ${statsYear}` : books.length - allRead.length ? `+ ${books.length - allRead.length} em andamento` : 'Nenhuma leitura em andamento'}</p>`)}
       ${card('Páginas lidas', `<span class="rbp-big">${fmt(pages)}</span>`, `<p class="rbp-sub">${withPages.length ? `média de ${fmt(Math.round(pages / withPages.length))} por livro` : 'sem número de páginas no CSV'}</p>`)}
     </div>`;
+    if (statsYear === 'all' && abandonedList.length) {
+      const n = abandonedList.length, rate = Math.round(n / (n + allRead.length) * 100);
+      html += card('Abandonados', `<span class="rbp-big">${fmt(n)}</span>`, `<p class="rbp-sub">${n === 1 ? 'livro abandonado' : 'livros abandonados'} • ${rate}% dos livros que ${T('você', first())} começou e não terminou</p>`);
+    }
     if (!read.length) return html;
     html += shelfValueCard(statsYear === 'all' ? [...read, ...books.filter(b => b.status === 'reading')] : read);
 
@@ -1327,7 +1378,7 @@
       return { ...b, pages, coverUrl, cover0, currentPage: cur, pct: b.status === 'reading' && pages ? Math.round(cur / pages * 100) : b.pct };
     });
   }
-  window.rbMyBooks = () => myBooks();
+  window.rbMyBooks = () => notAbandoned(myBooks());
   // Envia sua estante para a conta: é o que os outros veem no seu perfil. Nunca envia o exemplo nem uma estante vazia.
   let syncTimer;
   window.rbSyncLibrary = () => { clearTimeout(syncTimer); syncTimer = setTimeout(window.rbSyncNow, 600); };
@@ -1356,7 +1407,8 @@
   function renderProfile() {
     if (!me && !other) return;
     const P = other || me;
-    const books = other ? other.books : myBooks();
+    abandonedOf();
+    const books = notAbandoned(other ? other.books : myBooks());
     shelfByKey = new Map([...(other ? [...other.reviews.values()].map(r => [bookKey(r), { title: r.title, author: r.author, coverUrl: r.coverUrl }]) : []), ...books.map(b => [bookKey(b), b])]);
     const revs = other ? other.reviews : reviews;
     const read = books.filter(b => b.status === 'read');
@@ -1592,6 +1644,7 @@
     }
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
     if (action === 'owned-book') { const b = ownedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openOwnedBook(b); }
+    if (action === 'ab-book') { const b = abandonedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openAbandonedBook(b); }
     if (action === 'saga-vol') { const v = lockedVols.get(e.target.closest('[data-vol]').dataset.vol); return v && openOtherBook(v); } // volume ainda não lido: detalhes e Quero ler
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return closeOther(true);
@@ -1600,6 +1653,7 @@
       if (action === 'people') return me ? openPeople(other.handle, e.target.closest('[data-list]').dataset.list) : null;
       if (action === 'block') return blockUser(other.handle, true);
       if (action === 'share') return shareProfile();
+      if (action === 'read-view') { readView = e.target.closest('[data-v]').dataset.v; showAllRead = false; return renderProfile(); }
       if (action === 'more') { showAllRead = !showAllRead; return renderProfile(); }
       if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; return renderProfile(); }
       if (action === 'shelf-view') { shelfView = e.target.closest('[data-v]').dataset.v; return renderProfile(); }
@@ -1608,8 +1662,9 @@
       if (b) openOtherBook(b);
       return;
     }
-    if (action === 'mine-add') openAddOwned();
+    if (action === 'mine-add') { if (readView !== 'mine') { readView = 'mine'; renderProfile(); } openAddOwned(); }
     if (action === 'logout') logout();
+    if (action === 'read-view') { readView = e.target.closest('[data-v]').dataset.v; showAllRead = false; renderProfile(); }
     if (action === 'more') { showAllRead = !showAllRead; renderProfile(); }
     if (action === 'import') importCsv();
     if (action === 'register') openRegisterReading();

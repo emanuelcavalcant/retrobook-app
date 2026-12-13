@@ -3,11 +3,15 @@ import { currentUser, json, readJson, userIdByHandle, safeCover } from '../_auth
 // Estantes da pessoa: "Quero ler" (nasce no primeiro livro salvo e some quando esvazia) + as criadas por ela, cada uma com sua ordem.
 const MAX_SHELVES = 30, MAX_BOOKS = 1000;
 // "Meus livros" (os livros que a pessoa tem, lidos ou não) é uma estante comum com esse nome; o perfil mostra na aba Meus livros, não na lista de estantes.
-const OWNED = 'Meus livros', isOwned = s => s.kind === 'custom' && String(s.name || '').trim().toLowerCase() === OWNED.toLowerCase();
-async function ensureOwned(env, userId) {
-  const find = async () => (await env.DB.prepare(`SELECT id FROM shelves WHERE user_id = ? AND kind = 'custom' AND lower(trim(name)) = lower(?) ORDER BY id LIMIT 1`).bind(userId, OWNED).first())?.id;
-  return (await find()) || (await env.DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at) VALUES (?, ?, 'custom', 0, ?) RETURNING id`).bind(userId, OWNED, Date.now()).first()).id;
+// "Abandonados" segue a mesma ideia: os livros que a pessoa largou; o perfil mostra numa grade própria e tira esses livros de Lendo e Lidos.
+const OWNED = 'Meus livros', ABANDONED = 'Abandonados';
+const named = name => s => s.kind === 'custom' && String(s.name || '').trim().toLowerCase() === name.toLowerCase();
+const isOwned = named(OWNED), isAbandoned = named(ABANDONED);
+async function ensureNamed(env, userId, name) {
+  const find = async () => (await env.DB.prepare(`SELECT id FROM shelves WHERE user_id = ? AND kind = 'custom' AND lower(trim(name)) = lower(?) ORDER BY id LIMIT 1`).bind(userId, name).first())?.id;
+  return (await find()) || (await env.DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at) VALUES (?, ?, 'custom', 0, ?) RETURNING id`).bind(userId, name, Date.now()).first()).id;
 }
+const specialShelf = (env, userId, d) => d.owned ? ensureNamed(env, userId, OWNED) : d.abandoned ? ensureNamed(env, userId, ABANDONED) : null;
 export const bookKey = (title, author) => `${title}|${author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9|]+/g, ' ').trim();
 
 async function ensureWant(env, userId) {
@@ -35,7 +39,7 @@ async function list(env, userId, onlyPublic = false) {
   const books = (await env.DB.prepare(
     `SELECT b.shelf_id AS shelfId, b.book_key AS key, b.title, b.author, b.cover, b.position FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id
       WHERE s.user_id = ? ORDER BY b.position, b.added_at DESC`).bind(userId).all()).results;
-  return shelves.map(s => ({ ...s, private: !!s.private, owned: isOwned(s), books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }))
+  return shelves.map(s => ({ ...s, private: !!s.private, owned: isOwned(s), abandoned: isAbandoned(s), books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }))
     .filter(s => s.kind !== 'want' || s.books.length);
 }
 const own = (env, userId, id) => env.DB.prepare('SELECT id, kind FROM shelves WHERE id = ? AND user_id = ?').bind(id, userId).first();
@@ -55,11 +59,12 @@ export async function onRequestGet({ request, env }) {
 
 // POST /api/shelves {action, ...}
 //   create {name} | rename {id, name} | private {id, on} | delete {id} | order {ids:[...]}
-//   add {shelfId?, owned?, book:{title, author, cover}} (sem shelfId = Quero ler; owned = Meus livros) | remove {shelfId, key} | sort {shelfId, keys:[...]}
+//   add {shelfId?, owned?, abandoned?, book:{title, author, cover}} (sem shelfId = Quero ler; owned = Meus livros; abandoned = Abandonados)
+//   addMany {owned | abandoned, books:[...]} (os não lidos e os abandonados que vêm do CSV) | remove {shelfId, key} | sort {shelfId, keys:[...]}
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para salvar livros.' }, 401);
-  const d = await readJson(request, 40000);
+  const d = await readJson(request, 400000);
   if (!d) return json({ error: 'json' }, 400);
   const str = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '').slice(0, max);
   const DB = env.DB, now = Date.now();
@@ -90,7 +95,7 @@ export async function onRequestPost({ request, env }) {
     const title = str(d.book?.title, 300), author = str(d.book?.author, 200);
     const cover = safeCover(d.book?.cover);
     if (!title) return json({ error: 'Livro inválido.' }, 400);
-    const shelfId = d.shelfId ? Number(d.shelfId) : d.owned ? await ensureOwned(env, user.id) : await ensureWant(env, user.id);
+    const shelfId = d.shelfId ? Number(d.shelfId) : (await specialShelf(env, user.id, d)) || await ensureWant(env, user.id);
     if (!(await own(env, user.id, shelfId))) return json({ error: 'Estante não encontrada.' }, 404);
     const n = await DB.prepare('SELECT COUNT(*) AS n FROM shelf_books WHERE shelf_id = ?').bind(shelfId).first();
     if (n.n >= MAX_BOOKS) return json({ error: 'Essa estante está cheia.' }, 400);
@@ -98,6 +103,21 @@ export async function onRequestPost({ request, env }) {
     await DB.prepare(`INSERT INTO shelf_books (shelf_id, book_key, title, author, cover, position, added_at)
       VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MIN(position), 0) - 1 FROM shelf_books WHERE shelf_id = ?1), ?6) ON CONFLICT DO NOTHING`)
       .bind(shelfId, bookKey(title, author), title, author, cover, now).run();
+  } else if (d.action === 'addMany') {
+    const shelfId = await specialShelf(env, user.id, d);
+    if (!shelfId) return json({ error: 'Estante inválida.' }, 400);
+    const n = (await DB.prepare('SELECT COUNT(*) AS n FROM shelf_books WHERE shelf_id = ?').bind(shelfId).first()).n;
+    const seen = new Set(), rows = [];
+    for (const b of Array.isArray(d.books) ? d.books : []) {
+      const title = str(b?.title, 300), author = str(b?.author, 200), key = title && bookKey(title, author);
+      if (!key || seen.has(key)) continue;
+      seen.add(key); rows.push([title, author, safeCover(b?.cover), key]);
+      if (n + rows.length >= MAX_BOOKS) break;
+    }
+    // Repetidos ficam como estão (ON CONFLICT); os novos entram no fim, na ordem do CSV.
+    for (let i = 0; i < rows.length; i += 50) await DB.batch(rows.slice(i, i + 50).map(([title, author, cover, key], j) => DB.prepare(
+      `INSERT INTO shelf_books (shelf_id, book_key, title, author, cover, position, added_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+      .bind(shelfId, key, title, author, cover, n + i + j, now)));
   } else if (d.action === 'remove' || d.action === 'sort') {
     const shelfId = Number(d.shelfId);
     if (!(await own(env, user.id, shelfId))) return json({ error: 'Estante não encontrada.' }, 404);
