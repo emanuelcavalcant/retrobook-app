@@ -1304,8 +1304,11 @@
   function shelfValueCard(list) {
     if (!list.length) return '';
     const total = list.reduce((s, b) => s + priceOf(b), 0), top = [...list].sort((a, b) => priceOf(b) - priceOf(a))[0];
+    const nOwn = list.filter(b => b.owned).length, nAb = list.filter(b => b.abandoned).length;
+    const parts = [nOwn && `${fmt(nOwn)} não ${nOwn === 1 ? 'lido' : 'lidos'} de Meus livros`, nAb && `${fmt(nAb)} ${nAb === 1 ? 'abandonado' : 'abandonados'}`].filter(Boolean);
+    const extra = parts.length ? `, incluindo ${parts.join(' e ')}` : '';
     return card('Valor da estante', `${T('Sua estante', 'A estante')} vale cerca de <em>${brl(total)}</em>`,
-      `<p class="rbp-sub">${fmt(list.length)} ${list.length === 1 ? 'livro' : 'livros'}${list.some(b => b.owned) ? `, incluindo ${fmt(list.filter(b => b.owned).length)} não ${list.filter(b => b.owned).length === 1 ? 'lido' : 'lidos'} de Meus livros` : ''} • média de ${brl(total / list.length)} por livro${top ? ` • o mais caro deve ser <b>${esc(cleanTitle(top.title))}</b> (${brl(priceOf(top))})` : ''}</p>
+      `<p class="rbp-sub">${fmt(list.length)} ${list.length === 1 ? 'livro' : 'livros'}${extra} • média de ${brl(total / list.length)} por livro${top ? ` • o mais caro deve ser <b>${esc(cleanTitle(top.title))}</b> (${brl(priceOf(top))})` : ''}</p>
        <p class="rbp-sub" style="margin-top:8px;font-size:12px">Estimativa pelo preço médio de livros novos no Brasil, conforme o número de páginas de cada um.</p>`);
   }
   function statsPanel(books, allRead) {
@@ -1343,8 +1346,11 @@
       html += card('Abandonados', `<span class="rbp-big">${fmt(n)}</span>`, `<p class="rbp-sub">${n === 1 ? 'livro abandonado' : 'livros abandonados'} • ${rate}% dos livros que ${T('você', first())} começou e não terminou</p>`);
     }
     if (!read.length) return html;
-    // No Geral, o valor conta também o que está lendo e os não lidos de Meus livros.
-    html += shelfValueCard(statsYear === 'all' ? [...read, ...books.filter(b => b.status === 'reading'), ...ownedUnread(read, books.filter(b => b.status === 'reading'))] : read);
+    // No Geral, o valor conta também o que está lendo, os não lidos de Meus livros e os abandonados.
+    if (statsYear === 'all') {
+      const reading = books.filter(b => b.status === 'reading'), seenK = new Set();
+      html += shelfValueCard([...read, ...reading, ...ownedUnread(read, reading), ...(other ? [] : abandonedList)].filter(b => { const k = bookKey(b); return !seenK.has(k) && seenK.add(k); }));
+    } else html += shelfValueCard(read);
 
     const sagas = countBy(read, sagaRaw);
     if (sagas.length && sagas[0][1] > 1) {
