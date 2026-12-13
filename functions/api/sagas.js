@@ -4,7 +4,7 @@
 // Serve para a aba Sagas lidas mostrar, bloqueados, os volumes que a pessoa ainda não leu. Título e capa da edição em português quando existe.
 // Cada saga fica 30 dias em cache; uma saga nova gasta 2 consultas das 5.000 do dia do plano grátis. Sem chave ou com erro, volta vazio.
 const API = 'https://api.hardcover.app/v1/graphql', MAX = 30;
-const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v2/${id}`);
+const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v3/${id}`);
 const SERIES = `query($ids: [Int!]) {
   series(where: {id: {_in: $ids}}) {
     id name
@@ -18,6 +18,15 @@ const PT = `query($ids: [Int!]) {
     book_id title pages isbn_13 image { url }
   }
 }`;
+// Todas as edições dos volumes, para achar o livro que a pessoa leu com outro título (edição brasileira com nome diferente,
+// ou edição em português que o catálogo não marcou como português). Fica só com as em português, as do Brasil (ISBN 978-85 e 978-65)
+// e as sem idioma; o título e o ISBN delas servem para reconhecer o livro lido.
+const EDITIONS = `query($ids: [Int!]) {
+  editions(where: {book_id: {_in: $ids}}, order_by: {users_count: desc_nulls_last}, limit: 3000) {
+    book_id title isbn_13 isbn_10 language { language }
+  }
+}`;
+const isBr = e => /^97(885|865)/.test(e.isbn_13 || '') || /^(85|65)/.test(e.isbn_10 || '');
 const SEARCH = 'query($q: String!) { search(query: $q, query_type: "Series", per_page: 5, page: 1) { results } }';
 const nameKey = n => new Request(`https://retrobook.cache/hardcover-saga-name-v1/${encodeURIComponent(n.toLowerCase().trim())}`);
 const norm = t => ` ${String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ')} `.replace(/ (the|a|an|o|os|as|series|serie|saga|trilogy|trilogia) /g, ' ').replace(/\s+/g, ' ').trim();
@@ -85,15 +94,30 @@ export async function onRequestGet({ request, env }) {
         const { editions } = await hc(token, PT, { ids: bookIds });
         for (const e of [...(editions || [])].sort((a, b) => brFirst(a) - brFirst(b))) if (!pt.has(e.book_id)) pt.set(e.book_id, e);
       }
+      // Sem essa consulta (limite ou erro), a saga fica guardada só por um dia, para tentar de novo.
+      const more = new Map(); let partial = false;
+      if (bookIds.length) {
+        try {
+          const { editions } = await hc(token, EDITIONS, { ids: bookIds });
+          for (const e of editions || []) {
+            const lang = e.language?.language || '';
+            if (!(lang === 'Portuguese' || isBr(e) || !lang)) continue;
+            const m = more.get(e.book_id) || more.set(e.book_id, { titles: new Set(), isbns: new Set() }).get(e.book_id);
+            if (e.title && m.titles.size < 12) m.titles.add(e.title.trim());
+            if (lang === 'Portuguese' || isBr(e)) for (const i of [e.isbn_13, e.isbn_10]) if (i && m.isbns.size < 40) m.isbns.add(String(i).replace(/[^0-9X]/gi, ''));
+          }
+        } catch { partial = true; }
+      }
       for (const id of todo) {
         const s = picked.get(id);
         const data = s ? { name: s.name, vols: s.vols.map(([pos, b]) => {
           const e = pt.get(b.id);
           return { pos, title: e?.title || b.title || '', alt: e?.title && b.title !== e.title ? b.title : '', cover: e?.image?.url || b.image?.url || '',
-            author: b.contributions?.[0]?.author?.name || '', pages: e?.pages || b.pages || 0 };
+            author: b.contributions?.[0]?.author?.name || '', pages: e?.pages || b.pages || 0,
+            titles: [...(more.get(b.id)?.titles || [])].filter(t => t !== (e?.title || b.title)), isbns: [...(more.get(b.id)?.isbns || [])] };
         }) } : { name: '', vols: [] };
         out[id] = data;
-        await cache.put(cacheKey(id), new Response(JSON.stringify(data), { headers: { 'Cache-Control': `public, max-age=${data.vols.length ? 2592000 : 86400}` } }));
+        await cache.put(cacheKey(id), new Response(JSON.stringify(data), { headers: { 'Cache-Control': `public, max-age=${data.vols.length && !partial ? 2592000 : 86400}` } }));
       }
     } catch { failed = true; /* limite ou erro do catálogo: volta o que estava em cache e tenta de novo na próxima vez */ }
   }
