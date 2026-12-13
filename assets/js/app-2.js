@@ -929,25 +929,37 @@
     });
   }
   window.rbOpenOtherBook = b => openOtherBook(other?.books.find(x => bookKey(x) === bookKey(b)) || b);
-  // Grade com as capas achadas: primeiro as do ISBN do livro, depois as de outras edições. Devolve a URL escolhida.
+  // Grade com as capas de todas as fontes: primeiro as do ISBN do livro, depois as de outras edições.
+  // O campo de cima busca por outro nome ou ISBN. Devolve a URL escolhida.
   function pickFoundCover(b) {
     return new Promise(resolve => {
-      let chosen = null;
+      let chosen = null, run = 0;
       const dlg = openDialog('Buscar capa', `<div class="rbp-fc">
         <div class="rbp-dlg-head"><h3>Escolha a capa</h3>${X_BTN}</div>
-        <p class="rbp-hint"><b>${esc(b.title)}</b>${b.isbn ? ` • ISBN ${esc(b.isbn)}` : ''}</p>
-        <div data-list><p class="rbp-hint rbp-fc-wait">Buscando capas…</p></div></div>`, d => {
+        <form class="rbp-fc-q" data-q><span class="rbp-input"><input name="q" type="search" enterkeyhint="search" placeholder="Buscar por nome ou ISBN" value="${esc(b.isbn || b.title || '')}"></span><button type="submit" class="gf-pill">Buscar</button></form>
+        <p class="rbp-hint" data-for></p>
+        <div data-list></div></div>`, d => {
         d.addEventListener('click', e => { const u = e.target.closest('[data-url]')?.dataset.url; if (u) { chosen = u; d.close(); } });
         d.addEventListener('close', () => resolve(chosen));
+        d.querySelector('[data-q]').addEventListener('submit', e => { e.preventDefault(); const q = e.target.elements.q.value.trim(); if (q) search(q, true); });
       });
       const grid = list => list.map(c => `<button type="button" class="rbp-fc-item" data-url="${esc(c.url)}" title="${esc(c.source || '')}"><img src="${esc(c.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><span>${esc(c.source || '')}</span></button>`).join('');
-      (window.rbFindCovers ? window.rbFindCovers(b.isbn, b.title, b.author) : Promise.resolve([])).then(list => {
-        const box = dlg.querySelector('[data-list]'); if (!box) return;
-        const ex = list.filter(c => c.exact), other = list.filter(c => !c.exact);
-        box.innerHTML = !list.length ? '<p class="rbp-hint rbp-fc-wait">Não achamos capas para este livro. Use "Enviar foto".</p>'
-          : `${ex.length ? `<p class="rbp-flabel">Desta edição (ISBN)</p><div class="rbp-fc-grid">${grid(ex)}</div>` : ''}
-             ${other.length ? `<p class="rbp-flabel">${ex.length ? 'Outras edições' : 'Edições encontradas pelo título'}</p><div class="rbp-fc-grid">${grid(other)}</div>` : ''}`;
-      });
+      const search = (q, typed) => {
+        const me = ++run, box = dlg.querySelector('[data-list]'), isbn = /^[\d\s-]{9,17}[\dXx]?$/.test(q) && q.replace(/[^\dXx]/g, '').length >= 10;
+        dlg.querySelector('[data-for]').innerHTML = typed ? `Resultados para <b>${esc(q)}</b>` : `<b>${esc(b.title)}</b>${b.isbn ? ` • ISBN ${esc(b.isbn)}` : ''}`;
+        const show = (list, done) => {
+          if (me !== run || !box.isConnected) return;
+          const ex = list.filter(c => c.exact), other = list.filter(c => !c.exact);
+          box.innerHTML = !list.length ? `<p class="rbp-hint rbp-fc-wait">${done ? 'Não achamos capas. Tente outro nome ou ISBN, ou use "Enviar foto".' : 'Buscando capas em todas as fontes…'}</p>`
+            : `${ex.length ? `<p class="rbp-flabel">${isbn ? 'Deste ISBN' : 'Desta edição (ISBN)'}</p><div class="rbp-fc-grid">${grid(ex)}</div>` : ''}
+               ${other.length ? `<p class="rbp-flabel">${ex.length ? 'Outras edições' : 'Edições encontradas pelo nome'}</p><div class="rbp-fc-grid">${grid(other)}</div>` : ''}
+               ${done ? '' : '<p class="rbp-hint rbp-fc-wait">Buscando em mais fontes…</p>'}`;
+        };
+        show([], false);
+        const args = !typed ? [b.isbn, b.title, b.author] : isbn ? [q, '', ''] : ['', q, ''];
+        (window.rbFindCovers ? window.rbFindCovers(...args, l => show(l, false), typed) : Promise.resolve([])).then(l => show(l, true));
+      };
+      search(b.isbn || b.title, false);
     });
   }
   function openBookEdit(b) {

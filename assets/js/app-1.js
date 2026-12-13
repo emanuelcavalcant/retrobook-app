@@ -1579,18 +1579,32 @@ function getTodayFormatted() {
     const seen = new Set();
     return [...gb, ...ol].filter(b => { const k = norm(b.title) + '::' + norm(b.author); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
   };
-  // Para o lápis do perfil: todas as capas achadas pelo ISBN (exact) e, depois, as de outras edições pelo título.
-  window.rbFindCovers = async (isbn, title, author) => {
-    const out = [], seen = new Set();
+  // Para o lápis do perfil: capas de todas as fontes. Pelo ISBN (Goodreads, BrasilAPI, Google, Open Library, Apple, Alicerce, Hardcover)
+  // e pelo nome (Hardcover, Google, Open Library, Apple); os ISBNs que a busca pelo nome acha também passam pelas fontes de ISBN.
+  // onUpdate(lista) é chamado a cada fonte que responde, para a grade ir enchendo. loose: busca digitada pela pessoa (sem filtro de título).
+  window.rbFindCovers = async (isbn, title, author, onUpdate, loose) => {
+    const out = [], seen = new Set(), tried = new Set(), push = () => onUpdate && onUpdate(out.slice().sort((a, b) => b.exact - a.exact));
     const add = (url, source, exact) => { if (url && !seen.has(url)) { seen.add(url); out.push({ url, source, exact }); } };
-    const d = String(isbn || '').replace(/[^0-9X]/gi, ''), isbns = d ? extractIsbnPair(d.length === 10 ? d : '', d.length === 13 ? d : '').list : [];
-    for (const i of isbns) (await Promise.all([tryGoodreads(i), tryBrasilAPI(i), tryGoogleBooks(i), tryOpenLibrary(i), tryAppleBooks(i), tryAlicerce(i)])).forEach(r => add(r?.coverUrl, r?.source, true));
+    const pair = raw => { const d = String(raw || '').replace(/[^0-9X]/gi, '').toUpperCase(); return d.length === 10 || d.length === 13 ? extractIsbnPair(d.length === 10 ? d : '', d.length === 13 ? d : '').list : []; };
+    const own = pair(isbn);
+    const byIsbn = (i, exact, all) => { if (tried.has(i)) return Promise.resolve(); tried.add(i);
+      const fs = [tryGoodreads, tryBrasilAPI, tryGoogleBooks, tryOpenLibrary, tryAppleBooks]; if (all) fs.push(tryAlicerce);
+      return Promise.all(fs.map(f => f(i).then(r => { add(r?.coverUrl, r?.source, exact); push(); }, () => {}))); };
+    const jobs = own.map(i => byIsbn(i, true, true));
+    if (own.length) jobs.push(window.rbSearchHardcover(own[0]).then(l => { l.forEach(c => add(c.coverUrl, c.source, true)); push(); }));
     if (title) {
       const clean = title.replace(/\s*\([^)]*\)/g, '').trim(), q = author ? `${clean} ${author}` : clean;
-      const [gb, ol, ap] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q), searchAppleBooksByTitle(q)]);
-      [...gb, ...ol, ...ap].filter(c => c.coverUrl && titlesMatch(c.title, clean)).slice(0, 15)
-        .forEach(c => add(c.coverUrl, c.source, isbns.some(i => (c.isbns || []).includes(i))));
+      const fits = c => c.coverUrl && (loose || titlesMatch(c.title, clean));
+      const [hc, gb, ol, ap] = await Promise.all([window.rbSearchHardcover(q), searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q), searchAppleBooksByTitle(q)]);
+      const hits = [...hc, ...gb, ...ol, ...ap].filter(c => loose ? c.title : titlesMatch(c.title, clean));
+      hits.filter(fits).slice(0, 20).forEach(c => add(c.coverUrl, c.source, (c.isbns || []).some(i => own.includes(i))));
+      push();
+      // Edições achadas pelo nome: as fontes de ISBN (Goodreads, BrasilAPI…) costumam ter a capa certa de cada uma.
+      const more = [...new Set(hits.flatMap(c => (c.isbns || []).filter(i => /^\d{13}$/.test(i))))].filter(i => !own.includes(i)).slice(0, 5);
+      more.forEach((i, n) => jobs.push(byIsbn(i, false, n === 0 && !own.length)));
     }
+    await Promise.all(jobs);
+    push();
     return out.sort((a, b) => b.exact - a.exact);
   };
   // Imagem do canvas em WebP (bem mais leve); navegador sem WebP no canvas (Safari antigo) cai para JPEG.
