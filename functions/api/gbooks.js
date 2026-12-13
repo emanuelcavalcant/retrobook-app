@@ -14,7 +14,11 @@ async function volumes(env, q) {
   const p = new URLSearchParams({ q, maxResults: '10', printType: 'books', country: 'BR' }), key = (env.GOOGLE_BOOKS_KEY || '').trim();
   if (key) p.set('key', key);
   const r = await fetch(`${API}?${p}`, { signal: AbortSignal.timeout(6000) });
-  if (!r.ok) throw new Error('google');
+  // Motivo da recusa para o `error` da resposta: sem-chave, ou o código do Google (ex.: 403 SERVICE_DISABLED). Nunca a chave nem a mensagem inteira.
+  if (!r.ok) {
+    const e = (await r.json().catch(() => null))?.error, why = e?.details?.find(x => x.reason)?.reason || e?.errors?.[0]?.reason || '';
+    throw new Error(key ? `google ${r.status} ${why}`.trim() : 'sem-chave');
+  }
   return ((await r.json()).items || []).map(x => x.volumeInfo || {});
 }
 
@@ -38,7 +42,7 @@ async function lookup(env, [isbn, title, author]) {
 export async function onRequestGet({ request, env }) {
   const list = new URL(request.url).searchParams.getAll('b').slice(0, MAX), cache = caches.default;
   const books = list.map(() => null);
-  let failed = false;
+  let failed = '';
   for (const [k, raw] of list.entries()) {
     const [i, t, a] = raw.split('|').map(x => x.trim()), b = [digits(i), (t || '').slice(0, 200), (a || '').slice(0, 120)];
     if (!b[1] || !b[2]) continue;
@@ -48,7 +52,7 @@ export async function onRequestGet({ request, env }) {
     try {
       books[k] = await lookup(env, b);
       await cache.put(key, new Response(JSON.stringify(books[k]), { headers: { 'Cache-Control': `public, max-age=${books[k] ? 2592000 : 604800}` } }));
-    } catch { failed = true; }
+    } catch (e) { failed = /^(google |sem-chave)/.test(e.message) ? e.message : 'google sem resposta'; }
   }
-  return Response.json({ books, ...(failed ? { error: 'google' } : {}) }, { headers: { 'Cache-Control': failed ? 'no-store' : 'public, max-age=600' } });
+  return Response.json({ books, ...(failed ? { error: failed } : {}) }, { headers: { 'Cache-Control': failed ? 'no-store' : 'public, max-age=600' } });
 }
