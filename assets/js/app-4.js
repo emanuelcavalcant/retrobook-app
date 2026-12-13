@@ -357,13 +357,23 @@
   $('rbfRings').addEventListener('click', e => {
     if (e.target.closest('[data-ring-me]')) {
       const now = (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
-      if (now && window.rbOpenPages) window.rbOpenPages(now);
+      if (now) openStories(myStory(now)); // a própria bolinha só mostra; o progresso se atualiza no perfil
       else document.querySelector('.app-nav-item[data-view="books"]')?.click();
       return;
     }
     const r = e.target.closest('[data-ring]'); if (!r) return;
     openStories(rings[Number(r.dataset.ring)]);
   });
+
+  // Os stories da própria pessoa, montados com o que já está no aparelho: o livro "lendo" e as páginas de cada dia desta semana.
+  function myStory(b) {
+    const me = window.rbMe || {}, pages = Number(b.pages) || 0, cur = Number(b.currentPage) || 0;
+    const d = new Date(), mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
+    const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    return { mine: true, name: me.name || 'Você', handle: me.handle, avatar: me.avatar, title: b.title, author: b.author, cover: b.coverUrl,
+      pct: b.pct ?? (pages ? Math.round(cur / pages * 100) : 0), body: pages ? `Página ${cur} de ${pages}` : '',
+      week: window.rbReadingLog ? window.rbReadingLog().dayPages : {}, weekStart: iso(mon) };
+  }
 
   // Stories de uma pessoa: 1) a leitura atual (porcentagem e página sobem de 0 até o valor de agora);
   // 2) páginas lidas em cada dia desta semana, de segunda a domingo, com o dia em que ela mais leu em destaque. Zera toda segunda.
@@ -390,13 +400,13 @@
       <div class="rbf-st-bg" aria-hidden="true">${p.cover ? `<img src="${esc(p.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
       <div class="rbf-st-bars" aria-hidden="true"><span><i></i></span><span><i></i></span></div>
       <div class="rbf-st-in" data-st="0">
-        ${top(`está lendo • ${ago(p.createdAt)}`)}
+        ${top(p.mine ? 'sua leitura atual' : `está lendo • ${ago(p.createdAt)}`)}
         <div class="rbf-st-cover">${cover(p)}</div>
         <h3>${esc(p.title)}</h3>${p.author ? `<p class="rbf-st-au">${esc(p.author)}</p>` : ''}
         <div class="rbf-st-ring" style="--p:0">${av(p)}</div>
         <p class="rbf-st-pct"><span data-count="${pct}">0</span>% <span>lido</span></p>
         ${pages ? `<p class="rbf-st-pg">página <b data-count="${Number(pages[1])}">0</b> de ${fmt(pages[2])}</p>` : (p.body ? `<p class="rbf-st-pg">${esc(p.body)}</p>` : '')}
-        <button type="button" class="rbf-st-save" data-save-book>＋ Quero ler</button>
+        ${p.mine ? '' : '<button type="button" class="rbf-st-save" data-save-book>＋ Quero ler</button>'}
       </div>
       <div class="rbf-st-in rbf-st-wk" data-st="1" hidden>
         ${top('páginas lidas esta semana')}
