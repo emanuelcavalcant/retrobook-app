@@ -552,7 +552,7 @@
     .rbp-todo-it { display: flex; flex-direction: column; gap: 6px; }
     .rbp-qstars { display: flex; justify-content: space-between; }
     .rbp-todo .rbp-qstars button { flex: 1; display: grid; place-items: center; padding: 2px 0; font-size: 19px; line-height: 1; color: var(--border); }
-    .rbp-qstars:hover button { color: var(--amber); } .rbp-qstars button:hover ~ button { color: var(--border); }
+    .rbp-qstars button { touch-action: manipulation; }
     .rbp-qstars button.on { color: var(--amber); }
     .rbp-todo .rbp-todo-w { font-size: 12px; font-weight: 700; color: var(--accent); }
     .rbp-review { display: grid; grid-template-columns: 70px 1fr; gap: 14px; }
@@ -621,10 +621,12 @@
     .rbp-dialog header p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
     .rbp-pick { display: flex; gap: 4px; border: 0; padding: 0; margin: 0; }
     .rbp-pick legend { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; padding: 0; }
-    .rbp-pick label { cursor: pointer; font-size: 30px; line-height: 1; color: var(--border-strong); }
-    .rbp-pick input { position: absolute; opacity: 0; pointer-events: none; }
-    .rbp-pick label.on { color: var(--amber); }
-    .rbp-pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .rbp-pick button { cursor: pointer; font-size: 34px; line-height: 1; padding: 0 2px; background: none; border: 0; color: var(--border-strong); }
+    .rbp-pick button.on { color: var(--amber); }
+    .rbp-pick legend span { color: var(--amber); letter-spacing: 0; }
+    .rbp-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .rbp-pick button.half, .rbp-qstars button.half { background: linear-gradient(90deg, var(--amber) 50%, var(--border-strong) 50%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .rb-half { font-weight: inherit; background: linear-gradient(90deg, currentColor 50%, rgba(128,128,128,.35) 50%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
     .rbp-dialog textarea { width: 100%; min-height: 150px; resize: vertical; border: 1px solid var(--border-strong); border-radius: 14px; padding: 12px; font: inherit; font-size: 15px; line-height: 1.5; background: var(--surface-warm); color: var(--text); box-sizing: border-box; }
     .rbp-dialog textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
     .rbp-count { align-self: flex-end; font-size: 12px; color: var(--muted); margin-top: -8px; }

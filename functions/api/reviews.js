@@ -30,16 +30,20 @@ export async function onRequestPut({ request, env }) {
   const author = str(d.author, LIMITS.author), body = str(d.body, LIMITS.body);
   const coverUrl = safeCover(d.coverUrl);
   const rating = Number(d.rating);
-  if (!bookKey || !title || !Number.isInteger(rating) || rating < 1 || rating > 5) return json({ error: 'dados inválidos' }, 400);
+  if (!bookKey || !title || !Number.isInteger(rating * 2) || rating < 0.5 || rating > 5) return json({ error: 'dados inválidos' }, 400);
 
   const now = Date.now();
-  await env.DB.prepare(
+  const r = await env.DB.prepare(
     `INSERT INTO reviews (user_id, book_key, title, author, cover_url, rating, body, created_at, updated_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
      ON CONFLICT(user_id, book_key) DO UPDATE SET
        title = excluded.title, author = excluded.author, cover_url = excluded.cover_url,
        rating = excluded.rating, body = excluded.body, updated_at = excluded.updated_at`
-  ).bind(user.id, bookKey, title, author, coverUrl, rating, body, now).run();
+  ).bind(user.id, bookKey, title, author, coverUrl, rating, body, now).run().catch(e => {
+    if (/CHECK/i.test(String(e?.message))) return { blocked: true }; // banco ainda sem a migrate-008: meia estrela sozinha não cabe
+    throw e;
+  });
+  if (r?.blocked) return json({ error: 'A nota de meia estrela sozinha ainda não está liberada. Escolha 1 estrela ou mais.' }, 400);
   return json({ ok: true, updatedAt: now });
 }
 

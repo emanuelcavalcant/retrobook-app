@@ -107,7 +107,11 @@
     if (p.author) { th += 6; side(p.author, `500 ${f(30)}px "Plus Jakarta Sans", sans-serif`, T.muted, f(40), 2); }
     if (p.rating) {
       th += f(14);
-      if (draw) { c.font = `${f(40)}px sans-serif`; c.textBaseline = 'top'; c.fillStyle = '#D9953B'; c.fillText('★'.repeat(p.rating), tx, y + th); c.fillStyle = 'rgba(217,149,59,.3)'; c.fillText('★'.repeat(5 - p.rating), tx + c.measureText('★'.repeat(p.rating)).width, y + th); }
+      if (draw) { // 5 estrelas apagadas; por cima, a parte da nota (meia estrela corta no meio)
+        c.font = `${f(40)}px sans-serif`; c.textBaseline = 'top';
+        const all = '★★★★★', w = c.measureText(all).width, part = Math.round(p.rating * 2) / 2 / 5;
+        c.fillStyle = 'rgba(217,149,59,.3)'; c.fillText(all, tx, y + th);
+        c.save(); c.beginPath(); c.rect(tx, y + th - f(4), w * part, f(56)); c.clip(); c.fillStyle = '#D9953B'; c.fillText(all, tx, y + th); c.restore(); }
       th += f(48);
     }
     if (p.pct != null) {

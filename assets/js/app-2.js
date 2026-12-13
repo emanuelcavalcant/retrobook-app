@@ -6,6 +6,13 @@
   let me = null, showAllRead = false, shelfView = 'all', readView = 'read', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
   let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
+  // Notas de meia em meia estrela (0,5 a 5). As estrelas cheias, a metade pintada e as vazias.
+  const half = r => Math.round((Number(r) || 0) * 2) / 2;
+  const fmtRate = r => half(r).toLocaleString('pt-BR');
+  window.rbStarText = r => { const h = half(r), full = Math.floor(h), mid = h % 1 ? 1 : 0; return `${'★'.repeat(full)}${mid ? '<b class="rb-half">★</b>' : ''}<s>${'★'.repeat(5 - full - mid)}</s>`; };
+  // Onde o dedo tocou na estrela: até um pouco depois do meio é meia; mais à direita, a estrela inteira.
+  const tapRate = (e, btn) => { const n = Number(btn.dataset.n), r = btn.getBoundingClientRect(); return e.detail && e.clientX < r.left + r.width * 0.6 ? n - 0.5 : n; };
+  const paintStars = (btns, v) => btns.forEach((x, i) => { x.classList.toggle('on', i + 1 <= v); x.classList.toggle('half', v === i + 0.5); });
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
 
   // shortcut: Google bloqueia login dentro do WebView do APK; no app mostramos um aviso até ter navegador externo + deep link.
@@ -431,7 +438,7 @@
   }
 
   const bookKey = b => `${b.title}::${b.author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
-  const starsHtml = r => `<span class="stars" aria-label="${r} de 5 estrelas">${'★'.repeat(r)}<s>${'★'.repeat(5 - r)}</s></span>`;
+  const starsHtml = r => `<span class="stars" aria-label="${fmtRate(r)} de 5 estrelas">${window.rbStarText(r)}</span>`;
 
   let reviewsLoading = false;
   async function loadReviews() {
@@ -463,9 +470,9 @@
     if (todo.length) {
       // Dá para só tocar nas estrelas (nota sem texto) ou abrir a resenha completa, que é opcional.
       html += card('Para avaliar', `Você terminou <em>${todo.length} ${todo.length === 1 ? 'livro' : 'livros'}</em> sem nota`,
-        `<p class="rbp-sub" style="margin:-6px 0 12px">Toque nas estrelas para dar só a nota. A resenha escrita é opcional.</p>
+        `<p class="rbp-sub" style="margin:-6px 0 12px">Toque nas estrelas para dar só a nota: no meio da estrela vale meia. A resenha escrita é opcional.</p>
          <div class="rbp-todo">${todo.map(b => `<div class="rbp-todo-it"><button type="button" data-rbp-action="review" data-key="${esc(bookKey(b))}">${cover(b)}</button>
-           <div class="rbp-qstars" role="group" aria-label="Nota para ${esc(b.title)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rbp-action="quick-rate" data-key="${esc(bookKey(b))}" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}">★</button>`).join('')}</div>
+           <div class="rbp-qstars" role="group" aria-label="Nota para ${esc(b.title)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rbp-action="quick-rate" data-key="${esc(bookKey(b))}" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</div>
            <button type="button" class="rbp-todo-w" data-rbp-action="review" data-key="${esc(bookKey(b))}">+ Escrever resenha</button></div>`).join('')}</div>`);
     }
     const list = [...reviews.values()];
@@ -489,15 +496,15 @@
 
   // Nota só com as estrelas, sem texto: salva direto, sem abrir a janela.
   async function quickRate(b, rating, group) {
-    group?.querySelectorAll('button').forEach((x, i) => { x.classList.toggle('on', i < rating); x.disabled = true; });
+    if (group) paintStars(group.querySelectorAll('button'), rating); group?.querySelectorAll('button').forEach(x => { x.disabled = true; });
     const payload = { bookKey: bookKey(b), title: b.title, author: b.author || '', coverUrl: b.coverUrl || '', rating, body: '' };
     try {
       const r = await fetch('/api/reviews', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!r.ok) throw new Error(r.status);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '');
       const { updatedAt } = await r.json();
       if (reviews) reviews = new Map([[payload.bookKey, { ...payload, createdAt: updatedAt, updatedAt }], ...reviews]);
       setTimeout(renderProfile, 350); window.rbSyncLibrary();
-    } catch { group?.querySelectorAll('button').forEach(x => { x.classList.remove('on'); x.disabled = false; }); alert('Não foi possível salvar a nota. Verifique a internet e tente de novo.'); }
+    } catch (ex) { group?.querySelectorAll('button').forEach(x => { x.classList.remove('on', 'half'); x.disabled = false; }); alert(ex.message || 'Não foi possível salvar a nota. Verifique a internet e tente de novo.'); }
   }
 
   // Janela de escrever/editar resenha (um <dialog> só, reaproveitado).
@@ -509,8 +516,8 @@
       dlg.setAttribute('aria-labelledby', 'rbpDlgTitle');
       dlg.innerHTML = `<form method="dialog">
         <header><div id="rbpDlgCover"></div><div><h3 id="rbpDlgTitle"></h3><p id="rbpDlgAuthor"></p></div></header>
-        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota</legend>${[1, 2, 3, 4, 5].map(n =>
-          `<label title="${n} ${n === 1 ? 'estrela' : 'estrelas'}"><input type="radio" name="rating" value="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}"><span aria-hidden="true">★</span></label>`).join('')}</fieldset>
+        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value="">${[1, 2, 3, 4, 5].map(n =>
+          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</fieldset>
         <textarea name="body" maxlength="2000" placeholder="Resenha opcional: o que você achou do livro? Personagens, final, o que ficou com você…" aria-label="Sua resenha (opcional)"></textarea>
         <span class="rbp-count" id="rbpDlgCount">0/2000</span>
         <label class="rbf-share"><input type="checkbox" name="share"> Postar no feed</label>
@@ -519,19 +526,20 @@
       </form>`;
       document.body.appendChild(dlg);
       const form = dlg.querySelector('form'), stars = dlg.querySelector('#rbpDlgStars');
-      const paint = () => { const v = Number(form.rating.value || 0); stars.querySelectorAll('label').forEach((l, i) => l.classList.toggle('on', i < v)); };
-      stars.addEventListener('change', paint);
+      const paint = () => { const v = Number(form.rating.value || 0); paintStars(stars.querySelectorAll('button'), v); $('rbpDlgRate').textContent = v ? `• ${fmtRate(v)}` : ''; };
+      dlg._paint = paint;
+      stars.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; form.rating.value = String(tapRate(e, b)); paint(); dlg._label?.(); });
       form.body.addEventListener('input', () => { $('rbpDlgCount').textContent = `${form.body.value.length}/2000`; dlg._label(); });
       $('rbpDlgCancel').addEventListener('click', () => dlg.close());
       form.addEventListener('submit', async e => {
         e.preventDefault();
         const rating = Number(form.rating.value || 0), err = $('rbpDlgErr');
-        if (!rating) { err.textContent = 'Escolha uma nota de 1 a 5 estrelas.'; err.hidden = false; return; }
+        if (!rating) { err.textContent = 'Escolha uma nota de meia a 5 estrelas.'; err.hidden = false; return; }
         const payload = { ...editing, rating, body: form.body.value.trim() };
         $('rbpDlgSave').disabled = true;
         try {
           const r = await fetch('/api/reviews', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-          if (!r.ok) throw new Error(r.status);
+          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '');
           const { updatedAt } = await r.json();
           if (reviews) {
             const prev = reviews.get(payload.bookKey);
@@ -540,7 +548,7 @@
           }
           if (form.share.checked && window.rbPost) window.rbPost({ kind: 'review', title: payload.title, author: payload.author, cover: payload.coverUrl, genre: editing.genre || (window.rbGenreOf && window.rbGenreOf(payload.title)) || '', rating, body: payload.body });
           dlg.close(); renderProfile(); window.rbSyncLibrary();
-        } catch { err.textContent = 'Não foi possível salvar. Verifique a internet e tente de novo.'; err.hidden = false; }
+        } catch (ex) { err.textContent = ex.message || 'Não foi possível salvar. Verifique a internet e tente de novo.'; err.hidden = false; }
         finally { $('rbpDlgSave').disabled = false; }
       });
       dlg._paint = paint;
@@ -555,8 +563,8 @@
     $('rbpDlgTitle').textContent = book.title;
     $('rbpDlgAuthor').textContent = book.author || '';
     form.reset();
-    const start = existing?.rating || Math.round(book.rating || 0);
-    if (start) form.rating.value = String(start);
+    const start = existing?.rating || half(book.rating);
+    form.rating.value = start ? String(start) : ''; dlg._paint();
     form.body.value = existing?.body || '';
     form.share.checked = !existing;
     $('rbpDlgCount').textContent = `${form.body.value.length}/2000`;
@@ -922,12 +930,12 @@
       ['Terminou', end ? fmtDate(end) : (b.status === 'reading' ? `Lendo${b.pct != null ? ` • ${b.pct}%` : ''}` : '')],
       [end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : '']
     ].filter(f => f[1]);
-    const stars = Math.round(b.rating || 0);
+    const stars = half(b.rating);
     openDialog(b.title, `<div class="rbp-bk">
       <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}
         <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
-        ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${stars} de 5">${'★'.repeat(stars)}<s>${'★'.repeat(5 - stars)}</s></div>` : ''}</div>
+        ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
       ${facts.length ? `<dl class="rbp-bk-facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
       ${b.status === 'reading' && !other ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-abandon>Abandonar leitura</button>' : ''}
     </div>`, d => {
@@ -1156,7 +1164,7 @@
           <label><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${todayIso}"></span></label>
           <label data-if="reading"><span class="rbp-flabel">Página em que você está</span><span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" value="0"></span></label>
           <label data-if="read" hidden><span class="rbp-flabel">Terminou em</span><span class="rbp-input"><input name="end" type="date" max="${todayIso}" value="${todayIso}"></span></label>
-          <label data-if="read" hidden><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rating"><option value="0">Sem nota</option>${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${'★'.repeat(n)}</option>`).join('')}</select></span></label>
+          <label data-if="read" hidden><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rating"><option value="0">Sem nota</option>${[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => `<option value="${n}">${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}</option>`).join('')}</select></span></label>
         </div>
       </div>
       <p class="rbp-err" hidden></p>
@@ -1829,7 +1837,7 @@
     if (action === 'pick-handle') openPickHandle();
     const key = e.target.closest('[data-key]')?.dataset.key;
     if (action === 'review' && shelfByKey.has(key)) openReviewDialog(shelfByKey.get(key), null);
-    if (action === 'quick-rate' && shelfByKey.has(key)) quickRate(shelfByKey.get(key), Number(e.target.closest('[data-n]').dataset.n), e.target.closest('.rbp-qstars'));
+    if (action === 'quick-rate' && shelfByKey.has(key)) quickRate(shelfByKey.get(key), tapRate(e, e.target.closest('[data-n]')), e.target.closest('.rbp-qstars'));
     if (action === 'pages' && shelfByKey.has(key)) openPagesDialog(shelfByKey.get(key));
     if (action === 'book' && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
     if (!action && e.target.closest('.rbp-reading .rbp-cover, .rbp-top3 .rbp-cover') && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));

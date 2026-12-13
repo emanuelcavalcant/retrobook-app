@@ -23,7 +23,7 @@
     const [c1, c2] = PAL[hash(b.title || '') % PAL.length];
     return `<div class="rbf-cover"${w ? ` style="width:${w}px"` : ''}><div class="ph" style="--c1:${c1};--c2:${c2}">${esc(b.title)}</div>${b.cover ? `<img src="${esc(window.rbThumb(b.cover))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>`;
   }
-  const stars = n => `<span class="rbf-stars" aria-label="${n} de 5 estrelas">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
+  const stars = n => `<span class="rbf-stars" aria-label="${Number(n).toLocaleString('pt-BR')} de 5 estrelas">${window.rbStarText ? window.rbStarText(n) : '★'.repeat(Math.round(n))}</span>`;
   const initials = n => (n || '?').split(/\s+/).filter(w => /\p{L}/u.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
   const av = (p, cls = '') => p.avatar
     ? `<img class="rbf-av ${cls}" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">`

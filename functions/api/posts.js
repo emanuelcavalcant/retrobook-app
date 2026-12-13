@@ -132,7 +132,7 @@ export async function onRequestPost({ request, env }) {
   else if (d.extra != null && kind !== 'text') { extra = JSON.stringify(d.extra); if (extra.length > 3000) return json({ error: 'Dados grandes demais.' }, 400); }
 
   if (!kind) return json({ error: 'Tipo de post inválido.' }, 400);
-  if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) return json({ error: 'A nota vai de 1 a 5.' }, 400);
+  if (rating !== null && (!Number.isInteger(rating * 2) || rating < 0.5 || rating > 5)) return json({ error: 'A nota vai de meia a 5 estrelas.' }, 400);
   if (pct !== null && (!Number.isInteger(pct) || pct < 0 || pct > 100)) return json({ error: 'Porcentagem inválida.' }, 400);
   if ((cite || kind === 'review' || kind === 'reading') && !title) return json({ error: 'Informe o livro.' }, 400);
   if ((kind === 'text' || kind === 'quote') && !body) return json({ error: 'Escreva alguma coisa.' }, 400);
