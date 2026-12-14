@@ -11,7 +11,8 @@
       var d = document.documentElement, mq = window.matchMedia('(prefers-color-scheme: dark)');
       function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
       function apply() {
-        var pref = get('rb_theme') || 'auto', accent = get('rb_accent'), palette = get('rb_palette');
+        var pref = get('rb_theme') || 'auto', accent = get('rb_accent'), palette = get('rb_palette'), v = window.rbVisitTheme;
+        if (v) { if (v.theme !== 'auto') pref = v.theme; accent = v.accent; palette = v.palette; } // visitando um perfil: as cores dessa pessoa; no automático dela, vale o seu claro/escuro
         var theme = pref === 'auto' ? (mq.matches ? 'dark' : 'light') : pref;
         d.setAttribute('data-theme', theme);
         if (accent) d.setAttribute('data-accent', accent); else d.removeAttribute('data-accent');
@@ -460,6 +461,8 @@
     .rbf-lock { font-size: .8em; margin-left: 4px; }
     .rbp-now { margin: 6px 0 0; font-size: 14px; color: var(--text); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 999px; padding: 5px 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rbp-now b { color: var(--accent); }
+    .rbp-now-row { display: flex; justify-content: center; align-items: stretch; gap: 8px; max-width: 100%; margin-top: 6px; } .rbp-now-row .rbp-now { margin: 0; min-width: 0; }
+    .rbp-now-row .rbp-fire { flex: none; display: inline-flex; align-items: center; gap: 5px; font-weight: 700; } .rbp-fire svg { width: 13px; height: auto; } .rbp-fire .f1 { fill: var(--accent); } .rbp-fire .f2 { fill: #F2B24C; }
     .rbp-stats { display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 420px); margin-top: 14px; }
     .rbp-stats div { display: flex; flex-direction: column; gap: 2px; }
     .rbp-stats div + div { border-left: 1px solid var(--border); }

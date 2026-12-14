@@ -48,6 +48,9 @@ export function publicUser(u) {
   };
 }
 
+// Cores da conta {theme, accent, palette}, ou null se a pessoa nunca escolheu (ou o banco ainda está sem a migrate-010).
+export const themeOf = (env, id) => env.DB.prepare('SELECT theme, accent, palette FROM user_theme WHERE user_id = ?').bind(id).first().catch(() => null);
+
 // Reads a small JSON body; returns null if it is not JSON or too big.
 export async function readJson(request, max = 4000) {
   if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) return null;

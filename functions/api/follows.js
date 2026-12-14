@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, isBlocked } from '../_auth.js';
+import { currentUser, json, readJson, isBlocked, themeOf } from '../_auth.js';
 
 const card = (env, meId, handle) => env.DB.prepare(
   `SELECT u.id, u.handle, COALESCE(u.display_name, u.name) AS name, CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar, u.banner, u.private,
@@ -39,7 +39,7 @@ export async function onRequestGet({ request, env }) {
   const u = handle && await card(env, meId, handle);
   if (!u || u.blockedMe) return json({ error: 'Pessoa não encontrada.' }, 404);
   const locked = u.private && !u.followed && u.id !== meId;
-  return json({ user: { ...shape(u, meId), ...(locked && { locked, stats: await lockedStats(env, u.id) }) } });
+  return json({ user: { ...shape(u, meId), theme: await themeOf(env, u.id), ...(locked && { locked, stats: await lockedStats(env, u.id) }) } });
 }
 
 // PUT /api/follows {handle, on}     -> segue ou deixa de seguir. Perfil privado: vira pedido (on: false também cancela o pedido).

@@ -473,6 +473,7 @@
     if (mLT) mLT.textContent = meta.title;
     if (mLS) mLS.textContent = meta.sub;
 
+    window.rbSyncTheme?.(); // cores da pessoa só enquanto o perfil dela está aberto (app-2)
     window.rbSyncUrl?.(); // endereço da página ou do perfil aberto (app-2)
 
     refreshStudioProjectUI();

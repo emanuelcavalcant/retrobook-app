@@ -30,6 +30,13 @@
     history[isNew ? 'pushState' : 'replaceState'](isNew && about && other ? { rbProfile: true } : null, '', u);
   };
 
+  // No perfil de outra pessoa valem as cores dela; ao sair, voltam as suas. rbVisitTheme é lido pelo rbApplyTheme (no <head>).
+  window.rbSyncTheme = () => {
+    const t = (document.body.dataset.view === 'about' && other?.theme) || null;
+    if (t === (window.rbVisitTheme || null)) return;
+    window.rbVisitTheme = t; window.rbApplyTheme();
+  };
+
   // shortcut: Google bloqueia login dentro do WebView do APK; no app mostramos um aviso até ter navegador externo + deep link.
   // Roda no fim do script (boot()), depois de todas as funções e constantes existirem.
   // No app Android o Google não deixa entrar pela página: usamos a escolha de conta do próprio celular
@@ -70,14 +77,14 @@
 
   fetch('/api/me', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : { user: null })
-    .then(({ user }) => {
+    .then(({ user, theme }) => {
       if (!user) { document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|books)$/.test(document.body.dataset.view)) window.rbStartView(); else window.rbSyncUrl(); return; } // a sessão venceu: Feed e Livros são só de quem entrou
       if (user.avatar) {
         $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
         $('profileIcon').style.display = $('mtbProfileIcon').style.display = 'none';
       }
-      me = user; window.rbMe = user;
+      me = user; window.rbMe = user; useAccountTheme(theme);
       document.querySelector('.rb-profile-card').hidden = true;
       $('rbProfile').hidden = false;
       renderProfile(); window.rbSyncUrl();
@@ -94,6 +101,7 @@
   async function logout() {
     if (!await window.rbPopup({ title: 'Sair da sua conta?', text: 'Seus livros continuam salvos. É só entrar de novo com o Google para ver tudo.', ok: 'Sair', cancel: 'Cancelar' })) return;
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // as cores estão na conta: não passam para a próxima pessoa que entrar aqui
     location.reload();
   }
   logoutBtn.addEventListener('click', logout);
@@ -784,6 +792,18 @@
   const oops = (text, title = 'Algo deu errado') => window.rbPopup({ title, text });
   const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
+  // Cores: o aparelho guarda uma cópia (a página abre já com elas) e a conta leva para os outros navegadores.
+  const THEME_KEYS = ['rb_theme', 'rb_accent', 'rb_palette'];
+  let themeSaved = false, themeQueue = Promise.resolve();
+  const myTheme = () => ({ theme: lsGet('rb_theme') || 'auto', accent: lsGet('rb_accent') || '', palette: lsGet('rb_palette') || '' });
+  // Uma por vez, sempre com a escolha mais nova, para uma resposta atrasada não gravar a cor antiga. Devolve true se salvou.
+  const saveTheme = () => (themeQueue = themeQueue.then(() => api('/api/profile', { theme: myTheme() })).then(() => (themeSaved = true), () => false));
+  function useAccountTheme(t) {
+    if (!t) { if (THEME_KEYS.some(lsGet)) saveTheme(); return; } // escolheu antes de as cores irem para a conta: envia as deste aparelho
+    themeSaved = true;
+    lsSet('rb_theme', t.theme === 'auto' ? '' : t.theme); lsSet('rb_accent', t.accent); lsSet('rb_palette', t.palette);
+    window.rbApplyTheme();
+  }
   const ACCENTS = [['', 'Padrão', '#B4552F'], ['azul', 'Azul', '#0A6EBD'], ['lilas', 'Lilás', '#A9A3F5'], ['roxo', 'Roxo', '#7C3AED'], ['esmeralda', 'Esmeralda', '#0E8A5F'],
     ['rosa', 'Rosa', '#DB2777'], ['vermelho', 'Vermelho', '#D62828'], ['laranja', 'Laranja', '#EA580C'], ['ambar', 'Âmbar', '#F2BE22']];
   const PALETTES = [['', 'Padrão', '#151210', '#F7F4EE'], ['suave', 'Suave', '#1D1D22', '#F3F2F6'], ['sobria', 'Sóbria', '#0E0E0F', '#ECECE9']];
@@ -835,7 +855,7 @@
         <button type="button" data-act="export">Exportar leituras (CSV)</button>
         <button type="button" class="danger" data-act="clear">Limpar dados de leitura</button></div>
         <p class="rbp-hint">Importe o CSV do Maratona, do Skoob ou um exportado daqui. O CSV exportado sai no formato do Goodreads, que o Skoob, o Maratona e outros apps aceitam importar.</p></div>` : ''}
-      <p class="rbp-hint">Tema e cor ficam salvos neste aparelho.</p>
+      <p class="rbp-hint" data-theme-note>${me ? 'Suas cores ficam salvas na conta: valem em qualquer navegador, e quem visita seu perfil vê ele assim.' : 'Tema e cor ficam salvos neste aparelho.'}</p>
     </form>`, d => {
       d.addEventListener('change', e => {
         if (e.target.name === 'theme') lsSet('rb_theme', e.target.value === 'auto' ? '' : e.target.value);
@@ -843,6 +863,7 @@
         if (e.target.name === 'palette') lsSet('rb_palette', e.target.value);
         if (e.target.name === 'priv') return savePrivacy(e.target.value === '1');
         window.rbApplyTheme && window.rbApplyTheme();
+        if (me && ['theme', 'accent', 'palette'].includes(e.target.name)) saveTheme().then(ok => { if (!ok) d.querySelector('[data-theme-note]').textContent = 'Não foi possível salvar as cores na conta. Elas valem só neste aparelho por enquanto.'; });
       });
       const savePrivacy = async on => {
         const radios = d.querySelectorAll('[name="priv"]'), err = d.querySelector('.rbp-err'); err.hidden = true;
@@ -1804,6 +1825,7 @@
     const bannerImg = preset ? '' : (ownBanner ? P.banner : (now || read[0] || {}).coverUrl);
     const followBtn = !me ? '<a class="rbp-chipbtn on" href="/api/auth/login" data-login>Entrar com Google para seguir</a>'
       : `<button type="button" class="rbp-chipbtn${other && asked(other) ? '' : ' on'}" data-rbp-action="follow"${other?.followed ? ' aria-haspopup="dialog"' : ''}>${other ? followLabel(other) : ''}</button>`;
+    const streak = streakOf(other ? other.days : readingDays);
     const locked = other?.locked, st = locked ? other.stats : { read: read.length, pages: read.reduce((s, b) => s + b.pages, 0) };
     const people = (list, n, label) => `<${locked ? 'span' : `button type="button" data-rbp-action="people" data-list="${list}"`}><b>${fmt(n)}</b> ${label}</${locked ? 'span' : 'button'}>`;
 
@@ -1824,7 +1846,8 @@
           ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}${P.private ? ` <span class="rbp-private-tag" role="img" aria-label="Perfil privado" title="Perfil privado">${LOCK}</span>` : ''}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
           ${(() => { const c = other || myCounts; if (!c) return '';
             return `<p class="rbp-follows">${people('followers', c.followers, c.followers === 1 ? 'seguidor' : 'seguidores')} · ${people('following', c.following, 'seguindo')}</p>`; })()}
-          ${now ? `<p class="rbp-now">lendo: <b>${esc(now.title)}</b>${now.pct !== null ? ` (${now.pct}%)` : ''}</p>` : ''}
+          ${now || streak ? `<div class="rbp-now-row">${now ? `<p class="rbp-now">lendo: <b>${esc(now.title)}</b>${now.pct !== null ? ` (${now.pct}%)` : ''}</p>` : ''}${streak
+            ? `<span class="rbp-now rbp-fire" role="img" aria-label="${fmt(streak)} ${streak === 1 ? 'dia' : 'dias'} lendo sem parar">${fmt(streak)}${window.rbFlame?.svg || ''}</span>` : ''}</div>` : ''}
           <div class="rbp-stats">
             <div><b>${fmt(st.read)}</b><span>lidos</span></div>
             <div><b>${fmt(st.pages)}</b><span>páginas</span></div>
@@ -1873,10 +1896,10 @@
     document.body.classList.add('rb-viewing-other');
     $('rbProfile').hidden = false;
     opening = true; openProfile(); opening = false;
-    renderProfile(); scrollTo({ top: 0 });
+    renderProfile(); window.rbSyncTheme(); scrollTo({ top: 0 });
   };
   function closeOther(goBack) {
-    other = null;
+    other = null; window.rbSyncTheme();
     if (ownState) ({ activeTab, statsYear, showAllRead } = ownState);
     document.body.classList.remove('rb-viewing-other');
     $('rbProfile').classList.remove('is-other');

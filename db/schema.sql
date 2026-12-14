@@ -85,3 +85,5 @@ CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_id);
 CREATE TABLE IF NOT EXISTS book_covers (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hash TEXT NOT NULL, book_key TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, hash));
 -- Páginas avançadas por livro em cada dia (previsão de término).
 CREATE TABLE IF NOT EXISTS book_days (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, book_key TEXT NOT NULL, day TEXT NOT NULL, pages INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, book_key, day));
+-- Cores da conta (tema, cor de destaque e paleta): valem em qualquer navegador e aparecem para quem visita o perfil.
+CREATE TABLE IF NOT EXISTS user_theme (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, theme TEXT NOT NULL, accent TEXT NOT NULL, palette TEXT NOT NULL);

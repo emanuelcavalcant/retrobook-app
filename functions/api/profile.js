@@ -3,6 +3,9 @@ import { deleteImage } from '../_images.js';
 
 const BANNER_PRESETS = ['terracota', 'por-do-sol', 'salvia', 'oceano', 'ameixa', 'noite', 'papel'];
 
+const THEMES = ['auto', 'light', 'dark'], PALETTES = ['', 'suave', 'sobria'], ACCENTS = ['', 'azul', 'lilas', 'roxo', 'esmeralda', 'rosa', 'vermelho', 'laranja', 'ambar']; // as mesmas listas do app-2.js
+
+// PUT /api/profile {theme: {theme, accent, palette}} -> salva só as cores da conta.
 // PUT /api/profile {name?, banner?, private?} -> edita o nome exibido, a capa e a privacidade do perfil.
 export async function onRequestPut({ request, env }) {
   const user = await currentUser(env, request);
@@ -10,6 +13,13 @@ export async function onRequestPut({ request, env }) {
   const d = await readJson(request);
   if (!d) return json({ error: 'Pedido inválido.' }, 400);
 
+  if ('theme' in d) {
+    const t = d.theme || {};
+    if (!THEMES.includes(t.theme) || !ACCENTS.includes(t.accent) || !PALETTES.includes(t.palette)) return json({ error: 'Cores inválidas.' }, 400);
+    await env.DB.prepare(`INSERT INTO user_theme (user_id, theme, accent, palette) VALUES (?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET theme = excluded.theme, accent = excluded.accent, palette = excluded.palette`).bind(user.id, t.theme, t.accent, t.palette).run();
+    return json({ ok: true });
+  }
   let displayName = user.display_name, banner = user.banner;
   const priv = 'private' in d ? Number(d.private === true) : user.private;
   if ('name' in d) {
