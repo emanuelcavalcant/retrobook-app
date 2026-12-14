@@ -1626,10 +1626,17 @@ function getTodayFormatted() {
     const pair = extractIsbnPair(e.isbn10 || '', e.isbn13 || e.isbns[0] || '');
     return { isbns: pair.list.length ? pair.list : e.isbns, isbn13: pair.isbn13, isbn10: pair.isbn10, pages: Number(e.pages) || 0, coverUrl: e.coverUrl || '' };
   };
+  // Última opção para um ISBN: o cadastro brasileiro (CBL). Às vezes vem sem capa ou sem páginas.
+  window.rbIsbnBR = async q => {
+    const i = String(q).replace(/[-\s]/g, '').toUpperCase(); if (!/^(97[89])?\d{9}[\dX]$/.test(i)) return [];
+    const b = await tryBrasilAPI(i);
+    return b?.title ? [{ ...b, isbn13: i.length === 13 ? i : '', isbn10: i.length === 10 ? i : '', isbns: [i] }] : [];
+  };
   window.rbSearchBooks = async q => {
     const hc = await window.rbSearchHardcover(q);
     if (hc.length) return hc.slice(0, 8);
     const [gb, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
+    if (!gb.length && !ol.length) return window.rbIsbnBR(q);
     const seen = new Set();
     return [...gb, ...ol].filter(b => { const k = norm(b.title) + '::' + norm(b.author); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
   };

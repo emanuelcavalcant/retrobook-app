@@ -27,6 +27,11 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+      - name: Permitir a camera (leitor de codigo de barras)
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA' $M || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' $M
+          grep 'android.permission.CAMERA' $M
       - name: Substituir icone azul pelo icone personalizado
         run: |
           ICON_FILE=$(find assets -maxdepth 1 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) | head -n 1)

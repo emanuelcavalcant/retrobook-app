@@ -390,6 +390,7 @@
       <p class="rbp-hint" style="margin:2px 0 12px">Busque pelo nome do livro, pelo autor ou pelo ISBN.</p>
       <div class="rbp-ask-in" style="margin:0"><div class="rbp-input"><input name="q" type="search" placeholder="Ex.: O Rei Perverso ou 9788501116536" autocomplete="off" enterkeyhint="search" required></div>
         <button type="submit" class="gf-pill">Buscar</button></div>
+      <button type="button" class="rbp-chipbtn" data-scan style="justify-content:center;min-height:44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Ler código de barras</button>
       <div class="rbp-mine-results" data-results></div>
     </form>`, d => {
       const f = d.querySelector('form'), box = d.querySelector('[data-results]');

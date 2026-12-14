@@ -711,14 +711,16 @@
     });
     (ol?.docs || []).forEach(d => add({ title: d.title, author: (d.author_name || []).slice(0, 2).join(', '), year: d.first_publish_year, pages: d.number_of_pages_median, genre: (d.subject || [])[0] || '',
       isbn: (d.isbn || []).find(i => i.length === 13) || (d.isbn || [])[0], cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '' }));
+    if (!list.length) (await window.rbIsbnBR(q)).forEach(b => add({ ...b, isbn: clean, cover: b.coverUrl }));
+    if (my !== seq) return;
     showResults(q, list);
   }
   function showResults(q, list) {
     const out = $('rbfResults');
     results = list.slice(0, 24);
     out.innerHTML = results.length
-      ? `<p class="rbf-eyebrow" style="margin-bottom:14px">${results.length} resultados para “${esc(q)}”</p><div class="rbf-results">${results.map((b, i) => `<button type="button" class="rbf-result" data-i="${i}">${cover(b)}<b>${esc(b.title)}</b><span>${esc(b.author || 'Autor desconhecido')}${b.year ? ` • ${esc(b.year)}` : ''}</span>${b.publicDomain || b.ebook === 'public' ? '<span class="rbf-free">⬇ Grátis</span>' : ''}</button>`).join('')}</div>`
-      : `<p class="rbf-status">Nada encontrado para “${esc(q)}”. Tente sem acentos ou pelo ISBN.</p>`;
+      ? `<p class="rbf-eyebrow" style="margin-bottom:14px">${results.length} ${results.length === 1 ? 'resultado' : 'resultados'} para “${esc(q)}”</p><div class="rbf-results">${results.map((b, i) => `<button type="button" class="rbf-result" data-i="${i}">${cover(b)}<b>${esc(b.title)}</b><span>${esc(b.author || 'Autor desconhecido')}${b.year ? ` • ${esc(b.year)}` : ''}</span>${b.publicDomain || b.ebook === 'public' ? '<span class="rbf-free">⬇ Grátis</span>' : ''}</button>`).join('')}</div>`
+      : `<p class="rbf-status">Nada encontrado para “${esc(q)}”. ${isISBN(q) ? 'Tente pelo nome do livro.' : 'Tente sem acentos ou pelo ISBN.'}</p>`;
   }
   $('rbfSearch').addEventListener('submit', e => { e.preventDefault(); const q = $('rbfQ').value.trim(); if (q) search(q); });
   $('viewBooks').addEventListener('click', e => {
