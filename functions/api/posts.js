@@ -59,6 +59,23 @@ export function rankForYou(rows, genres, now = Date.now(), rand = Math.random) {
     .map(x => x.r);
 }
 
+// Alterna as pessoas sem perder a ordem das notas: evita repetir os dois últimos autores e, se não der, pelo menos o último.
+// Quem tem mais da metade dos posts que faltam entra logo, para não sobrar uma fila só dessa pessoa no fim. `prev`: autores dos últimos posts já mostrados.
+export function spreadAuthors(rows, prev = []) {
+  const pool = [...rows], out = [], last = prev.slice(-2), left = new Map();
+  for (const r of pool) left.set(r.userId, (left.get(r.userId) || 0) + 1);
+  while (pool.length) {
+    const find = ok => pool.findIndex(r => ok(r.userId));
+    let i = find(u => u !== last.at(-1) && left.get(u) * 2 > pool.length);
+    if (i < 0) i = find(u => !last.includes(u));
+    if (i < 0) i = find(u => u !== last.at(-1));
+    const [r] = pool.splice(Math.max(i, 0), 1);
+    left.set(r.userId, left.get(r.userId) - 1); out.push(r);
+    last.push(r.userId); if (last.length > 2) last.shift();
+  }
+  return out;
+}
+
 export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para ver o feed.' }, 401);
@@ -72,7 +89,8 @@ export async function onRequestGet({ request, env }) {
     const { results } = await env.DB.prepare(`${SELECT} WHERE p.user_id <> ?1 AND p.kind <> 'repost' AND ${NB} ORDER BY p.id DESC LIMIT 300`).bind(user.id).all();
     const genres = (q.get('genres') || '').split(',').slice(0, 10);
     const seen = new Set((q.get('exclude') || '').split(',').slice(0, 600).map(Number));
-    const ranked = rankForYou(results.filter(r => !seen.has(r.id)), genres);
+    const shown = [...seen].slice(-2).map(id => results.find(r => r.id === id)?.userId);
+    const ranked = spreadAuthors(rankForYou(results.filter(r => !seen.has(r.id)), genres), shown);
     rows = ranked.slice(0, PAGE);
     more = ranked.length > PAGE;
   } else if (tab === 'reposts' || tab === 'mine') { // mine: os posts da pessoa (sem os reposts), na aba Postagens do perfil
