@@ -1810,7 +1810,7 @@
             ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
             : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></${now ? 'button' : 'div'}>
           <h2>${esc(P.name || 'Minha conta')}</h2>
-          ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}${P.private ? ` <span class="rbp-lock" role="img" aria-label="Perfil privado" title="Perfil privado">${LOCK}</span>` : ''}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
+          ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}${P.private ? ` <span class="rbp-private-tag" role="img" aria-label="Perfil privado" title="Perfil privado">${LOCK}</span>` : ''}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
           ${(() => { const c = other || myCounts; if (!c) return '';
             return `<p class="rbp-follows">${people('followers', c.followers, c.followers === 1 ? 'seguidor' : 'seguidores')} · ${people('following', c.following, 'seguindo')}</p>`; })()}
           ${now ? `<p class="rbp-now">lendo: <b>${esc(now.title)}</b>${now.pct !== null ? ` (${now.pct}%)` : ''}</p>` : ''}
@@ -1827,7 +1827,7 @@
         </div>
       </section>
       ${!other && read.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
-      ${locked ? `<div class="rbp-locked">${LOCK}<h3>Este perfil é privado</h3><p>${!me ? 'Entre com o Google e peça para seguir.' : other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
+      ${locked ? `<div class="rbp-private">${LOCK}<h3>Este perfil é privado</h3><p>${!me ? 'Entre com o Google e peça para seguir.' : other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
         ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}"${tabAnim && tabAnim.to === k ? ' class="rbp-in"' : tabAnim && tabAnim.from === k ? ' class="rbp-out"' : ''}>${icon}<span>${label}</span></button>`).join('')}
       </div>
       <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + (shelfView === 'all' || !books.length ? '<div id="rbpShelves" class="rbf-list"></div>' : '') : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`}`;
