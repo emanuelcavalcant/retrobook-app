@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle, safeCover } from '../_auth.js';
+import { currentUser, json, readJson, profileOf, safeCover } from '../_auth.js';
 
 // Estantes da pessoa: "Quero ler" (nasce no primeiro livro salvo e some quando esvazia) + as criadas por ela, cada uma com sua ordem.
 const MAX_SHELVES = 30, MAX_BOOKS = 1000;
@@ -49,8 +49,8 @@ export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
   const handle = new URL(request.url).searchParams.get('handle');
   if (handle) {
-    const id = await userIdByHandle(env, handle, request);
-    if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
+    const { id, error } = await profileOf(env, request, handle);
+    if (error) return error;
     return json({ shelves: await list(env, id, id !== user?.id) });
   }
   if (!user) return json({ error: 'login' }, 401);

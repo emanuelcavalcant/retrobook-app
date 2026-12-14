@@ -1,12 +1,12 @@
-import { currentUser, json, userIdByHandle, safeCover } from '../_auth.js';
+import { currentUser, json, profileOf, safeCover } from '../_auth.js';
 
 const LIMITS = { key: 300, title: 300, author: 200, cover: 600, body: 2000 };
 
 // GET /api/reviews -> the logged-in person's own reviews. ?handle=<@> -> that person's reviews (public profile).
 export async function onRequestGet({ request, env }) {
   const handle = new URL(request.url).searchParams.get('handle');
-  const user = handle ? { id: await userIdByHandle(env, handle, request) } : await currentUser(env, request);
-  if (handle && !user.id) return json({ error: 'Pessoa não encontrada.' }, 404);
+  const user = handle ? await profileOf(env, request, handle) : await currentUser(env, request);
+  if (user?.error) return user.error;
   if (!user) return json({ error: 'login' }, 401);
   const { results } = await env.DB.prepare(
     `SELECT book_key AS bookKey, title, author, cover_url AS coverUrl, rating, body, created_at AS createdAt, updated_at AS updatedAt

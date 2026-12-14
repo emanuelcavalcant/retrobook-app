@@ -176,6 +176,7 @@
   const VIEW_META = {
     feed: { title: 'Feed', sub: 'O que os leitores estão lendo' },
     books: { title: 'Livros', sub: 'Busque por nome, autor ou ISBN' },
+    club: { title: 'Clube do Livro', sub: 'Em breve no RetroBook' },
     home: { title: 'Início', sub: 'Conheça o RetroBook' },
     studio: { title: 'Estúdio', sub: 'Seu template de leitura, do seu jeito' },
     gallery: { title: 'Galeria de Modelos', sub: '37 layouts reais para Stories 9:16 e Adesivos 3:1' },
@@ -214,6 +215,7 @@
   const viewEls = {
     feed: document.getElementById('viewFeed'),
     books: document.getElementById('viewBooks'),
+    club: document.getElementById('viewClub'),
     home: document.getElementById('viewHome'),
     studio: document.getElementById('viewStudio'),
     gallery: document.getElementById('viewGallery'),
@@ -513,7 +515,7 @@
   const startView = () => document.body.classList.contains('is-member') ? 'feed' : 'home';
   window.rbStartView = () => switchAppView(startView());
   // Cada página tem o seu link. "/" é a tela inicial de cada um: o Feed para quem entrou, o Início para visitantes. Perfis (/@usuario): app-2.
-  const PAGE_PATHS = { feed: '/feed', books: '/livros', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
+  const PAGE_PATHS = { feed: '/feed', books: '/livros', club: '/clube', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
   const viewInUrl = () => { const p = window.location.pathname.toLowerCase().replace(/\/+$/, ''); return Object.keys(PAGE_PATHS).find(k => PAGE_PATHS[k] === p) || startView(); };
   window.rbPagePath = view => view === 'home' && startView() === 'home' ? '/' : PAGE_PATHS[view] || '/';
   window.rbOpenPageInUrl = () => { if (viewInUrl() !== state.activeView) switchAppView(viewInUrl()); };
@@ -5424,7 +5426,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     }
     const mine = window.rbMyBooks ? window.rbMyBooks() : [];
     if (!mine.length) {
-      alert('Sua conta ainda não tem leituras. Importe sua estante ou registre uma leitura no Perfil.'); return;
+      window.rbPopup({ title: 'Sua conta ainda não tem leituras', text: 'Importe sua estante ou registre uma leitura no Perfil.' }); return;
     }
     const all = mine.map((b, idx) => {
         const reading = b.status === 'reading', d = parseDateFlexible(reading ? b.start : b.date) || parseDateFlexible(b.start);
@@ -5444,7 +5446,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       });
     // Primeiro a pessoa escolhe o ano, o mês ou o livro (a nossa já tem o ano certo); só depois carrega as capas do que entrou.
     const year = oursYear(), ofYear = all.filter(b => b.status === 'read' && b.year === year);
-    if (occasion === 'ours' && !ofYear.length) { alert(`Você ainda não tem livros lidos em ${year}. Registre uma leitura para ver a Nossa Retrospectiva.`); return; }
+    if (occasion === 'ours' && !ofYear.length) { window.rbPopup({ title: `Nenhum livro lido em ${year}`, text: 'Registre uma leitura para ver a Nossa Retrospectiva.' }); return; }
     const pick = occasion === 'ours' ? { books: all.filter(b => b.status !== 'read' || b.year === year), year } : await chooseAccountScope(occasion, all);
     if (!pick) return;
     showBusyModal('Montando sua retrospectiva...', 'Usando as leituras da sua conta...', 10);
@@ -6262,6 +6264,7 @@ function getActiveFanSpec() {
     iosSaveModal.classList.remove('hidden'); scheduleScrollSync();
   }
 
+  const coverBlocked = () => window.rbPopup({ title: 'Não foi possível baixar a imagem', text: 'Uma das capas está bloqueada pelo site de origem. Troque a capa ou envie uma foto dela.' });
   downloadCurrentBtn.addEventListener('click', async () => {
     const list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
     const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[state.activeIndex].id}${suffix}.png`;
@@ -6269,13 +6272,13 @@ function getActiveFanSpec() {
 
     if (isDesktopBrowser) {
       try { await triggerDesktopDownload(storyCanvas, filename); }
-      catch (e) { alert('Não foi possível exportar esta imagem por restrição de CORS na capa selecionada. Tente enviar a capa manualmente.'); }
+      catch (e) { coverBlocked(); }
       return;
     }
 
     let exported;
     try { exported = canvasToPngDataAndBlob(storyCanvas); }
-    catch (e) { alert('Não foi possível exportar esta imagem por restrição de CORS na capa selecionada. Tente enviar a capa manualmente.'); return; }
+    catch (e) { coverBlocked(); return; }
 
     if (isIOS) {
       try {
@@ -6300,7 +6303,7 @@ function getActiveFanSpec() {
         renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
         const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
         try { await triggerDesktopDownload(storyCanvas, filename); }
-        catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); break; }
+        catch (e) { coverBlocked(); break; }
         await sleep(500);
       }
       renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
@@ -6315,7 +6318,7 @@ function getActiveFanSpec() {
           const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
           items.push({ filename, ...canvasToPngDataAndBlob(storyCanvas) });
         }
-      } catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); }
+      } catch (e) { coverBlocked(); }
       renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
       if (items.length) openIosSaveModal(items);
       return;
@@ -6325,7 +6328,7 @@ function getActiveFanSpec() {
       renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
       const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
       try { const { blob } = canvasToPngDataAndBlob(storyCanvas); triggerBlobDownload(blob, filename); }
-      catch (e) { alert('Não foi possível exportar uma capa externa por restrição do servidor de imagem.'); break; }
+      catch (e) { coverBlocked(); break; }
       await sleep(500);
     }
     renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);

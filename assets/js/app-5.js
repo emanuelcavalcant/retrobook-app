@@ -2,7 +2,7 @@
 // Modelo próprio: fundo escuro com a capa desfocada, cartão claro no centro com quem postou e o conteúdo.
 (() => {
   const W = 1080, H = 1920, CARD_X = 90, CARD_W = 900, PAD = 64, INNER = CARD_W - PAD * 2;
-  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: 'postou', citation: 'citou um livro', quote: 'repostou com comentário' };
+  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: 'postou', citation: 'citou um livro', streak: 'está em sequência', quote: 'repostou com comentário' };
   const AV = ['#B4552F', '#0A6EBD', '#7C3AED', '#0E8A5F', '#DB2777', '#D62828', '#EA580C'];
   const hash = s => [...String(s || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   // Cores do story: seguem o tema que a pessoa está usando no site (claro ou escuro).
@@ -82,6 +82,19 @@
         rows.forEach(([t, font, color, lh]) => { c.font = font; c.fillStyle = color; c.fillText(t, tx, ty); ty += lh; });
       }
       return h + ch;
+    }
+    if (p.kind === 'streak') { // chama, número e os 7 últimos dias
+      if (draw) {
+        const mid = x + w / 2, sz = f(230) / 80, n = String(p.extra.streak), dot = f(66), step = (w - dot) / 6;
+        c.save(); c.translate(mid - 32 * sz, y + f(20)); c.scale(sz, sz); window.rbFlame.paths.forEach((d, i) => { c.fillStyle = i ? '#F2B24C' : T.book; c.fill(new Path2D(d)); }); c.restore();
+        c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = T.book; c.font = `600 ${f(300)}px "Fraunces", Georgia, serif`; c.fillText(n, mid, y + f(510));
+        c.fillStyle = T.fg; c.font = `700 ${f(50)}px "Plus Jakarta Sans", sans-serif`; c.fillText('dias seguidos lendo', mid, y + f(600));
+        window.rbFlame.week(p.createdAt).forEach((l, i) => {
+          const cx = x + dot / 2 + i * step; c.beginPath(); c.arc(cx, y + f(706), dot / 2, 0, Math.PI * 2); c.fillStyle = T.book; c.fill();
+          c.fillStyle = T.muted; c.font = `700 ${f(28)}px "Plus Jakarta Sans", sans-serif`; c.fillText(l, cx, y + f(786));
+        });
+      }
+      return f(800);
     }
     if (p.kind === 'sticker') {
       const sh = Math.round(w / 3);

@@ -4,7 +4,11 @@
   const fmt = n => Number(n).toLocaleString('pt-BR');
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const OUT = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.5,.5,1)';
-  const FLAME = '<svg viewBox="0 0 64 80" aria-hidden="true"><path class="f1" d="M33 2c3 13 23 22 23 45 0 18-11 31-24 31S8 65 8 48c0-11 6-18 11-25 1 6 3 9 6 11 0-13 2-23 8-32z"/><path class="f2" d="M33 38c2 8 11 12 11 23 0 9-5 15-12 15s-12-6-12-14c0-6 3-9 6-13 1 3 2 4 4 5 0-6 1-11 3-16z"/></svg>';
+  const FLAME_PATHS = ['M33 2c3 13 23 22 23 45 0 18-11 31-24 31S8 65 8 48c0-11 6-18 11-25 1 6 3 9 6 11 0-13 2-23 8-32z', 'M33 38c2 8 11 12 11 23 0 9-5 15-12 15s-12-6-12-14c0-6 3-9 6-13 1 3 2 4 4 5 0-6 1-11 3-16z'];
+  const FLAME = `<svg viewBox="0 0 64 80" aria-hidden="true">${FLAME_PATHS.map((d, i) => `<path class="f${i + 1}" d="${d}"/>`).join('')}</svg>`;
+  // Iniciais dos 7 dias que terminam em `at`.
+  const lastWeek = (at = Date.now()) => Array.from({ length: 7 }, (_, i) => new Date(at - (6 - i) * 864e5).toLocaleDateString('pt-BR', { weekday: 'narrow', timeZone: 'America/Sao_Paulo' }));
+  window.rbFlame = { svg: FLAME, paths: FLAME_PATHS, week: lastWeek }; // também usada no post e no story da sequência
   const move = (el, frames, o) => el && !still() && el.animate(frames, { fill: 'backwards', easing: OUT, duration: 500, ...o });
   // Número que sobe de `a` até `b`.
   function count(el, a, b, ms, delay = 0) {
@@ -42,8 +46,8 @@
         } };
     },
     streak({ streak }) {
-      const on = Math.min(7, streak), week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d.toLocaleDateString('pt-BR', { weekday: 'narrow', timeZone: 'America/Sao_Paulo' }); });
-      return { ms: 3200, say: `Sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}`, html: `<div class="rbc-flame">${FLAME}</div>
+      const on = Math.min(7, streak), week = lastWeek();
+      return { ms: 3200, share: streak % 7 ? 0 : streak, say: `Sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}`, html: `<div class="rbc-flame">${FLAME}</div>
         <p class="rbc-big rbc-roll">${streak > 1 && !still() ? `<span class="old">${fmt(streak - 1)}</span>` : ''}<span class="new">${fmt(streak)}</span></p>
         <p class="rbc-sub">${streak === 1 ? 'dia de leitura. Sua sequência começou!' : 'dias seguidos lendo'}</p>
         <div class="rbc-week" aria-hidden="true">${week.map((w, i) => `<span class="${i >= 7 - on ? 'on' : ''}"><i></i>${w}</span>`).join('')}</div>`,
@@ -63,13 +67,22 @@
     const list = scenes.map(([k, data]) => SCENES[k](data)); if (!list.length) return;
     const d = document.createElement('dialog');
     d.className = 'rbc'; d.setAttribute('aria-label', list.map(s => s.say).join('. '));
-    d.innerHTML = '<div class="rbc-card"><div class="rbc-scene"></div><button type="button" class="rbc-go">Continuar</button></div>';
-    const box = d.querySelector('.rbc-scene');
+    d.innerHTML = '<div class="rbc-card"><div class="rbc-scene"></div><div class="rbc-acts" hidden></div><button type="button" class="rbc-go">Continuar</button></div>';
+    const box = d.querySelector('.rbc-scene'), acts = d.querySelector('.rbc-acts'); let streak = 0;
     const next = () => {
       const s = list.shift();
       if (!s) { if (still() || !d.open) return d.close(); d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => d.close(); return; }
       box.innerHTML = s.html; s.play(box);
+      // De 7 em 7 dias de sequência, dá para compartilhar.
+      streak = s.share || 0; acts.hidden = !streak;
+      acts.innerHTML = '<button type="button" class="gf-pill" data-share>Compartilhar</button>';
     };
+    acts.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if ('share' in b.dataset) { acts.innerHTML = '<button type="button" class="gf-pill" data-feed>Publicar no feed</button><button type="button" class="gf-apk-pill" data-story>Gerar story</button>'; acts.firstChild.focus(); }
+      if ('story' in b.dataset) window.rbShareStreak(streak);
+      if ('feed' in b.dataset) { b.disabled = true; b.textContent = 'Publicando…'; const ok = await window.rbPost({ kind: 'streak' }); b.disabled = ok; b.textContent = ok ? 'Publicado' : 'Publicar no feed'; }
+    });
     d.querySelector('.rbc-go').addEventListener('click', next);
     d.addEventListener('close', () => d.remove());
     document.body.append(d); d.showModal(); next();

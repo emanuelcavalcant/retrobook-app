@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, isBlocked, NOT_BLOCKED } from '../_auth.js';
+import { currentUser, json, readJson, isBlocked, isHidden, NOT_BLOCKED } from '../_auth.js';
 
 // Comentários de um post.
 // GET    /api/comments?post=<id>        -> {comments}
@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para ver os comentários.' }, 401);
   const post = await postOf(env, Number(new URL(request.url).searchParams.get('post')));
-  if (!post || await isBlocked(env, user.id, post.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
+  if (!post || await isHidden(env, user.id, post.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
   const { results } = await env.DB.prepare(
     `SELECT c.id, c.body, c.created_at AS createdAt, c.user_id AS userId, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar,
        (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id) AS likes,
@@ -34,7 +34,7 @@ export async function onRequestPost({ request, env }) {
   const body = typeof d?.body === 'string' ? d.body.trim().slice(0, 500) : '';
   if (!body) return json({ error: 'Escreva o comentário.' }, 400);
   const post = await postOf(env, Number(d.postId));
-  if (!post || await isBlocked(env, user.id, post.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
+  if (!post || await isHidden(env, user.id, post.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
   const r = await env.DB.prepare('INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?) RETURNING id').bind(post.id, user.id, body, Date.now()).first();
   return json({ ok: true, id: r.id });
 }
@@ -45,7 +45,7 @@ export async function onRequestPut({ request, env }) {
   const d = await readJson(request, 200);
   const id = Number(d?.commentId);
   const c = Number.isInteger(id) && await env.DB.prepare('SELECT c.user_id AS author, p.user_id AS owner FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?').bind(id).first();
-  if (!c || await isBlocked(env, user.id, c.author) || await isBlocked(env, user.id, c.owner)) return json({ error: 'Esse comentário não existe mais.' }, 404);
+  if (!c || await isBlocked(env, user.id, c.author) || await isHidden(env, user.id, c.owner)) return json({ error: 'Esse comentário não existe mais.' }, 404);
   if (d.on) await env.DB.prepare('INSERT INTO comment_likes (user_id, comment_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, id, Date.now()).run();
   else await env.DB.prepare('DELETE FROM comment_likes WHERE user_id = ? AND comment_id = ?').bind(user.id, id).run();
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM comment_likes WHERE comment_id = ?').bind(id).first();

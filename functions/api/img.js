@@ -1,4 +1,4 @@
-import { currentUser, json, publicUser, sha256 } from '../_auth.js';
+import { currentUser, json, publicUser, sha256, canSee } from '../_auth.js';
 import { putImage, getImage, deleteImage, moveToR2 } from '../_images.js';
 
 // Foto de perfil e capa enviadas pela pessoa (guardadas pelo _images.js: R2, ou D1 nas antigas).
@@ -13,10 +13,13 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const post = q.has('p'), cover = !post && q.get('k') === 'cover'; // p: adesivo postado no feed; cover: capa de livro que a pessoa trocou
   const n = Number(post ? q.get('p') : q.get('u')), kind = post ? 'post' : q.get('k'), b = q.get('b') || '';
   if (!Number.isInteger(n) || !(post || kind in KINDS || (cover && /^[0-9a-f]{32}$/.test(b)))) return new Response('Not found', { status: 404 });
+  // Adesivo de perfil privado: só para quem pode ver, e sem cache compartilhado.
+  const owner = post && await env.DB.prepare('SELECT u.id FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ? AND u.private = 1').bind(n).first();
+  if (owner && !await canSee(env, (await currentUser(env, request))?.id, owner.id)) return new Response('Not found', { status: 404 });
   const img = await getImage(env, kind, cover ? `${n}/${b}` : n);
   if (!img) return new Response('Not found', { status: 404 });
   if (img.old) waitUntil(moveToR2(env)); // ainda há imagens no D1: leva mais um lote para o R2
-  return new Response(img.body, { headers: { 'Content-Type': img.mime, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+  return new Response(img.body, { headers: { 'Content-Type': img.mime, 'Cache-Control': owner ? 'private, max-age=3600' : 'public, max-age=31536000, immutable' } });
 }
 
 // PUT /api/img?k=avatar|banner  (corpo: a imagem JPEG ou WebP) -> salva e devolve a pessoa atualizada.

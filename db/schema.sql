@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
   display_name  TEXT,          -- nome editado pela pessoa (o "name" vem do Google a cada login)
   banner        TEXT,          -- capa do perfil: "preset:<id>", URL https ou /api/img (enviada)
   photo_at      INTEGER,       -- versão da foto enviada; sem ela, usa avatar_url do Google
-  notif_seen_at INTEGER NOT NULL DEFAULT 0 -- notificações vistas até (ms)
+  notif_seen_at INTEGER NOT NULL DEFAULT 0, -- notificações vistas até (ms)
+  private       INTEGER NOT NULL DEFAULT 0 -- 1 = só quem foi aceito vê o perfil
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_handle ON users(handle);
 
@@ -60,6 +61,10 @@ CREATE TABLE IF NOT EXISTS likes (user_id INTEGER NOT NULL REFERENCES users(id) 
 CREATE INDEX IF NOT EXISTS idx_likes_post ON likes(post_id);
 CREATE TABLE IF NOT EXISTS follows (follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (follower_id, followee_id), CHECK (follower_id <> followee_id));
 CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee_id);
+
+-- Pedidos para seguir perfis privados (users.private = 1), até a pessoa aceitar ou recusar.
+CREATE TABLE IF NOT EXISTS follow_requests (follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (follower_id, followee_id), CHECK (follower_id <> followee_id));
+CREATE INDEX IF NOT EXISTS idx_follow_requests_followee ON follow_requests(followee_id);
 
 -- Foto e capa enviadas pela pessoa (photo_at = versão da foto; sem ela, usa a foto do Google).
 CREATE TABLE IF NOT EXISTS user_images (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('avatar','banner')), mime TEXT NOT NULL, data BLOB NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, kind));

@@ -1353,7 +1353,7 @@
     body.is-app [data-site-only], body.is-app:not(.app-login) [data-login] { display: none !important; }
     body:not(.is-member) [data-member-only], body.is-member [data-guest-only] { display: none !important; }
     body.is-member :is(#sidebarApkBtn, #topbarApkBtn, #heroApkBtn) { display: none !important; }
-    html body:is([data-view="feed"], [data-view="about"]) .m-large-title { display: none !important; }
+    html body:is([data-view="feed"], [data-view="about"], [data-view="club"]) .m-large-title { display: none !important; }
     /* =========================================================================
        REDESIGN 2026 — CAMADA VISUAL (APP NATIVO NO CELULAR, SITE FLUIDO NO PC)
        Mantém todas as classes/IDs usados pelo JS; só sobrescreve o visual.
@@ -2003,7 +2003,7 @@
     .rbf-menu button small { font-weight: 500; font-size: 12px; color: var(--muted); }
     .rbf-menu button:hover, .rbf-menu button:focus-visible { background: var(--surface-soft); }
     .rbf-empty { text-align: center; color: var(--muted); padding: 32px 20px; font-size: 14.5px; line-height: 1.55; }
-    .rbf-toast { position: fixed; z-index: 400; left: 50%; bottom: calc(var(--tabbar-h, 0px) + 40px); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow-md); max-width: 90vw; }
+    .rbf-toast { position: fixed; z-index: 400; inset: auto; margin: 0; border: 0; width: max-content; left: 50%; bottom: calc(var(--tabbar-h, 0px) + 40px); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow-md); max-width: 90vw; }
     .rbf-now { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; }
     .rbf-now b { font-size: 14px; }
 
@@ -2163,7 +2163,7 @@
     .rbf-book .rbf-cover { cursor: pointer; }
     .rbf-more, .rbf-end { text-align: center; color: var(--muted); font-size: 13.5px; padding: 18px 12px 8px; }
     .rbf-sticker { display: block; width: 100%; height: auto; aspect-ratio: 3 / 1; border-radius: 14px; margin-top: 4px; }
-    .rbf-share { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+    div.rbf-share { align-items: stretch; margin: 0; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
     .rbf-share-pv { display: grid; place-items: center; min-height: 200px; }
     .rbf-share-pv img { width: min(100%, 280px); aspect-ratio: 9 / 16; border-radius: 16px; box-shadow: 0 14px 34px rgba(0,0,0,.25); display: block; }
     .rbf-share-acts { display: flex; gap: 10px; justify-content: flex-end; }
@@ -2294,6 +2294,34 @@
     .rbc-week { display: flex; justify-content: space-between; width: 100%; margin-top: 22px; } .rbc-week span { display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
     .rbc-week span::before { content: ''; grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-soft); } .rbc-week i { grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%; } .rbc-week .on i { background: var(--accent); } .rbc-week .on { color: var(--text); }
     .rbc-go { justify-self: center; min-height: 44px; padding: 0 18px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .rbc-acts { display: flex; gap: 10px; } .rbc-acts[hidden] { display: none; } .rbc-acts button { flex: 1; height: 46px; padding: 0 8px; font-size: 14px; justify-content: center; }
+    :is(.rbp-dialog .actions, .rbf-share-acts) { align-items: center; } :is(.rbp-dialog .actions, .rbf-share-acts) button { height: 44px; min-height: 0; }
+    .rbf-streak { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 18px; background: var(--accent-soft); }
+    .rbf-streak svg { flex: none; width: 52px; } .rbf-streak .f1 { fill: var(--accent); } .rbf-streak .f2 { fill: #F2B24C; }
+    .rbf-streak p { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.2; } .rbf-streak b { display: block; font-family: 'Fraunces', Georgia, serif; font-size: 2.9rem; font-weight: 600; line-height: 1; letter-spacing: -.03em; color: var(--accent); font-variant-numeric: lining-nums; }
+
+    /* Perfil privado e story pela foto do perfil */
+    button.rb-profile-ring { border: 0; font: inherit; color: inherit; cursor: pointer; transition: transform .2s var(--ease); } button.rb-profile-ring:hover { transform: scale(1.03); } button.rb-profile-ring:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    fieldset.rbp-seg { width: 100%; } .rbp-seg.is-two { grid-template-columns: 1fr 1fr; }
+    .rbp-lock { display: inline-block; vertical-align: -2px; margin-left: 2px; line-height: 0; }
+    .rbp-locked { display: grid; justify-items: center; gap: 10px; padding: 44px 24px; border: 1px solid var(--border); border-radius: 24px; background: var(--surface); text-align: center; }
+    .rbp-locked svg { width: 38px; height: 38px; color: var(--accent); } .rbp-locked h3 { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 1.4rem; line-height: 1.15; } .rbp-locked p { margin: 0; max-width: 36ch; color: var(--muted); font-size: 15px; }
+    .rbf-note.is-ask { display: grid; gap: 10px; cursor: default; } .rbf-ask-who { display: flex; gap: 12px; align-items: flex-start; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    .rbf-ask-acts { display: flex; gap: 8px; padding-left: 42px; } .rbf-ask-acts .rbf-btn { min-width: 100px; justify-content: center; }
+
+    /* Avisos e perguntas do app (rbPopup) */
+    .rbp-dialog.is-pop { width: min(90vw, 380px); } .rbp-dialog .rbp-pop { padding: 24px; gap: 10px; }
+    .rbp-pop h3 { font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; } .rbp-pop p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
+    .rbp-pop .actions { margin-top: 10px; } .rbp-pop .actions button { flex: 1; height: 46px; font-size: 14.5px; justify-content: center; }
+
+    /* Clube do Livro (em breve) */
+    .clube { display: grid; gap: 30px; padding: 32px 24px; border-radius: 28px; background: linear-gradient(135deg, #1F1B18 30%, #7A3A20); color: #FAF6EF; }
+    .clube-txt { display: grid; justify-items: start; align-content: center; gap: 14px; min-width: 0; }
+    .clube-tag { padding: 7px 14px; border-radius: 99px; background: #F2BE22; color: #1F1B18; font-size: 13px; font-weight: 700; line-height: 1; }
+    .clube h1 { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: clamp(2.5rem, 6vw, 4.4rem); font-weight: 600; line-height: 1; letter-spacing: -.03em; color: inherit; } .clube h1 em { color: #F0A27C; font-weight: 500; }
+    .clube p { margin: 0; max-width: 44ch; font-size: 1.05rem; color: rgba(250,246,239,.82); }
+    .clube-art { display: block; width: min(100%, 400px); justify-self: center; }
+    @media (min-width: 961px) { .clube { grid-template-columns: 1.1fr .9fr; min-height: 460px; margin-top: 32px; padding: 56px; } }
 
     /* Início: apresentação do site (ht-) */
     .home-hero-sub { text-wrap: balance; }
@@ -2466,6 +2494,10 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
         <span class="nav-item-text">Início</span>
       </button>
+      <button type="button" class="app-nav-item" data-view="club">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2zM22 5.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg>
+        <span class="nav-item-text">Clube do Livro</span>
+      </button>
       <button type="button" class="app-nav-item" data-view="studio">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="9" y1="3" x2="9" y2="21"/><path d="M14 9h4"/><path d="M14 14h4"/></svg>
         <span class="nav-item-text">Estúdio</span>
@@ -2614,6 +2646,24 @@
       <!-- ===============================================================
            VIEW 1: INÍCIO (ABERTO, INTERATIVO, FLUIDO, SEM CAIXOTES)
            =============================================================== -->
+      <section class="app-view hidden" id="viewClub">
+        <div class="clube">
+          <div class="clube-txt">
+            <span class="clube-tag">Em breve</span>
+            <h1>Clube do <em>Livro</em></h1>
+            <p>Um lugar para ler junto e conversar sobre o livro com outros leitores. Ainda estamos preparando, e a novidade vai aparecer aqui.</p>
+          </div>
+          <svg class="clube-art" viewBox="0 0 320 260" aria-hidden="true">
+            <path d="M28 22h126a18 18 0 0 1 18 18v52a18 18 0 0 1-18 18H74l-26 24v-24H28a18 18 0 0 1-18-18V40a18 18 0 0 1 18-18z" fill="#E98B5E"/>
+            <path d="M38 52h104M38 78h66" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+            <path d="M206 66h86a18 18 0 0 1 18 18v36a18 18 0 0 1-18 18h-8v22l-24-22h-54a18 18 0 0 1-18-18V84a18 18 0 0 1 18-18z" fill="#F2BE22"/>
+            <path d="M215 102h68" stroke="#1F1B18" stroke-width="9" stroke-linecap="round"/>
+            <path d="M160 178c-28-20-66-24-108-22v76c42-2 80 2 108 22 28-20 66-24 108-22v-76c-42-2-80 2-108 22z" fill="#FAF6EF"/>
+            <path d="M160 178v76M78 180c22 0 42 3 58 10M78 202c22 0 42 3 58 10M242 180c-22 0-42 3-58 10M242 202c-22 0-42 3-58 10" fill="none" stroke="#CDBBA5" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </section>
+
       <section class="app-view" id="viewHome">
         <div class="home-hero-open" id="gfStoryRoot">
           <span class="hero-eyebrow-pill"><span class="hero-live-dot" aria-hidden="true"></span> A REDE SOCIAL DE QUEM LÊ</span>
@@ -2882,7 +2932,7 @@
             <details><summary>O RetroBook é gratuito?</summary><p>Sim. O site, o Estúdio e o aplicativo para Android são gratuitos.</p></details>
             <details><summary>Preciso criar uma conta?</summary><p>Só para ter estante, perfil e feed. Para criar e baixar Stories no Estúdio, não precisa.</p></details>
             <details><summary>O que vocês usam da minha conta Google?</summary><p>Só seu nome, e-mail e foto. Nada é publicado em seu nome.</p></details>
-            <details><summary>Quem pode ver meu perfil?</summary><p>Qualquer pessoa com o link vê sua estante, suas resenhas e suas estatísticas, mesmo sem ter conta. Seu e-mail não aparece.</p></details>
+            <details><summary>Quem pode ver meu perfil?</summary><p>No perfil público, qualquer pessoa com o link vê sua estante, suas resenhas e suas estatísticas, mesmo sem ter conta. No perfil privado, só quem você aceitar vê tudo; os outros veem seu nome, seus seguidores, quantos livros e páginas você leu e sua nota média. Você escolhe em Configurações. Seu e-mail não aparece.</p></details>
             <details><summary>Já uso outro aplicativo. Perco minha lista?</summary><p>Não. Exporte a lista em um arquivo CSV (do Maratona.app, do Skoob, do Goodreads ou de uma planilha) e envie para o RetroBook.</p></details>
             <details><summary>Funciona no celular?</summary><p>Sim. Abra o site no navegador do Android ou do iPhone. Para Android também há um aplicativo.</p></details>
           </div>
@@ -3381,6 +3431,10 @@
   <button type="button" class="mtb-btn" data-view="books" aria-label="Livros" data-member-only>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
     <span>Livros</span>
+  </button>
+  <button type="button" class="mtb-btn" data-view="club" aria-label="Clube do Livro">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2zM22 5.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg>
+    <span>Clube</span>
   </button>
   <button type="button" class="mtb-btn" data-view="studio" aria-label="Estúdio">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>

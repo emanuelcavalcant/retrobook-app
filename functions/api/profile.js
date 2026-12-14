@@ -3,7 +3,7 @@ import { deleteImage } from '../_images.js';
 
 const BANNER_PRESETS = ['terracota', 'por-do-sol', 'salvia', 'oceano', 'ameixa', 'noite', 'papel'];
 
-// PUT /api/profile {name?, banner?} -> edita o nome exibido e a capa do perfil.
+// PUT /api/profile {name?, banner?, private?} -> edita o nome exibido, a capa e a privacidade do perfil.
 export async function onRequestPut({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Faça login de novo.' }, 401);
@@ -11,6 +11,7 @@ export async function onRequestPut({ request, env }) {
   if (!d) return json({ error: 'Pedido inválido.' }, 400);
 
   let displayName = user.display_name, banner = user.banner;
+  const priv = 'private' in d ? Number(d.private === true) : user.private;
   if ('name' in d) {
     const name = typeof d.name === 'string' ? d.name.trim().replace(/\s+/g, ' ') : '';
     if (name.length < 1 || name.length > 50) return json({ error: 'O nome precisa ter de 1 a 50 caracteres.' }, 400);
@@ -23,8 +24,13 @@ export async function onRequestPut({ request, env }) {
     if (!ok) return json({ error: 'Capa inválida.' }, 400);
     banner = b || null;
   }
-  await env.DB.prepare('UPDATE users SET display_name = ?, banner = ? WHERE id = ?').bind(displayName, banner, user.id).run();
+  await env.DB.prepare('UPDATE users SET display_name = ?, banner = ?, private = ? WHERE id = ?').bind(displayName, banner, priv, user.id).run();
+  // Voltou a ser público: os pedidos que esperavam resposta são aceitos.
+  if (user.private && !priv) await env.DB.batch([
+    env.DB.prepare('INSERT INTO follows (follower_id, followee_id, created_at) SELECT follower_id, followee_id, created_at FROM follow_requests WHERE followee_id = ? ON CONFLICT DO NOTHING').bind(user.id),
+    env.DB.prepare('DELETE FROM follow_requests WHERE followee_id = ?').bind(user.id),
+  ]);
   // Trocou a capa enviada por um tema ou pela capa de um livro: apaga a imagem que não é mais usada.
   if (banner !== user.banner && (user.banner || '').startsWith('/api/img')) await deleteImage(env, 'banner', user.id);
-  return json({ user: publicUser({ ...user, display_name: displayName, banner }) });
+  return json({ user: publicUser({ ...user, display_name: displayName, banner, private: priv }) });
 }

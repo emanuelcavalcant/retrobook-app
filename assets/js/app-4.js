@@ -16,8 +16,9 @@
   };
   function toast(msg) {
     document.querySelectorAll('.rbf-toast').forEach(t => t.remove());
-    const t = document.createElement('div'); t.className = 'rbf-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
-    document.body.appendChild(t); setTimeout(() => t.remove(), 2800);
+    const t = document.createElement('div'); t.className = 'rbf-toast'; t.setAttribute('role', 'status'); t.textContent = msg; t.popover = 'manual';
+    document.body.appendChild(t); t.showPopover?.(); // popover: aparece também por cima de uma janela aberta
+    setTimeout(() => t.remove(), 2800);
   }
   function cover(b, w) {
     const [c1, c2] = PAL[hash(b.title || '') % PAL.length];
@@ -47,7 +48,7 @@
   }
 
   // ---------- Desenho de um post ----------
-  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', citation: 'citou um livro', quote: 'repostou com comentário' };
+  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', citation: 'citou um livro', streak: 'está em sequência', quote: 'repostou com comentário' };
   const who = p => `data-user="${esc(p.handle || '')}"`;
   const head = (p, sm) => `<div class="rbf-head"><button type="button" class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}">${av(p, sm ? 'sm' : '')}</button>
     <div class="rbf-meta"><p class="rbf-line1"><button type="button" class="rbf-who rbf-name" ${who(p)}>${esc(p.name)}</button> <span class="act">${ACT[p.kind] || ''}</span></p>
@@ -74,6 +75,7 @@
     if (p.kind === 'text') return textOf(p);
     if (p.kind === 'citation') return `<figure class="rbf-cite">${textOf(p, 'blockquote', 'rbf-cite-t')}
       <figcaption class="rbf-book">${cover(p)}<div><h3>${esc(p.title)}</h3>${p.author ? `<div class="au">${esc(p.author)}</div>` : ''}${p.extra?.page ? `<div class="au">Página ${fmt(p.extra.page)}</div>` : ''}</div></figcaption></figure>`;
+    if (p.kind === 'streak') return `<div class="rbf-streak">${window.rbFlame.svg}<p><b>${fmt(p.extra.streak)}</b> dias seguidos lendo</p></div>`;
     if (p.kind === 'sticker') return `<img class="rbf-sticker" src="/api/img?p=${p.id}" alt="Adesivo de ${esc(p.title || 'livro')}" loading="lazy" width="1500" height="500">`;
     if (p.kind === 'retro') {
       const x = p.extra || {};
@@ -125,6 +127,8 @@
     });
   }
 
+  window.rbShareStreak = streak => sharePostStory({ id: 'sequencia', kind: 'streak', name: window.rbMe.name, handle: window.rbMe.handle, avatar: window.rbMe.avatar, extra: { streak } });
+
   // ---------- Lista de posts (Feed e aba Republicados do Perfil usam a mesma) ----------
   const lists = new Set();
   const reloadAll = () => lists.forEach(l => l.el.isConnected && l.load(true));
@@ -138,7 +142,7 @@
         return `<article class="rbf-card rbf-post" data-id="${o.id}" data-by="${esc(p.mine ? 'Você' : p.name)}"><div class="rbf-tag">${ICON.repost.replace(/18/g, '14')}${p.mine ? 'Você repostou' : `${esc(p.name)} repostou`} • ${ago(p.createdAt)}</div>${head(o)}${body(o)}${foot(o)}</article>`;
       }
       const inner = p.kind === 'quote'
-        ? `${head(p)}${textOf(p)}${o ? `<div class="rbf-quoted">${head(o, true)}${body(o)}</div>` : '<div class="rbf-quoted rbf-empty" style="padding:14px">Esse post foi apagado.</div>'}`
+        ? `${head(p)}${textOf(p)}${o ? `<div class="rbf-quoted">${head(o, true)}${body(o)}</div>` : '<div class="rbf-quoted rbf-empty" style="padding:14px">Esse post não está mais disponível.</div>'}`
         : `${head(p)}${body(p)}`;
       return `<article class="rbf-card rbf-post" data-id="${p.id}">${inner}${foot(p)}</article>`;
     };
@@ -177,7 +181,7 @@
       if (e.target.closest('[data-comments]')) return openComments(t, n => { t.comments = n; L.render(); });
       if (e.target.closest('[data-share]')) return sharePostStory(t, t.refId ? L.refs.get(t.refId) : null, art.dataset.by || '');
       if (e.target.closest('[data-del]')) {
-        if (!confirm('Apagar este post? Não dá para desfazer.')) return;
+        if (!await window.rbPopup({ title: 'Apagar este post?', text: 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' })) return;
         try { await call('DELETE', `/api/posts?id=${t.id}`); toast('Post apagado'); reloadAll(); } catch (ex) { toast(ex.message); }
         return;
       }
@@ -258,7 +262,7 @@
           const on = !c.liked; c.liked = on; c.likes += on ? 1 : -1; draw();
           try { c.likes = (await call('PUT', '/api/comments', { commentId: c.id, on })).likes; draw(); } catch (ex) { c.liked = !on; c.likes += on ? -1 : 1; draw(); toast(ex.message); }
         }
-        if (e.target.closest('[data-cdel]') && confirm('Apagar este comentário?')) {
+        if (e.target.closest('[data-cdel]') && await window.rbPopup({ title: 'Apagar este comentário?', text: 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' })) {
           try { await call('DELETE', `/api/comments?id=${c.id}`); list = list.filter(x => x !== c); draw(); } catch (ex) { toast(ex.message); }
         }
       });
@@ -281,7 +285,7 @@
   const snip = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   function noteText(n) {
     const who = `<b>${esc(n.name)}</b>`, what = n.title ? `<q>${esc(snip(n.title, 50))}</q>` : n.postBody ? `<q>${esc(snip(n.postBody, 50))}</q>` : '';
-    return { follow: `${who} começou a seguir você`, like: `${who} curtiu seu post ${what}`, repost: `${who} repostou seu post ${what}`,
+    return { follow_request: `${who} pediu para seguir você`, follow: `${who} começou a seguir você`, like: `${who} curtiu seu post ${what}`, repost: `${who} repostou seu post ${what}`,
       quote: `${who} repostou com comentário: <q>${esc(snip(n.text))}</q>`, comment: `${who} comentou: <q>${esc(snip(n.text))}</q>`,
       comment_like: `${who} curtiu seu comentário <q>${esc(snip(n.text, 50))}</q>` }[n.type] || who;
   }
@@ -294,14 +298,24 @@
       const box = d.querySelector('[data-list]');
       call('GET', '/api/notifications').then(r => {
         items = r.items;
-        box.innerHTML = items.length ? items.map((n, i) => `<button type="button" class="rbf-note${n.unread ? ' unread' : ''}" data-n="${i}">${av(n, 'sm')}
+        box.innerHTML = items.length ? items.map((n, i) => n.type === 'follow_request' ? `<div class="rbf-note is-ask${n.unread ? ' unread' : ''}" data-n="${i}"><button type="button" class="rbf-ask-who">${av(n, 'sm')}
+          <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>
+          <div class="rbf-ask-acts"><button type="button" class="rbf-btn primary sm" data-accept="1">Aceitar</button><button type="button" class="rbf-btn sm" data-accept="">Recusar</button></div></div>` : `<button type="button" class="rbf-note${n.unread ? ' unread' : ''}" data-n="${i}">${av(n, 'sm')}
           <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>`).join('')
           : '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
         if (r.unread) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
       }).catch(ex => { box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
-      d.addEventListener('click', e => {
+      d.addEventListener('click', async e => {
         const el = e.target.closest('[data-n]'); if (!el) return;
-        const n = items[+el.dataset.n]; d.close();
+        const n = items[+el.dataset.n], b = e.target.closest('[data-accept]');
+        if (b) {
+          const acts = b.parentElement, yes = b.dataset.accept === '1'; acts.querySelectorAll('button').forEach(x => { x.disabled = true; });
+          try { await call('PUT', '/api/follows', { handle: n.handle, accept: yes }); acts.innerHTML = `<small>${yes ? 'Pedido aceito' : 'Pedido recusado'}</small>`; window.rbRefreshCounts?.(); }
+          catch (ex) { toast(ex.message); acts.querySelectorAll('button').forEach(x => { x.disabled = false; }); }
+          return;
+        }
+        if (e.target.closest('.rbf-ask-acts')) return;
+        d.close();
         if (n.type === 'follow' || !n.post) openUser(n.handle); else openComments({ id: n.post });
       });
     });
@@ -309,7 +323,7 @@
 
   // ---------- Seguir e cartão da pessoa ----------
   async function follow(handle, on) {
-    try { const d = await call('PUT', '/api/follows', { handle, on }); toast(on ? `Agora você segue @${handle}` : `Você deixou de seguir @${handle}`); reloadAll(); loadRings(); return d.user; }
+    try { const d = await call('PUT', '/api/follows', { handle, on }); toast(on ? d.user.followed ? `Agora você segue @${handle}` : `Pedido enviado para @${handle}` : d.canceled ? 'Pedido cancelado' : `Você deixou de seguir @${handle}`); reloadAll(); loadRings(); return d.user; }
     catch (ex) { toast(ex.message); return null; }
   }
   window.rbFollow = follow;
@@ -366,13 +380,16 @@
   });
 
   // Os stories da própria pessoa, montados com o que já está no aparelho: o livro "lendo" e as páginas de cada dia desta semana.
-  function myStory(b) {
-    const me = window.rbMe || {}, pages = Number(b.pages) || 0, cur = Number(b.currentPage) || 0;
+  const myStory = b => ({ mine: true, ...storyOf(window.rbMe || { name: 'Você' }, b, window.rbReadingLog ? window.rbReadingLog().dayPages : {}) });
+  // Foto do perfil de outra pessoa: o mesmo story da bolinha, mesmo sem seguir.
+  window.rbOpenStoryOf = (person, b, dayPages) => b && openStories(storyOf(person, b, dayPages));
+  function storyOf(who, b, week) {
+    const pages = Number(b.pages) || 0, cur = Number(b.currentPage) || 0;
     const d = new Date(), mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
     const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-    return { mine: true, name: me.name || 'Você', handle: me.handle, avatar: me.avatar, title: b.title, author: b.author, cover: b.coverUrl,
+    return { name: who.name || who.handle, handle: who.handle, avatar: who.avatar, createdAt: who.updatedAt, title: b.title, author: b.author, cover: b.coverUrl,
       pct: b.pct ?? (pages ? Math.round(cur / pages * 100) : 0), body: pages ? `Página ${cur} de ${pages}` : '',
-      week: window.rbReadingLog ? window.rbReadingLog().dayPages : {}, weekStart: iso(mon) };
+      week, weekStart: iso(mon) };
   }
 
   // Stories de uma pessoa: 1) a leitura atual (porcentagem e página sobem de 0 até o valor de agora);
@@ -614,7 +631,7 @@
     const sh = e.target.closest('[data-sh]')?.dataset.sh, bk = e.target.closest('[data-bk]');
     const sec = e.target.closest('[data-sid]'), s = sec && shelves.find(x => x.id === Number(sec.dataset.sid));
     try {
-      if (sh === 'new') { const name = prompt('Nome da nova estante:'); if (name && name.trim()) { await shelvesCall({ action: 'create', name }); toast('Estante criada'); } return; }
+      if (sh === 'new') { const name = await window.rbPopup({ title: 'Nova estante', text: 'Que nome ela vai ter?', ok: 'Criar', cancel: 'Cancelar', value: '' }); if (name) { await shelvesCall({ action: 'create', name }); toast('Estante criada'); } return; }
       if (!s) return;
       if (sh === 'up' || sh === 'down') {
         const ids = shelves.filter(x => !x.owned && !x.abandoned).map(x => x.id), i = ids.indexOf(s.id), j = sh === 'up' ? i - 1 : i + 1;
@@ -648,8 +665,8 @@
         if (f.elements.priv.checked !== s.private) await shelvesCall({ action: 'private', id: s.id, on: f.elements.priv.checked });
         toast(f.elements.priv.checked ? 'Estante salva • só você vê' : 'Estante salva');
       }); });
-      d.querySelector('[data-del-shelf]')?.addEventListener('click', () => {
-        if (confirm(`Apagar a estante “${s.name}”? Os livros dela saem só desta lista.`)) run(async () => { organizing = null; await shelvesCall({ action: 'delete', id: s.id }); toast('Estante apagada'); });
+      d.querySelector('[data-del-shelf]')?.addEventListener('click', async () => {
+        if (await window.rbPopup({ title: `Apagar a estante “${s.name}”?`, text: 'Os livros dela saem só desta lista.', ok: 'Apagar', cancel: 'Cancelar' })) run(async () => { organizing = null; await shelvesCall({ action: 'delete', id: s.id }); toast('Estante apagada'); });
       });
     });
   }

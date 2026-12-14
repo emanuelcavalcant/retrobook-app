@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle, safeCover, isBlocked, NOT_BLOCKED } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE } from '../_auth.js';
 import { today } from './books.js';
 import { putImage, deleteImage } from '../_images.js';
 
@@ -25,12 +25,12 @@ const SELECT = `SELECT p.id, p.kind, p.book_title AS title, p.book_author AS aut
   FROM posts p JOIN users u ON u.id = p.user_id`;
 
 const FOLLOWED = 'SELECT followee_id FROM follows WHERE follower_id = ?1';
-const NB = NOT_BLOCKED('p.user_id');
+const NB = `${NOT_BLOCKED('p.user_id')} AND ${CAN_SEE('p.user_id')}`; // sem bloqueio e sem perfil privado que não aceitou você
 
 function shape(r, meId) {
   let extra = null;
   try { extra = r.extra ? JSON.parse(r.extra) : null; } catch {}
-  return { ...r, extra, kind: r.kind === 'text' && extra?.cite ? 'citation' : r.kind, liked: !!r.liked, reposted: !!r.reposted, following: !!r.following, mine: r.userId === meId, userId: undefined };
+  return { ...r, extra, kind: r.kind === 'text' && extra?.cite ? 'citation' : r.kind === 'text' && extra?.streak ? 'streak' : r.kind, liked: !!r.liked, reposted: !!r.reposted, following: !!r.following, mine: r.userId === meId, userId: undefined };
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 
@@ -96,7 +96,7 @@ export async function onRequestGet({ request, env }) {
   return json({ posts: rows.map(r => shape(r, user.id)), refs: refs.map(r => shape(r, user.id)), more });
 }
 
-// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; citação: {kind: 'citation', title, author, cover, genre, body, page}
+// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; citação: {kind: 'citation', title, author, cover, genre, body, page}; sequência de leitura: {kind: 'streak'}
 // POST /api/posts?title=&author=&cover=&genre=  (corpo: PNG/WebP do adesivo 3:1 feito no Estúdio).
 async function postSticker(request, env, user, mime) {
   const q = new URL(request.url).searchParams, str = (k, max) => (q.get(k) || '').trim().slice(0, max);
@@ -120,8 +120,8 @@ export async function onRequestPost({ request, env }) {
   const d = await readJson(request, 12000);
   if (!d) return json({ error: 'json' }, 400);
   const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
-  // Citação: no banco é um post de texto com livro e extra.cite (a coluna kind só aceita os tipos antigos).
-  const cite = d.kind === 'citation', kind = cite ? 'text' : KINDS.includes(d.kind) ? d.kind : '';
+  // Citação e sequência: no banco são posts de texto com extra.cite ou extra.streak (a coluna kind só aceita os tipos antigos).
+  const cite = d.kind === 'citation', streak = d.kind === 'streak', kind = cite || streak ? 'text' : KINDS.includes(d.kind) ? d.kind : '';
   const body = str(d.body, kind === 'review' ? 2000 : 1000), title = str(d.title, 300), author = str(d.author, 200), genre = str(d.genre, 80);
   const cover = safeCover(d.cover);
   const rating = d.rating == null ? null : Number(d.rating);
@@ -129,18 +129,24 @@ export async function onRequestPost({ request, env }) {
   const refId = d.refId == null ? null : Number(d.refId);
   let extra = null;
   if (cite) { const page = Number(d.page); extra = JSON.stringify({ cite: 1, page: Number.isInteger(page) && page > 0 && page <= 20000 ? page : null }); }
+  else if (streak) { // o número vem dos dias gravados, não do aparelho
+    const days = new Set((await env.DB.prepare('SELECT day FROM reading_days WHERE user_id = ?').bind(user.id).all()).results.map(r => r.day));
+    let n = 0; for (let t = Date.parse(`${today()}T12:00:00Z`); days.has(new Date(t).toISOString().slice(0, 10)); t -= 864e5) n++;
+    if (n < 7) return json({ error: 'Sua sequência ainda não chegou a 7 dias.' }, 400);
+    extra = JSON.stringify({ streak: n });
+  }
   else if (d.extra != null && kind !== 'text') { extra = JSON.stringify(d.extra); if (extra.length > 3000) return json({ error: 'Dados grandes demais.' }, 400); }
 
   if (!kind) return json({ error: 'Tipo de post inválido.' }, 400);
   if (rating !== null && (!Number.isInteger(rating * 2) || rating < 0.5 || rating > 5)) return json({ error: 'A nota vai de meia a 5 estrelas.' }, 400);
   if (pct !== null && (!Number.isInteger(pct) || pct < 0 || pct > 100)) return json({ error: 'Porcentagem inválida.' }, 400);
   if ((cite || kind === 'review' || kind === 'reading') && !title) return json({ error: 'Informe o livro.' }, 400);
-  if ((kind === 'text' || kind === 'quote') && !body) return json({ error: 'Escreva alguma coisa.' }, 400);
+  if ((kind === 'text' || kind === 'quote') && !streak && !body) return json({ error: 'Escreva alguma coisa.' }, 400);
 
   if (kind === 'repost' || kind === 'quote') {
     if (!Number.isInteger(refId)) return json({ error: 'Post original inválido.' }, 400);
     const orig = await env.DB.prepare('SELECT id, kind, ref_id, user_id FROM posts WHERE id = ?').bind(refId).first();
-    if (!orig || await isBlocked(env, user.id, orig.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
+    if (!orig || await isHidden(env, user.id, orig.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
     // Repostar um repost simples reposta o original.
     const target = orig.kind === 'repost' ? orig.ref_id : orig.id;
     if (kind === 'repost') {

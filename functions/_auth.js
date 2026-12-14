@@ -30,7 +30,7 @@ export async function currentUser(env, request) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return await env.DB.prepare(
-    `SELECT u.id, u.name, u.email, u.avatar_url, u.photo_at, u.handle, u.handle_set_at, u.display_name, u.banner
+    `SELECT u.id, u.name, u.email, u.avatar_url, u.photo_at, u.handle, u.handle_set_at, u.display_name, u.banner, u.private
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?`
   ).bind(await sha256(token), Date.now()).first();
@@ -43,7 +43,7 @@ export function publicUser(u) {
   return {
     name: u.display_name || u.name, email: u.email,
     avatar: u.photo_at ? `/api/img?u=${u.id}&k=avatar&v=${u.photo_at}` : u.avatar_url, hasPhoto: Boolean(u.photo_at),
-    handle: u.handle, banner: u.banner,
+    handle: u.handle, banner: u.banner, private: !!u.private,
     handleChangeAt: u.handle && u.handle_set_at ? u.handle_set_at + HANDLE_LOCK_MS : null
   };
 }
@@ -79,6 +79,20 @@ export async function isBlocked(env, a, b) {
 }
 // Trecho SQL: o autor (coluna informada) não tem bloqueio com ?1 (quem está vendo).
 export const NOT_BLOCKED = col => `NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ?1 AND bk.blocked_id = ${col}) OR (bk.blocker_id = ${col} AND bk.blocked_id = ?1))`;
+
+// Perfil privado: só a própria pessoa e quem ela aceitou veem estante, posts e o resto. meId 0 = visitante.
+export const CAN_SEE = col => `(${col} = ?1 OR NOT EXISTS (SELECT 1 FROM users pu WHERE pu.id = ${col} AND pu.private = 1) OR EXISTS (SELECT 1 FROM follows pf WHERE pf.follower_id = ?1 AND pf.followee_id = ${col}))`;
+export async function canSee(env, meId, id) {
+  return !!(await env.DB.prepare(`SELECT ${CAN_SEE('?2')} AS ok`).bind(meId || 0, id).first()).ok;
+}
+// O post de `owner` não aparece para `meId`: bloqueio ou perfil privado.
+export const isHidden = async (env, meId, owner) => await isBlocked(env, meId, owner) || !await canSee(env, meId, owner);
+// Para os GET ?handle=<@> do perfil: {id} ou {error: resposta pronta} (não existe, bloqueio ou privado).
+export async function profileOf(env, request, handle) {
+  const id = await userIdByHandle(env, handle, request);
+  if (!id) return { error: json({ error: 'Pessoa não encontrada.' }, 404) };
+  return await canSee(env, (await currentUser(env, request))?.id, id) ? { id } : { error: json({ error: 'Este perfil é privado.' }, 403) };
+}
 
 // Cria ou atualiza a pessoa pelos dados do Google e abre uma sessão. Devolve os cookies de login.
 export async function signIn(env, info) {

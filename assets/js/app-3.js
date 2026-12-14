@@ -10,7 +10,7 @@
     const btn = document.getElementById('studioPublishBtn');
     if (btn.textContent.includes('adesivo')) {
       btn.disabled = true;
-      window.rbStudioSticker().then(s => s ? window.rbPost({ sticker: s }) : alert('Não foi possível gerar o adesivo (a capa pode estar bloqueada). Tente enviar a capa manualmente.')).finally(() => { btn.disabled = false; });
+      window.rbStudioSticker().then(s => s ? window.rbPost({ sticker: s }) : window.rbPopup({ title: 'Não foi possível gerar o adesivo', text: 'A capa pode estar bloqueada pelo site de origem. Troque a capa ou envie uma foto dela.' })).finally(() => { btn.disabled = false; });
       return;
     }
     const d = window.rbStudioPost && window.rbStudioPost();

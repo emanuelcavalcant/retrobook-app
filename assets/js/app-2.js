@@ -92,7 +92,7 @@
   }
 
   async function logout() {
-    if (!confirm('Sair da sua conta do RetroBook?')) return;
+    if (!await window.rbPopup({ title: 'Sair da sua conta?', text: 'Seus livros continuam salvos. É só entrar de novo com o Google para ver tudo.', ok: 'Sair', cancel: 'Cancelar' })) return;
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     location.reload();
   }
@@ -674,7 +674,7 @@
       const { updatedAt } = await r.json();
       if (reviews) reviews = new Map([[payload.bookKey, { ...payload, createdAt: updatedAt, updatedAt }], ...reviews]);
       setTimeout(renderProfile, 350); window.rbSyncLibrary();
-    } catch (ex) { group?.querySelectorAll('button').forEach(x => { x.classList.remove('on', 'half'); x.disabled = false; }); alert(ex.message || 'Não foi possível salvar a nota. Verifique a internet e tente de novo.'); }
+    } catch (ex) { group?.querySelectorAll('button').forEach(x => { x.classList.remove('on', 'half'); x.disabled = false; }); oops(ex.message || 'Não foi possível salvar a nota. Verifique a internet e tente de novo.'); }
   }
 
   // Janela de escrever/editar resenha (um <dialog> só, reaproveitado).
@@ -758,6 +758,20 @@
     d.showModal();
     return d;
   }
+  // Avisos e perguntas do próprio app, no lugar das janelas do navegador. ok/cancel: textos dos botões; value: mostra um campo de texto.
+  // Devolve o texto digitado, true (confirmou) ou null (cancelou, fechou ou apertou Esc).
+  window.rbPopup = ({ title, text = '', ok = 'Entendi', cancel = '', value }) => new Promise(resolve => {
+    let res = null; const field = value !== undefined;
+    openDialog(title, `<form class="rbp-pop">
+      <h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
+      ${field ? `<div class="rbp-input"><input name="v" maxlength="40" required aria-label="${esc(title)}" value="${esc(value)}"></div>` : ''}
+      <div class="actions">${cancel ? `<button type="button" class="gf-apk-pill" data-close>${esc(cancel)}</button>` : ''}<button type="submit" class="gf-pill"${field ? '' : ' autofocus'}>${esc(ok)}</button></div></form>`, d => {
+      d.classList.add('is-pop');
+      d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); res = field ? e.target.elements.v.value.trim() || null : true; d.close(); });
+      d.addEventListener('close', () => resolve(res));
+    });
+  });
+  const oops = (text, title = 'Algo deu errado') => window.rbPopup({ title, text });
   const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
   const ACCENTS = [['', 'Padrão', '#B4552F'], ['azul', 'Azul', '#0A6EBD'], ['lilas', 'Lilás', '#A9A3F5'], ['roxo', 'Roxo', '#7C3AED'], ['esmeralda', 'Esmeralda', '#0E8A5F'],
@@ -796,7 +810,13 @@
         </fieldset>
         <p class="rbp-hint">Troca todos os tons de destaque do app pela cor escolhida. Seus Stories exportados não mudam.</p>
       </div>
-      ${me ? `<div class="rbp-form-sec"><h4>Conta</h4><div class="rbp-row-btns">
+      ${me ? `<div class="rbp-form-sec"><h4>Privacidade do perfil</h4>
+        <fieldset class="rbp-seg is-two"><legend style="position:absolute;left:-9999px">Privacidade do perfil</legend>
+          ${[['0', 'Público'], ['1', 'Privado']].map(([v, t]) => `<label><input type="radio" name="priv" value="${v}" ${me.private === (v === '1') ? 'checked' : ''}>${t}</label>`).join('')}
+        </fieldset>
+        <p class="rbp-hint">No privado, as pessoas pedem para seguir e você aceita ou recusa nas notificações. Quem não foi aceito vê só seu nome, seguidores, lidos, páginas e nota média. Quem já segue você continua seguindo.</p>
+        <p class="rbp-err" hidden></p></div>
+      <div class="rbp-form-sec"><h4>Conta</h4><div class="rbp-row-btns">
         <button type="button" data-act="edit">Editar perfil, @usuário e capa</button>
         <button type="button" data-act="blocked">Bloqueados</button>
         <button type="button" class="danger" data-act="logout">Sair da conta</button></div></div>
@@ -811,8 +831,16 @@
         if (e.target.name === 'theme') lsSet('rb_theme', e.target.value === 'auto' ? '' : e.target.value);
         if (e.target.name === 'accent') lsSet('rb_accent', e.target.value);
         if (e.target.name === 'palette') lsSet('rb_palette', e.target.value);
+        if (e.target.name === 'priv') return savePrivacy(e.target.value === '1');
         window.rbApplyTheme && window.rbApplyTheme();
       });
+      const savePrivacy = async on => {
+        const radios = d.querySelectorAll('[name="priv"]'), err = d.querySelector('.rbp-err'); err.hidden = true;
+        radios.forEach(r => { r.disabled = true; });
+        try { me = window.rbMe = (await api('/api/profile', { private: on })).user; renderProfile(); refreshMyCounts(); }
+        catch (ex) { radios[me.private ? 1 : 0].checked = true; err.textContent = ex.message; err.hidden = false; }
+        radios.forEach(r => { r.disabled = false; });
+      };
       d.addEventListener('click', e => {
         const act = e.target.closest('[data-act]')?.dataset.act;
         if (act === 'edit') { d.close(); openEditProfile(); }
@@ -889,7 +917,7 @@
           if (name !== me.name || banner !== (me.banner || '')) me = (await api('/api/profile', { name, banner })).user;
           const h = form.handle && !form.handle.disabled ? form.handle.value.trim().replace(/^@+/, '').toLowerCase() : '';
           if (h && h !== me.handle) {
-            if (me.handle && !confirm(`Trocar @${me.handle} por @${h}? Você não poderá voltar para @${me.handle} e só poderá trocar de novo em 30 dias.`)) { btn.disabled = false; return; }
+            if (me.handle && !await window.rbPopup({ title: `Trocar @${me.handle} por @${h}?`, text: `Você não poderá voltar para @${me.handle} e só poderá trocar de novo em 30 dias.`, ok: 'Trocar', cancel: 'Cancelar' })) { btn.disabled = false; return; }
             me = (await api('/api/handle', { handle: h })).user; window.rbSyncUrl();
           }
           d.close(); renderProfile();
@@ -913,7 +941,7 @@
       input.addEventListener('change', () => {
         const file = input.files[0]; if (!file) return resolve(null);
         const img = new Image(), url = URL.createObjectURL(file);
-        img.onerror = () => { URL.revokeObjectURL(url); alert('Não foi possível abrir essa imagem.'); resolve(null); };
+        img.onerror = () => { URL.revokeObjectURL(url); oops('Não foi possível abrir essa imagem.'); resolve(null); };
         img.onload = () => {
           let done = false;
           openDialog(o.title, `<form>
@@ -1424,7 +1452,7 @@
     };
     myBooks().forEach(b => add(b, { shelf: b.status === 'read' ? 'read' : 'currently-reading', read: b.status === 'read' }));
     (sh.shelves || []).forEach(s => s.books.forEach(b => add({ title: b.title, author: b.author }, { shelf: 'to-read', shelves: s.kind === 'want' ? '' : s.name })));
-    if (!rows.length) return alert('Você ainda não tem leituras para exportar.');
+    if (!rows.length) return oops('Você ainda não tem leituras para exportar.', 'Nada para exportar');
     const csv = '\ufeff' + [GR_COLS.join(','), ...rows.map(r => GR_COLS.map(c => c.startsWith('ISBN') ? r[c] : csvCell(r[c])).join(','))].join('\r\n');
     const name = `retrobook-leituras-${new Date().toLocaleDateString('sv-SE')}.csv`;
     const P = window.Capacitor?.Plugins;
@@ -1731,6 +1759,10 @@
     ['reposts', 'Republicados', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>'],
     ['stats', 'Estatísticas', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>']
   ];
+  const LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
+  // Botão de seguir: perfil privado vira pedido.
+  const followLabel = p => p.followed ? 'Seguindo' : p.requested ? 'Solicitado' : p.private ? 'Solicitar' : 'Seguir';
+  const asked = p => p.followed || p.requested;
   function renderProfile() {
     if (!me && !other) return;
     const P = other || me;
@@ -1743,12 +1775,15 @@
     const reading = books.filter(b => b.status === 'reading');
     const now = reading[0];
     const rated = read.filter(b => b.rating > 0);
-    const avg = rated.length ? (rated.reduce((s, b) => s + b.rating, 0) / rated.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '–';
+    const mean = other?.locked ? other.stats.avg : rated.length ? rated.reduce((s, b) => s + b.rating, 0) / rated.length : 0;
+    const avg = mean ? mean.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '–';
     const preset = (P.banner || '').startsWith('preset:') ? P.banner.slice(7) : '';
     const ownBanner = !preset && /^(https:\/\/|\/api\/img)/.test(P.banner || '');
     const bannerImg = preset ? '' : (ownBanner ? P.banner : (now || read[0] || {}).coverUrl);
     const followBtn = !me ? '<a class="rbp-chipbtn on" href="/api/auth/login" data-login>Entrar com Google para seguir</a>'
-      : `<button type="button" class="rbp-chipbtn${other?.followed ? '' : ' on'}" data-rbp-action="follow"${other?.followed ? ' aria-haspopup="dialog"' : ''}>${other?.followed ? 'Seguindo' : 'Seguir'}</button>`;
+      : `<button type="button" class="rbp-chipbtn${other && asked(other) ? '' : ' on'}" data-rbp-action="follow"${other?.followed ? ' aria-haspopup="dialog"' : ''}>${other ? followLabel(other) : ''}</button>`;
+    const locked = other?.locked, st = locked ? other.stats : { read: read.length, pages: read.reduce((s, b) => s + b.pages, 0) };
+    const people = (list, n, label) => `<${locked ? 'span' : `button type="button" data-rbp-action="people" data-list="${list}"`}><b>${fmt(n)}</b> ${label}</${locked ? 'span' : 'button'}>`;
 
     $('rbProfile').classList.toggle('is-other', !!other);
     $('rbProfile').innerHTML = `
@@ -1760,17 +1795,17 @@
           </button>`}
         </div>
         <div class="rbp-id">
-          <div class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
+          <${other && now ? `button type="button" data-rbp-action="story" aria-label="Ver o story de ${esc(P.name || P.handle)}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
             ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
-            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></div>
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></${other && now ? 'button' : 'div'}>
           <h2>${esc(P.name || 'Minha conta')}</h2>
-          ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
+          ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}${P.private ? ` <span class="rbp-lock" role="img" aria-label="Perfil privado" title="Perfil privado">${LOCK}</span>` : ''}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
           ${(() => { const c = other || myCounts; if (!c) return '';
-            return `<p class="rbp-follows"><button type="button" data-rbp-action="people" data-list="followers"><b>${fmt(c.followers)}</b> ${c.followers === 1 ? 'seguidor' : 'seguidores'}</button> · <button type="button" data-rbp-action="people" data-list="following"><b>${fmt(c.following)}</b> seguindo</button></p>`; })()}
+            return `<p class="rbp-follows">${people('followers', c.followers, c.followers === 1 ? 'seguidor' : 'seguidores')} · ${people('following', c.following, 'seguindo')}</p>`; })()}
           ${now ? `<p class="rbp-now">lendo: <b>${esc(now.title)}</b>${now.pct !== null ? ` (${now.pct}%)` : ''}</p>` : ''}
           <div class="rbp-stats">
-            <div><b>${fmt(read.length)}</b><span>lidos</span></div>
-            <div><b>${fmt(read.reduce((s, b) => s + b.pages, 0))}</b><span>páginas</span></div>
+            <div><b>${fmt(st.read)}</b><span>lidos</span></div>
+            <div><b>${fmt(st.pages)}</b><span>páginas</span></div>
             <div><b>${avg}${avg !== '–' ? '<small style="font-size:.7em;color:var(--amber)"> ★</small>' : ''}</b><span>nota média</span></div>
           </div>
           <div class="rbp-actions">${other ? `${followBtn}<button type="button" class="rbp-chipbtn rbp-dots" data-rbp-action="menu" aria-haspopup="menu" aria-label="Mais opções" title="Mais opções"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>` : `
@@ -1781,10 +1816,11 @@
         </div>
       </section>
       ${!other && read.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
-      <div class="rbp-tabs" role="tablist">
+      ${locked ? `<div class="rbp-locked">${LOCK}<h3>Este perfil é privado</h3><p>${!me ? 'Entre com o Google e peça para seguir.' : other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
         ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}"${tabAnim && tabAnim.to === k ? ' class="rbp-in"' : tabAnim && tabAnim.from === k ? ' class="rbp-out"' : ''}>${icon}<span>${label}</span></button>`).join('')}
       </div>
-      <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + (shelfView === 'all' || !books.length ? '<div id="rbpShelves" class="rbf-list"></div>' : '') : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`;
+      <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + (shelfView === 'all' || !books.length ? '<div id="rbpShelves" class="rbf-list"></div>' : '') : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`}`;
+    if (locked) return;
     if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'), other?.handle);
     if (activeTab === 'mine' && window.rbMountMine) window.rbMountMine($('rbpMine'), other?.handle);
     if (activeTab === 'shelf' && $('rbpShelves') && other && window.rbShowShelvesOf) window.rbShowShelvesOf($('rbpShelves'), other.shelves, first());
@@ -1796,21 +1832,21 @@
     const P = other || me, url = `${location.origin}/@${P.handle}`;
     try {
       if (navigator.share) await navigator.share({ title: `${P.name} no RetroBook`, text: `Veja o que @${P.handle} está lendo no RetroBook`, url });
-      else { await navigator.clipboard.writeText(url); alert(`Link do perfil copiado:\n${url}`); }
-    } catch (e) { if (e.name !== 'AbortError') prompt('Copie o link do seu perfil:', url); }
+      else { await navigator.clipboard.writeText(url); window.rbPopup({ title: 'Link copiado', text: url }); }
+    } catch (e) { if (e.name !== 'AbortError') window.rbPopup({ title: 'Copie o link do perfil', text: url, ok: 'Fechar' }); }
   }
   // ---------- Perfil de outra pessoa: o mesmo perfil, só para ver (e seguir) ----------
   let opening = false, otherFrom = 'feed', ownState = null, openSeq = 0; // openSeq: só o último perfil pedido abre
   window.rbOpenProfileOf = async handle => {
     const q = encodeURIComponent(handle), get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(r));
     let card, lib, sh, rv; const seq = ++openSeq;
-    try { [card, lib, sh, rv] = await Promise.all([get(`/api/follows?handle=${q}`), get(`/api/library?handle=${q}`), get(`/api/shelves?handle=${q}`), get(`/api/reviews?handle=${q}`)]); }
-    catch { if (seq !== openSeq) return; if (routing) { routing = false; window.rbStartView(); } return alert('Não foi possível abrir este perfil. Tente de novo.'); }
+    try { [card, lib, sh, rv] = await Promise.all([get(`/api/follows?handle=${q}`), ...['library', 'shelves', 'reviews'].map(p => get(`/api/${p}?handle=${q}`).catch(r => r.status === 403 ? {} : Promise.reject(r)))]); } // 403: perfil privado
+    catch { if (seq !== openSeq) return; if (routing) { routing = false; window.rbStartView(); } return oops('Não foi possível abrir este perfil. Tente de novo.'); }
     if (seq !== openSeq) return;
     routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
     if (!other) { ownState = { activeTab, statsYear, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
-    other = { ...card.user, books: lib.books, days: lib.days, dayPages: lib.dayPages || {}, shelves: sh.shelves, reviews: new Map(rv.reviews.map(r => [r.bookKey, r])) };
+    other = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
     activeTab = 'shelf'; statsYear = 'all'; showAllRead = false;
     document.body.classList.add('rb-viewing-other');
     $('rbProfile').hidden = false;
@@ -1842,7 +1878,7 @@
   });
   // Tocar em qualquer item do menu sai do perfil da outra pessoa (o Perfil volta a ser o seu).
   document.addEventListener('click', e => { if (other && !opening && e.target.closest('.app-nav-item[data-view], .mtb-btn[data-view]')) closeOther(false); }, true);
-  const refreshMyCounts = () => me?.handle && fetch(`/api/follows?handle=${encodeURIComponent(me.handle)}`, { credentials: 'same-origin' })
+  const refreshMyCounts = window.rbRefreshCounts = () => me?.handle && fetch(`/api/follows?handle=${encodeURIComponent(me.handle)}`, { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : null).then(d => { if (d?.user) { myCounts = d.user; if (!other) renderProfile(); } }).catch(() => {});
   const PERSON_AV = p => p.avatar ? `<img class="rbf-av sm" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="rbf-av sm" style="background:var(--accent)" aria-hidden="true">${esc((p.name || '?')[0].toUpperCase())}</span>`;
   // Lista de seguidores / seguindo: seguir, deixar de seguir, bloquear.
@@ -1861,7 +1897,7 @@
       const draw = (empty = note('Usuário não encontrado.')) => {
         show(people.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
             <button type="button" class="rbp-ppl-who" data-open>${PERSON_AV(p)}<span><b>${esc(p.name || '')}</b><small>@${esc(p.handle || '')}</small></span></button>
-            ${p.me ? '' : `<button type="button" class="rbp-chipbtn${p.followed ? '' : ' on'}" data-fol>${p.followed ? 'Seguindo' : 'Seguir'}</button>`}</div>`).join('') : empty);
+            ${p.me ? '' : `<button type="button" class="rbp-chipbtn${asked(p) ? '' : ' on'}" data-fol>${followLabel(p)}</button>`}</div>`).join('') : empty);
       };
       input.addEventListener('input', () => {
         clearTimeout(timer); const my = ++seq, q = input.value.trim().replace(/^@/, '').toLowerCase();
@@ -1885,8 +1921,8 @@
         const p = people[+row.dataset.i];
         if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle); }
         if (e.target.closest('[data-fol]')) {
-          const u = window.rbFollow && await window.rbFollow(p.handle, !p.followed);
-          if (u) { p.followed = u.followed; if (people.includes(p)) draw(); refreshMyCounts(); }
+          const u = window.rbFollow && await window.rbFollow(p.handle, !asked(p));
+          if (u) { Object.assign(p, { followed: u.followed, requested: u.requested }); if (people.includes(p)) draw(); refreshMyCounts(); }
         }
       });
       setTimeout(() => input.focus(), 50);
@@ -1905,7 +1941,7 @@
         d.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
         box.innerHTML = people.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
             <button type="button" class="rbp-ppl-who" data-open>${PERSON_AV(p)}<span><b>${esc(p.name || '')}</b><small>@${esc(p.handle || '')}</small></span></button>
-            ${p.me ? '' : `<button type="button" class="rbp-chipbtn${p.followed ? '' : ' on'}" data-fol>${p.followed ? 'Seguindo' : 'Seguir'}</button>
+            ${p.me ? '' : `<button type="button" class="rbp-chipbtn${asked(p) ? '' : ' on'}" data-fol>${followLabel(p)}</button>
             <button type="button" class="rbp-ppl-more" data-blk aria-label="Bloquear @${esc(p.handle)}" title="Bloquear">Bloquear</button>`}</div>`).join('')
           : `<p class="rbp-hint" style="text-align:center;padding:22px 0">${tab === 'followers' ? 'Ninguém segue ainda.' : 'Não segue ninguém ainda.'}</p>`;
       };
@@ -1918,21 +1954,21 @@
         const p = people[+row.dataset.i];
         if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle); }
         if (e.target.closest('[data-fol]')) {
-          const u = window.rbFollow && await window.rbFollow(p.handle, !p.followed);
-          if (u) { p.followed = u.followed; draw(); refreshMyCounts(); }
+          const u = window.rbFollow && await window.rbFollow(p.handle, !asked(p));
+          if (u) { Object.assign(p, { followed: u.followed, requested: u.requested }); draw(); refreshMyCounts(); }
         }
         if (e.target.closest('[data-blk]') && await blockUser(p.handle, true)) { people = people.filter(x => x !== p); draw(); }
       });
     });
   }
   async function blockUser(handle, on) {
-    if (on && !confirm(`Bloquear @${handle}?\n\nVocês deixam de se seguir, e essa pessoa não vai mais ver seu perfil nem seus posts. Você pode desbloquear depois em Configurações.`)) return false;
+    if (on && !await window.rbPopup({ title: `Bloquear @${handle}?`, text: 'Vocês deixam de se seguir, e essa pessoa não vai mais ver seu perfil nem seus posts. Você pode desbloquear depois em Configurações.', ok: 'Bloquear', cancel: 'Cancelar' })) return false;
     try {
       await api('/api/social', { handle, block: on });
       if (on && other?.handle === handle) closeOther(true);
       refreshMyCounts(); window.rbReloadFeed && window.rbReloadFeed();
       return true;
-    } catch (ex) { alert(ex.message); return false; }
+    } catch (ex) { oops(ex.message); return false; }
   }
   function openBlocked() {
     let people = [];
@@ -1964,14 +2000,16 @@
   }
   function askUnfollow() {
     openDialog('Deixar de seguir', `<div class="rbp-ask-un"><h3>Deixar de seguir @${esc(other.handle)}?</h3>
-      <p class="rbp-hint">Os posts dessa pessoa saem da sua aba Seguindo.</p>
+      <p class="rbp-hint">Os posts dessa pessoa saem da sua aba Seguindo.${other.private ? ' Como o perfil é privado, para voltar a seguir você vai precisar pedir de novo.' : ''}</p>
       <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="button" class="gf-pill" data-un>Deixar de seguir</button></div></div>`, d => {
       d.querySelector('[data-un]').addEventListener('click', () => { d.close(); toggleFollow(); });
     });
   }
   async function toggleFollow() {
-    const u = window.rbFollow && await window.rbFollow(other.handle, !other.followed);
-    if (u && other) { other.followed = u.followed; other.followers = u.followers; renderProfile(); }
+    const was = other.handle, u = window.rbFollow && await window.rbFollow(was, !asked(other));
+    if (!u || other?.handle !== was) return;
+    if (u.private && u.followed !== other.followed) return window.rbOpenProfileOf(was); // o que dá para ver mudou
+    Object.assign(other, { followed: u.followed, requested: u.requested, private: u.private, followers: u.followers }); renderProfile();
   }
 
   window.rbOpenDialog = openDialog;
@@ -1993,6 +2031,7 @@
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return history.state?.rbProfile ? history.back() : closeOther(true);
       if (action === 'follow') return other.followed ? askUnfollow() : toggleFollow();
+      if (action === 'story') return window.rbOpenStoryOf(other, notAbandoned(other.books).find(b => b.status === 'reading'), other.dayPages);
       if (action === 'menu') return toggleProfileMenu(e.target.closest('[data-rbp-action]'));
       if (action === 'people') return me ? openPeople(other.handle, e.target.closest('[data-list]').dataset.list) : null;
       if (action === 'block') return blockUser(other.handle, true);
@@ -2033,11 +2072,11 @@
       const r = reviews.get(key);
       openReviewDialog(shelfByKey.get(key) || { title: r.title, author: r.author, coverUrl: r.coverUrl }, r);
     }
-    if (action === 'delete' && reviews?.has(key) && confirm('Apagar esta resenha? Não dá para desfazer.')) {
-      fetch(`/api/reviews?key=${encodeURIComponent(key)}`, { method: 'DELETE', credentials: 'same-origin' })
+    if (action === 'delete' && reviews?.has(key)) window.rbPopup({ title: 'Apagar esta resenha?', text: 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' }).then(yes => {
+      if (yes) fetch(`/api/reviews?key=${encodeURIComponent(key)}`, { method: 'DELETE', credentials: 'same-origin' })
         .then(r => { if (!r.ok) throw new Error(r.status); reviews.delete(key); renderProfile(); })
-        .catch(() => alert('Não foi possível apagar. Tente de novo.'));
-    }
+        .catch(() => oops('Não foi possível apagar. Tente de novo.'));
+    });
   });
 
   boot();

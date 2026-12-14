@@ -1,6 +1,6 @@
 import { currentUser, json, NOT_BLOCKED } from '../_auth.js';
 
-// GET /api/notifications -> {items, unread}: quem te seguiu, curtiu, repostou, repostou com comentário, comentou
+// GET /api/notifications -> {items, unread}: quem pediu para te seguir (primeiro), te seguiu, curtiu, repostou, repostou com comentário, comentou
 //                           ou curtiu seu comentário (montado do que já está salvo; sem tabela própria).
 // PUT /api/notifications -> marca tudo como visto.
 
@@ -16,12 +16,18 @@ export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
   const seen = (await env.DB.prepare('SELECT notif_seen_at AS t FROM users WHERE id = ?').bind(user.id).first())?.t || 0;
-  const { results } = await env.DB.prepare(
+  // Pedidos para seguir vêm antes de tudo. Consulta à parte: o D1 aceita no máximo 5 SELECTs num UNION.
+  const asks = (await env.DB.prepare(
+    `SELECT 'follow_request' AS type, q.created_at AS at, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar
+     FROM follow_requests q JOIN users u ON u.id = q.follower_id WHERE q.followee_id = ?1 ORDER BY q.created_at DESC LIMIT 100`
+  ).bind(user.id).all()).results;
+  const { results: events } = await env.DB.prepare(
     `SELECT e.type, e.at, e.post, e.text, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar,
        p.book_title AS title, p.body AS postBody, p.kind AS postKind
      FROM (${EVENTS}) e JOIN users u ON u.id = e.actor LEFT JOIN posts p ON p.id = e.post
      WHERE ${NOT_BLOCKED('e.actor')} ORDER BY e.at DESC LIMIT 60`
   ).bind(user.id).all();
+  const results = [...asks, ...events];
   return json({ items: results.map(r => ({ ...r, unread: r.at > seen })), unread: results.filter(r => r.at > seen).length });
 }
 
