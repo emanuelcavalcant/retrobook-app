@@ -188,9 +188,10 @@
         `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${view === v}">${l}</button>`).join('')}</div>`;
       const sub = view === 'mine' ? `<p class="rbp-sub rbp-read-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? `, ${reading.length} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
         : `<p class="rbp-sub rbp-read-sub">${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}</p>`;
+      const pct = view === 'mine' ? donePct(read.length, mine.count) : null;
       const add = !other ? '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add">+ Adicionar livro</button>' : '';
       const empty = view === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque em Adicionar livro para colocar os livros que você tem e ainda não leu.</p>' : '';
-      html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}${add}</div>${sub}${empty}
+      html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}${add}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
         <div class="rbp-shelf">${shown.map(b => b.owned
           ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido">${cover(b, '<span class="rbp-rank rbp-unread">Não lido</span>')}</button>`
           : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
@@ -311,6 +312,15 @@
     // Ordem: lendo, depois os não lidos, depois os lidos do mais recente ao mais antigo.
     const shelf = [...reading.map(b => ({ ...b, now: true })), ...ownedList, ...byRecent(read)];
     return { shelf, unread: ownedList.length, count: read.length + reading.length + ownedList.length };
+  }
+  // Progresso da prateleira: lidos ÷ todos de Meus livros (lidos, lendo e não lidos). Arredonda para baixo: 100% só com tudo lido.
+  // No perfil de outra pessoa, só quando a estante Meus livros dela está visível; sem ela, pareceria que a pessoa leu tudo.
+  const donePct = (done, count) => count && (!other || shelvesNow().some(sh => sh.owned)) ? Math.floor(done / count * 100) : null;
+  const doneBar = pct => `<div class="rbp-row rbp-done"><div class="rbp-bar" role="progressbar" aria-label="Progresso da prateleira" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><b>${pct}% concluído</b></div>`;
+  function shelfProgressCard(read, reading) {
+    const { count } = minePanel(read, reading), pct = donePct(read.length, count), left = count - read.length;
+    return pct === null ? '' : card('Progresso da prateleira', `${T('Você', first())} já leu <em>${fmt(read.length)} de ${fmt(count)}</em> ${count === 1 ? 'livro' : 'livros'} que tem`,
+      `${doneBar(pct)}<p class="rbp-sub">${left ? `${left === 1 ? 'Falta 1 livro' : `Faltam ${fmt(left)} livros`} para terminar a prateleira` : 'Prateleira completa: todos os livros foram lidos'}</p>`);
   }
   // Começar a ler (de Meus livros) ou voltar a ler (de Abandonados): o livro entra em Lendo e sai da estante de onde veio.
   async function startReading(b) {
@@ -1634,6 +1644,7 @@
       ${card('Livros lidos', `<span class="rbp-big">${fmt(read.length)}</span>`, `<p class="rbp-sub">${statsYear !== 'all' ? `em ${statsYear}` : books.length - allRead.length ? `+ ${books.length - allRead.length} em andamento` : 'Nenhuma leitura em andamento'}</p>`)}
       ${card('Páginas lidas', `<span class="rbp-big">${fmt(pages)}</span>`, `<p class="rbp-sub">${withPages.length ? `média de ${fmt(Math.round(pages / withPages.length))} por livro` : 'sem número de páginas no CSV'}</p>`)}
     </div>`;
+    if (statsYear === 'all') html += shelfProgressCard(allRead, books.filter(b => b.status === 'reading'));
     if (statsYear === 'all' && abandonedList.length) {
       const n = abandonedList.length, rate = Math.round(n / (n + allRead.length) * 100);
       html += card('Abandonados', `<span class="rbp-big">${fmt(n)}</span>`, `<p class="rbp-sub">${n === 1 ? 'livro abandonado' : 'livros abandonados'} • ${rate}% dos livros que ${T('você', first())} começou e não terminou</p>`);

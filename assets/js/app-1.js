@@ -622,6 +622,8 @@
     if (scrollSyncRaf) return;
     scrollSyncRaf = requestAnimationFrame(() => { scrollSyncRaf = null; syncOnScroll(); });
   }
+  // Desfoque do conteúdo atrás da barra de abas do celular: inteiro no topo da página.
+  const tabBlur = document.getElementById('mtbBlur'), tabBlurAt = y => Math.max(0, Math.min(1, 1 - y / 160)).toFixed(2);
   function syncOnScroll() {
     const y = window.scrollY || document.documentElement.scrollTop || 0;
     const docEl = document.documentElement;
@@ -629,6 +631,7 @@
     const progress = maxScroll <= 2 ? 0 : Math.max(0, Math.min(1, y / maxScroll));
     if (scrollProgressFill) scrollProgressFill.style.transform = `scaleX(${progress.toFixed(4)})`;
     document.body.classList.toggle('is-scrolled', y > 24);
+    tabBlur?.style.setProperty('opacity', tabBlurAt(y)); // some aos poucos nos primeiros 160px de rolagem
     shrinkTabBar(Math.min(Math.max(0, y), maxScroll)); // sem o "elástico" do iPhone nas pontas da página
     positionMobileTabIndicator(); // sem "instant": a rolagem ao trocar de aba não pode cortar o deslize
   }

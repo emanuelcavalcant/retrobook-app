@@ -589,7 +589,7 @@
     .rbp-mine-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .rbp-mine-head { margin-bottom: 10px; }
     .rbp-mine-head .rbp-read-seg { display: flex; width: fit-content; margin: 0; }
-    .rbp-read-sub { margin: 4px 0 16px; }
+    .rbp-read-sub { margin: 4px 0 16px; } .rbp-done { margin: 0 0 12px; } .rbp-read-sub + .rbp-done { margin: -6px 0 16px; }
     .rbp-unread { background: rgba(255,255,255,.92); color: #1f1a17; }
     .rbp-mine-results { display: grid; gap: 10px; margin-top: 14px; max-height: 56vh; overflow-y: auto; }
     .rbp-mine-hit { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; }
@@ -1516,6 +1516,12 @@
         background: rgba(255,253,250,0.78);
         backdrop-filter: blur(24px) saturate(190%); -webkit-backdrop-filter: blur(24px) saturate(190%);
         box-shadow: 0 1px 0 rgba(255,255,255,0.8) inset, 0 12px 36px -8px rgba(31,27,24,0.28), 0 2px 8px rgba(31,27,24,0.06);
+      }
+      /* Desfoque atrás da barra, mais forte embaixo; o app-1.js o apaga conforme a página rola. */
+      .mtb-blur {
+        display: block; position: fixed; z-index: 84; inset: auto 0 0; height: calc(var(--tabbar-h) + 60px + var(--safe-b)); pointer-events: none;
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        mask-image: linear-gradient(transparent, #000 55%); -webkit-mask-image: linear-gradient(transparent, #000 55%);
       }
       .mtb-indicator { top: 8px; height: 50px; border-radius: 18px; background: var(--accent-soft); border: none; }
       .mtb-btn { min-height: 50px; gap: 4px; -webkit-user-select: none; user-select: none; }
@@ -3420,6 +3426,7 @@
 </div>
 
 <!-- TAB BAR INFERIOR MOBILE -->
+<div class="mtb-blur" id="mtbBlur" aria-hidden="true"></div>
 <nav class="mobile-tabbar" id="mobileTabBar" aria-label="Navegação mobile do aplicativo">
   <span class="mtb-indicator" id="mtbIndicator" aria-hidden="true"></span>
   <button type="button" class="mtb-btn" data-view="home" aria-label="Início" data-guest-only>
