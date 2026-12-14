@@ -50,7 +50,9 @@
   // ---------- Desenho de um post ----------
   const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', citation: 'citou um livro', streak: 'está em sequência', quote: 'repostou com comentário' };
   const who = p => `data-user="${esc(p.handle || '')}"`;
-  const head = (p, sm) => `<div class="rbf-head"><button type="button" class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}">${av(p, sm ? 'sm' : '')}</button>
+  // Foto com círculo = a pessoa tem story (está lendo um livro): tocar abre o story; sem story, abre o perfil. O nome sempre abre o perfil.
+  const photo = p => p.story && (p.handle || p.mine) ? `class="rbf-who has-story" ${who(p)} data-story="${esc(p.story)}" data-name="${esc(p.name)}"${p.mine ? ' data-mine' : ''} aria-label="Ver o story de ${esc(p.name)}"` : `class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}"`;
+  const head = (p, sm) => `<div class="rbf-head"><button type="button" ${photo(p)}>${av(p, sm ? 'sm' : '')}</button>
     <div class="rbf-meta"><p class="rbf-line1"><button type="button" class="rbf-who rbf-name" ${who(p)}>${esc(p.name)}</button> <span class="act">${ACT[p.kind] || ''}</span></p>
       <small>${p.handle ? `@${esc(p.handle)} · ` : ''}<time datetime="${new Date(p.createdAt).toISOString()}">${ago(p.createdAt)}</time></small></div>
     ${!sm && !p.mine && !p.following && p.handle ? `<button type="button" class="rbf-follow" data-follow="${esc(p.handle)}">Seguir</button>` : ''}</div>`;
@@ -330,8 +332,18 @@
   const openUser = handle => window.rbOpenProfileOf(handle);
   document.addEventListener('click', e => {
     const f = e.target.closest('[data-follow]'); if (f) { f.disabled = true; follow(f.dataset.follow, true); return; }
-    const w = e.target.closest('.rbf-who[data-user]'); if (w && w.dataset.user) openUser(w.dataset.user);
+    const w = e.target.closest('.rbf-who[data-user]'); if (w?.dataset.story) openStoryFrom(w); else if (w?.dataset.user) openUser(w.dataset.user);
   });
+  async function openStoryFrom(w) {
+    if ('mine' in w.dataset && window.rbOpenMyStory()) return;
+    const handle = w.dataset.user; if (!handle) return;
+    w.disabled = true; // dois toques não abrem dois stories
+    try {
+      const lib = await call('GET', `/api/library?handle=${encodeURIComponent(handle)}`), b = lib.books.find(x => x.status === 'reading' && x.title === w.dataset.story);
+      if (!b) return openUser(handle); // terminou ou largou o livro depois que o feed carregou
+      window.rbOpenStoryOf({ name: w.dataset.name, handle, avatar: w.querySelector('img')?.getAttribute('src'), updatedAt: lib.updatedAt }, b, lib.dayPages);
+    } catch (ex) { toast(ex.message); } finally { w.disabled = false; }
+  }
 
   // ---------- Feed: Para você / Seguindo ----------
   let tab = sessionStorage.getItem('rb_feed_tab') || 'foryou';
@@ -363,16 +375,17 @@
     try { rings = (await call('GET', '/api/posts?tab=rings')).posts; } catch { rings = []; }
     renderRings();
   }
+  const myNow = () => (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
+  // O seu story (bolinha do feed, foto do perfil e foto dos seus posts). Devolve false se não há leitura em andamento.
+  window.rbOpenMyStory = () => { const now = myNow(); if (now) openStories(myStory(now)); return !!now; };
   function renderRings() {
-    const me = window.rbMe, now = (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
+    const me = window.rbMe, now = myNow();
     $('rbfRings').innerHTML = (me ? `<button type="button" class="rbf-ring" data-ring-me title="Sua leitura"><span class="r${now ? '' : ' off'}" style="--p:${now?.pct ?? 0}">${av({ name: me.name, handle: me.handle, avatar: me.avatar })}</span><span class="n">${now ? `Você • ${now.pct ?? 0}%` : 'Sua leitura'}</span></button>` : '')
       + rings.map((p, i) => `<button type="button" class="rbf-ring" data-ring="${i}" title="${esc(p.name)} • ${esc(p.title)} • ${p.pct}%"><span class="r" style="--p:${p.pct ?? 0}">${av(p)}</span><span class="n">${esc(p.name.split(' ')[0])}</span></button>`).join('');
   }
   $('rbfRings').addEventListener('click', e => {
     if (e.target.closest('[data-ring-me]')) {
-      const now = (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
-      if (now) openStories(myStory(now)); // a própria bolinha só mostra; o progresso se atualiza no perfil
-      else document.querySelector('.app-nav-item[data-view="books"]')?.click();
+      if (!window.rbOpenMyStory()) document.querySelector('.app-nav-item[data-view="books"]')?.click();
       return;
     }
     const r = e.target.closest('[data-ring]'); if (!r) return;

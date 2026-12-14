@@ -418,7 +418,7 @@
     .rbp-week b { font-size: 12px; min-height: 15px; } .rbp-week > div > span:last-child { font-size: 11.5px; color: var(--muted); }
     .rbp-week .today > span:last-child { color: var(--text); font-weight: 700; }
     .rbp-reg [hidden] { display: none !important; }
-    .rbp-reg .rbp-reg-st { display: grid; grid-template-columns: 1fr 1fr; } .rbp-reg .rbp-reg-st label { justify-content: center; text-align: center; }
+    .rbp-reg .rbp-reg-st { display: grid; grid-template-columns: repeat(3, 1fr); } .rbp-reg .rbp-reg-st label { justify-content: center; text-align: center; }
     .rbp-reg-l { display: flex; flex-direction: column; gap: 6px; }
     .rbp-reg-l input { width: 100%; }
     .rbp-reg-res { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-height: 46vh; overflow: auto; }
@@ -2133,7 +2133,9 @@
     .rbf-who { all: unset; cursor: pointer; }
     .rbf-who:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
     .rbf-name { font-weight: 700; font-size: 14.5px; }
-    .rbf-name:hover { text-decoration: underline; }
+    .rbf-name, .rbp-ppl-who { transition: opacity .35s var(--ease); } .rbf-name:active, .rbp-ppl-who:active { opacity: .45; transition: none; } /* toque no nome: apaga um instante e entra no perfil */
+    .rbf-who.has-story { display: block; flex-shrink: 0; padding: 2px; border-radius: 50%; background: conic-gradient(from 210deg, var(--accent), var(--amber), var(--accent)); }
+    .rbf-who.has-story:focus-visible { border-radius: 50%; } .rbf-who.has-story > .rbf-av { width: 36px; height: 36px; border: 2px solid var(--surface); } .rbf-who.has-story > .rbf-av.sm { width: 26px; height: 26px; }
     .rbf-follow { margin-left: auto; border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; align-self: flex-start; }
     .rbf-follow:hover { background: var(--accent); color: var(--on-accent, #fff); }
     .rbf-follow + time { margin-left: 8px; }

@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
   let myCounts = null; // seus seguidores/seguindo (do /api/follows)
-  let me = null, showAllRead = false, shelfView = 'all', readView = 'read', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
+  let me = null, showAllRead = false, shelfView = 'all', readView = '', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
   let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
   // Notas de meia em meia estrela (0,5 a 5). As estrelas cheias, a metade pintada e as vazias.
@@ -142,22 +142,22 @@
     return `<p class="rbp-eta">Termina por volta de <b>${e.date.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })}</b><small>No seu ritmo de <b>${fmt(Math.max(1, Math.round(e.pace)))} ${Math.round(e.pace) > 1 ? 'páginas' : 'página'}</b> por dia</small></p>`;
   }
 
+  const emptyShelf = () => `<section class="rbp-card rbp-empty">
+      <p class="rbp-label">Sua estante</p>
+      <h3 class="rbp-title">Sua estante ainda está vazia</h3>
+      <p class="rbp-sub">Importe o CSV do Maratona.app ou do Skoob e seu perfil se monta sozinho: livros lidos, leituras atuais e estatísticas.</p>
+      <p class="rbp-sub" style="margin-top:8px">Não usa nenhum desses? Registre sua primeira leitura.</p>
+      <div class="rbp-empty-actions">
+        <button type="button" class="gf-pill" data-rbp-action="import">Importar minha estante <b aria-hidden="true">→</b></button>
+        <button type="button" class="gf-apk-pill" data-rbp-action="register">Registrar primeira leitura</button>
+      </div></section>`;
   function shelfPanel(books, read, reading) {
-    if (!books.length && other) {
+    const none = !books.length && !ownedUnread(read, reading).length; // quem só tem livros não lidos também vê a estante
+    if (none && other) {
       return `<section class="rbp-card rbp-empty"><p class="rbp-label">Estante</p><h3 class="rbp-title">Estante vazia</h3>
         <p class="rbp-sub">${first()} ainda não importou as leituras.</p></section>`;
     }
-    if (!books.length) {
-      return `<section class="rbp-card rbp-empty">
-        <p class="rbp-label">Sua estante</p>
-        <h3 class="rbp-title">Sua estante ainda está vazia</h3>
-        <p class="rbp-sub">Importe o CSV do Maratona.app ou do Skoob e seu perfil se monta sozinho: livros lidos, leituras atuais e estatísticas.</p>
-        <p class="rbp-sub" style="margin-top:8px">Não usa nenhum desses? Registre sua primeira leitura.</p>
-        <div class="rbp-empty-actions">
-          <button type="button" class="gf-pill" data-rbp-action="import">Importar minha estante <b aria-hidden="true">→</b></button>
-          <button type="button" class="gf-apk-pill" data-rbp-action="register">Registrar primeira leitura</button>
-        </div></section>`;
-    }
+    if (none) return emptyShelf();
     const seg = `<div class="rbp-seg" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Sagas lidas']].map(([v, l]) =>
       `<button type="button" role="tab" data-rbp-action="shelf-view" data-v="${v}" aria-selected="${shelfView === v}">${l}</button>`).join('')}</div>`;
     if (shelfView === 'sagas') return seg + sagasPanel(read, reading);
@@ -180,16 +180,16 @@
         ${top.length ? `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span>${b.rating > 0 ? `<span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>` : ''}`)).join('')}</div>` : ''}</section>`;
     }
     // Card dos lidos com a chave Lidos | Meus livros: Meus livros junta os lidos, o que está lendo e os que a pessoa tem e ainda não leu.
-    const mine = minePanel(read, reading);
+    const mine = minePanel(read, reading), view = readView || (books.length ? 'read' : 'mine'); // só com não lidos, abre direto em Meus livros
     if (read.length || mine.count) {
-      const shelf = readView === 'mine' ? mine.shelf : [...reading.map(b => ({ ...b, now: true })), ...byRecent(read)];
+      const shelf = view === 'mine' ? mine.shelf : [...reading.map(b => ({ ...b, now: true })), ...byRecent(read)];
       const shown = showAllRead ? shelf : shelf.slice(0, 12);
       const sw = `<div class="rbp-seg rbp-read-seg" role="tablist" aria-label="Livros">${[['read', 'Lidos'], ['mine', 'Meus livros']].map(([v, l]) =>
-        `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${readView === v}">${l}</button>`).join('')}</div>`;
-      const sub = readView === 'mine' ? `<p class="rbp-sub rbp-read-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? `, ${reading.length} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
+        `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${view === v}">${l}</button>`).join('')}</div>`;
+      const sub = view === 'mine' ? `<p class="rbp-sub rbp-read-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? `, ${reading.length} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
         : `<p class="rbp-sub rbp-read-sub">${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}</p>`;
       const add = !other ? '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add">+ Adicionar livro</button>' : '';
-      const empty = readView === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque em Adicionar livro para colocar os livros que você tem e ainda não leu.</p>' : '';
+      const empty = view === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque em Adicionar livro para colocar os livros que você tem e ainda não leu.</p>' : '';
       html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}${add}</div>${sub}${empty}
         <div class="rbp-shelf">${shown.map(b => b.owned
           ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido">${cover(b, '<span class="rbp-rank rbp-unread">Não lido</span>')}</button>`
@@ -1356,10 +1356,11 @@
       <div data-step="form" hidden>
         <div class="rbp-bked-book" data-book></div>
         <fieldset class="rbp-seg rbp-reg-st"><legend style="position:absolute;left:-9999px">Situação</legend>
-          <label><input type="radio" name="st" value="reading" checked>Estou lendo</label><label><input type="radio" name="st" value="read">Já li</label></fieldset>
+          <label><input type="radio" name="st" value="reading" checked>Estou lendo</label><label><input type="radio" name="st" value="read">Já li</label><label><input type="radio" name="st" value="owned">Tenho, não li</label></fieldset>
+        <p class="rbp-hint" data-if="owned" style="margin:0" hidden>Fica em Meus livros como não lido e não conta nas suas leituras.</p>
         <div class="rbp-bked-fields">
           <label><span class="rbp-flabel">Páginas da sua edição</span><span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" required></span></label>
-          <label><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${todayIso}"></span></label>
+          <label data-if="reading read"><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${todayIso}"></span></label>
           <label data-if="reading"><span class="rbp-flabel">Página em que você está</span><span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" value="0"></span></label>
           <label data-if="read" hidden><span class="rbp-flabel">Terminou em</span><span class="rbp-input"><input name="end" type="date" max="${todayIso}" value="${todayIso}"></span></label>
           <label data-if="read" hidden><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rating"><option value="0">Sem nota</option>${[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => `<option value="${n}">${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}</option>`).join('')}</select></span></label>
@@ -1399,7 +1400,8 @@
       }
       f.addEventListener('change', e => {
         if (e.target.name !== 'st') return;
-        d.querySelectorAll('[data-if]').forEach(el => { el.hidden = el.dataset.if !== e.target.value; });
+        d.querySelectorAll('[data-if]').forEach(el => { el.hidden = !el.dataset.if.split(' ').includes(e.target.value); });
+        f.elements.pages.required = e.target.value !== 'owned';
       });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
@@ -1409,6 +1411,15 @@
         if (st === 'reading' && cur > pages) { err.textContent = 'A página atual passa do total.'; err.hidden = false; return; }
         if (st === 'read' && start && end && end < start) { err.textContent = 'A data de término é antes do início.'; err.hidden = false; return; }
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        if (st === 'owned') { // tem o livro e ainda não leu: estante Meus livros, fora das leituras
+          try {
+            if ([...myBooks(), ...abandonedList].some(b => bookKey(b) === bookKey(picked))) throw new Error('Esse livro já está na sua biblioteca.');
+            if (pages) await savePagesOnly(bookKey(picked), pages);
+            await window.rbShelvesCall({ action: 'add', owned: true, book: { title: picked.title, author: picked.author || '', cover: picked.coverUrl || '' } });
+            readView = 'mine'; d.close(); renderProfile(); window.rbToast?.(`“${picked.title}” está em Meus livros`);
+          } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
+          return;
+        }
         const endD = st === 'read' && end ? new Date(end + 'T12:00') : null;
         const book = { title: picked.title, author: picked.author || '', coverUrl: picked.coverUrl || '', pages, isbn: picked.isbn13 || picked.isbn10 || '',
           genre: picked.genre || '', start: br(start), status: st, rating: st === 'read' ? Number(f.elements.rating.value) : 0,
@@ -1594,7 +1605,7 @@
        <p class="rbp-sub" style="margin-top:8px;font-size:12px">Estimativa pelo preço médio de livros novos no Brasil, conforme o número de páginas de cada um.</p>`);
   }
   function statsPanel(books, allRead) {
-    if (!allRead.length) return other ? card('Estatísticas', 'Ainda sem estatísticas', `<p class="rbp-sub">${first()} ainda não tem livros lidos.</p>`) : shelfPanel([], [], []).replace('Sua estante ainda está vazia', 'Ainda sem estatísticas');
+    if (!allRead.length) return other ? card('Estatísticas', 'Ainda sem estatísticas', `<p class="rbp-sub">${first()} ainda não tem livros lidos.</p>`) : emptyShelf().replace('Sua estante ainda está vazia', 'Ainda sem estatísticas');
     const yearList = [...new Set(allRead.map(b => b.year).filter(Boolean))].sort((a, b) => b - a);
     if (statsYear !== 'all' && !yearList.includes(Number(statsYear))) statsYear = 'all';
     const read = statsYear === 'all' ? allRead : allRead.filter(b => b.year === Number(statsYear));
@@ -1795,9 +1806,9 @@
           </button>`}
         </div>
         <div class="rbp-id">
-          <${other && now ? `button type="button" data-rbp-action="story" aria-label="Ver o story de ${esc(P.name || P.handle)}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
+          <${now ? `button type="button" data-rbp-action="story" aria-label="${other ? `Ver o story de ${esc(P.name || P.handle)}` : 'Ver o seu story'}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
             ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
-            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></${other && now ? 'button' : 'div'}>
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></${now ? 'button' : 'div'}>
           <h2>${esc(P.name || 'Minha conta')}</h2>
           ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}${P.private ? ` <span class="rbp-lock" role="img" aria-label="Perfil privado" title="Perfil privado">${LOCK}</span>` : ''}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
           ${(() => { const c = other || myCounts; if (!c) return '';
@@ -2046,6 +2057,7 @@
       return;
     }
     if (action === 'mine-add') { if (readView !== 'mine') { readView = 'mine'; renderProfile(); } openAddOwned(); }
+    if (action === 'story') window.rbOpenMyStory();
     if (action === 'logout') logout();
     if (action === 'read-view') { readView = e.target.closest('[data-v]').dataset.v; showAllRead = false; renderProfile(); }
     if (action === 'more') { showAllRead = !showAllRead; renderProfile(); }

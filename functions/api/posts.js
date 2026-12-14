@@ -1,5 +1,6 @@
 import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE } from '../_auth.js';
 import { today } from './books.js';
+import { bookKey } from './shelves.js';
 import { putImage, deleteImage } from '../_images.js';
 
 // Feed da rede social (só para quem entrou na conta).
@@ -33,6 +34,21 @@ function shape(r, meId) {
   return { ...r, extra, kind: r.kind === 'text' && extra?.cite ? 'citation' : r.kind === 'text' && extra?.streak ? 'streak' : r.kind, liked: !!r.liked, reposted: !!r.reposted, following: !!r.following, mine: r.userId === meId, userId: undefined };
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+// Quem tem story agora: id -> título do livro "lendo" de cada autor (fora os que foram para Abandonados).
+// shortcut: lê a estante inteira de cada autor da página (até 60); mesma saída das rodinhas se ficar pesado.
+async function storiesOf(env, ids) {
+  const out = new Map(); if (!ids.length) return out;
+  const at = ids.map(() => '?').join(',');
+  const [reading, left] = (await env.DB.batch([
+    `SELECT l.user_id AS uid, json_extract(j.value, '$.title') AS title, json_extract(j.value, '$.author') AS author FROM user_library l, json_each(l.data) j
+      WHERE l.user_id IN (${at}) AND json_extract(j.value, '$.status') = 'reading' ORDER BY l.user_id, j.key`,
+    `SELECT s.user_id AS uid, b.book_key AS k FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id WHERE s.user_id IN (${at}) AND s.kind = 'custom' AND lower(trim(s.name)) = 'abandonados'`
+  ].map(sql => env.DB.prepare(sql).bind(...ids)))).map(r => r.results);
+  const gone = new Set(left.map(r => `${r.uid} ${r.k}`));
+  for (const r of reading) if (!out.has(r.uid) && !gone.has(`${r.uid} ${bookKey(r.title, r.author)}`)) out.set(r.uid, r.title);
+  return out;
+}
 
 // "Para você": nota = gênero que você lê + novidade + curtidas + sorteio (muda a cada atualização).
 export function rankForYou(rows, genres, now = Date.now(), rand = Math.random) {
@@ -93,7 +109,9 @@ export async function onRequestGet({ request, env }) {
   const refs = refIds.length
     ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${refIds.map(() => '?').join(',')}) AND ${NB}`).bind(user.id, ...refIds).all()).results
     : [];
-  return json({ posts: rows.map(r => shape(r, user.id)), refs: refs.map(r => shape(r, user.id)), more });
+  const stories = await storiesOf(env, [...new Set([...rows, ...refs].map(r => r.userId))]);
+  const full = r => ({ ...shape(r, user.id), story: stories.get(r.userId) || null });
+  return json({ posts: rows.map(full), refs: refs.map(full), more });
 }
 
 // POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; citação: {kind: 'citation', title, author, cover, genre, body, page}; sequência de leitura: {kind: 'streak'}
