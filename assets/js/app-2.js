@@ -1084,16 +1084,19 @@
     if (!daysLoaded) return 0; // sem saber os dias anteriores, o número sairia errado
     const k = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), fresh = !readingDays.includes(k);
     if (fresh) readingDays = [k, ...readingDays];
-    if (pages > 0) dayPages = { ...dayPages, [k]: (dayPages[k] || 0) + pages };
+    if (pages) dayPages = { ...dayPages, [k]: Math.max(0, (dayPages[k] || 0) + pages) };
     return fresh ? streakOf(readingDays) : 0;
   }
   const streakScene = n => n ? [['streak', { streak: n }]] : [];
   window.rbDayRead = () => { const n = markToday(); if (n) { renderProfile(); window.rbCelebrate(streakScene(n)); } };
+  // Post de progresso; na última página vira "terminou um livro".
+  const readingPost = (b, pages, cur) => ({ kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || '',
+    pct: Math.min(100, Math.round(cur / pages * 100)), body: cur === pages ? `${fmt(pages)} páginas lidas.` : `Página ${cur} de ${pages}.` });
   // Depois de salvar a página: `b` é o livro como estava antes; `counted` = páginas que o servidor somou no dia.
   function celebrateProgress(b, pages, cur, counted) {
     const n = markToday(counted), from = Math.min(b.currentPage || 0, pages), scene = { cover: cover(b), title: b.title, from, to: cur, total: pages };
     // Ordem: progresso, depois livro concluído (se chegou na última página), depois a sequência (só na primeira leitura do dia).
-    return () => window.rbCelebrate([...(cur > from ? [['pages', scene]] : []), ...(cur > from && cur === pages ? [['finish', scene]] : []), ...streakScene(n)]);
+    return () => window.rbCelebrate([...(cur > from ? [['pages', scene]] : []), ...(cur > from && cur === pages ? [['finish', { ...scene, post: readingPost(b, pages, cur) }]] : []), ...streakScene(n)]);
   }
   // Chegou na última página: o livro sai de Lendo e vai para os lidos, com a data de hoje.
   async function finishBook(b, pages, cur) {
@@ -1120,7 +1123,7 @@
         <div class="rbp-row" style="margin-top:10px"><div class="rbp-bar"><i id="rbpPctBar"></i></div><b id="rbpPct">0%</b></div></div>
         <label class="rbf-share"><input type="checkbox" name="share" checked> Postar o progresso no feed</label>` : ''}
       <p class="rbp-err" hidden></p>
-      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+      <div class="actions">${reading ? '<button type="button" class="gf-apk-pill rbp-done-btn" data-done>Terminei</button>' : ''}<button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
     </form>`, d => {
       const form = d.querySelector('form'), err = d.querySelector('.rbp-err');
       const paint = () => {
@@ -1130,21 +1133,22 @@
         const pct = p ? Math.min(100, Math.round(c / p * 100)) : 0;
         d.querySelector('#rbpPct').textContent = `${pct}%`;
         d.querySelector('#rbpPctBar').style.width = `${pct}%`;
+        form.share.closest('label').hidden = p > 0 && c === p; // livro terminado: publicar fica na comemoração
       };
       form.addEventListener('input', paint); paint();
+      // Terminei: vai direto para a última página e salva.
+      d.querySelector('[data-done]')?.addEventListener('click', () => { if (form.pages.reportValidity()) { form.cur.value = form.pages.value; paint(); form.requestSubmit(); } });
       form.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
         try {
           const body = { bookKey: key, pages: Number(form.pages.value), currentPage: form.cur ? Number(form.cur.value) : null };
-          const { book, bookDays: bd } = await api('/api/books', body); bookDays = bd || bookDays;
-          const last = window.rbBookEdits.get(key)?.currentPage, party = body.currentPage !== null && celebrateProgress(b, body.pages, body.currentPage, last == null ? 0 : body.currentPage - last);
+          const { book, bookDays: bd, counted } = await api('/api/books', body); bookDays = bd || bookDays;
+          const party = body.currentPage !== null && celebrateProgress(b, body.pages, body.currentPage, counted);
           window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...book });
           if (reading) await finishBook(b, body.pages, body.currentPage);
           window.rbRefreshStats && window.rbRefreshStats();
-          if (form.share?.checked && window.rbPost && body.currentPage !== null) {
-            window.rbPost({ kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || '', pct: Math.min(100, Math.round(body.currentPage / body.pages * 100)), body: `Página ${body.currentPage} de ${body.pages}.` });
-          }
+          if (form.share?.checked && window.rbPost && body.currentPage !== body.pages) window.rbPost(readingPost(b, body.pages, body.currentPage));
           d.close(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
           party && party();
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
@@ -1269,8 +1273,34 @@
       });
     });
   }
+  const br = v => v ? v.split('-').reverse().join('/') : '';
+  // Muda um livro da sua estante e salva na conta. `edited`: neste aparelho, vale mais que o CSV importado agora.
+  async function changeBook(key, patch) {
+    const books = myBooks().map(x => bookKey(x) === key ? { ...x, ...patch, edited: true } : x);
+    await api('/api/library', books);
+    myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
+  }
+  // Marcado como lido sem querer: volta para Lendo na página que a pessoa disser.
+  async function unfinish(b) {
+    const key = bookKey(b), today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    // Terminou hoje: sugere a página de antes.
+    const before = Math.max(0, b.pages - Math.max(0, bookDays[key]?.[today] || 0));
+    const v = await window.rbPopup({ title: 'Em que página você está?', text: `“${b.title}” volta para Lendo. Digite a página atual${b.pages ? `, de 0 a ${fmt(b.pages - 1)}` : ''}.`, ok: 'Voltar para Lendo', value: before < b.pages ? String(before) : '' });
+    if (v == null) return;
+    const cur = Number(v);
+    if (!v.trim() || !Number.isInteger(cur) || cur < 0 || cur >= b.pages) return oops(b.pages ? `A página precisa ser um número de 0 a ${fmt(b.pages - 1)}.` : 'Informe primeiro o total de páginas deste livro.');
+    try {
+      const { book, bookDays: bd, counted } = await api('/api/books', { bookKey: key, pages: b.pages, currentPage: cur });
+      bookDays = bd || bookDays; markToday(counted);
+      window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...book });
+      await changeBook(key, { status: 'reading', currentPage: cur, pct: Math.round(cur / b.pages * 100), date: '', year: null, month: null, top: 0 });
+      window.rbRefreshStats && window.rbRefreshStats(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail();
+      window.rbToast?.(`“${b.title}” voltou para Lendo`);
+    } catch (ex) { oops(ex.message); }
+  }
   function openBookEdit(b) {
-    const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading';
+    const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading', read = b.status === 'read';
+    const iso = s => dateOf(s)?.toLocaleDateString('sv-SE') || '', todayIso = new Date().toLocaleDateString('sv-SE');
     let blob = null, reset = false;
     openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
@@ -1285,7 +1315,10 @@
           <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
         ${reading ? `<label><span class="rbp-flabel">Página em que você está</span>
           <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" step="1" value="${b.currentPage || 0}"></span></label>` : ''}
+        ${read ? [['start', 'Começou em', b.start], ['end', 'Terminou em', b.date]].map(([n, t, v]) => `<label><span class="rbp-flabel">${t}</span>
+          <span class="rbp-input"><input name="${n}" type="date" max="${todayIso}" value="${iso(v)}"></span></label>`).join('') : ''}
       </div>
+      ${read ? '<button type="button" class="rbp-bked-link" data-unfinish>Ainda não terminei este livro</button>' : ''}
       <p class="rbp-err" hidden></p>
       <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
     </form>`, d => {
@@ -1314,8 +1347,11 @@
         }
         if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); e.target.closest('[data-reset]').hidden = true; }
       });
+      d.querySelector('[data-unfinish]')?.addEventListener('click', () => { d.close(); unfinish(b); });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
+        const start = f.elements.start?.value, end = f.elements.end?.value;
+        if (start && end && end < start) { err.textContent = 'A data de término é antes do início.'; err.hidden = false; return; }
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try {
           const next = { ...(window.rbBookEdits.get(key) || { bookKey: key }) };
@@ -1330,12 +1366,13 @@
           const pages = Number(f.elements.pages.value), cur = f.elements.cur ? Number(f.elements.cur.value) : null; let party;
           if (pages && (pages !== b.pages || (cur !== null && cur !== b.currentPage))) {
             const same = cur !== null && cur === (next.currentPage ?? b.currentPage); // só trocou as páginas (ex.: outra edição): não conta como leitura do dia
-            const { book, bookDays: bd } = await api('/api/books', { bookKey: key, pages, currentPage: cur, ...(same ? { baseline: true } : {}) }); bookDays = bd || bookDays;
-            if (cur !== null && !same) party = celebrateProgress({ ...b, coverUrl: next.cover || b.coverUrl }, pages, cur, next.currentPage == null ? 0 : cur - next.currentPage);
+            const { book, bookDays: bd, counted } = await api('/api/books', { bookKey: key, pages, currentPage: cur, ...(same ? { baseline: true } : {}) }); bookDays = bd || bookDays;
+            if (cur !== null && !same) party = celebrateProgress({ ...b, coverUrl: next.cover || b.coverUrl }, pages, cur, counted);
             Object.assign(next, book);
           }
           window.rbBookEdits.set(key, next);
           if (cur !== null && b.status === 'reading') await finishBook(b, pages, cur);
+          if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(key, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
           window.rbRefreshStats && window.rbRefreshStats();
           d.close(); renderProfile(); window.rbSyncLibrary();
           party && party();
@@ -1383,7 +1420,6 @@
   function openRegisterReading(pre) {
     let picked = null;
     const todayIso = new Date().toLocaleDateString('sv-SE');
-    const br = iso => iso ? iso.split('-').reverse().join('/') : '';
     openDialog('Registrar leitura', `<form class="rbp-bked rbp-reg">
       <div class="rbp-dlg-head"><h3>Registrar leitura</h3>${X_BTN}</div>
       <div data-step="search">
@@ -1472,7 +1508,7 @@
             window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed });
           }
           d.close(); renderProfile();
-          if (st === 'read' && end === todayIso) window.rbCelebrate([['finish', { cover: cover(book), title: book.title, total: pages }]]); // leitura antiga entra sem festa
+          if (st === 'read' && end === todayIso) window.rbCelebrate([['finish', { cover: cover(book), title: book.title, total: pages, post: readingPost(book, pages, pages) }]]); // leitura antiga entra sem festa
         } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
       });
       setTimeout(() => f.elements.q.focus(), 50);
@@ -1751,6 +1787,7 @@
       const k = bookKey(c), a = byKey.get(k); seen.add(k);
       if (!a) return c;
       const e = window.rbBookEdits.get(k) || {};
+      if (a.edited) return { ...c, ...a };
       if (a.status === 'read' && c.status === 'reading') return { ...c, ...a }; // terminou aqui depois do CSV
       const m = { ...c };
       for (const f of ['date', 'start', 'genre', 'isbn', 'series', 'coverUrl', 'cover0']) if (!m[f] && a[f]) m[f] = a[f];

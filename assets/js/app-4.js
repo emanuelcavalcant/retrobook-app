@@ -49,11 +49,12 @@
 
   // ---------- Desenho de um post ----------
   const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', citation: 'citou um livro', streak: 'está em sequência', quote: 'repostou com comentário' };
+  const act = p => p.kind === 'reading' && p.pct === 100 ? 'terminou um livro' : p.kind === 'sticker' && p.pct != null ? 'está lendo' : ACT[p.kind] || '';
   const who = p => `data-user="${esc(p.handle || '')}"`;
   // Foto com círculo = a pessoa tem story (está lendo um livro): tocar abre o story; sem story, abre o perfil. O nome sempre abre o perfil.
   const photo = p => p.story && (p.handle || p.mine) ? `class="rbf-who has-story" ${who(p)} data-story="${esc(p.story)}" data-name="${esc(p.name)}"${p.mine ? ' data-mine' : ''} aria-label="Ver o story de ${esc(p.name)}"` : `class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}"`;
   const head = (p, sm) => `<div class="rbf-head"><button type="button" ${photo(p)}>${av(p, sm ? 'sm' : '')}</button>
-    <div class="rbf-meta"><p class="rbf-line1"><button type="button" class="rbf-who rbf-name" ${who(p)}>${esc(p.name)}</button> <span class="act">${ACT[p.kind] || ''}</span></p>
+    <div class="rbf-meta"><p class="rbf-line1"><button type="button" class="rbf-who rbf-name" ${who(p)}>${esc(p.name)}</button> <span class="act">${act(p)}</span></p>
       <small>${p.handle ? `@${esc(p.handle)} · ` : ''}<time datetime="${new Date(p.createdAt).toISOString()}">${ago(p.createdAt)}</time></small></div>
     ${!sm && !p.mine && !p.following && p.handle ? `<button type="button" class="rbf-follow" data-follow="${esc(p.handle)}">Seguir</button>` : ''}</div>`;
   // Texto longo: mostra o começo e o botão "Ver mais". Quem já foi aberto continua aberto quando a lista é redesenhada.
@@ -538,7 +539,7 @@
     if (!signedIn()) { needLogin(); return false; }
     try {
       if (payload.sticker) {
-        const s = payload.sticker, q = new URLSearchParams({ title: s.title, author: s.author, cover: s.cover, genre: s.genre });
+        const s = payload.sticker, q = new URLSearchParams({ title: s.title, author: s.author, cover: s.cover, genre: s.genre, ...(s.pct != null && { pct: s.pct }) });
         const r = await fetch(`/api/posts?${q}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': s.blob.type }, body: s.blob });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível publicar.');
       } else await call('POST', '/api/posts', payload);

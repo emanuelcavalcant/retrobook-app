@@ -133,7 +133,7 @@ export async function onRequestGet({ request, env }) {
 }
 
 // POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; citação: {kind: 'citation', title, author, cover, genre, body, page}; sequência de leitura: {kind: 'streak'}
-// POST /api/posts?title=&author=&cover=&genre=  (corpo: PNG/WebP do adesivo 3:1 feito no Estúdio).
+// POST /api/posts?title=&author=&cover=&genre=&pct=  (corpo: PNG/WebP do adesivo 3:1 feito no Estúdio).
 async function postSticker(request, env, user, mime) {
   const q = new URL(request.url).searchParams, str = (k, max) => (q.get(k) || '').trim().slice(0, max);
   const buf = new Uint8Array(await request.arrayBuffer());
@@ -142,8 +142,9 @@ async function postSticker(request, env, user, mime) {
   const isWebp = buf.length > 12 && String.fromCharCode(...buf.slice(8, 12)) === 'WEBP';
   if (!(mime === 'image/png' ? isPng : isWebp)) return json({ error: 'Imagem inválida.' }, 400);
   const cover = safeCover(str('cover', 600));
-  const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, created_at) VALUES (?, 'sticker', ?, ?, ?, ?, ?) RETURNING id`)
-    .bind(user.id, str('title', 300) || null, str('author', 200) || null, cover || null, str('genre', 80) || null, Date.now()).first();
+  const pct = /^\d{1,3}$/.test(str('pct', 3)) ? Math.min(100, Number(str('pct', 3))) : null; // só vem na leitura em andamento
+  const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, pct, created_at) VALUES (?, 'sticker', ?, ?, ?, ?, ?, ?) RETURNING id`)
+    .bind(user.id, str('title', 300) || null, str('author', 200) || null, cover || null, str('genre', 80) || null, pct, Date.now()).first();
   await putImage(env, 'post', r.id, mime, buf);
   return json({ ok: true, id: r.id });
 }

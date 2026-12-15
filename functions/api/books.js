@@ -58,13 +58,19 @@ export async function onRequestPut({ request, env }) {
   ).bind(user.id, bookKey, pages, cur, Date.now()).run();
   // Atualizar a página atual conta como dia de leitura (sequência) e soma as páginas avançadas no dia.
   // Sem página anterior salva, a primeira vira o ponto de partida: não conta o livro inteiro num dia só.
+  let counted = 0; // páginas somadas (ou tiradas) do dia de hoje
   if (cur !== null && d.baseline !== true) {
-    const read = prev?.cur != null ? Math.max(0, cur - prev.cur) : 0;
-    await env.DB.prepare('INSERT INTO reading_days (user_id, day, pages) VALUES (?1, ?2, ?3) ON CONFLICT(user_id, day) DO UPDATE SET pages = pages + excluded.pages')
-      .bind(user.id, today(), read).run();
+    counted = prev?.cur != null ? cur - prev.cur : 0;
+    // Voltou a página (ex.: tocou em Terminei sem querer): sai do dia só o que este livro tinha somado hoje.
+    if (counted < 0) {
+      const { results: [t] } = await env.DB.prepare('SELECT pages FROM book_days WHERE user_id = ? AND book_key = ? AND day = ?').bind(user.id, bookKey, today()).all().catch(noBookDays);
+      counted = -Math.min(-counted, Math.max(0, t?.pages || 0)) || 0;
+    }
+    await env.DB.prepare('INSERT INTO reading_days (user_id, day, pages) VALUES (?1, ?2, MAX(0, ?3)) ON CONFLICT(user_id, day) DO UPDATE SET pages = MAX(0, pages + ?3)')
+      .bind(user.id, today(), counted).run();
     // Aqui a diferença pode ser negativa: quem digitou a página errada e corrigiu não fica com ritmo falso.
     if (prev?.cur != null && cur !== prev.cur) await env.DB.prepare('INSERT INTO book_days (user_id, book_key, day, pages) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, book_key, day) DO UPDATE SET pages = pages + excluded.pages')
       .bind(user.id, bookKey, today(), cur - prev.cur).run().catch(noBookDays);
   }
-  return json({ ok: true, book: { bookKey, pages, currentPage: cur }, bookDays: await recentPages(env, user.id) });
+  return json({ ok: true, book: { bookKey, pages, currentPage: cur }, counted, bookDays: await recentPages(env, user.id) });
 }

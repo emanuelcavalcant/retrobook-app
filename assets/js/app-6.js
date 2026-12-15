@@ -30,8 +30,8 @@
           move(el.querySelector('.rbc-bar i'), [{ width: `${a}%` }, { width: `${b}%` }], { duration: 1100, delay: 260 });
         } };
     },
-    finish({ cover, title, total }) {
-      return { ms: 5000, say: `Livro concluído: ${title}`, html: `<div class="rbc-burst" aria-hidden="true"></div><div class="rbc-cover is-big">${cover}</div>
+    finish({ cover, title, total, post }) {
+      return { ms: 5000, post, say: `Livro concluído: ${title}`, html: `<div class="rbc-burst" aria-hidden="true"></div><div class="rbc-cover is-big">${cover}</div>
         <p class="rbc-title">Livro <em>concluído!</em></p><p class="rbc-note"><b>${esc(title)}</b>${total ? `<br>${fmt(total)} páginas` : ''}</p>`,
         play(el) {
           move(el.querySelector('.rbc-cover'), [{ transform: 'translateY(90px) scale(.7) rotate(-14deg)', opacity: 0 }, { transform: 'translateY(-8px) scale(1.04) rotate(2deg)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1 }], { duration: 900 });
@@ -47,7 +47,7 @@
     },
     streak({ streak }) {
       const on = Math.min(7, streak), week = lastWeek();
-      return { ms: 3200, share: streak % 7 ? 0 : streak, say: `Sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}`, html: `<div class="rbc-flame">${FLAME}</div>
+      return { ms: 3200, post: { kind: 'streak' }, share: streak % 7 ? 0 : streak, say: `Sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}`, html: `<div class="rbc-flame">${FLAME}</div>
         <p class="rbc-big rbc-roll">${streak > 1 && !still() ? `<span class="old">${fmt(streak - 1)}</span>` : ''}<span class="new">${fmt(streak)}</span></p>
         <p class="rbc-sub">${streak === 1 ? 'dia de leitura. Sua sequência começou!' : 'dias seguidos lendo'}</p>
         <div class="rbc-week" aria-hidden="true">${week.map((w, i) => `<span class="${i >= 7 - on ? 'on' : ''}"><i></i>${w}</span>`).join('')}</div>`,
@@ -68,20 +68,20 @@
     const d = document.createElement('dialog');
     d.className = 'rbc'; d.setAttribute('aria-label', list.map(s => s.say).join('. '));
     d.innerHTML = '<div class="rbc-card"><div class="rbc-scene"></div><div class="rbc-acts" hidden></div><button type="button" class="rbc-go">Continuar</button></div>';
-    const box = d.querySelector('.rbc-scene'), acts = d.querySelector('.rbc-acts'); let streak = 0;
+    const box = d.querySelector('.rbc-scene'), acts = d.querySelector('.rbc-acts'); let streak = 0, post = null;
     const next = () => {
       const s = list.shift();
       if (!s) { if (still() || !d.open) return d.close(); d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => d.close(); return; }
       box.innerHTML = s.html; s.play(box);
-      // De 7 em 7 dias de sequência, dá para compartilhar.
-      streak = s.share || 0; acts.hidden = !streak;
-      acts.innerHTML = '<button type="button" class="gf-pill" data-share>Compartilhar</button>';
+      // Livro terminado: publicar no feed. De 7 em 7 dias de sequência: compartilhar no feed ou em story.
+      const finished = s.post?.kind === 'reading'; post = s.post; streak = s.share || 0; acts.hidden = !streak && !finished;
+      acts.innerHTML = finished ? '<button type="button" class="gf-pill" data-feed>Publicar no feed</button>' : '<button type="button" class="gf-pill" data-share>Compartilhar</button>';
     };
     acts.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if ('share' in b.dataset) { acts.innerHTML = '<button type="button" class="gf-pill" data-feed>Publicar no feed</button><button type="button" class="gf-apk-pill" data-story>Gerar story</button>'; acts.firstChild.focus(); }
       if ('story' in b.dataset) window.rbShareStreak(streak);
-      if ('feed' in b.dataset) { b.disabled = true; b.textContent = 'Publicando…'; const ok = await window.rbPost({ kind: 'streak' }); b.disabled = ok; b.textContent = ok ? 'Publicado' : 'Publicar no feed'; }
+      if ('feed' in b.dataset) { b.disabled = true; b.textContent = 'Publicando…'; const ok = await window.rbPost(post); b.disabled = ok; b.textContent = ok ? 'Publicado' : 'Publicar no feed'; }
     });
     d.querySelector('.rbc-go').addEventListener('click', next);
     d.addEventListener('close', () => d.remove());

@@ -159,7 +159,7 @@
       const nx = x + size + 24, name = p.name || p.handle || '';
       c.fillText(name, nx, y + (small ? 4 : 10));
       c.fillStyle = T.muted; c.font = `500 ${f(28)}px "Plus Jakarta Sans", sans-serif`;
-      c.fillText(`${p.handle ? `@${p.handle} · ` : ''}${ACT[p.kind] || ''}`, nx, y + (small ? 4 : 10) + f(48));
+      c.fillText(`${p.handle ? `@${p.handle} · ` : ''}${p.kind === 'reading' && p.pct === 100 ? 'terminou um livro' : p.kind === 'sticker' && p.pct != null ? 'está lendo' : ACT[p.kind] || ''}`, nx, y + (small ? 4 : 10) + f(48));
     }
     return size;
   }

@@ -47,7 +47,8 @@
       { id: 'diario-lab', name: '02 Diário Lab', title: 'Livro Único', sub: 'Prancheta verde-limão com pasta creme, clipe, fitas e ficha' },
       { id: 'editorial-grid-livro', name: '03 Editorial Grid', title: 'Livro Único', sub: 'Diário de leitura editorial cinza com capa 2:3 e ficha' },
       { id: 'bilhete-holo', name: '04 Bilhete Holo', title: 'Livro Único', sub: 'Ingresso holográfico perfurado' },
-      { id: 'checkpoint-mint-livro', name: '05 Checkpoint Mint', title: 'Livro Único', sub: 'Cartas ciano-menta inclinadas + capa 2:3 + ficha da leitura' }
+      { id: 'checkpoint-mint-livro', name: '05 Checkpoint Mint', title: 'Livro Único', sub: 'Cartas ciano-menta inclinadas + capa 2:3 + ficha da leitura' },
+      { id: 'nossa-leitura', name: '06 Nossa Leitura', title: 'Livro Único', sub: 'Papel creme com capa inclinada e o progresso no fio, no estilo da Nossa Retrospectiva' }
     ]
   };
 
@@ -534,8 +535,8 @@
     homeStickerPreview0.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTemplatePreviewModal('sticker', 0); } });
   }
   if (homeStickerPreview1) {
-    homeStickerPreview1.addEventListener('click', () => openTemplatePreviewModal('sticker', 6));
-    homeStickerPreview1.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTemplatePreviewModal('sticker', 6); } });
+    homeStickerPreview1.addEventListener('click', () => openTemplatePreviewModal('sticker', 7));
+    homeStickerPreview1.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTemplatePreviewModal('sticker', 7); } });
   }
   if (emptyOpenStudioBtn) emptyOpenStudioBtn.addEventListener('click', () => openStudioUploadModal());
   document.querySelectorAll('.rbs-acc').forEach(b => b.addEventListener('click', () => loadAccountInStudio(b.dataset.acc)));
@@ -1031,7 +1032,7 @@ function getTodayFormatted() {
     if (oursFontsAsked || !document.fonts?.load) return;
     oursFontsAsked = true;
     Promise.all([oSerif(40), oSerif(40, true), oSans(40), oSans(40, 700), oMono(40)].map(f => document.fonts.load(f, 'Aç9★'))).catch(() => {})
-      .then(() => { if (state.occasion === 'ours' && state.stats) { renderAllThumbnails(); renderMainStory(); } });
+      .then(() => { if (['ours', 'single'].includes(state.occasion) && state.stats) { renderAllThumbnails(); renderMainStory(); } renderRealShowcaseCanvases(); });
   }
   // A sombra do canvas ignora a escala: sem isto ela sairia 4x maior nas miniaturas.
   function oShadow(c, blur, dy, color) {
@@ -1385,6 +1386,79 @@ function getTodayFormatted() {
     if (state.oursFormat === 'carousel') drawOursSlide(c, index, s); else drawOursPoster(c, s);
   }
 
+  // ---------- Nossa Leitura: um livro só (concluído ou em andamento), no visual da Nossa Retrospectiva ----------
+  // As contas no fio são o progresso: cheias até a página atual; com o livro terminado, todas cheias.
+  function oBeads(c, yAt, x0, x1, n, r, pct) {
+    const done = pct >= 100 ? n : Math.min(n - 1, Math.max(pct > 0 ? 1 : 0, Math.round(n * pct / 100)));
+    for (let i = 0; i < n; i++) {
+      const last = i === done - 1, R = last ? r * 1.35 : r, x = x0 + r * 1.35 + i * (x1 - x0 - r * 2.7) / (n - 1), on = i < done;
+      c.beginPath(); c.arc(x, yAt(x), R, 0, Math.PI * 2); c.fillStyle = on ? (last ? OC.sage : OC.accent) : OC.bg; c.fill();
+      c.strokeStyle = on ? OC.bg : OC.edge; c.lineWidth = on ? 5 : 4; c.stroke();
+    }
+  }
+  // O que as duas versões mostram. nums: [número, o que é], do mais importante para o menos.
+  function oBookFacts(s, showStats, showStars) {
+    const b = s.singleBook, rm = getSingleReadingMetrics(b), read = !rm.isReading, left = rm.totalPages - rm.currentPage;
+    const day = t => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t); return m && MONTHS_SHORT[m[2] - 1] ? `${Number(m[1])} de ${MONTHS_SHORT[m[2] - 1].toLowerCase()}` : ''; };
+    const days = rm.days > 0 && [oNum(rm.days), rm.days === 1 ? 'dia de leitura' : 'dias de leitura'];
+    const nums = !showStats ? [] : (read
+      ? [rm.totalPages && [oNum(rm.totalPages), rm.totalPages === 1 ? 'página lida' : 'páginas lidas'], days, rm.totalPages && rm.days > 1 && [oNum(Math.round(rm.totalPages / rm.days)), 'páginas por dia']]
+      : [[`${rm.pct}%`, 'do livro'], rm.totalPages && [oNum(rm.currentPage), `de ${oNum(rm.totalPages)} páginas`], left > 0 ? [oNum(left), left === 1 ? 'página para o fim' : 'páginas para o fim'] : days]).filter(Boolean);
+    return { b, read, pct: rm.pct, nums, stars: showStars && read && b.rating > 0 ? `★ ${oNum(b.rating, 1)}` : '', from: day(rm.startTag) && `Comecei em ${day(rm.startTag)}`, to: read ? day(rm.endTag) && `Terminei em ${day(rm.endTag)}` : '' };
+  }
+  function drawSingleOurs(c, s, showStats, showStars) {
+    ensureOursFonts();
+    const { b, read, pct, nums, stars, from, to } = oBookFacts(s, showStats, showStars), genre = getBookGenre(b);
+    oPaper(c, W, H, [[900, 230, O_RGB[0]], [120, 920, O_RGB[2]], [960, 1650, O_RGB[1]]]);
+    const dy = nums.length ? 0 : 90, wave = oCurve([[-120, 1424 + dy], [330, 1364 + dy], [780, 1412 + dy], [1200, 1356 + dy]]);
+    oBrand(c, OM, 110); oSign(c, W - OM, 131, 'right');
+    oRich(c, read ? 'Livro *concluído.*' : 'Leitura em *andamento.*', OM, 226, OIN, 176, { title: true, maxLines: 2 });
+    // Página de revista: a capa grande de um lado, o livro do outro.
+    const cw = 430, x = OM + 2 * oHalf(cw, 4) + 56, w = W - OM - x;
+    // Mede o bloco do texto fora da tela para centralizar na altura da capa.
+    const title = y => oRich(c, oPlain(b.title), x, y, w, 92, { title: true, maxLines: 4 }), th = title(-4000) + 4000, bh = th + (b.author ? 46 : 0) + (stars ? 76 : 0);
+    const ty = 945 + dy - bh / 2, up = Math.min(690 + dy, ty - 92);
+    // O fio sai de trás da capa e passa por cima do texto, seja qual for o tamanho do título.
+    oThread(c, oCurve([[-160, 800 + dy], [300, 840 + dy], [x - 30, up + 10], [x + 190, up - 14], [1240, up + 20]]), W); oThread(c, wave, W);
+    oCover(c, b, OM + oHalf(cw, 4), 945 + dy, cw, -4, 0);
+    const y = title(ty);
+    if (genre) oLine(c, genre, x, ty - 26, w, 34, 24, z => oSerif(z, true), OC.sage);
+    if (b.author) oLine(c, b.author, x, y + 40, w, 32, 22, z => oSans(z), OC.muted);
+    if (stars) oText(c, stars, x, y + (b.author ? 112 : 66), oSerif(52), OC.sage);
+    oBeads(c, wave, OM, W - OM, 20, 14, pct);
+    if (from) oText(c, from, OM, 1486 + dy, oSans(28, 600), OC.muted);
+    if (to) oText(c, to, W - OM, 1486 + dy, oSans(28, 600), OC.sage, 'right');
+    if (!nums.length) return;
+    const [first, ...more] = nums, hw = Math.min(350, oInk(c, first[0], oSerif(230)));
+    const xs = oSpread([Math.max(hw, oInk(c, first[1], oSerif(40, true))), ...more.map(([n, l]) => Math.max(oInk(c, n, oSerif(92)), oInk(c, l, oSans(28))))]);
+    oLine(c, first[0], OM, 1712, 350, 230, 90, z => oSerif(z), OC.accent); oText(c, first[1], OM, 1770, oSerif(40, true), OC.accent);
+    more.forEach(([n, l], i) => { oText(c, n, xs[i + 1], 1712, oSerif(92), OC.ink); oText(c, l, xs[i + 1], 1766, oSans(28), OC.muted); });
+  }
+  // Adesivo 3:1: o mesmo papel num cartão de cantos redondos, com fundo transparente em volta.
+  function drawStickerOurs(c, s, showStats, showStars) {
+    ensureOursFonts();
+    const { b, read, pct, nums, stars, from, to } = oBookFacts(s, showStats, showStars), pad = 12, rad = 42, right = SW - 64;
+    c.clearRect(0, 0, SW, SH);
+    c.save(); oShadow(c, 22, 8, 'rgba(31,27,24,0.45)'); roundRect(c, pad, pad, SW - pad * 2, SH - pad * 2, rad, OC.bg); c.restore();
+    roundRect(c, pad, pad, SW - pad * 2, SH - pad * 2, rad); c.save(); c.clip();
+    oPaper(c, SW, SH, [[1350, 40, O_RGB[0]], [100, 420, O_RGB[2]], [1000, 620, O_RGB[1]]]);
+    const wave = oCurve([[-60, 320], [250, 420], [640, 362], [1080, 392], [1600, 352]]); oThread(c, wave, SW);
+    oCover(c, b, 208, 250, 258, -4, 0);
+    const x = 400, hero = nums[0], hw = hero ? Math.max(Math.min(330, oInk(c, hero[0], oSerif(150))), oInk(c, hero[1], oSerif(34, true))) : 0, w = right - x - (hero ? hw + 56 : 0);
+    oText(c, read ? 'Livro concluído' : 'Leitura em andamento', x, 88, oSerif(38, true), OC.accent);
+    const y = oRich(c, oPlain(b.title), x, 106, w, 100, { title: true, maxLines: 2 });
+    const sw = stars ? oInk(c, stars, oSerif(38)) + 28 : 0;
+    if (stars) oText(c, stars, x, y + 42, oSerif(38), OC.sage);
+    if (b.author) oLine(c, b.author, x + sw, y + 40, w - sw, 32, 22, z => oSans(z), OC.muted);
+    if (hero) { oLine(c, hero[0], right, 250, 330, 150, 70, z => oSerif(z), OC.accent, 'right'); oText(c, hero[1], right, 298, oSerif(34, true), OC.accent, 'right'); }
+    oBrand(c, right - 222, 50);
+    oBeads(c, wave, x, right, 24, 11, pct);
+    const ends = [from || (nums[1] && nums[1].join(' ')), to || (nums[2] && nums[2].join(' ')) || (from && nums[1] && nums[1].join(' '))];
+    if (ends[0]) oText(c, ends[0], x, 456, oSans(30, 600), OC.muted);
+    if (ends[1]) oText(c, ends[1], right, 456, oSans(30, 600), read ? OC.sage : OC.muted, 'right');
+    c.restore();
+  }
+
   function getTemplatesForOccasion(occasion, singleBook = null) {
     if (occasion === 'ours') return oursTemplates();
     const base = TEMPLATES_BY_OCCASION[occasion] || [];
@@ -1396,7 +1470,7 @@ function getTodayFormatted() {
     return [
       ...mappedBase,
       {
-        id: `especial-${spec.id}`, name: `06 ★ ${spec.shortTitle}`, title: 'Livro Único',
+        id: `especial-${spec.id}`, name: `07 ★ ${spec.shortTitle}`, title: 'Livro Único',
         sub: `${isSticker ? 'Adesivo 3:1 bônus: ' : 'Modelo bônus exclusivo: '}${spec.title}`,
         isBonus: true, specialSpec: spec
       }
@@ -2123,7 +2197,7 @@ function getTodayFormatted() {
     if (!isStickerMode() || !b) return resolve(null);
     renderMainStory();
     try {
-      storyCanvas.toBlob(blob => resolve(blob && { blob, title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genreResolved || b.explicitGenre || '' }), 'image/webp', 0.9);
+      storyCanvas.toBlob(blob => resolve(blob && { blob, title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genreResolved || b.explicitGenre || '', ...(getSingleReadingMetrics(b).isReading && { pct: getSingleReadingMetrics(b).pct }) }), 'image/webp', 0.9);
     } catch { resolve(null); } // capa sem CORS "suja" o canvas
   });
   window.rbTopGenres = () => (state.stats?.topGenres || []).map(g => g.name).filter(Boolean);
@@ -5230,6 +5304,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     else if (index === 1) drawStickerDiarioLab(c, s, showStats, showStars);
     else if (index === 2) drawStickerEditorialGrid(c, s, showStats, showStars);
     else if (index === 3) drawStickerBilheteHolo(c, s, showStats, showStars);
+    else if (index === 5) drawStickerOurs(c, s, showStats, showStars);
     else drawStickerCheckpointMint(c, s, showStats, showStars);
   }
 
@@ -5251,6 +5326,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         else if (index === 1) drawSingleLabClipboard(c, s, showStats, showStars);
         else if (index === 2) drawEditorialGrid(c, s, 'individual', showStats, showStars);
         else if (index === 3) drawSingleBilheteHolo(c, s, showStats, showStars);
+        else if (index === 5) drawSingleOurs(c, s, showStats, showStars);
         else drawSingleCheckpointMint(c, s, showStats, showStars);
       }
     } else {
@@ -5804,7 +5880,7 @@ function getActiveFanSpec() {
   function getShowcaseItems(filter) {
     const specialItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({ occ: 'special', idx: i, name: sp.shortTitle, title: 'Edição Especial', occLabel: 'Especial', specialSpec: sp }));
     const baseStickerItems = TEMPLATES_BY_OCCASION.single.map((t, i) => ({ occ: 'sticker', idx: i, name: t.name, title: 'Adesivo 3:1', occLabel: 'Adesivo 3:1', isSticker: true, specialSpec: null }));
-    const specialStickerItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({ occ: 'sticker', idx: 5 + i, name: `★ ${sp.shortTitle}`, title: 'Adesivo Especial 3:1', occLabel: 'Especial 3:1', isSticker: true, specialSpec: sp }));
+    const specialStickerItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({ occ: 'sticker', idx: TEMPLATES_BY_OCCASION.single.length + i, name: `★ ${sp.shortTitle}`, title: 'Adesivo Especial 3:1', occLabel: 'Especial 3:1', isSticker: true, specialSpec: sp }));
     const stickerItems = [...baseStickerItems, ...specialStickerItems];
 
     if (filter === 'special') return specialItems;
@@ -5860,8 +5936,9 @@ function getActiveFanSpec() {
   function openTemplatePreviewModal(occ, idx) {
     if (occ === 'sticker') {
       modalCanvas.width = SW; modalCanvas.height = SH; modalCanvasWrap.classList.add('is-sticker');
-      if (idx >= 5) {
-        const spec = SPECIAL_BOOKS_CATALOG[idx - 5]; if (!spec) return;
+      const n = TEMPLATES_BY_OCCASION.single.length;
+      if (idx >= n) {
+        const spec = SPECIAL_BOOKS_CATALOG[idx - n]; if (!spec) return;
         modalContext = { occasion: 'single', index: 5, specialSpec: spec, isSticker: true };
         previewModalTitle.textContent = `Adesivo 3:1 — ${spec.title}`;
         preloadSpecialArt(spec, true); renderSingleStickerTemplate(modalCtx, 5, buildSpecialPreviewStats(spec), true, true, spec);
