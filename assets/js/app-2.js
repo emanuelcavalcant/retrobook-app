@@ -198,14 +198,14 @@
     if (read.length || mine.count) {
       const shelf = view === 'mine' ? mine.shelf : [...reading.map(b => ({ ...b, now: true })), ...byRecent(read)];
       const shown = showAllRead ? shelf : shelf.slice(0, 12);
-      const sw = `<div class="rbp-seg rbp-read-seg" role="tablist" aria-label="Livros">${[['read', 'Lidos'], ['mine', 'Meus livros']].map(([v, l]) =>
-        `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${view === v}">${l}</button>`).join('')}</div>`;
+      const add = other ? '' : '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add" aria-label="Adicionar livro" title="Adicionar livro"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
+      const sw = `<div class="rbp-seg rbp-read-seg"><div role="tablist" aria-label="Livros">${[['read', 'Lidos'], ['mine', 'Meus livros']].map(([v, l]) =>
+        `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${view === v}">${l}</button>`).join('')}</div>${add}</div>`;
       const sub = view === 'mine' ? `<p class="rbp-sub rbp-read-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? `, ${reading.length} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
         : `<p class="rbp-sub rbp-read-sub">${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}</p>`;
       const pct = view === 'mine' ? donePct(read.length, mine.count) : null;
-      const add = !other ? '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add">+ Adicionar livro</button>' : '';
-      const empty = view === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque em Adicionar livro para colocar os livros que você tem e ainda não leu.</p>' : '';
-      html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}${add}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
+      const empty = view === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque no + para colocar os livros que você tem e ainda não leu.</p>' : '';
+      html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
         <div class="rbp-shelf">${shown.map(b => b.owned
           ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido">${cover(b, '<span class="rbp-rank rbp-unread">Não lido</span>')}</button>`
           : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
@@ -389,10 +389,10 @@
   async function savePagesOnly(k, pages) {
     try { const { book: ed } = await api('/api/books', { bookKey: k, pages, currentPage: null, baseline: true }); window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed }); } catch {}
   }
-  // Adicionar a Meus livros: busca por nome ou ISBN e um toque em Adicionar.
+  // O + de Lidos e Meus livros: busca por nome, ISBN ou câmera; Adicionar pergunta se a pessoa já leu ou se tem e não leu.
   function openAddOwned() {
-    openDialog('Adicionar a Meus livros', `<form class="rbp-mine-form">
-      <div class="rbp-dlg-head"><h3>Adicionar a Meus livros</h3>${X_BTN}</div>
+    openDialog('Adicionar livro', `<form class="rbp-mine-form">
+      <div class="rbp-dlg-head"><h3>Adicionar livro</h3>${X_BTN}</div>
       <p class="rbp-hint" style="margin:2px 0 12px">Busque pelo nome do livro, pelo autor ou pelo ISBN.</p>
       <div class="rbp-ask-in" style="margin:0"><div class="rbp-input"><input name="q" type="search" placeholder="Ex.: O Rei Perverso ou 9788501116536" autocomplete="off" enterkeyhint="search" required></div>
         <button type="submit" class="gf-pill">Buscar</button></div>
@@ -416,16 +416,9 @@
             ${mine.has(bookKey(b)) ? '<em>Já está</em>' : `<button type="button" class="rbp-chipbtn" data-add="${i}">Adicionar</button>`}</div>`).join('')
           : '<p class="rbp-hint rbp-mine-wait">Nenhum livro encontrado. Tente outro nome ou o ISBN com 13 números.</p>';
       });
-      box.addEventListener('click', async e => {
+      box.addEventListener('click', e => {
         const btn = e.target.closest('[data-add]'); if (!btn) return;
-        const b = found[Number(btn.dataset.add)]; btn.disabled = true; btn.textContent = 'Adicionando…';
-        try {
-          // Guarda as páginas da edição escolhida (sem mexer numa correção que a pessoa já tenha feito).
-          const k = bookKey(b);
-          if (b.pages && !window.rbBookEdits.get(k)?.pages) await savePagesOnly(k, b.pages);
-          await window.rbShelvesCall({ action: 'add', owned: true, book: { title: b.title, author: b.author || '', cover: b.coverUrl || '' } });
-          btn.replaceWith(Object.assign(document.createElement('em'), { textContent: 'Adicionado' }));
-        } catch (ex) { btn.disabled = false; btn.textContent = 'Adicionar'; window.rbToast?.(ex.message); }
+        openRegisterReading(found[Number(btn.dataset.add)], () => btn.replaceWith(Object.assign(document.createElement('em'), { textContent: 'Adicionado' })));
       });
     });
   }
@@ -1421,11 +1414,13 @@
 
   // ---------- Registrar leitura à mão (para quem não vem do Maratona/Skoob) ----------
   // shortcut: só aparece com a estante vazia; com CSV importado, a estante do aparelho manda. Liberar depois junto com a edição da estante.
-  function openRegisterReading(pre) {
+  // onMine: veio do + da estante. Só pergunta "Já li" ou "Tenho, não li" (já marcado conforme a aba aberta), com datas opcionais, e avisa a busca quando salvar.
+  function openRegisterReading(pre, onMine) {
     let picked = null;
     const todayIso = new Date().toLocaleDateString('sv-SE');
-    openDialog('Registrar leitura', `<form class="rbp-bked rbp-reg">
-      <div class="rbp-dlg-head"><h3>Registrar leitura</h3>${X_BTN}</div>
+    const name = onMine ? 'Adicionar livro' : 'Registrar leitura', day = onMine ? '' : todayIso;
+    openDialog(name, `<form class="rbp-bked rbp-reg">
+      <div class="rbp-dlg-head"><h3>${name}</h3>${X_BTN}</div>
       <div data-step="search">
         <label class="rbp-reg-l"><span class="rbp-flabel">Qual livro?</span><span class="rbp-input"><input name="q" type="search" placeholder="Título, autor ou ISBN" autocomplete="off"></span></label>
         <div class="rbp-reg-res" data-res></div>
@@ -1433,13 +1428,14 @@
       <div data-step="form" hidden>
         <div class="rbp-bked-book" data-book></div>
         <fieldset class="rbp-seg rbp-reg-st"><legend style="position:absolute;left:-9999px">Situação</legend>
-          <label><input type="radio" name="st" value="reading" checked>Estou lendo</label><label><input type="radio" name="st" value="read">Já li</label><label><input type="radio" name="st" value="owned">Tenho, não li</label></fieldset>
+          ${[...(onMine ? [] : [['reading', 'Estou lendo']]), ['read', 'Já li'], ['owned', 'Tenho, não li']].map(([v, l]) => `<label><input type="radio" name="st" value="${v}"${v === (!onMine ? 'reading' : (readView || (myBooks().length ? 'read' : 'mine')) === 'mine' ? 'owned' : 'read') ? ' checked' : ''}>${l}</label>`).join('')}</fieldset>
         <p class="rbp-hint" data-if="owned" style="margin:0" hidden>Fica em Meus livros como não lido e não conta nas suas leituras.</p>
         <div class="rbp-bked-fields">
           <label><span class="rbp-flabel">Páginas da sua edição</span><span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" required></span></label>
-          <label data-if="reading read"><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${todayIso}"></span></label>
+          <label data-if="reading read"><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${day}"></span></label>
           <label data-if="reading"><span class="rbp-flabel">Página em que você está</span><span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" value="0"></span></label>
-          <label data-if="read" hidden><span class="rbp-flabel">Terminou em</span><span class="rbp-input"><input name="end" type="date" max="${todayIso}" value="${todayIso}"></span></label>
+          <label data-if="read" hidden><span class="rbp-flabel">Terminou em</span><span class="rbp-input"><input name="end" type="date" max="${todayIso}" value="${day}"></span></label>
+          ${onMine ? '<p class="rbp-hint" data-if="read" style="margin:0" hidden>Não lembra as datas? Pode deixar em branco.</p>' : ''}
           <label data-if="read" hidden><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rating"><option value="0">Sem nota</option>${[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => `<option value="${n}">${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}</option>`).join('')}</select></span></label>
         </div>
       </div>
@@ -1468,18 +1464,19 @@
           d.querySelector('[data-book]').innerHTML = `${cover(picked)}<div class="rbp-bked-side"><strong>${esc(picked.title)}</strong><span>${esc(picked.author || '')}</span></div>`;
           f.elements.pages.value = picked.pages || ''; step('form');
         }
-        if (e.target.closest('[data-back]')) step('search');
+        if (e.target.closest('[data-back]')) { if (onMine) d.close(); else step('search'); }
       });
       if (pre) { // veio da busca de Livros: o livro já está escolhido
         picked = pre;
         d.querySelector('[data-book]').innerHTML = `${cover(picked)}<div class="rbp-bked-side"><strong>${esc(picked.title)}</strong><span>${esc(picked.author || '')}</span></div>`;
-        f.elements.pages.value = picked.pages || ''; step('form');
+        f.elements.pages.value = window.rbBookEdits.get(bookKey(picked))?.pages || picked.pages || ''; step('form'); // páginas que a pessoa já corrigiu valem mais
       }
-      f.addEventListener('change', e => {
-        if (e.target.name !== 'st') return;
-        d.querySelectorAll('[data-if]').forEach(el => { el.hidden = !el.dataset.if.split(' ').includes(e.target.value); });
-        f.elements.pages.required = e.target.value !== 'owned';
-      });
+      const showFor = st => {
+        d.querySelectorAll('[data-if]').forEach(el => { el.hidden = !el.dataset.if.split(' ').includes(st); });
+        f.elements.pages.required = st !== 'owned';
+      };
+      showFor(f.elements.st.value);
+      f.addEventListener('change', e => { if (e.target.name === 'st') showFor(e.target.value); });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         if (!picked) return;
@@ -1493,7 +1490,7 @@
             if ([...myBooks(), ...abandonedList].some(b => bookKey(b) === bookKey(picked))) throw new Error('Esse livro já está na sua biblioteca.');
             if (pages) await savePagesOnly(bookKey(picked), pages);
             await window.rbShelvesCall({ action: 'add', owned: true, book: { title: picked.title, author: picked.author || '', cover: picked.coverUrl || '' } });
-            readView = 'mine'; d.close(); renderProfile(); window.rbToast?.(`“${picked.title}” está em Meus livros`);
+            readView = 'mine'; d.close(); renderProfile(); onMine?.(); window.rbToast?.(`“${picked.title}” está em Meus livros`);
           } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
           return;
         }
@@ -1503,15 +1500,23 @@
           date: endD ? br(end) : '', year: endD ? endD.getFullYear() : null, month: endD ? endD.getMonth() : null,
           currentPage: st === 'reading' ? cur : pages, pct: st === 'reading' ? Math.round(cur / pages * 100) : null };
         try {
-          const books = [...myBooks(), book];
+          let mine = myBooks();
+          if (!mine.length) { // vazia aqui pode ser só falha ao carregar: confere na conta antes de salvar por cima
+            const lib = await fetch('/api/library', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
+            if (!lib) throw new Error('Não foi possível abrir a sua estante. Tente de novo.');
+            mine = lib.books || [];
+          }
+          if (onMine && mine.some(b => bookKey(b) === bookKey(book))) throw new Error('Esse livro já está na sua biblioteca.');
+          const books = [...mine, book];
           const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
-          myLibrary = books;
+          myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
           if (st === 'reading') { // a página informada é o ponto de partida, não leitura de hoje
             const { book: ed } = await api('/api/books', { bookKey: bookKey(book), pages, currentPage: cur, baseline: true });
             window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed });
           }
           d.close(); renderProfile();
+          if (onMine) { onMine(); window.rbToast?.(`“${book.title}” entrou nos seus lidos`); }
           if (st === 'read' && end === todayIso) window.rbCelebrate([['finish', { cover: cover(book), title: book.title, total: pages, post: readingPost(book, pages, pages) }]]); // leitura antiga entra sem festa
         } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
       });
@@ -2170,7 +2175,7 @@
       if (b) openOtherBook(b);
       return;
     }
-    if (action === 'mine-add') { if (readView !== 'mine') { readView = 'mine'; renderProfile(); } openAddOwned(); }
+    if (action === 'mine-add') openAddOwned();
     if (action === 'story') window.rbOpenMyStory();
     if (action === 'logout') logout();
     if (action === 'read-view') { readView = e.target.closest('[data-v]').dataset.v; showAllRead = false; renderProfile(); }
