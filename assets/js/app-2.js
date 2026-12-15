@@ -134,11 +134,15 @@
   const first = () => esc((other?.name || '').split(' ')[0]);
 
   // Previsão de término: ritmo = páginas avançadas nos últimos 14 dias ÷ dias desde o primeiro registro (dia sem leitura conta).
+  // Hoje ainda não acabou: só entra na média se aumentar o ritmo, e o que falta ler hoje já conta para o término.
   function finishEstimate(b, log, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })) {
     const days = Object.keys(log || {}).sort(), left = b.pages - b.currentPage;
     const sum = days.reduce((s, d) => s + log[d], 0);
     if (!days.length || sum <= 0 || !b.pages || left <= 0) return null;
-    const pace = sum / (Math.round((Date.parse(today) - Date.parse(days[0])) / 864e5) + 1), n = Math.ceil(left / pace);
+    const before = Math.round((Date.parse(today) - Date.parse(days[0])) / 864e5), now = log[today] || 0; // now < 0: correção de página, não leitura
+    // Arredondado como aparece na tela, para a data sempre bater com o número mostrado.
+    const pace = Math.max(1, Math.round(Math.max(sum / (before + 1), before && now >= 0 ? (sum - now) / before : 0)));
+    const n = left <= pace ? 0 : Math.ceil((left - Math.max(0, pace - Math.max(0, now))) / pace);
     return { pace, days: n, date: new Date(Date.parse(today) + n * 864e5) };
   }
   window.rbFinishEstimate = finishEstimate;
@@ -147,7 +151,8 @@
     const e = finishEstimate(b, bookDays[bookKey(b)]);
     if (!e) return '<p class="rbp-eta">Atualize o progresso conforme for lendo para ver quando você deve terminar.</p>';
     const sameYear = e.date.getUTCFullYear() === new Date().getFullYear();
-    return `<p class="rbp-eta">Termina por volta de <b>${e.date.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })}</b><small>No seu ritmo de <b>${fmt(Math.max(1, Math.round(e.pace)))} ${Math.round(e.pace) > 1 ? 'páginas' : 'página'}</b> por dia</small></p>`;
+    const when = e.days < 2 ? `Você pode terminar <b>${e.days ? 'amanhã' : 'hoje'}</b>` : `Termina por volta de <b>${e.date.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })}</b>`;
+    return `<p class="rbp-eta">${when}<small>No seu ritmo de <b>${fmt(e.pace)} ${e.pace > 1 ? 'páginas' : 'página'}</b> por dia</small></p>`;
   }
 
   const emptyShelf = () => `<section class="rbp-card rbp-empty">
