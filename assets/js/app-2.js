@@ -109,6 +109,7 @@
   // ---------- Perfil do leitor ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const fmt = n => Number(n).toLocaleString('pt-BR');
+  const num = (v, text = fmt(v)) => `<span data-n="${v}">${text}</span>`; // número que sobe de 0 nas estatísticas (watchStats)
   const COLORS = ['var(--accent)', 'var(--sage)', 'var(--amber)', '#7A5C8E', '#4F7CA0', '#C46A8B'];
   const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -126,7 +127,7 @@
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   };
   const hbars = (rows, total) => rows.map(([name, n], i) => `
-    <div class="rbp-hbar"><strong>${esc(name)}</strong><small>${n} • ${Math.round(n / total * 100)}%</small>
+    <div class="rbp-hbar"><strong>${esc(name)}</strong><small>${num(n)} • ${num(Math.round(n / total * 100))}%</small>
       <div class="rbp-bar"><i style="width:${Math.max(4, n / rows[0][1] * 100)}%;background:${COLORS[i % COLORS.length]}"></i></div></div>`).join('');
   const card = (label, title, body) => `<section class="rbp-card"><p class="rbp-label">${label}</p><h3 class="rbp-title">${title}</h3>${body}</section>`;
   // Texto do seu perfil ou do perfil de outra pessoa.
@@ -177,13 +178,13 @@
     let html = seg;
     if (reading.length) {
       html += card('Lendo agora', `${reading.length === 1 ? T('Sua leitura atual', 'Leitura atual') : `${reading.length} leituras em andamento`}`,
-        reading.slice(0, 3).map(b => `<div class="rbp-reading">${cover(b)}<div>
+        reading.slice(0, 3).map(b => `<div class="rbp-reading" data-key="${esc(bookKey(b))}">${cover(b)}<div>
           <h4>${esc(b.title)}</h4><p>${esc(b.author)}</p>
           ${b.pct !== null
             ? `<div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>
                <p class="rbp-pages">${fmt(b.currentPage)} de ${fmt(b.pages)} páginas</p>${estimateHtml(b)}`
             : `<p class="rbp-pages">Lendo • informe o total de páginas da sua edição</p>`}
-          ${other ? '' : `<button type="button" class="rbp-chipbtn rbp-upd" data-rbp-action="pages" data-key="${esc(bookKey(b))}">Atualizar progresso</button>`}
+          <button type="button" class="rbp-chipbtn rbp-upd" ${other ? 'aria-haspopup="dialog">Ver livro' : 'data-rbp-action="pages">Atualizar progresso'}</button>
         </div></div>`).join(''));
     }
     const top = topThree(read), picked = read.some(b => b.top);
@@ -311,7 +312,7 @@
       if (!pages && isbns.length) pages = await window.rbFindPages?.(isbns).catch(() => 0);
       if (pages > 0 && pages <= 20000) await savePagesOnly(bookKey(b), Math.round(pages));
     }));
-    if (todo.length) window.rbRenderProfile?.();
+    if (todo.length) renderProfile();
   };
   // Os livros de Meus livros que a pessoa ainda não leu (nem está lendo nem abandonou).
   function ownedUnread(read, reading) {
@@ -329,10 +330,10 @@
   // Progresso da prateleira: lidos ÷ todos de Meus livros (lidos, lendo e não lidos). Arredonda para baixo: 100% só com tudo lido.
   // No perfil de outra pessoa, só quando a estante Meus livros dela está visível; sem ela, pareceria que a pessoa leu tudo.
   const donePct = (done, count) => count && (!other || shelvesNow().some(sh => sh.owned)) ? Math.floor(done / count * 100) : null;
-  const doneBar = pct => `<div class="rbp-row rbp-done"><div class="rbp-bar" role="progressbar" aria-label="Progresso da prateleira" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><b>${pct}% concluído</b></div>`;
+  const doneBar = pct => `<div class="rbp-row rbp-done"><div class="rbp-bar" role="progressbar" aria-label="Progresso da prateleira" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><b>${num(pct)}% concluído</b></div>`;
   function shelfProgressCard(read, reading) {
     const { count } = minePanel(read, reading), pct = donePct(read.length, count), left = count - read.length;
-    return pct === null ? '' : card('Progresso da prateleira', `${T('Você', first())} já leu <em>${fmt(read.length)} de ${fmt(count)}</em> ${count === 1 ? 'livro' : 'livros'} que tem`,
+    return pct === null ? '' : card('Progresso da prateleira', `${T('Você', first())} já leu <em>${num(read.length)} de ${fmt(count)}</em> ${count === 1 ? 'livro' : 'livros'} que tem`,
       `${doneBar(pct)}<p class="rbp-sub">${left ? `${left === 1 ? 'Falta 1 livro' : `Faltam ${fmt(left)} livros`} para terminar a prateleira` : 'Prateleira completa: todos os livros foram lidos'}</p>`);
   }
   // Começar a ler (de Meus livros) ou voltar a ler (de Abandonados): o livro entra em Lendo e sai da estante de onde veio.
@@ -1160,6 +1161,9 @@
   // ---------- Pop-up do livro: resumo, datas, dias de leitura; lápis para trocar capa e páginas ----------
   const fmtDate = d => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
   const PENCIL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  // Em que ponto da leitura a pessoa está (só em livro que está sendo lido).
+  const readingNow = b => b.status === 'reading' && b.pct != null ? `<div class="rbp-bk-now"><p>${other ? `${first()} está lendo` : 'Você está lendo'}${b.currentPage && b.pages ? ` • página ${fmt(b.currentPage)} de ${fmt(b.pages)}` : ''}</p>
+    <div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-label="Progresso da leitura" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div></div>` : '';
   function openBookInfo(b) {
     const start = dateOf(b.start), end = b.status === 'read' ? dateOf(b.date) : null;
     const days = start ? Math.max(1, Math.round(((end || new Date()) - start) / 864e5) + 1) : null;
@@ -1175,7 +1179,7 @@
       <div class="rbp-bk-hero">${cover(b)}
         <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
         ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
-      ${facts.length ? `<dl class="rbp-bk-facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+      ${readingNow(b)}${facts.length ? `<dl class="rbp-bk-facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
       ${b.status === 'reading' && !other ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-abandon>Abandonar leitura</button>' : ''}
     </div>`, d => {
       d.addEventListener('click', async e => {
@@ -1194,7 +1198,7 @@
     openDialog(b.title, `<div class="rbp-bk">
       <div class="rbp-bk-bar">${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
-      <dl class="rbp-bk-facts">${facts(b)}</dl>
+      ${readingNow(b)}<dl class="rbp-bk-facts">${facts(b)}</dl>
       <button type="button" class="gf-pill rbp-bk-want" data-want>Quero ler</button>
     </div>`, d => {
       d.addEventListener('click', e => {
@@ -1638,6 +1642,36 @@
     return `<svg class="rbp-world" viewBox="${world.viewBox}" role="img" aria-label="Mapa-múndi com ${esc([...on.keys()].join(', '))} em destaque"><path d="${rest}"/>${[...on].map(([k, i]) =>
       `<path d="${world.paths[k]}" style="fill:${COLORS[i % COLORS.length]}"><title>${esc(rows[i][0])}</title></path>`).join('')}</svg>`;
   }
+  // Estatísticas: quando o cartão aparece na tela, os números do título e dos gráficos sobem de 0 (os do subtítulo ficam parados), as barras enchem, os países ganham cor e os meses acendem.
+  // statStart guarda quando cada cartão começou: se o perfil for redesenhado no meio, a animação continua de onde estava em vez de recomeçar.
+  const STAT_MS = 1500, statStart = new Map();
+  let statIO = null;
+  function statDrawer(el) {
+    const nums = [...el.querySelectorAll('[data-n]')].map(x => ({ x, n: Number(x.dataset.n), text: x.textContent }));
+    const bars = [...el.querySelectorAll('.rbp-bar i, .rbp-cols i, .rbp-week i')].map(x => { const p = x.style.width ? 'width' : 'height'; return { x, p, to: parseFloat(x.style[p]) }; });
+    const lands = [...el.querySelectorAll('.rbp-world path[style]')].map(x => ({ x, fill: x.style.fill })), months = [...el.querySelectorAll('.rbp-months .on')];
+    if (!nums.length && !bars.length) return null;
+    return k => {
+      nums.forEach(({ x, n, text }) => { const v = n * k; x.textContent = k === 1 ? text : text.startsWith('R$') ? brl(v) : Number.isInteger(n) ? fmt(Math.round(v)) : v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); });
+      bars.forEach(({ x, p, to }) => { x.style[p] = `${to * k}%`; });
+      lands.forEach(({ x, fill }) => { x.style.fill = k === 1 ? fill : `color-mix(in srgb, ${fill} ${(k * 100).toFixed(1)}%, var(--border-strong))`; });
+      months.forEach((x, i) => x.classList.toggle('on', k === 1 || k > (i + 1) / (months.length + 1)));
+    };
+  }
+  function watchStats(root) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    statIO ||= new IntersectionObserver((es, io) => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); e.target.rbPlay(); } }), { threshold: 0.3 });
+    root.querySelectorAll('.rbp-card').forEach(el => {
+      const draw = statDrawer(el), key = el.querySelector('.rbp-label').textContent; if (!draw) return;
+      const play = el.rbPlay = () => {
+        if (!statStart.has(key)) statStart.set(key, performance.now());
+        const t0 = statStart.get(key);
+        const tick = () => { const k = Math.min(1, (performance.now() - t0) / STAT_MS); draw(1 - (1 - k) ** 3); if (k < 1 && el.isConnected) requestAnimationFrame(tick); };
+        tick();
+      };
+      if (statStart.has(key)) play(); else { draw(0); statIO.observe(el); }
+    });
+  }
   async function fillCountries(read) {
     const el = $('rbpCountries'); if (!el) return;
     const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
@@ -1653,6 +1687,7 @@
       ? card('Mapa de leituras', `País mais lido: <em>${esc(rows[0][0])}</em>`, worldMap(world, rows.slice(0, 6)) + hbars(rows.slice(0, 6), total)
           + `<p class="rbp-sub" style="margin-top:10px">${rows.length} ${rows.length === 1 ? 'país' : 'países'} • base: ${fmt(total)} livros com país do autor encontrado (Wikidata)</p>`)
       : '';
+    watchStats(el);
   }
 
   // Páginas lidas em cada dia desta semana (seg a dom), somadas a cada "Atualizar progresso".
@@ -1661,8 +1696,8 @@
     mon.setDate(now.getDate() - (now.getDay() + 6) % 7);
     const week = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((l, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return { l, n: dp[key(d)] || 0, today: key(d) === key(now) }; });
     const total = week.reduce((s, w) => s + w.n, 0), max = Math.max(1, ...week.map(w => w.n));
-    return card('Esta semana', total ? `${T('Você', first())} leu <em>${fmt(total)} ${total === 1 ? 'página' : 'páginas'}</em> esta semana` : 'Nenhuma página registrada esta semana',
-      `<div class="rbp-week">${week.map(w => `<div class="${w.today ? 'today' : ''}"><b>${w.n ? fmt(w.n) : ''}</b><span class="bar"><i style="height:${Math.max(4, Math.round(w.n / max * 100))}%"></i></span><span>${w.l}</span></div>`).join('')}</div>
+    return card('Esta semana', total ? `${T('Você', first())} leu <em>${num(total)} ${total === 1 ? 'página' : 'páginas'}</em> esta semana` : 'Nenhuma página registrada esta semana',
+      `<div class="rbp-week">${week.map(w => `<div class="${w.today ? 'today' : ''}"><b>${w.n ? num(w.n) : ''}</b><span class="bar"><i style="height:${Math.max(4, Math.round(w.n / max * 100))}%"></i></span><span>${w.l}</span></div>`).join('')}</div>
        <p class="rbp-sub" style="margin-top:10px">${T('Conta as páginas que você avança ao atualizar o progresso da leitura atual.', 'Páginas avançadas na leitura atual em cada dia.')}</p>`);
   }
   // Quanto vale a estante, em reais. shortcut: estimativa pelo número de páginas (preço médio de livro novo no Brasil, R$ 35 a R$ 150);
@@ -1673,7 +1708,7 @@
     if (!list.length) return '';
     const total = list.reduce((s, b) => s + priceOf(b), 0), top = [...list].sort((a, b) => priceOf(b) - priceOf(a))[0];
     const low = [...list].sort((a, b) => priceOf(a) - priceOf(b))[0];
-    return card('Valor da estante', `${T('Sua estante', 'A estante')} vale cerca de <em>${brl(total)}</em>`,
+    return card('Valor da estante', `${T('Sua estante', 'A estante')} vale cerca de <em>${num(total, brl(total))}</em>`,
       `<p class="rbp-sub">${fmt(list.length)} ${list.length === 1 ? 'livro' : 'livros'} • média de ${brl(total / list.length)} por livro${list.length > 1 ? ` • o mais caro deve ser <b>${esc(cleanTitle(top.title))}</b> (${brl(priceOf(top))}) • o mais barato, <b>${esc(cleanTitle(low.title))}</b> (${brl(priceOf(low))})` : ''}</p>
        <p class="rbp-sub" style="margin-top:8px;font-size:12px">Estimativa pelo preço médio de livros novos no Brasil, conforme o número de páginas de cada um.</p>`);
   }
@@ -1694,23 +1729,23 @@
       const end = statsYear === 'all' ? now : (y === now.getFullYear() ? now : new Date(y, 11, 31));
       const span = Math.max(1, Math.round((end - start) / 864e5) + 1), every = span / read.length;
       const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-      pace = card('Ritmo', `${T('Você', first())} lê um livro a cada <em>${n1(every < 10 ? every : Math.round(every))} ${every === 1 ? 'dia' : 'dias'}</em>`,
+      pace = card('Ritmo', `${T('Você', first())} lê um livro a cada <em>${num(every < 10 ? every : Math.round(every), n1(every < 10 ? every : Math.round(every)))} ${every === 1 ? 'dia' : 'dias'}</em>`,
         `<p class="rbp-sub">Isso dá cerca de <b>${n1(30.44 / every)}</b> por mês e <b>${n1(365 / every)}</b> por ano.</p>`);
     }
-    const streakCard = card('Sequência', streak ? `${T('Você', first())} está há <em>${streak} ${streak === 1 ? 'dia' : 'dias'}</em> lendo sem parar` : T('Sua sequência começa hoje', 'Nenhuma sequência ativa agora'),
+    const streakCard = card('Sequência', streak ? `${T('Você', first())} está há <em>${num(streak)} ${streak === 1 ? 'dia' : 'dias'}</em> lendo sem parar` : T('Sua sequência começa hoje', 'Nenhuma sequência ativa agora'),
       `<p class="rbp-sub">${streak ? T('Conta cada dia em que você atualiza a página da sua leitura atual.', 'Conta cada dia em que a página da leitura atual foi atualizada.') : T('Atualize a página em que você está todo dia para manter a sequência.', 'A sequência conta os dias seguidos com a página da leitura atualizada.')}</p>`);
     let html = chips + `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages);
 
     const pages = read.reduce((s, b) => s + b.pages, 0);
     const withPages = read.filter(b => b.pages > 0);
     html += `<div class="rbp-grid2">
-      ${card('Livros lidos', `<span class="rbp-big">${fmt(read.length)}</span>`, `<p class="rbp-sub">${statsYear !== 'all' ? `em ${statsYear}` : books.length - allRead.length ? `+ ${books.length - allRead.length} em andamento` : 'Nenhuma leitura em andamento'}</p>`)}
-      ${card('Páginas lidas', `<span class="rbp-big">${fmt(pages)}</span>`, `<p class="rbp-sub">${withPages.length ? `média de ${fmt(Math.round(pages / withPages.length))} por livro` : 'sem número de páginas no CSV'}</p>`)}
+      ${card('Livros lidos', `<span class="rbp-big">${num(read.length)}</span>`, `<p class="rbp-sub">${statsYear !== 'all' ? `em ${statsYear}` : books.length - allRead.length ? `+ ${books.length - allRead.length} em andamento` : 'Nenhuma leitura em andamento'}</p>`)}
+      ${card('Páginas lidas', `<span class="rbp-big">${num(pages)}</span>`, `<p class="rbp-sub">${withPages.length ? `média de ${fmt(Math.round(pages / withPages.length))} por livro` : 'sem número de páginas no CSV'}</p>`)}
     </div>`;
     if (statsYear === 'all') html += shelfProgressCard(allRead, books.filter(b => b.status === 'reading'));
     if (statsYear === 'all' && abandonedList.length) {
       const n = abandonedList.length, rate = Math.round(n / (n + allRead.length) * 100);
-      html += card('Abandonados', `<span class="rbp-big">${fmt(n)}</span>`, `<p class="rbp-sub">${n === 1 ? 'livro abandonado' : 'livros abandonados'} • ${rate}% dos livros que ${T('você', first())} começou e não terminou</p>`);
+      html += card('Abandonados', `<span class="rbp-big">${num(n)}</span>`, `<p class="rbp-sub">${n === 1 ? 'livro abandonado' : 'livros abandonados'} • ${rate}% dos livros que ${T('você', first())} começou e não terminou</p>`);
     }
     if (!read.length) return html;
     // No Geral, o valor conta também o que está lendo, os não lidos de Meus livros e os abandonados.
@@ -1723,7 +1758,7 @@
     if (sagas.length && sagas[0][1] > 1) {
       const [name, n] = sagas[0];
       window.rbSagaPtFill?.([name], () => { if (activeTab === 'stats') renderProfile(); });
-      html += card('Maior saga', `${T('Sua', 'A')} maior saga é <em>${esc(sagaPt(name))}</em>, com ${n} livros lidos`,
+      html += card('Maior saga', `${T('Sua', 'A')} maior saga é <em>${esc(sagaPt(name))}</em>, com ${num(n)} livros lidos`,
         `<div class="rbp-authorrow">${read.filter(b => sagaRaw(b) === name).slice(0, 6).map(b => cover(b)).join('')}</div>`);
     }
     html += '<div id="rbpCountries"></div>';
@@ -1735,7 +1770,7 @@
       const on = new Set(inYear.map(b => b.month).filter(Boolean));
       let best = 0, run = 0;
       for (let m = 1; m <= 12; m++) { run = on.has(m) ? run + 1 : 0; best = Math.max(best, run); }
-      html += card('Constância', `${T('Você', first())} leu em <em>${on.size} de 12 meses</em> em ${year}`,
+      html += card('Constância', `${T('Você', first())} leu em <em>${num(on.size)} de 12 meses</em> em ${year}`,
         `<div class="rbp-months">${MONTHS.map((n, i) => `<span class="${on.has(i + 1) ? 'on' : ''}">${n}</span>`).join('')}</div>
          <p class="rbp-sub" style="margin-top:12px">Melhor sequência: ${best} ${best === 1 ? 'mês' : 'meses'} seguidos</p>`);
     }
@@ -1743,7 +1778,7 @@
     const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
     if (authors.length && authors[0][1] > 1) {
       const [name, n] = authors[0];
-      html += card('Autor favorito', `${T('Seu', 'O')} autor favorito é <em>${esc(name)}</em>, com ${n} livros lidos`,
+      html += card('Autor favorito', `${T('Seu', 'O')} autor favorito é <em>${esc(name)}</em>, com ${num(n)} livros lidos`,
         `<div class="rbp-authorrow">${read.filter(b => b.author === name).slice(0, 4).map(b => cover(b)).join('')}</div>`);
     }
 
@@ -1757,15 +1792,15 @@
       const avg = rated.reduce((s, b) => s + b.rating, 0) / rated.length;
       const dist = [1, 2, 3, 4, 5].map(s => rated.filter(b => Math.round(b.rating) === s).length);
       const max = Math.max(...dist, 1);
-      html += card('Avaliações', `${T('Sua', 'A')} nota média é <em>★ ${avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</em>`,
-        `<div class="rbp-cols">${dist.map((n, i) => `<div><span>${n || ''}</span><i style="height:${Math.max(3, n / max * 100)}%;background:${COLORS[i]}"></i>${i + 1}★</div>`).join('')}</div>`);
+      html += card('Avaliações', `${T('Sua', 'A')} nota média é <em>★ ${num(avg, avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 }))}</em>`,
+        `<div class="rbp-cols">${dist.map((n, i) => `<div><span>${n ? num(n) : ''}</span><i style="height:${Math.max(3, n / max * 100)}%;background:${COLORS[i]}"></i>${i + 1}★</div>`).join('')}</div>`);
     }
 
     if (years.length > 1 && statsYear === 'all') {
       const ys = [...years].sort((a, b) => a[0] - b[0]).slice(-6), max = Math.max(...ys.map(y => y[1]));
       const topYear = [...years].sort((a, b) => b[1] - a[1])[0];
-      html += card('Por ano', `${T('Seu', 'O')} ano mais intenso foi <em>${topYear[0]}</em>, com ${topYear[1]} livros`,
-        `<div class="rbp-cols">${ys.map(([y, n], i) => `<div><span>${n}</span><i style="height:${n / max * 100}%;background:${COLORS[i % COLORS.length]}"></i>${y}</div>`).join('')}</div>`);
+      html += card('Por ano', `${T('Seu', 'O')} ano mais intenso foi <em>${topYear[0]}</em>, com ${num(topYear[1])} livros`,
+        `<div class="rbp-cols">${ys.map(([y, n], i) => `<div><span>${num(n)}</span><i style="height:${n / max * 100}%;background:${COLORS[i % COLORS.length]}"></i>${y}</div>`).join('')}</div>`);
     }
 
     const bySize = [...withPages].sort((a, b) => b.pages - a.pages), longest = bySize[0], shortest = bySize.length > 1 && bySize[bySize.length - 1];
@@ -1876,31 +1911,30 @@
     $('rbProfile').innerHTML = `
       ${other ? '<button type="button" class="rbp-back" data-rbp-action="back"><span aria-hidden="true">←</span> Voltar</button>' : ''}
       <section class="rbp-head">
-        <div class="rbp-banner${preset ? ` preset-${esc(preset)}` : ''}">${bannerImg ? `<img src="${esc(bannerImg)}" alt=""${ownBanner ? ' class="own"' : ''} referrerpolicy="no-referrer">` : ''}
-          ${other ? '' : `<button type="button" class="rbp-banner-edit" data-rbp-action="edit-profile" data-focus="banner" aria-label="Editar capa do perfil" title="Editar capa">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
-          </button>`}
-        </div>
+        <div class="rbp-banner${preset ? ` preset-${esc(preset)}` : ''}">${bannerImg ? `<img src="${esc(bannerImg)}" alt=""${ownBanner ? ' class="own"' : ''} referrerpolicy="no-referrer">` : ''}</div>
         <div class="rbp-id">
+          <div class="rbp-id-top">
           <${now ? `button type="button" data-rbp-action="story" aria-label="${other ? `Ver o story de ${esc(P.name || P.handle)}` : 'Ver o seu story'}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
             ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
             : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></${now ? 'button' : 'div'}>
-          <h2>${esc(P.name || 'Minha conta')}</h2>
-          ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}${P.private ? ` <span class="rbp-private-tag" role="img" aria-label="Perfil privado" title="Perfil privado">${LOCK}</span>` : ''}</p>` : `<button type="button" class="rbp-handle-cta" data-rbp-action="pick-handle">Escolher meu @usuário</button>`}
-          ${(() => { const c = other || myCounts; if (!c) return '';
-            return `<p class="rbp-follows">${people('followers', c.followers, c.followers === 1 ? 'seguidor' : 'seguidores')} · ${people('following', c.following, 'seguindo')}</p>`; })()}
-          ${now || streak ? `<div class="rbp-now-row">${now ? `<p class="rbp-now">lendo: <b>${esc(now.title)}</b>${now.pct !== null ? ` (${now.pct}%)` : ''}</p>` : ''}${streak
-            ? `<span class="rbp-now rbp-fire" role="img" aria-label="${fmt(streak)} ${streak === 1 ? 'dia' : 'dias'} lendo sem parar">${fmt(streak)}${window.rbFlame?.svg || ''}</span>` : ''}</div>` : ''}
+            ${streak ? `<p class="rbp-fire">${window.rbFlame?.svg || ''}<span><b>${fmt(streak)} ${streak === 1 ? 'dia' : 'dias'}</b><small>lendo sem parar</small></span></p>` : ''}
+          </div>
+          <div class="rbp-who">
+            <div>
+              <h2>${esc(P.name || 'Minha conta')}</h2>
+              ${P.handle ? `<p class="rbp-handle">@${esc(P.handle)}${P.private ? ` <span class="rbp-private-tag" role="img" aria-label="Perfil privado" title="Perfil privado">${LOCK}</span>` : ''}</p>` : ''}
+              ${(() => { const c = other || myCounts; if (!c) return '';
+                return `<p class="rbp-follows">${people('followers', c.followers, c.followers === 1 ? 'seguidor' : 'seguidores')} · ${people('following', c.following, 'seguindo')}</p>`; })()}
+            </div>
+          </div>
           <div class="rbp-stats">
-            <div><b>${fmt(st.read)}</b><span>lidos</span></div>
-            <div><b>${fmt(st.pages)}</b><span>páginas</span></div>
-            <div><b>${avg}${avg !== '–' ? '<small style="font-size:.7em;color:var(--amber)"> ★</small>' : ''}</b><span>nota média</span></div>
+            ${[['var(--sage)', '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v12H6.5a1.5 1.5 0 0 0 0 3H20v2H6.5A2.5 2.5 0 0 1 4 18.5z"/>', fmt(st.read), 'lidos'],
+              ['var(--accent)', '<path d="M6 2h8v6h6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M15.5 2 20 6.5h-4.5z"/>', fmt(st.pages), 'páginas'],
+              ['var(--amber)', '<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>', avg, 'nota média']].map(([color, icon, n, label]) =>
+              `<div><svg viewBox="0 0 24 24" fill="currentColor" style="color:${color}" aria-hidden="true">${icon}</svg><p><b>${n}</b><span>${label}</span></p></div>`).join('')}
           </div>
-          <div class="rbp-actions">${other ? `${followBtn}<button type="button" class="rbp-chipbtn rbp-dots" data-rbp-action="menu" aria-haspopup="menu" aria-label="Mais opções" title="Mais opções"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>` : `
-            <button type="button" class="rbp-chipbtn" data-rbp-action="edit-profile">Editar perfil</button>
-            ${me.handle ? '<button type="button" class="rbp-chipbtn" data-rbp-action="share">Compartilhar perfil</button>' : ''}
-            <button type="button" class="rbp-chipbtn rbp-settings-in" data-rbp-action="settings" aria-label="Configurações" title="Configurações"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>`}
-          </div>
+          <div class="rbp-actions">${other ? followBtn : me.handle ? '<button type="button" class="rbp-chipbtn on" data-rbp-action="share">Compartilhar perfil</button>'
+            : '<button type="button" class="rbp-chipbtn on" data-rbp-action="pick-handle">Escolher meu @usuário</button>'}<button type="button" class="rbp-chipbtn rbp-dots" data-rbp-action="menu" aria-haspopup="menu" aria-label="Mais opções" title="Mais opções"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
         </div>
       </section>
       ${!other && read.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
@@ -1913,9 +1947,11 @@
     if (activeTab === 'mine' && window.rbMountMine) window.rbMountMine($('rbpMine'), other?.handle);
     if (activeTab === 'shelf' && $('rbpShelves') && other && window.rbShowShelvesOf) window.rbShowShelvesOf($('rbpShelves'), other.shelves, first());
     else if (activeTab === 'shelf' && $('rbpShelves') && !other && window.rbMountShelves) window.rbMountShelves($('rbpShelves'));
+    statIO?.disconnect(); statIO = null;
+    if (activeTab === 'stats') watchStats($('rbProfile').querySelector('.rbp-panel'));
     if (activeTab === 'stats') fillCountries(statsYear === 'all' ? read : read.filter(b => b.year === Number(statsYear)));
   }
-  window.rbRenderProfile = renderProfile;
+  window.rbRenderProfile = () => { statStart.clear(); renderProfile(); }; // ao entrar no Perfil, as estatísticas animam de novo
   async function shareProfile() {
     const P = other || me, url = `${location.origin}/@${P.handle}`;
     try {
@@ -2077,12 +2113,13 @@
       });
     });
   }
-  // Três pontinhos do perfil de outra pessoa. Fechar ao tocar fora ou no Esc: mesma regra do .rbf-menu do feed.
+  // Três pontinhos do perfil: no seu, configurações e editar; no de outra pessoa, compartilhar e bloquear. Fechar ao tocar fora ou no Esc: mesma regra do .rbf-menu do feed.
   function toggleProfileMenu(btn) {
     const open = btn.parentElement.querySelector('.rbf-menu');
     if (open) return open.remove();
     const m = document.createElement('div'); m.className = 'rbf-menu'; m.setAttribute('role', 'menu');
-    m.innerHTML = `<button type="button" role="menuitem" data-rbp-action="share">Compartilhar perfil</button>${me ? '<button type="button" role="menuitem" data-rbp-action="block">Bloquear</button>' : ''}`;
+    const item = (action, label) => `<button type="button" role="menuitem" data-rbp-action="${action}">${label}</button>`;
+    m.innerHTML = other ? item('share', 'Compartilhar perfil') + (me ? item('block', 'Bloquear') : '') : item('edit-profile', 'Editar perfil') + item('settings', 'Configurações');
     m.addEventListener('click', () => m.remove());
     btn.parentElement.appendChild(m); m.querySelector('button').focus();
   }
@@ -2110,7 +2147,7 @@
     const tab = e.target.closest('[data-rbp-tab]');
     if (tab) {
       if (tab.dataset.rbpTab !== activeTab) { tabAnim = { from: activeTab, to: tab.dataset.rbpTab }; setTimeout(() => { tabAnim = null; }, 400); }
-      activeTab = tab.dataset.rbpTab; return renderProfile();
+      statStart.clear(); activeTab = tab.dataset.rbpTab; return renderProfile();
     }
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
     if (action === 'owned-book') { const b = ownedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openOwnedBook(b); }
@@ -2126,7 +2163,7 @@
       if (action === 'share') return shareProfile();
       if (action === 'read-view') { readView = e.target.closest('[data-v]').dataset.v; showAllRead = false; return renderProfile(); }
       if (action === 'more') { showAllRead = !showAllRead; return renderProfile(); }
-      if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; return renderProfile(); }
+      if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; statStart.clear(); return renderProfile(); }
       if (action === 'shelf-view') { shelfView = e.target.closest('[data-v]').dataset.v; return renderProfile(); }
       if (action === 'saga-filter') { sagaFilter = e.target.closest('[data-saga]').dataset.saga; return renderProfile(); }
       const b = shelfByKey.get(e.target.closest('[data-key]')?.dataset.key);
@@ -2143,20 +2180,21 @@
     if (action === 'register') openRegisterReading();
     if (action === 'reload-reviews') { reviewsError = false; renderProfile(); }
     if (action === 'ours') window.rbOpenOurs();
+    if (action === 'menu') toggleProfileMenu(e.target.closest('[data-rbp-action]'));
     if (action === 'settings') openSettings();
     if (action === 'people') openPeople(me.handle, e.target.closest('[data-list]').dataset.list);
     if (action === 'share') shareProfile();
-    if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; renderProfile(); }
+    if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; statStart.clear(); renderProfile(); }
     if (action === 'shelf-view') { shelfView = e.target.closest('[data-v]').dataset.v; renderProfile(); }
     if (action === 'saga-filter') { sagaFilter = e.target.closest('[data-saga]').dataset.saga; renderProfile(); }
-    if (action === 'edit-profile') openEditProfile(e.target.closest('[data-focus]')?.dataset.focus);
+    if (action === 'edit-profile') openEditProfile();
     if (action === 'pick-handle') openPickHandle();
     const key = e.target.closest('[data-key]')?.dataset.key;
     if (action === 'review' && shelfByKey.has(key)) openReviewDialog(shelfByKey.get(key), null);
     if (action === 'quick-rate' && shelfByKey.has(key)) quickRate(shelfByKey.get(key), tapRate(e, e.target.closest('[data-n]')), e.target.closest('.rbp-qstars'));
     if (action === 'pages' && shelfByKey.has(key)) openPagesDialog(shelfByKey.get(key));
     if (action === 'book' && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
-    if (!action && e.target.closest('.rbp-reading .rbp-cover, .rbp-top3 .rbp-cover') && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
+    if (!action && e.target.closest('.rbp-reading, .rbp-top3 .rbp-cover') && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
     if (action === 'edit' && reviews?.has(key)) {
       const r = reviews.get(key);
       openReviewDialog(shelfByKey.get(key) || { title: r.title, author: r.author, coverUrl: r.coverUrl }, r);
