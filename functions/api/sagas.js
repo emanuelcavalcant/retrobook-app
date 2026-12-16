@@ -4,7 +4,7 @@
 // Serve para a aba Sagas lidas mostrar, bloqueados, os volumes que a pessoa ainda não leu. Título e capa da edição em português quando existe.
 // Cada saga fica 30 dias em cache; uma saga nova gasta 2 consultas das 5.000 do dia do plano grátis. Sem chave ou com erro, volta vazio.
 const API = 'https://api.hardcover.app/v1/graphql', MAX = 30;
-const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v3/${id}`);
+const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v4/${id}`);
 const SERIES = `query($ids: [Int!]) {
   series(where: {id: {_in: $ids}}) {
     id name
@@ -14,7 +14,7 @@ const SERIES = `query($ids: [Int!]) {
   }
 }`;
 const PT = `query($ids: [Int!]) {
-  editions(where: {book_id: {_in: $ids}, language: {language: {_eq: "Portuguese"}}}, order_by: {users_count: desc_nulls_last}) {
+  editions(where: {book_id: {_in: $ids}, language: {language: {_in: ["Portuguese", "Portuguese (BR)"]}}}, order_by: {users_count: desc_nulls_last}) {
     book_id title pages isbn_13 image { url }
   }
 }`;
@@ -101,10 +101,10 @@ export async function onRequestGet({ request, env }) {
           const { editions } = await hc(token, EDITIONS, { ids: bookIds });
           for (const e of editions || []) {
             const lang = e.language?.language || '';
-            if (!(lang === 'Portuguese' || isBr(e) || !lang)) continue;
+            if (!(lang.startsWith('Portuguese') || isBr(e) || !lang)) continue;
             const m = more.get(e.book_id) || more.set(e.book_id, { titles: new Set(), isbns: new Set() }).get(e.book_id);
             if (e.title && m.titles.size < 12) m.titles.add(e.title.trim());
-            if (lang === 'Portuguese' || isBr(e)) for (const i of [e.isbn_13, e.isbn_10]) if (i && m.isbns.size < 40) m.isbns.add(String(i).replace(/[^0-9X]/gi, ''));
+            if (lang.startsWith('Portuguese') || isBr(e)) for (const i of [e.isbn_13, e.isbn_10]) if (i && m.isbns.size < 40) m.isbns.add(String(i).replace(/[^0-9X]/gi, ''));
           }
         } catch { partial = true; }
       }

@@ -5664,7 +5664,8 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     return SPECIAL_BOOKS_CATALOG.filter(spec => {
       if (isIsbn) return pair.list.some(code => spec.isbns.includes(code)) || spec.isbns.includes(cleanDigits);
       if (!qNorm) return false;
-      return spec.matchTitle(qNorm) || norm(spec.title).includes(qNorm) || qNorm.includes(norm(spec.shortTitle));
+      // Busca curta ("It") só vale como palavra inteira: senão bate com "colheita".
+      return spec.matchTitle(qNorm) || (qNorm.length > 3 ? norm(spec.title).includes(qNorm) : spec.title.split(/\s+/).some(w => norm(w) === qNorm)) || qNorm.includes(norm(spec.shortTitle));
     }).map(spec => ({
       specialId: spec.id, title: spec.title, author: spec.author, pages: spec.pages, days: spec.days,
       genre: spec.genre, isbn10: spec.isbns.find(x => x.length === 10) || '', isbn13: spec.isbns.find(x => x.length === 13) || '',
@@ -5693,7 +5694,9 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         source: hits.find(h => h.coverImg)?.source || hits[0].source
       }];
     }
-    const [gbRes, apRes, olRes] = await Promise.all([searchGoogleBooksByTitle(query), searchAppleBooksByTitle(query), searchOpenLibraryByTitle(query)]);
+    // Primeiro o catálogo do site, que já vem filtrado e com a edição em português; as outras fontes só se ele não achar nada.
+    const hc = (await window.rbSearchHardcover(query)).map(b => ({ ...b, genre: translateGenre(b.genre) }));
+    const [gbRes, apRes, olRes] = hc.length ? [hc, [], []] : await Promise.all([searchGoogleBooksByTitle(query), searchAppleBooksByTitle(query), searchOpenLibraryByTitle(query)]);
     const dedup = new Map(); specialHits.forEach(item => dedup.set(`sp::${item.specialId}`, item));
     [...gbRes, ...apRes, ...olRes].forEach(item => {
       const matchedSpec = getSpecialBookForSearchItem(item);
@@ -5719,7 +5722,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     statusEl.classList.remove('hidden'); containerEl.classList.remove('hidden');
     containerEl.innerHTML = items.map((it, idx) => {
       const sp = getSpecialBookForSearchItem(it);
-      return `<button type="button" class="search-result-card" data-ridx="${idx}"><div class="search-result-thumb">${it.coverUrl ? `<img src="${escapeHtml(window.rbThumb(it.coverUrl))}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove();" />` : '<span>CAPA</span>'}</div><div class="search-result-info"><strong>${escapeHtml(it.title)}</strong><span>${escapeHtml(it.author)}</span><div class="search-result-tags">${sp ? `<span class="search-result-tag bonus">★ Modelo Exclusivo</span>` : ''}${it.pages ? `<span class="search-result-tag">${it.pages} págs</span>` : ''}${it.genre ? `<span class="search-result-tag sage">${escapeHtml(it.genre.slice(0, 18))}</span>` : ''}${!compact && it.isbn13 ? `<span class="search-result-tag">${it.isbn13}</span>` : ''}</div></div></button>`;
+      return `<button type="button" class="search-result-card" data-ridx="${idx}"><div class="search-result-thumb">${it.coverUrl ? `<img src="${escapeHtml(window.rbThumb(it.coverUrl))}" alt=""${/^https:\/\/assets\.hardcover\.app/.test(it.coverUrl) ? '' : ' crossorigin="anonymous"'} referrerpolicy="no-referrer" loading="lazy" onerror="this.remove();" />` : '<span>CAPA</span>'}</div><div class="search-result-info"><strong>${escapeHtml(it.title)}</strong><span>${escapeHtml(it.author)}</span><div class="search-result-tags">${sp ? `<span class="search-result-tag bonus">★ Modelo Exclusivo</span>` : ''}${it.pages ? `<span class="search-result-tag">${it.pages} págs</span>` : ''}${it.genre ? `<span class="search-result-tag sage">${escapeHtml(it.genre.slice(0, 18))}</span>` : ''}${!compact && it.isbn13 ? `<span class="search-result-tag">${it.isbn13}</span>` : ''}</div></div></button>`;
     }).join('');
     containerEl.querySelectorAll('.search-result-card').forEach(btn => btn.addEventListener('click', async () => {
       const chosen = items[Number(btn.dataset.ridx)]; if (!chosen) return;
