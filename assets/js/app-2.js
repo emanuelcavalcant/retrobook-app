@@ -113,8 +113,10 @@
   const COLORS = ['var(--accent)', 'var(--sage)', 'var(--amber)', '#7A5C8E', '#4F7CA0', '#C46A8B'];
   const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
+  // A imagem da capa não abriu: no lugar dela fica o título, como nos livros sem capa.
+  window.rbNoCover = img => { const d = document.createElement('div'); d.className = 'ph'; d.append(Object.assign(document.createElement('b'), { textContent: img.alt })); img.replaceWith(d); };
   const cover = (b, extra = '') => `<div class="rbp-cover" data-key="${esc(bookKey(b))}">${b.coverUrl
-    ? `<img src="${esc(window.rbThumb(b.coverUrl))}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer">`
+    ? `<img src="${esc(window.rbThumb(b.coverUrl))}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="rbNoCover(this)">`
     : `<div class="ph"><b>${esc(b.title)}</b>${esc(b.author)}</div>`}${extra}</div>`;
   // Lidos do mais recente ao mais antigo; sem data vão no fim, em ordem alfabética.
   const byRecent = list => {
@@ -197,7 +199,7 @@
     const mine = minePanel(read, reading), view = readView || (books.length ? 'read' : 'mine'); // só com não lidos, abre direto em Meus livros
     if (read.length || mine.count) {
       const shelf = view === 'mine' ? mine.shelf : [...reading.map(b => ({ ...b, now: true })), ...byRecent(read)];
-      const shown = showAllRead ? shelf : shelf.slice(0, 12);
+      const shown = showAllRead ? shelf : shelf.slice(0, 15); // 15 enche as prateleiras de 3 (celular) e de 5 (computador)
       const add = other ? '' : '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add" aria-label="Adicionar livro" title="Adicionar livro"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
       const sw = `<div class="rbp-seg rbp-read-seg"><div role="tablist" aria-label="Livros">${[['read', 'Lidos'], ['mine', 'Meus livros']].map(([v, l]) =>
         `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${view === v}">${l}</button>`).join('')}</div>${add}</div>`;
@@ -206,10 +208,10 @@
       const pct = view === 'mine' ? donePct(read.length, mine.count) : null;
       const empty = view === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque no + para colocar os livros que você tem e ainda não leu.</p>' : '';
       html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
-        <div class="rbp-shelf">${shown.map(b => b.owned
+        <div class="rbp-shelf rbp-estante">${shown.map(b => b.owned
           ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido">${cover(b, '<span class="rbp-rank rbp-unread">Não lido</span>')}</button>`
           : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
-         ${shelf.length > 12 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}</section>`;
+         ${shelf.length > 15 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}</section>`;
     }
     if (abandonedList.length) {
       html += card('Abandonados', `${abandonedList.length} ${abandonedList.length === 1 ? 'livro abandonado' : 'livros abandonados'}`,

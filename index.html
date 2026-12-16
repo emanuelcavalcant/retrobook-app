@@ -535,6 +535,33 @@
     .rbp-rank { position: absolute; top: 6px; left: 6px; background: rgba(31,27,24,0.82); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 8px; }
     .rbp-stars { position: absolute; bottom: 6px; right: 6px; background: var(--surface); color: var(--amber); font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; box-shadow: var(--shadow-sm); }
     .rbp-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+
+    /* Estante de madeira (Lidos e Meus livros): as capas em pé nas prateleiras, cada uma na sua altura original. */
+    .rbp-estante {
+      --vao: 14px; --est-fundo: linear-gradient(#EDE2D0, #F3EADB); --est-tampo: #E3C79E; --est-quina: #F2DDBB; --est-frente: #CFA877; --est-frente2: #B98F5E; --est-sombra: rgba(84,55,26,.3); --est-contato: rgba(60,36,14,.5);
+      grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px var(--vao); align-items: end; isolation: isolate; overflow: hidden; padding: 26px calc(var(--vao) / 2) 0;
+      border-radius: 14px; background: var(--est-fundo); box-shadow: inset 0 0 0 1px var(--border), inset 0 12px 18px -12px var(--est-sombra);
+    }
+    [data-theme="dark"] .rbp-estante { --est-fundo: linear-gradient(#1A1411, #231B16); --est-tampo: #5B4130; --est-quina: #84624A; --est-frente: #4A3426; --est-frente2: #38271C; --est-sombra: rgba(0,0,0,.55); --est-contato: rgba(0,0,0,.8); }
+    .rbp-estante .rbp-shelf-btn { position: relative; min-width: 0; padding: 0 3px 30px; container-type: inline-size; }
+    /* A tábua: cada livro desenha o seu pedaço, e o último segue até o fim da prateleira. */
+    .rbp-estante .rbp-shelf-btn::after { content: ""; position: absolute; z-index: 0; left: calc(var(--vao) / -2); right: calc(var(--vao) / -2); bottom: 0; height: 36px;
+      background: linear-gradient(var(--est-tampo) 0 9px, var(--est-quina) 9px 10px, var(--est-frente) 10px, var(--est-frente2) 22px, var(--est-sombra) 22px, transparent 36px); }
+    .rbp-estante .rbp-shelf-btn:last-child::after { right: -100vw; }
+    .rbp-estante .rbp-shelf-btn::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: 23px; height: 11px; background: radial-gradient(closest-side, var(--est-contato), transparent); }
+    .rbp-estante .rbp-shelf-btn:focus-visible { outline-offset: -2px; }
+    .rbp-estante .rbp-cover { z-index: 1; aspect-ratio: auto; border: 0; border-radius: 2px 3px 3px 2px; box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 2px 1px 5px rgba(0,0,0,.28); transform-origin: 50% 100%; transition: transform .28s var(--ease); }
+    .rbp-estante .rbp-cover img { height: auto; aspect-ratio: auto 2 / 3; min-height: 125cqw; max-height: 165cqw; }
+    /* Dobra da lombada e brilho do papel */
+    .rbp-estante .rbp-cover::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -2px 2px rgba(0,0,0,.2);
+      background: linear-gradient(90deg, rgba(0,0,0,.28) 0, rgba(255,255,255,.28) 1.5%, rgba(255,255,255,.06) 4%, rgba(0,0,0,.26) 5.5%, rgba(255,255,255,.2) 7.5%, transparent 13%), linear-gradient(112deg, rgba(255,255,255,.2) 0, rgba(255,255,255,.04) 34%, transparent 46%, rgba(0,0,0,.1) 100%); }
+    .rbp-estante .rbp-rank { z-index: 1; top: 7px; left: auto; right: 6px; font-size: 11px; padding: 2px 8px; border-radius: 99px; } .rbp-estante .rbp-rank:not(.rbp-unread) { background: var(--accent); color: var(--on-accent); }
+    /* Livro sem capa: encadernação lisa com o título */
+    .rbp-estante .ph { position: static; height: 150cqw; padding: 28cqw 8cqw 8cqw 14cqw; font-size: min(11px, 12cqw); overflow: hidden; background: #7A3B2E; color: rgba(255,255,255,.8); overflow-wrap: anywhere; }
+    .rbp-estante .rbp-shelf-btn:nth-child(3n+1) .ph { background: #2F4A43; } .rbp-estante .rbp-shelf-btn:nth-child(3n+2) .ph { background: #33415C; }
+    .rbp-estante .ph b { color: #fff; font-family: 'Fraunces', Georgia, serif; font-size: min(13px, 14.5cqw); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) { .rbp-estante .rbp-shelf-btn:hover .rbp-cover { transform: perspective(700px) translateY(-7px) rotateY(-9deg) scale(1.03); } }
+    @media (min-width: 640px) { .rbp-estante { --vao: 20px; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-top: 32px; row-gap: 32px; } }
     .rbp-more { margin: 14px auto 0; display: block; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; color: var(--text); }
 
     .rbp-months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
