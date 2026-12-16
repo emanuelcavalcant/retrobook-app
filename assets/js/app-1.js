@@ -170,7 +170,7 @@
     isbnMeta: new Map(), titleMeta: new Map(), specialArtCache: new Map(),
     apiFoundCovers: 0, apiFoundGenres: 0, hasAnyDate: true,
     occasion: 'annual', singleFormat: 'story', oursFormat: 'story', selectedYear: null, selectedMonth: null, selectedBookKey: null,
-    readerName: '', activeIndex: 0, activeSpecialKey: null, showStats: true, showStars: true, stats: null
+    readerName: '', activeIndex: 0, templatePicked: false, suggestedFor: -1, activeSpecialKey: null, showStats: true, showStars: true, stats: null
   };
   const demoLanding = { booksAll: [], demoMonth: 9, demoSingleKey: '', statsByOccasion: { annual: null, monthly: null, single: null }, showcaseFilter: 'annual', homeFanMode: 'mix' };
 
@@ -356,6 +356,7 @@
   const stageCounter = document.getElementById('stageCounter');
   const thumbsStrip = document.getElementById('thumbsStrip');
   const storyFrame = document.getElementById('storyFrame');
+  const previewNav = document.getElementById('previewNav'), previewTemplateName = document.getElementById('previewTemplateName');
   const storyCanvas = document.getElementById('storyCanvas');
   const mainCtx = storyCanvas.getContext('2d');
   const toggleStatsBtn = document.getElementById('toggleStatsBtn');
@@ -2097,7 +2098,7 @@ function getTodayFormatted() {
         setTimeout(() => window.rbAskCurrentPages && window.rbAskCurrentPages(), 700);
         return;
       }
-      state.occasion = want?.occasion || 'annual'; state.activeIndex = want?.index || 0;
+      state.occasion = want?.occasion || 'annual'; state.activeIndex = want?.index || 0; state.templatePicked = Boolean(want);
       if (['annual', 'monthly'].includes(state.occasion) && !parsed.some(b => b.status === 'read')) { state.occasion = 'single'; state.activeIndex = 0; } // só leituras em andamento: a arte do ano sairia em branco
       if (review.year && review.year !== 'all') state.selectedYear = review.year;
 
@@ -2275,7 +2276,7 @@ function getTodayFormatted() {
   function computeStatsAndRender() {
     computeStatsDataOnly();
     const curSpecId = state.occasion === 'single' ? (getSpecialBookForBook(state.stats?.singleBook)?.id || null) : null;
-    if (state.occasion === 'single' && curSpecId !== state.activeSpecialKey) buildThumbnailsStrip();
+    if ((state.occasion === 'single' && curSpecId !== state.activeSpecialKey) || (suggestsTemplate() && state.suggestedFor !== state.stats.totalBooks)) buildThumbnailsStrip();
     updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs(); renderAllThumbnails(); renderMainStory();
   }
   function updateSummarySentence() {
@@ -5795,7 +5796,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
 
   // Estúdio com login: a retrospectiva sai das leituras salvas na conta (a mesma estante do Perfil).
   window.rbOpenOurs = () => { switchAppView('studio'); loadAccountInStudio('ours'); };
-  async function loadAccountInStudio(occasion, index = 0, format = 'story') {
+  async function loadAccountInStudio(occasion, index = null, format = 'story') {
     if (occasion === 'ours') { // completa o lugar de cada livro na saga antes de montar; se falhar, segue sem a saga
       showBusyModal('Montando sua retrospectiva...', 'Conferindo as sagas que você leu...', 6);
       try { await window.rbSyncNow?.(); } finally { hideBusyModal(); }
@@ -5841,7 +5842,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
 
       // Com login, ocultar/revelar só aparece no livro único: nas outras retrospectivas tudo volta a aparecer.
       if (occasion !== 'single') [toggleStatsBtn, toggleStarsBtn].forEach(b => { if (b.textContent === 'Oculto') b.click(); });
-      state.occasion = occasion; state.activeIndex = index;
+      state.occasion = occasion; state.activeIndex = index || 0; state.templatePicked = index !== null;
       if (pick.year) state.selectedYear = pick.year;
       state.selectedBookKey = (pick.book || books[0]).key;
       refreshContextSelectors();
@@ -6343,14 +6344,32 @@ function getActiveFanSpec() {
     downloadAllBtn.classList.toggle('hidden', list.length <= 1);
     downloadAllBtn.textContent = isStickerMode() ? `Baixar os ${list.length} adesivos` : `Baixar os ${list.length} ${state.occasion === 'ours' ? 'slides' : 'modelos'}`;
   }
+  // Modelo que abre primeiro no ano e no mês, até a pessoa escolher outro. 1 ou 2 livros: Editorial (capas grandes com título); 4 ou 5: Top 5 (um cartão por livro); 3, ou 6 em diante: Mosaico.
+  function suggestsTemplate() { return !state.templatePicked && ['annual', 'monthly'].includes(state.occasion) && Boolean(state.stats?.totalBooks); }
+  function suggestedTemplateIndex(n) { const id = n <= 2 ? 'editorial-grid' : n === 4 || n === 5 ? 'top5-cards' : 'mosaico-glow'; return SHARED_RETRO_TEMPLATES.findIndex(t => t.id === id); }
+  function syncTemplateUI() {
+    const list = getActiveTemplatesList(), item = list[state.activeIndex], n = state.stats?.totalBooks;
+    gallerySubtitle.textContent = suggestsTemplate() ? `Sugerido para ${n} ${n === 1 ? 'livro' : 'livros'}. ${item.sub}` : item.sub;
+    previewNav.hidden = list.length < 2; previewTemplateName.textContent = item.name;
+    thumbsStrip.querySelectorAll('.thumb-card').forEach((b, i) => b.classList.toggle('active', i === state.activeIndex));
+    const on = thumbsStrip.children[state.activeIndex]; // rola só a fita: scrollIntoView moveria a página
+    if (on) { const a = on.getBoundingClientRect(), z = thumbsStrip.getBoundingClientRect(); thumbsStrip.scrollLeft += a.left + a.width / 2 - z.left - z.width / 2; }
+    updateStageCounter();
+  }
+  function selectTemplate(idx) { state.activeIndex = idx; state.templatePicked = true; syncTemplateUI(); renderMainStory(); }
+  function stepTemplate(dir) {
+    const n = getActiveTemplatesList().length; if (n < 2 || !state.stats) return;
+    selectTemplate((state.activeIndex + dir + n) % n);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) storyCanvas.animate([{ transform: `translateX(${dir * 36}px)`, opacity: 0.35 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }
   function buildThumbnailsStrip() {
     const list = getActiveTemplatesList(), sticker = isStickerMode();
     state.activeSpecialKey = state.occasion === 'single' ? (getSpecialBookForBook(state.stats?.singleBook)?.id || null) : null;
     const rm = state.occasion === 'single' ? getSingleReadingMetrics(state.stats?.singleBook) : null;
     galleryTitle.textContent = sticker ? (rm?.isReading ? 'Lendo Agora • Adesivo 3:1' : 'Livro Único • Adesivo 3:1') : (state.occasion === 'single' && rm?.isReading ? 'Leitura em Andamento' : list[0].title);
+    if (suggestsTemplate()) { state.suggestedFor = state.stats.totalBooks; state.activeIndex = suggestedTemplateIndex(state.suggestedFor); }
     if (state.activeIndex >= list.length) state.activeIndex = 0;
-    gallerySubtitle.textContent = list[state.activeIndex].sub;
-    syncCanvasFormatUI(); updateStageCounter();
+    syncCanvasFormatUI();
 
     const feed = state.occasion === 'ours' && state.oursFormat !== 'story', cw = sticker ? 300 : 270, ch = sticker ? 100 : (feed ? 338 : 480);
     studioGrid.classList.toggle('is-one', list.length < 2);
@@ -6362,12 +6381,9 @@ function getActiveFanSpec() {
     `).join('');
 
     thumbsStrip.querySelectorAll('.thumb-card').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.activeIndex = Number(btn.dataset.idx);
-        thumbsStrip.querySelectorAll('.thumb-card').forEach(b => b.classList.remove('active')); btn.classList.add('active');
-        gallerySubtitle.textContent = list[state.activeIndex].sub; updateStageCounter(); renderMainStory();
-      });
+      btn.addEventListener('click', () => selectTemplate(Number(btn.dataset.idx)));
     });
+    syncTemplateUI();
   }
   function renderSingleThumbnail(idx) {
     const tc = document.getElementById(`thumbCanvas-${idx}`); if (!tc) return;
@@ -6434,7 +6450,7 @@ function getActiveFanSpec() {
   }
   function switchOccasion(newOccasion) {
     if (state.singleOnlyMode && newOccasion !== 'single') return;
-    state.occasion = newOccasion; state.activeIndex = 0; updateOccasionVisibility();
+    state.occasion = newOccasion; state.activeIndex = 0; state.templatePicked = false; updateOccasionVisibility();
     computeStatsDataOnly(); buildThumbnailsStrip();
     updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
     renderAllThumbnails(); renderMainStory();
@@ -6543,6 +6559,24 @@ function getActiveFanSpec() {
     const fmt = e.target.closest('[data-ours]')?.dataset.ours; if (!fmt || fmt === state.oursFormat) return;
     state.oursFormat = fmt; state.activeIndex = 0; buildThumbnailsStrip(); renderAllThumbnails(); renderMainStory();
   });
+  document.getElementById('previewPrevBtn').addEventListener('click', () => stepTemplate(-1));
+  document.getElementById('previewNextBtn').addEventListener('click', () => stepTemplate(1));
+  // Deslizar a prévia troca de modelo. O CSS (touch-action: pan-y) deixa a rolagem vertical com o navegador, que cancela o gesto.
+  let swipe = null;
+  const endSwipe = () => { swipe = null; storyCanvas.style.transform = ''; };
+  storyFrame.addEventListener('pointerdown', e => { if (e.isPrimary && e.button === 0) swipe = { id: e.pointerId, x: e.clientX, y: e.clientY }; else endSwipe(); });
+  storyFrame.addEventListener('pointermove', e => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const dx = e.clientX - swipe.x;
+    if (Math.abs(dx) > 8 && !storyFrame.hasPointerCapture(e.pointerId)) storyFrame.setPointerCapture(e.pointerId);
+    if (!previewNav.hidden) storyCanvas.style.transform = `translateX(${dx * 0.4}px)`;
+  });
+  storyFrame.addEventListener('pointerup', e => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; endSwipe();
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) stepTemplate(dx < 0 ? 1 : -1);
+  });
+  storyFrame.addEventListener('pointercancel', endSwipe);
   occAnnualBtn.addEventListener('click', () => switchOccasion('annual'));
   occMonthlyBtn.addEventListener('click', () => switchOccasion('monthly'));
   occSingleBtn.addEventListener('click', () => switchOccasion('single'));

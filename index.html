@@ -1296,7 +1296,7 @@
     .stage-head h2 { font-family: 'Fraunces', Georgia, serif; font-size: 1.32rem; font-weight: 600; }
     .stage-counter { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-weight: 700; color: var(--accent); flex-shrink: 0; }
     .thumbs-strip { width: 100%; max-width: 100%; display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; justify-content: flex-start; }
-    @media (min-width: 1080px) { .thumbs-strip { justify-content: center; } }
+    @media (min-width: 1080px) { .thumbs-strip { justify-content: safe center; } }
     .thumbs-strip::-webkit-scrollbar { height: 6px; }
     .thumbs-strip::-webkit-scrollbar-track { background: var(--surface-soft); border-radius: 999px; }
     .thumbs-strip::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
@@ -2183,7 +2183,10 @@
     .rbs-step .format-tabs, .rbs-step .status-tabs { margin-top: 0; }
     .rbs-step .visibility-bar { margin: 0; }
     .rbs-preview { display: grid; gap: 12px; justify-items: center; min-width: 0; }
-    .rbs-preview .story-phone-frame { margin: 0 auto; }
+    .rbs-preview .story-phone-frame { position: relative; margin: 0 auto; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; cursor: grab; }
+    .rbs-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; max-width: 315px; } .rbs-nav[hidden] { display: none; }
+    .rbs-nav button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; }
+    .rbs-nav span { min-width: 0; font-size: 14px; font-weight: 600; text-align: center; }
     .rbs-preview .download-actions { width: 100%; display: grid; gap: 8px; position: static; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
     .rbs-preview .download-actions .btn, .rbs-publish { width: 100%; }
     .rbs-publish[hidden] { display: none; }
@@ -2191,6 +2194,8 @@
     .rbs-publish-note { font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.45; }
     @media (min-width: 961px) {
       .rbs-preview { position: sticky; top: calc(var(--topbar-h, 72px) + 20px); }
+      /* A coluna é fixa na tela: a prévia encolhe em telas baixas para o botão de baixar continuar à vista */
+      .rbs-preview .story-phone-frame:not(.is-sticker, .is-feed) { max-width: min(315px, max(170px, (100dvh - 225px) * 9 / 16)); }
     }
     @media (max-width: 960px) {
       .rbs-grid.studio-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -3177,6 +3182,11 @@
             </div>
             <aside class="rbs-preview" aria-label="Prévia do Story">
               <div class="story-phone-frame" id="storyFrame"><canvas id="storyCanvas" width="1080" height="1920"></canvas></div>
+              <div class="rbs-nav" id="previewNav" role="group" aria-label="Trocar de modelo" hidden>
+                <button type="button" id="previewPrevBtn" aria-label="Modelo anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+                <span id="previewTemplateName" aria-live="polite"></span>
+                <button type="button" id="previewNextBtn" aria-label="Próximo modelo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              </div>
               <div class="download-actions">
               <button type="button" class="btn btn-primary" id="downloadCurrentBtn">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
