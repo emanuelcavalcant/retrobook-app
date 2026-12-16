@@ -568,7 +568,7 @@
     @media (min-width: 640px) { .rbp-estante { --vao: 20px; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-top: 32px; row-gap: 32px; } }
     /* Top 3: a nota em estrelas no marcador e a posição numa plaquinha presa na tábua */
     .rbp-etq.is-stars { padding-inline: 6px; font-size: min(11px, 13cqw); letter-spacing: .04em; }
-    .rbp-etq.is-nota i { --nota: 100%; }
+    .rbp-etq.is-nota i { --nota: 100%; } .rbp-etq.is-nota { margin-right: clamp(1px, 40cqw - 26px, 9px); padding-inline: clamp(4px, 12cqw - 4px, 7px); font-size: min(10.5px, 14.4cqw); } /* capa estreita: "Lido - 4,5 ★" não passa da largura */
     .rbp-etq i { font-style: normal; background: linear-gradient(90deg, #D98A1F var(--nota), rgba(58,42,28,.22) var(--nota)); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .rbp-plq { position: absolute; z-index: 2; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 3px 9px; border-radius: 3px; font-size: 11px; font-weight: 800; line-height: 1; background: linear-gradient(#EBCB85, #C79A48); color: #3A2A1C; box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 2px 3px rgba(0,0,0,.35); }
     /* Abandonados: a mesma estante, esquecida. Madeira cinza e rachada, teias, uma aranha, poeira e livros desbotados. */
