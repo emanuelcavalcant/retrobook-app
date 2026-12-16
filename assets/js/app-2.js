@@ -960,7 +960,7 @@
         <p class="rbp-hint">Formato quadrado, 400 × 400 px. Você ajusta o enquadramento depois de escolher.</p></div>
       <div class="rbp-form-sec" id="rbpBannerSec"><span class="rbp-flabel">Capa do perfil</span>
         <button type="button" class="rbp-chipbtn" data-upload="banner" style="justify-self:start">Enviar imagem da galeria</button>
-        <p class="rbp-hint">Tamanho ideal: 1400 × 700 px (formato 2:1). Você arrasta e dá zoom para ajustar, e o que ficar no quadro é o que aparece no perfil.</p>
+        <p class="rbp-hint">Tamanho ideal: 1500 × 500 px (formato 3:1). Você arrasta e dá zoom para ajustar, e o que ficar no quadro é o que aparece no perfil.</p>
         <fieldset class="rbp-banners"><legend style="position:absolute;left:-9999px">Capa do perfil</legend>
           ${opt('', '<span class="none">Automática</span>')}
           ${current.startsWith('/api/img') ? opt(current, '', `style="background-image:url('${esc(current)}')" title="Sua imagem"`) : ''}
@@ -977,7 +977,7 @@
         const up = e.target.closest('[data-upload]');
         if (up) {
           const kind = up.dataset.upload;
-          const blob = await pickAndCrop(kind === 'avatar' ? { aspect: 1, w: 400, h: 400, round: true, title: 'Ajustar foto' } : { aspect: 2, w: 1400, h: 700, title: 'Ajustar capa', fx: true });
+          const blob = await pickAndCrop(kind === 'avatar' ? { aspect: 1, w: 400, h: 400, round: true, title: 'Ajustar foto' } : { aspect: 3, w: 1500, h: 500, title: 'Ajustar capa', fx: true });
           if (!blob) return;
           up.disabled = true;
           try {
@@ -2027,7 +2027,7 @@
       </section>
       ${!other && read.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
       ${locked ? `<div class="rbp-private">${LOCK}<h3>Este perfil é privado</h3><p>${!me ? 'Entre com o Google e peça para seguir.' : other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
-        ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}"${tabAnim && tabAnim.to === k ? ' class="rbp-in"' : tabAnim && tabAnim.from === k ? ' class="rbp-out"' : ''}>${icon}<span>${label}</span></button>`).join('')}
+        ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}">${icon}<span>${label}</span></button>`).join('')}
       </div>
       <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + (shelfView === 'all' || !books.length ? '<div id="rbpShelves" class="rbf-list"></div>' : '') : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`}`;
     if (locked) return;
@@ -2229,13 +2229,11 @@
   window.rbOpenDialog = openDialog;
   window.rbRegisterReading = b => openRegisterReading(b);
   window.rbOpenPages = b => openPagesDialog(b);
-  let tabAnim = null; // { from, to }: anima o nome saindo da aba antiga e entrando na nova
   window.rbOpenReview = b => openReviewDialog(b, reviews?.get(bookKey(b)) || null);
 
   $('rbProfile').addEventListener('click', e => {
     const tab = e.target.closest('[data-rbp-tab]');
     if (tab) {
-      if (tab.dataset.rbpTab !== activeTab) { tabAnim = { from: activeTab, to: tab.dataset.rbpTab }; setTimeout(() => { tabAnim = null; }, 400); }
       statStart.clear(); activeTab = tab.dataset.rbpTab; return renderProfile();
     }
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;

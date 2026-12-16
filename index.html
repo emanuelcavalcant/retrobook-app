@@ -364,13 +364,13 @@
     .rbp { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .rbp[hidden] { display: none; }
     .rbp-head { background: var(--surface); border: 1px solid var(--border); border-radius: 26px; box-shadow: var(--shadow-md); overflow: hidden; }
-    .rbp-banner { aspect-ratio: 2 / 1; /* igual ao quadro de Ajustar capa (app-2.js) */ margin: 12px 12px 0; border-radius: 18px; background: linear-gradient(120deg, var(--accent), var(--amber)); position: relative; overflow: hidden; }
+    .rbp-banner { aspect-ratio: 3 / 1; /* igual ao quadro de Ajustar capa (app-2.js) */ margin: 12px 12px 0; border-radius: 18px; background: linear-gradient(120deg, var(--accent), var(--amber)); position: relative; overflow: hidden; }
     .rbp-banner img { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(18px) saturate(1.2); opacity: 0.85; }
     .rbp-banner img.own { inset: 0; width: 100%; height: 100%; filter: none; opacity: 1; }
-    .rbp-id { display: flex; flex-direction: column; padding: 0 24px 24px; margin-top: -51px; position: relative; }
+    .rbp-id { display: flex; flex-direction: column; padding: 0 24px 18px; margin-top: -51px; position: relative; }
     .rbp-id-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 102px; }
     .rbp-id .rb-profile-ring { flex: none; box-shadow: var(--shadow-md); }
-    .rbp-who { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; } .rbp-who > div { min-width: 0; }
+    .rbp-who { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 10px; } .rbp-who > div { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; } .rbp-who h2 { flex: 1 0 100%; }
     .rbp-id h2 { margin: 0; font-size: clamp(1.35rem, 3.4vw, 1.75rem); line-height: 1.2; overflow-wrap: anywhere; }
     .rbp-handle { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
     .rbp-bk { position: relative; padding: 26px 22px 22px; }
@@ -468,7 +468,7 @@
     .rbp-fire svg { flex: none; width: 20px; height: auto; } .rbp-fire .f1 { fill: var(--accent); } .rbp-fire .f2 { fill: #F2B24C; }
     .rbp-fire span { display: grid; line-height: 1.25; } .rbp-fire b { font-size: 15.5px; } .rbp-fire small { font-size: 12px; color: var(--muted); white-space: nowrap; }
     .rbp-bk-now { margin-top: 20px; } .rbp-bk-now p { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); text-align: center; }
-    .rbp-stats { display: flex; justify-content: space-between; gap: 8px; margin-top: 18px; padding: 16px clamp(18px, 5vw, 28px); border: 1px solid var(--border-strong); border-radius: 18px; }
+    .rbp-stats { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; padding: 10px clamp(14px, 4vw, 24px); border: 1px solid var(--border-strong); border-radius: 18px; }
     .rbp-stats div { display: flex; align-items: flex-start; gap: 8px; } .rbp-stats svg { flex: none; width: 20px; height: 20px; margin-top: 2px; }
     .rbp-stats p { display: grid; gap: 2px; margin: 0; }
     .rbp-stats b { font-size: 1.15rem; line-height: 1.25; }
@@ -477,24 +477,12 @@
     .rbp-logout { margin-top: 14px; background: none; border: 1px solid var(--border-strong); border-radius: 999px; padding: 7px 16px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
     .rbp-logout:hover { color: var(--accent); border-color: var(--accent); }
 
-    .rbp-tabs { display: flex; justify-content: space-around; gap: 16px; border-bottom: 1px solid var(--border); }
-    .rbp-tabs button { display: inline-flex; align-items: center; gap: 7px; background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 8px; font: inherit; font-weight: 700; font-size: 15px; white-space: nowrap; color: var(--muted); cursor: pointer; }
-    .rbp-tabs button svg { flex-shrink: 0; display: block; }
-    .rbp-tabs button:not([aria-selected="true"]) span { display: none; } /* só a aba escolhida mostra o nome */
-    @media (max-width: 600px) { .rbp-tabs { justify-content: space-between; gap: 6px; padding-inline: 8px; } .rbp-tabs button { font-size: 14px; } }
+    .rbp-tabs { display: flex; justify-content: space-between; gap: 4px; padding-inline: clamp(0px, 4vw, 28px); border-bottom: 1px solid var(--border); }
+    .rbp-tabs button { display: grid; justify-items: center; gap: 4px; min-width: 0; background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 2px; font: inherit; font-weight: 700; font-size: 13px; white-space: nowrap; color: var(--muted); cursor: pointer; transition: color .3s ease, border-color .3s ease; }
     .rbp-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-    .rbp-tabs button { transition: color .3s ease, border-color .3s ease; }
-    .rbp-tabs button span { display: inline-block; overflow: hidden; }
-    .rbp-tabs button.rbp-in { animation: rbpTabLine .32s ease; }
-    .rbp-tabs button.rbp-in span { animation: rbpNameIn .36s cubic-bezier(.3,.6,.3,1); }
-    .rbp-tabs button.rbp-out { animation: rbpTabOff .32s ease; }
-    .rbp-tabs button.rbp-out span { display: inline-block; animation: rbpNameOut .36s cubic-bezier(.3,.6,.3,1) forwards; }
-    .rbp-tabs button.rbp-out { gap: 0; }
-    @keyframes rbpNameIn { from { max-width: 0; opacity: 0; transform: translateX(-6px); } to { max-width: 110px; opacity: 1; transform: none; } }
-    @keyframes rbpNameOut { from { max-width: 110px; opacity: 1; } to { max-width: 0; opacity: 0; } }
-    @keyframes rbpTabLine { from { border-bottom-color: transparent; color: var(--muted); } }
-    @keyframes rbpTabOff { from { border-bottom-color: var(--accent); color: var(--text); } }
-    @media (prefers-reduced-motion: reduce) { .rbp-tabs button, .rbp-tabs button span { animation: none !important; } .rbp-tabs button.rbp-out span { display: none; } }
+    @media (max-width: 600px) { .rbp-tabs { padding-inline: 0; } .rbp-tabs button { font-size: 12px; } }
+    @media (max-width: 359px) { .rbp-tabs { gap: 14px; overflow-x: auto; scrollbar-width: none; } .rbp-tabs button { flex: none; } } /* não cabem as cinco: passam de lado */
+    @media (prefers-reduced-motion: reduce) { .rbp-tabs button { transition: none; } }
     .rbp-panel { display: flex; flex-direction: column; gap: 16px; }
     .rbp-panel[hidden] { display: none; }
 
@@ -736,9 +724,9 @@
     .rbp-chipbtn:hover { border-color: var(--accent); color: var(--accent); }
     html[data-theme] .rbp-chipbtn.rbp-dots, .rbp-chipbtn.rbp-dots { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; justify-content: center; flex: none; }
     .rbp-actions .rbf-menu { left: auto; right: 0; min-width: 210px; text-align: left; }
-    .rbp-actions { position: relative; align-items: center; display: flex; gap: 10px; margin-top: 16px; }
-    html[data-theme] .rbp-actions > .rbp-chipbtn:not(.rbp-dots) { flex: 1; min-width: 0; justify-content: center; height: 50px; font-size: 15px; text-decoration: none; }
-    html[data-theme] .rbp-actions > .rbp-dots { width: 50px; height: 50px; }
+    .rbp-actions { position: relative; align-items: center; display: flex; gap: 10px; margin-top: 12px; }
+    html[data-theme] .rbp-actions > .rbp-chipbtn:not(.rbp-dots) { flex: 1; min-width: 0; justify-content: center; height: 46px; font-size: 15px; text-decoration: none; }
+    html[data-theme] .rbp-actions > .rbp-dots { width: 46px; height: 46px; }
     .rbp-banner.preset-terracota, .rbp-banners .preset-terracota { background: linear-gradient(120deg, #B4552F, #D9953B); }
     .rbp-banner.preset-por-do-sol, .rbp-banners .preset-por-do-sol { background: linear-gradient(120deg, #E07A5F, #F2CC8F); }
     .rbp-banner.preset-salvia, .rbp-banners .preset-salvia { background: linear-gradient(120deg, #3E7356, #A3C9A8); }
@@ -775,7 +763,7 @@
     .rbp-palettes .pv i + i { background: var(--accent); opacity: 1; width: 45%; }
     .rbp-accents label:has(input:focus-visible), .rbp-palettes label:has(input:focus-visible), .rbp-seg label:has(input:focus-visible), .rbp-banners label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     .rbp-banners { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; border: 0; padding: 0; margin: 0; }
-    .rbp-banners label { aspect-ratio: 2 / 1; border-radius: 10px; cursor: pointer; overflow: hidden; position: relative; border: 2px solid transparent; background-size: cover; background-position: center; }
+    .rbp-banners label { aspect-ratio: 3 / 1; border-radius: 10px; cursor: pointer; overflow: hidden; position: relative; border: 2px solid transparent; background-size: cover; background-position: center; }
     .rbp-banners label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
     .rbp-banners .none { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface-soft); }
     .rbp-row-btns { display: flex; flex-direction: column; gap: 8px; }
@@ -845,7 +833,7 @@
 
     /* FAIXA INTERATIVA DE CARDS AO VIVO (SEM BORDA DE CAIXA) */
     .home-showcase-stage {
-      display: flex; flex-direction: column; gap: 12px; width: 100%;
+      display: flex; flex-direction: column-reverse; gap: 12px; width: 100%; /* as artes primeiro, os filtros embaixo */
     }
     .home-mode-bar {
       display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
@@ -965,19 +953,6 @@
     .home-sticker-thumb:hover { transform: translateY(-3px) scale(1.01); box-shadow: var(--shadow-lg); }
     .home-sticker-thumb canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
 
-    .home-flow-line {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px;
-    }
-    @media (max-width: 780px) { .home-flow-line { grid-template-columns: 1fr; gap: 16px; } }
-    .flow-step-item {
-      display: flex; align-items: flex-start; gap: 14px; padding: 6px 0;
-    }
-    .flow-step-num {
-      font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 1.75rem;
-      font-weight: 600; line-height: 1; color: var(--accent); flex-shrink: 0;
-    }
-    .flow-step-item h3 { font-family: 'Fraunces', Georgia, serif; font-size: 1.05rem; font-weight: 600; margin-bottom: 3px; }
-    .flow-step-item p { font-size: 0.83rem; color: var(--muted); line-height: 1.48; }
 
     /* SEÇÕES & HEADERS COMUNS */
     .app-section-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -1509,7 +1484,6 @@
     .quick-dock-item { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); }
     .quick-dock-ico { background: var(--accent-soft); }
     .home-editorial-band { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: clamp(20px, 3vw, 36px); box-shadow: var(--shadow-md); }
-    .flow-step-item { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 18px; box-shadow: var(--shadow-sm); }
     .real-template-item { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-sm); }
     .editorial-footer { border-top-color: var(--border); }
 
@@ -1672,8 +1646,6 @@
       .quick-dock-text strong { font-size: 0.92rem; }
 
       .home-editorial-band { padding: 18px; gap: 18px; }
-      .home-flow-line { gap: 10px; }
-      .flow-step-item { padding: 14px 16px; }
 
       /* Cartões e painéis mais "nativos" */
       .panel, .showcase-box, .lucky-panel, .apk-banner-card, .about-creator-panel, .studio-empty-card, .insta-showcase {
@@ -1981,8 +1953,8 @@
           radial-gradient(ellipse 40% 55% at 85% 10%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 70%),
           linear-gradient(180deg, var(--surface-warm), var(--bg));
       }
-      html[data-theme] .home-hero-title { font-size: clamp(3rem, 5.6vw, 5.2rem); max-width: 1000px; line-height: 1.02; }
-      html[data-theme] .home-hero-sub { font-size: 1.15rem; max-width: 640px; }
+      html[data-theme] .home-hero-title { font-size: clamp(3rem, 5.6vw, 5.2rem); max-width: 1200px; line-height: 1.02; }
+      html[data-theme] .home-hero-sub { font-size: 1.3rem; max-width: 1000px; }
       html[data-theme] .home-hero-cta-row { margin-top: 8px; }
       html[data-theme] .quick-dock-head h3 { font-size: 2rem; letter-spacing: -0.02em; }
       html[data-theme] .home-editorial-band { padding: 48px; }
@@ -2176,7 +2148,7 @@
     .rbs-acc[data-acc="annual"] { --c: #B4552F; } .rbs-acc[data-acc="monthly"] { --c: #3F634D; } .rbs-acc[data-acc="single"] { --c: #7A5C8E; }
     .rbs-acc.is-on:not(.rb-ours) { border-color: var(--accent); background: var(--accent-soft); }
     /* Com login o Estúdio é só: os 4 cartões, o formato e os modelos. Livro avulso (.is-loose) mantém os campos, porque não tem dados na conta. */
-    body.is-member .rbs-step-h, body.is-member #occasionTabs, body.is-member .rbs-grid:not(.is-loose) :is(#singleStatusTabs, .rbs-custom > :not(.visibility-bar)), body.is-member .rbs-grid:not(.is-loose, [data-occ="single"]) .rbs-custom,
+    body.is-member .rbs-step-h, body.is-member #occasionTabs, body.is-member .rbs-grid:not(.is-loose) :is(#singleStatusTabs, .rbs-custom), body.is-member .rbs-grid:not(.is-loose, [data-occ="single"]) .visibility-bar, .rbs-grid[data-occ="ours"] .visibility-bar,
     body.is-member .rbs-grid.is-one .rbs-models, body.is-member .rbs-grid:is([data-occ="annual"], [data-occ="monthly"]) .rbs-type { display: none !important; }
     /* Nossa Retrospectiva: o mesmo cartão no Estúdio e no Perfil */
     .rb-ours, .rb-ours:hover { box-sizing: border-box; width: 100%; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border: 1.5px solid #4A3A30; border-radius: 22px; overflow: hidden; background: radial-gradient(120% 160% at 100% 0, #B4552F 0, #5A2E1D 42%, #1F1B18 78%); color: #FAF6F0; font: inherit; text-align: left; cursor: pointer; }
@@ -2193,7 +2165,15 @@
     @media (prefers-reduced-motion: reduce) { .rbs-acc, .rb-ours-books i { transition: none; } }
     .rbs-step .thumbs-strip { margin: 0; }
     .rbs-step .format-tabs, .rbs-step .status-tabs { margin-top: 0; }
-    .rbs-step .visibility-bar { margin: 0; }
+    .rbs-preview .visibility-bar { margin: 0; max-width: none; padding: 8px 10px; justify-content: space-around; }
+    /* Com uma arte aberta, a prévia vem primeiro: a fonte dos livros desce e a galeria fica recolhida num botão. */
+    .rbs:not(:has(.studio-grid:not(.hidden))) .rbs-editando, .rbs:has(.studio-grid:not(.hidden)) .rbs-novo { display: none; }
+    body:not(.is-member) .rbs:has(.studio-grid:not(.hidden)) .rbs-source { order: 1; }
+    body:not(.is-member) .rbs:has(.studio-grid:not(.hidden)) .rbs-step-h > span { display: none; } /* sem os números: a ordem mudou */
+    #vitrineAbrir { display: none; width: 100%; }
+    .rbs:has(.studio-grid:not(.hidden)) ~ #vitrine:not(.is-open) { padding: 0; background: none; border: 0; box-shadow: none; }
+    .rbs:has(.studio-grid:not(.hidden)) ~ #vitrine:not(.is-open) > :not(#vitrineAbrir) { display: none; }
+    .rbs:has(.studio-grid:not(.hidden)) ~ #vitrine:not(.is-open) > #vitrineAbrir { display: inline-flex; }
     .rbs-preview { display: grid; gap: 12px; justify-items: center; min-width: 0; }
     .rbs-preview .story-phone-frame { position: relative; margin: 0 auto; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; cursor: grab; }
     .rbs-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; max-width: 315px; } .rbs-nav[hidden] { display: none; }
@@ -2212,7 +2192,16 @@
     @media (max-width: 960px) {
       .rbs-grid.studio-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
       .rbs-preview { order: -1; }
-      body.is-member .rbs-steps { display: contents; } body.is-member .rbs-type, body.is-member .rbs-grid[data-occ="single"]:not(.is-loose) .rbs-custom { order: -2; }
+      .rbs-steps { display: contents; } .rbs-models { order: 1; } .rbs-type { order: 2; } .rbs-custom { order: 3; }
+      body.is-member .rbs-type { order: -2; }
+      /* com conta, os cartões do topo encolhem quando há uma arte aberta */
+      body.is-member .rbs:has(.studio-grid:not(.hidden)) .rbs-source { padding: 12px; }
+      body.is-member .rbs:has(.studio-grid:not(.hidden)) .rbs-acc { box-sizing: border-box; padding: 12px; min-height: 44px; align-content: center; text-align: center; }
+      body.is-member .rbs:has(.studio-grid:not(.hidden)) .rbs-acc :is(.ic, .rb-ours-t small, .rb-ours-t > span, .rb-ours-books) { display: none; }
+      body.is-member .rbs:has(.studio-grid:not(.hidden)) .rbs-acc.rb-ours { justify-content: center; }
+      body.is-member .rbs:has(.studio-grid:not(.hidden)) .rb-ours-t b { font-size: 1.05rem; }
+      /* a arte inteira, a troca de modelo e o botão de baixar cabem na primeira tela */
+      .rbs-preview .story-phone-frame:not(.is-sticker, .is-feed) { max-width: min(315px, max(170px, (100dvh - 400px) * 9 / 16)); }
       .rbs-step { padding: 16px; border-radius: 20px; }
       body:not(.is-member) .rbs-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -2323,10 +2312,6 @@
     .rbf-join { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 26px; border-radius: 26px; border: 1px solid var(--border); background: radial-gradient(ellipse 60% 80% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), var(--surface); box-shadow: var(--shadow-sm); }
     .rbf-join h2 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.6rem, 3.2vw, 2.4rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; margin: 6px 0 14px; }
     .rbf-join h2 em { color: var(--accent); }
-    .rbf-join ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 14.5px; color: var(--muted); }
-    .rbf-join li { padding-left: 26px; position: relative; line-height: 1.45; }
-    .rbf-join li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
-    .rbf-join li b { color: var(--text); }
     .rbf-join-cta { display: grid; gap: 12px; align-content: center; }
     .rbf-google { display: inline-flex; align-items: center; justify-content: center; gap: 12px; height: 54px; padding: 0 26px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 16px; font-weight: 700; text-decoration: none; box-shadow: var(--shadow-md); }
     .rbf-google:hover { transform: translateY(-1px); }
@@ -2431,7 +2416,8 @@
     .ht-head h2, .ht-h, .ht-copy h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; letter-spacing: -.03em; line-height: var(--lh-titulo); text-wrap: balance; }
     .ht-head h2, .ht-h { font-size: clamp(1.6rem, 3.2vw, 2.4rem); } .ht-h { margin-bottom: 18px; }
     .ht-copy h3 { font-size: clamp(1.45rem, 2.6vw, 2rem); } :is(.ht-head, .ht-copy) em { color: var(--accent); font-weight: 500; }
-    .ht-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
+    .ht-rows { display: grid; gap: 22px; min-width: 0; }
+    .ht-row { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 22px; padding: 22px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
     .ht-copy > p { margin-top: var(--t-texto); line-height: var(--lh-texto); }
     .ht-copy ul { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 14.5px; color: var(--muted); }
     .ht-copy li { position: relative; padding-left: 18px; line-height: var(--lh-texto); } .ht-copy li::before { content: ''; position: absolute; left: 0; top: .42em; width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
@@ -2464,17 +2450,21 @@
     .ht-faq summary::-webkit-details-marker { display: none; } .ht-faq summary::after { content: '+'; color: var(--accent); font-size: 1.3em; line-height: 1; } .ht-faq [open] summary::after { content: '–'; }
     .ht-faq details p { max-width: 680px; padding: 0 2px 18px; color: var(--muted); line-height: 1.35; }
     @media (min-width: 961px) {
-      .ht { gap: 28px; } .ht-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: center; padding: 28px 28px 28px 40px; } .ht-art { padding: 28px; min-height: 340px; }
-      .ht-row:nth-of-type(even) { padding: 28px 40px 28px 28px; } .ht-row:nth-of-type(even) .ht-art { order: -1; }
+      .ht-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } .ht-row { padding: 28px; } .ht-art { padding: 24px; }
       .ht-copy ul { font-size: 15px; } .ht-bk b { font-size: 13px; } .ht-bk u { font-size: 9px; } .ht-now { grid-template-columns: 84px minmax(0, 1fr); }
       .ht-faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px; }
+    }
+    @media (max-width: 960px) { /* no celular as quatro áreas passam de lado */
+      .ht-rows { display: flex; gap: 12px; margin-inline: calc(var(--ht-fora, 14px) * -1); padding: 0 var(--ht-fora, 14px) 4px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--ht-fora, 14px); scrollbar-width: none; }
+      .ht-rows::-webkit-scrollbar { display: none; }
+      .ht-row { flex: 0 0 min(86%, 420px); scroll-snap-align: start; gap: 16px; } .ht-copy ul { display: none; }
     }
 
     /* Ritmo dos textos: a mesma distância, no site todo, entre a linha de cima, o título, o texto e o que vem depois */
     :root { --t-cima: 10px; --t-texto: 12px; --t-acao: 22px; --lh-titulo: 1.12; --lh-texto: 1.19; --lh-nota: 1.2; }
     body { line-height: 1.3; letter-spacing: -0.02em; word-spacing: 0.05em; }
     :where(p, li, dd, label, small, blockquote, button, input, textarea, select) { letter-spacing: -0.028em; word-spacing: 0.06em; } /* por elemento, para acompanhar o tamanho de cada letra; o espaço entre palavras compensa o aperto */
-    .rbf-compose textarea, .rbp-dialog textarea, .rbf-note p, .rbf-cm p, .rbf-empty, .home-hero-sub, .flow-step-item p, .insta-profile-bio, .summary-box, .alert-warm, .site-footer-brand p, .rbp-clear-list, .ios-save-hint, .rbf-cite-t { line-height: var(--lh-texto); }
+    .rbf-compose textarea, .rbp-dialog textarea, .rbf-note p, .rbf-cm p, .rbf-empty, .home-hero-sub, .insta-profile-bio, .summary-box, .alert-warm, .site-footer-brand p, .rbp-clear-list, .ios-save-hint, .rbf-cite-t { line-height: var(--lh-texto); }
     .section-eyebrow, .rbf-eyebrow, .rbp-label { display: block; margin: 0 0 var(--t-cima); line-height: 1.4; }
     .home-editorial-copy, .insta-copy, .creator-story { gap: 0; }
     :is(.home-editorial-copy, .insta-copy, .creator-story, .lucky-header-copy, .rbf-join, .rbf-hero, .showcase-bar, .apk-banner-info, .quick-dock-head) :is(h2, h3) { margin: 0; line-height: var(--lh-titulo); text-wrap: balance; }
@@ -2482,7 +2472,6 @@
     .lucky-header-copy h2 em { white-space: nowrap; }
     .insta-badge + h2 { margin-top: var(--t-cima); }
     .home-editorial-links, .insta-perks { margin-top: var(--t-acao); } .insta-actions { margin-top: 14px; }
-    .rbf-join ul { margin-top: 18px; gap: 12px; } .rbf-join li { line-height: var(--lh-texto); }
     .quick-dock-section { gap: 16px; } .home-showcase-stage { gap: 14px; }
     .quick-dock-text strong { line-height: 1.3; } .quick-dock-text span { margin-top: 2px; line-height: var(--lh-nota); }
     .lucky-synopsis, .rbf-desc, .rbf-text, .rbf-book .rbf-text, .rbp-review blockquote { line-height: var(--lh-texto); }
@@ -2497,7 +2486,6 @@
     .rbs-step-h h3, .rbs-step-h #galleryTitle { line-height: 1.3; } .rbs-step-h #gallerySubtitle { margin-top: 4px; line-height: var(--lh-nota); }
     .rbs-src { align-content: start; } .rbs-src b { line-height: 1.25; } .rbs-src small { line-height: var(--lh-nota); }
     .rb-ours-t { gap: 4px; } .rb-ours-t :is(small, span) { line-height: 1.4; }
-    body.is-member .rbs-grid[data-occ="single"]:not(.is-loose) .visibility-bar { max-width: none; justify-content: space-around; }
     @media (max-width: 960px) {
       .rbs-src[data-src="single-search"] { grid-column: 1 / -1; } /* são três fontes em duas colunas: a última ocupa a linha */
       html { touch-action: pan-x pan-y; } /* sem zoom de pinça */
@@ -2794,6 +2782,24 @@
           </div>
         </div>
 
+        <!-- FAIXA INTERATIVA AO VIVO (TROCA DE TEMA + CARDS CLICÁVEIS) -->
+        <div class="home-showcase-stage">
+          <div class="home-mode-bar">
+            <div class="home-mode-pills" id="homeFanModePills" role="tablist" aria-label="Filtrar prévia ao vivo">
+              <button type="button" class="home-mode-pill is-active" data-fan="mix">Destaques</button>
+              <button type="button" class="home-mode-pill" data-fan="annual">Anual</button>
+              <button type="button" class="home-mode-pill" data-fan="monthly">Mensal</button>
+              <button type="button" class="home-mode-pill" data-fan="single">Livro Único</button>
+              <button type="button" class="home-mode-pill" data-fan="special">Edições Especiais ★</button>
+            </div>
+            <span class="home-stage-hint">Toque numa arte para ver de perto</span>
+          </div>
+
+          <div class="gf-deck-strip" id="gfDeckStrip">
+            <div class="gf-cards-mount" id="gfCardsMount"></div>
+          </div>
+        </div>
+
         <!-- O QUE O SITE FAZ: um bloco por área, com a tela desenhada em HTML (segue o tema claro/escuro; capas reais da Open Library) -->
         <section class="ht" aria-labelledby="htTitle">
           <div class="ht-head">
@@ -2801,6 +2807,7 @@
             <p>Sua conta junta quatro coisas: a estante, as sagas, o feed e as estatísticas. As telas abaixo são ilustrativas.</p>
           </div>
 
+          <div class="ht-rows" tabindex="0" role="group" aria-labelledby="htTitle">
           <article class="ht-row">
             <div class="ht-copy">
               <h3>Sua estante, sempre <em>em dia</em></h3>
@@ -2892,30 +2899,8 @@
               </div>
             </div>
           </article>
+          </div>
         </section>
-
-        <div class="ht-head">
-          <h2>E, no Estúdio, seus livros viram <em>Stories</em></h2>
-          <p>São 39 modelos com cara de pôster e de revista, para o ano, o mês ou um livro só. Você monta e baixa a imagem, mesmo sem conta.</p>
-        </div>
-
-        <!-- FAIXA INTERATIVA AO VIVO (TROCA DE TEMA + CARDS CLICÁVEIS) -->
-        <div class="home-showcase-stage">
-          <div class="home-mode-bar">
-            <div class="home-mode-pills" id="homeFanModePills" role="tablist" aria-label="Filtrar prévia ao vivo">
-              <button type="button" class="home-mode-pill is-active" data-fan="mix">Destaques</button>
-              <button type="button" class="home-mode-pill" data-fan="annual">Anual</button>
-              <button type="button" class="home-mode-pill" data-fan="monthly">Mensal</button>
-              <button type="button" class="home-mode-pill" data-fan="single">Livro Único</button>
-              <button type="button" class="home-mode-pill" data-fan="special">Edições Especiais ★</button>
-            </div>
-            <span class="home-stage-hint">Toque em qualquer card para ver de perto</span>
-          </div>
-
-          <div class="gf-deck-strip" id="gfDeckStrip">
-            <div class="gf-cards-mount" id="gfCardsMount"></div>
-          </div>
-        </div>
 
         <!-- TRILHO DE INÍCIO RÁPIDO (PÍLULAS COMPACTAS) -->
         <div class="quick-dock-section">
@@ -2989,45 +2974,11 @@
           </div>
         </section>
 
-        <!-- FLUXO 01 · 02 · 03 SEM CAIXAS -->
-        <section id="como-funciona">
-          <h2 class="ht-h">Como criar um Story</h2>
-          <div class="home-flow-line">
-            <div class="flow-step-item">
-              <span class="flow-step-num">01</span>
-              <div>
-                <h3>Envie CSV ou busque</h3>
-                <p>Suba sua estante em .CSV ou pesquise diretamente pelo nome do livro ou ISBN.</p>
-              </div>
-            </div>
-            <div class="flow-step-item">
-              <span class="flow-step-num">02</span>
-              <div>
-                <h3>Concluído, Lendo ou Adesivo</h3>
-                <p>Alterne entre Story 9:16 ou Adesivo 3:1, e marque se está Lendo agora ou já Concluído.</p>
-              </div>
-            </div>
-            <div class="flow-step-item">
-              <span class="flow-step-num">03</span>
-              <div>
-                <h3>Exporte em alta definição</h3>
-                <p>Baixe direto no PC, Android ou iPhone em PNG pronto para postar nos Stories.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <!-- CONVITE PARA ENTRAR (só para visitantes) -->
         <section class="rbf-join" data-guest-only aria-labelledby="rbfJoinTitle">
           <div class="rbf-join-copy">
             <p class="rbf-eyebrow">A rede social de quem lê</p>
             <h2 id="rbfJoinTitle">Entre e descubra o que <em>os leitores</em> estão lendo</h2>
-            <ul>
-              <li><b>Feed Para você e Seguindo</b> com resenhas, progresso e retrospectivas.</li>
-              <li><b>Curta, reposte e comente</b> as avaliações de quem você segue.</li>
-              <li><b>Acompanhe as leituras</b> dos amigos nas rodinhas de progresso.</li>
-              <li><b>Busque livros</b> por nome ou ISBN e baixe clássicos grátis.</li>
-            </ul>
           </div>
           <div class="rbf-join-cta">
             <a class="rbf-google" href="/api/auth/login" data-login>
@@ -3058,7 +3009,7 @@
       <section class="app-view hidden" id="viewStudio">
         <div class="rbs">
           <section class="rbs-step rbs-source" aria-labelledby="rbsSrcTitle">
-            <div class="rbs-step-h"><span>1</span><h3 id="rbsSrcTitle"><span class="rbs-guest">De onde vêm os livros?</span><span class="rbs-member">Sua retrospectiva</span></h3></div>
+            <div class="rbs-step-h"><span>1</span><h3 id="rbsSrcTitle"><span class="rbs-guest rbs-novo">De onde vêm os livros?</span><span class="rbs-guest rbs-editando">Usar outros livros</span><span class="rbs-member">Sua retrospectiva</span></h3></div>
             <div class="rbs-sources" id="studioEmptyState">
               <button type="button" class="rbs-src rbs-acc rb-ours" data-acc="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Story, carrossel ou feed</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>
               <button type="button" class="rbs-src rbs-acc" data-acc="annual"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="m8.5 15 2.3 2.3 4.7-4.6"/></svg></i><b>Anual</b><small>Seu ano em livros</small></button>
@@ -3179,10 +3130,6 @@
                   <button type="button" class="btn btn-ghost btn-sm" id="editSingleCoverBtn">Enviar capa do dispositivo (opcional)</button>
                 </div>
               </div>
-                <div class="visibility-bar" role="group" aria-label="Exibição de elementos">
-              <div class="vis-item"><span>Estatísticas</span><button type="button" class="vis-toggle is-on" id="toggleStatsBtn" aria-pressed="true">Visível</button></div>
-              <div class="vis-item"><span>Estrelas</span><button type="button" class="vis-toggle is-on" id="toggleStarsBtn" aria-pressed="true">Visível</button></div>
-            </div>
                 <div class="summary-box">
                 <div id="warmSummaryLine"></div>
                 <div class="single-book-meta-card hidden" id="singleBookMetaCard">
@@ -3211,6 +3158,10 @@
               </button>
               <button type="button" class="btn btn-ghost" id="downloadAllBtn">Baixar todos os modelos</button>
             </div>
+              <div class="visibility-bar" role="group" aria-label="Exibição de elementos">
+                <div class="vis-item"><span>Estatísticas</span><button type="button" class="vis-toggle is-on" id="toggleStatsBtn" aria-pressed="true">Visível</button></div>
+                <div class="vis-item"><span>Estrelas</span><button type="button" class="vis-toggle is-on" id="toggleStarsBtn" aria-pressed="true">Visível</button></div>
+              </div>
               <button type="button" class="btn btn-ghost rbs-publish" id="studioPublishBtn">Publicar no feed</button>
               <p class="rbs-publish-note" id="studioStoryNote" hidden>Retrospectivas e stories 9:16 são só para baixar e postar nos seus stories. Para publicar no feed, escolha <b>Livro único</b>: post normal ou adesivo 3:1.</p>
               <p class="rbs-publish-note" data-guest-only>Sem conta você pode baixar. Para publicar no feed, entre com o Google.</p>
@@ -3220,6 +3171,7 @@
 
         <!-- Galeria de modelos: fica abaixo da criação (o antigo /galeria traz para cá) -->
         <section class="showcase-box" id="vitrine">
+          <button type="button" class="btn btn-ghost" id="vitrineAbrir">Ver a galeria de modelos</button>
           <div class="showcase-bar">
             <div>
               <span class="section-eyebrow">Galeria de modelos</span>

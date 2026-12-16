@@ -435,6 +435,10 @@
     }
   }
 
+  // Galeria de modelos: com uma arte aberta no Estúdio ela fica recolhida até a pessoa pedir.
+  const openVitrine = () => document.getElementById('vitrine').classList.add('is-open');
+  document.getElementById('vitrineAbrir').addEventListener('click', openVitrine);
+
   function switchAppView(viewKey, opts = {}) {
     // "Estou com sorte?" agora fica dentro de Livros (só para quem entrou na conta).
     const toLucky = viewKey === 'lucky';
@@ -495,7 +499,7 @@
     }
 
     if (toLucky && viewKey === 'books') requestAnimationFrame(() => document.getElementById('sorte')?.scrollIntoView({ behavior: 'smooth' }));
-    else if (toGallery) requestAnimationFrame(() => document.getElementById('vitrine')?.scrollIntoView());
+    else if (toGallery) { openVitrine(); requestAnimationFrame(() => document.getElementById('vitrine')?.scrollIntoView()); }
     else if (!opts.keepScroll) {
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (_) { window.scrollTo(0, 0); }
     }
@@ -6094,7 +6098,7 @@ function getActiveFanSpec() {
       const curW = deckStrip.clientWidth || window.innerWidth;
       if (!curW || (!force && lastMeasuredW === curW)) return;
       lastMeasuredW = curW; Wv = curW; narrow = Wv < 680;
-      cw = narrow ? Math.min(Wv * 0.25, 108) : Math.min(Wv * 0.135, 146);
+      cw = narrow ? Math.min(Wv * 0.32, 132) : Math.min(Wv * 0.15, 168);
       ch = cw * (16 / 9);
       stepX = cw + (narrow ? 14 : 24);
       stripH = Math.round(ch + (narrow ? 26 : 38));

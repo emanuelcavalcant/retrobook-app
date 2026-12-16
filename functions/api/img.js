@@ -2,7 +2,7 @@ import { currentUser, json, publicUser, sha256, canSee } from '../_auth.js';
 import { putImage, getImage, deleteImage, moveToR2 } from '../_images.js';
 
 // Foto de perfil e capa enviadas pela pessoa (guardadas pelo _images.js: R2, ou D1 nas antigas).
-// Tamanhos: foto 400 × 400 px, capa 1400 × 700 px (o site recorta e comprime antes de enviar).
+// Tamanhos: foto 400 × 400 px, capa 1500 × 500 px (o site recorta e comprime antes de enviar).
 const KINDS = { avatar: 300_000, banner: 900_000 }; // bytes máximos depois de comprimir
 const COVER_MAX = 400_000; // capa de livro trocada pela pessoa (400 × 600 px)
 export const coverKey = async (userId, bookKey) => `cover/${userId}/${(await sha256(bookKey)).slice(0, 32)}`;
