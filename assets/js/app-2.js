@@ -238,7 +238,7 @@
       html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
         <div class="rbp-shelf rbp-estante">${shown.map(b => b.owned
           ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido"><span class="rbp-etq">Não lido</span>${cover(b)}</button>`
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${b.now ? '<span class="rbp-etq is-now">Lendo</span>' : ''}${cover(b)}</button>`).join('')}</div>
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${b.now ? '<span class="rbp-etq is-now">Lendo</span>' : view === 'mine' ? readTag(b) : ''}${cover(b)}</button>`).join('')}</div>
          ${shelf.length > 15 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}</section>`;
     }
     if (abandonedList.length) {
@@ -247,6 +247,27 @@
     }
     return html;
   }
+
+  // ---------- Livro chegando na estante: quem acabou de entrar (ou de ser terminado) desce até a prateleira quando ela aparece na tela ----------
+  const LAND_MS = 700, landing = new Map(); // chave do livro -> quando começou a descer (0 = ainda esperando)
+  let landIO = null;
+  function landBooks() {
+    landIO?.disconnect(); if (!landing.size || other) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return landing.clear();
+    const drop = el => {
+      const k = el.dataset.key, t0 = landing.get(k) || performance.now(); landing.set(k, t0); el.style.visibility = '';
+      const a = el.animate([{ transform: 'translateY(-64px)', opacity: 0, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: 'none', opacity: 1, offset: 0.55, easing: 'ease-out' },
+        { transform: 'translateY(-7px)', offset: 0.76, easing: 'ease-in' }, { transform: 'none' }], LAND_MS);
+      a.currentTime = performance.now() - t0; a.onfinish = () => landing.delete(k);
+    };
+    landIO = new IntersectionObserver((es, io) => es.forEach(e => { if (e.isIntersecting && !document.querySelector('dialog[open]')) { io.unobserve(e.target); drop(e.target); } }), { threshold: 0.5 });
+    $('rbProfile').querySelectorAll('.rbp-estante:not(.rbp-top3, .is-velha) .rbp-cover').forEach(el => {
+      if (!landing.has(el.dataset.key)) return;
+      if (landing.get(el.dataset.key)) return drop(el); // o perfil foi redesenhado no meio: continua de onde estava
+      el.style.visibility = 'hidden'; landIO.observe(el);
+    });
+  }
+  document.addEventListener('close', () => setTimeout(landBooks), true); // pop-up fechado: a estante voltou a aparecer
 
   // ---------- Top 3: os livros que a pessoa escolheu (b.top = 1, 2 ou 3, salvo com a estante); lugar vazio fica com o mais bem avaliado ----------
   function topThree(read) {
@@ -351,6 +372,8 @@
     ownedList = (owned?.books || []).filter(b => !have.has(bookKey(b))).map((b, i) => shelfBook(b, owned, i, { owned: true }));
     return ownedList;
   }
+  // Etiqueta dos lidos em Meus livros: a nota com uma estrela só ou, sem nota, "Lido".
+  const readTag = b => b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Lido, nota ${fmtRate(b.rating)} de 5">${fmtRate(b.rating)} <i>★</i></span>` : '<span class="rbp-etq">Lido</span>';
   function minePanel(read, reading) {
     ownedUnread(read, reading);
     // Ordem: lendo, depois os não lidos, depois os lidos do mais recente ao mais antigo.
@@ -378,6 +401,7 @@
     const books = [...myBooks().filter(x => bookKey(x) !== k), book];
     const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
+    landing.set(k, 0);
     myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
     if (pages && !prev) { const { book: ed } = await api('/api/books', { bookKey: k, pages, currentPage: 0, baseline: true }); window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed }); }
     await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); // já renderiza de novo
@@ -1135,7 +1159,7 @@
     const books = all.map(x => bookKey(x) === k ? book : x);
     const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'O progresso foi salvo, mas não deu para mover o livro para os lidos. Tente de novo.');
-    myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
+    myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books; landing.set(k, 0);
   }
   function openPagesDialog(b) {
     const key = bookKey(b), reading = b.status === 'reading';
@@ -1525,7 +1549,7 @@
             if ([...myBooks(), ...abandonedList].some(b => bookKey(b) === bookKey(picked))) throw new Error('Esse livro já está na sua biblioteca.');
             if (pages) await savePagesOnly(bookKey(picked), pages);
             await window.rbShelvesCall({ action: 'add', owned: true, book: { title: picked.title, author: picked.author || '', cover: picked.coverUrl || '' } });
-            readView = 'mine'; d.close(); renderProfile(); onMine?.(); window.rbToast?.(`“${picked.title}” está em Meus livros`);
+            landing.set(bookKey(picked), 0); readView = 'mine'; d.close(); renderProfile(); onMine?.(); window.rbToast?.(`“${picked.title}” está em Meus livros`);
           } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
           return;
         }
@@ -1550,7 +1574,7 @@
             const { book: ed } = await api('/api/books', { bookKey: bookKey(book), pages, currentPage: cur, baseline: true });
             window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed });
           }
-          d.close(); renderProfile();
+          landing.set(bookKey(book), 0); d.close(); renderProfile();
           if (onMine) { onMine(); window.rbToast?.(`“${book.title}” entrou nos seus lidos`); }
           if (st === 'read' && end === todayIso) window.rbCelebrate([['finish', { cover: cover(book), title: book.title, total: pages, post: readingPost(book, pages, pages) }]]); // leitura antiga entra sem festa
         } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
@@ -1997,6 +2021,7 @@
       </div>
       <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + (shelfView === 'all' || !books.length ? '<div id="rbpShelves" class="rbf-list"></div>' : '') : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`}`;
     if (locked) return;
+    landBooks();
     if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'), other?.handle);
     if (activeTab === 'mine' && window.rbMountMine) window.rbMountMine($('rbpMine'), other?.handle);
     if (activeTab === 'shelf' && $('rbpShelves') && other && window.rbShowShelvesOf) window.rbShowShelvesOf($('rbpShelves'), other.shelves, first());

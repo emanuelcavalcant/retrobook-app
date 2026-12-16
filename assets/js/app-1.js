@@ -359,6 +359,7 @@
   const previewNav = document.getElementById('previewNav'), previewTemplateName = document.getElementById('previewTemplateName');
   const storyCanvas = document.getElementById('storyCanvas');
   const mainCtx = storyCanvas.getContext('2d');
+  let introFrame = 0; // entrada das capas em andamento (introCovers)
   const toggleStatsBtn = document.getElementById('toggleStatsBtn');
   const toggleStarsBtn = document.getElementById('toggleStarsBtn');
   const downloadCurrentBtn = document.getElementById('downloadCurrentBtn');
@@ -2110,7 +2111,7 @@ function getTodayFormatted() {
 
       closeStudioUploadModal(false);
       switchAppView('studio');
-      renderAllThumbnails(); renderMainStory();
+      renderAllThumbnails(); renderMainStory(); requestAnimationFrame(introCovers);
       updateLoader(100, 'Pronto!', 0, fileLabel); loadingPanel.classList.add('hidden');
       if (state.apiFoundCovers > 0 || state.apiFoundGenres > 0) { apiStatusLine.textContent = `${state.apiFoundCovers} capa(s) e ${state.apiFoundGenres} gênero(s) encontrados`; apiStatusLine.classList.remove('hidden'); }
       setTimeout(() => window.rbAskCurrentPages && window.rbAskCurrentPages(), 700);
@@ -5600,6 +5601,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
 
   // ROTEADOR DE TEMPLATES
   function renderTemplateByOccasion(c, occasion, index, s, overrideStats = null, overrideStars = null, forceSticker = false, overrideSpec = null) {
+    if (c === mainCtx) cancelAnimationFrame(introFrame); // qualquer desenho novo encerra a entrada das capas
     const showStats = overrideStats !== null ? overrideStats : state.showStats;
     const showStars = overrideStars !== null ? overrideStars : state.showStars;
     if (occasion === 'ours') { c.save(); drawOurs(c, index, s); c.restore(); return; }
@@ -5786,7 +5788,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       closeStudioUploadModal(false);
       switchAppView('studio');
       studioSearchResults.classList.add('hidden'); studioSearchStatus.classList.add('hidden');
-      renderAllThumbnails(); renderMainStory();
+      renderAllThumbnails(); renderMainStory(); requestAnimationFrame(introCovers);
       if (statusEl) statusEl.classList.add('hidden');
       updateBusyModal('Layout pronto!', 100);
     } finally {
@@ -5853,7 +5855,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
       closeStudioUploadModal(false);
       switchAppView('studio');
-      renderAllThumbnails(); renderMainStory();
+      renderAllThumbnails(); renderMainStory(); requestAnimationFrame(introCovers);
       updateLoader(100, 'Pronto!', 0, fileLabel); loadingPanel.classList.add('hidden');
       window.rbGuideArt?.();
     } catch (err) {
@@ -6395,6 +6397,52 @@ function getActiveFanSpec() {
     renderTemplateByOccasion(tctx, state.occasion, idx, state.stats); tctx.restore();
   }
   function renderAllThumbnails() { getActiveTemplatesList().forEach((_, idx) => renderSingleThumbnail(idx)); }
+  // Capas entrando uma a uma quando a arte acaba de ser montada. O modelo é desenhado de novo, sem as capas, num canvas à parte:
+  // isso diz onde cada capa fica e o que há atrás dela. A arte final (e a baixada) é sempre a de renderMainStory.
+  // Chamar no quadro seguinte: switchAppView('studio') também redesenha a arte nele.
+  function introCovers() {
+    const { width: cw, height: ch } = storyCanvas, covers = new Set((state.booksAll || []).map(b => b.coverImg).filter(Boolean)), spots = [];
+    if (!covers.size || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const copy = () => Object.assign(document.createElement('canvas'), { width: cw, height: ch });
+    const done = copy(), bare = copy(), bc = bare.getContext('2d'), draw = bc.drawImage;
+    done.getContext('2d').drawImage(storyCanvas, 0, 0);
+    bc.setTransform(mainCtx.getTransform());
+    bc.drawImage = (img, ...a) => {
+      const [x, y, w, h] = a.length === 8 ? a.slice(4) : a, m = bc.getTransform();
+      const quad = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([px, py]) => [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f]);
+      const area = Math.abs(m.a * m.d - m.b * m.c) * w * h;
+      if (!covers.has(img) || !(area < cw * ch * 0.45)) return draw.call(bc, img, ...a); // fundo desfocado não é capa
+      spots.push(quad);
+    };
+    try { renderTemplateByOccasion(bc, state.occasion, state.activeIndex, state.stats); } catch { return; }
+    if (!spots.length) return;
+    const step = Math.min(110, 1000 / spots.length), dur = 420, ease = k => 1 - (1 - k) ** 3;
+    const clip = q => { mainCtx.beginPath(); q.forEach(([x, y], i) => mainCtx[i ? 'lineTo' : 'moveTo'](x, y)); mainCtx.closePath(); mainCtx.clip(); };
+    const piece = (src, q) => { // só o retângulo da capa, para não copiar a arte inteira a cada quadro
+      const xs = q.map(p => p[0]), ys = q.map(p => p[1]), x = Math.max(0, Math.floor(Math.min(...xs))), y = Math.max(0, Math.floor(Math.min(...ys)));
+      const w = Math.min(cw, Math.ceil(Math.max(...xs))) - x, h = Math.min(ch, Math.ceil(Math.max(...ys))) - y;
+      clip(q); if (w > 0 && h > 0) mainCtx.drawImage(src, x, y, w, h, x, y, w, h);
+    };
+    const paint = t => {
+      mainCtx.save(); mainCtx.setTransform(1, 0, 0, 1, 0, 0); mainCtx.drawImage(done, 0, 0);
+      spots.forEach((q, i) => {
+        const k = ease(Math.min(1, Math.max(0, (t - i * step) / dur))); if (k === 1) return;
+        mainCtx.save(); piece(bare, q); mainCtx.restore();
+        if (!k) return;
+        const cx = (q[0][0] + q[2][0]) / 2, cy = (q[0][1] + q[2][1]) / 2, z = 0.9 + 0.1 * k;
+        mainCtx.save(); mainCtx.globalAlpha = k; mainCtx.translate(cx, cy + (1 - k) * 30); mainCtx.scale(z, z); mainCtx.translate(-cx, -cy); piece(done, q); mainCtx.restore();
+      });
+      mainCtx.restore();
+    };
+    let t0 = 0; const asked = performance.now(), end = spots.length * step + dur;
+    const tick = now => {
+      const b = storyCanvas.getBoundingClientRect(); // começa quando um pedaço da arte está na tela e nada a cobre
+      if (!t0 && b.top < innerHeight - 100 && b.bottom > 0 && !document.querySelector('dialog[open]')) t0 = now;
+      const t = t0 ? now - t0 : now - asked > 4000 ? end : 0; if (t) paint(t); // ninguém olhou em 4 s: mostra a arte pronta
+      if (t < end) introFrame = requestAnimationFrame(tick);
+    };
+    paint(0); introFrame = requestAnimationFrame(tick);
+  }
   function renderMainStory() { syncCanvasFormatUI(); renderTemplateByOccasion(mainCtx, state.occasion, state.activeIndex, state.stats); }
 
   function refreshContextSelectors() {
