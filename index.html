@@ -542,6 +542,10 @@
     .rbp-panel [data-n] { font-variant-numeric: tabular-nums; }
     .rbp-months span { transition: background .25s, color .25s; }
     .rbp-months span.on { background: var(--accent); color: var(--on-accent); }
+    .rbp-days { grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .rbp-days b { text-align: center; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    .rbp-days span { aspect-ratio: auto; height: 40px; font-size: 13px; }
+    .rbp-days .today { box-shadow: inset 0 0 0 2px var(--accent); } .rbp-days .next { opacity: .45; }
     .rbp-world { display: block; width: 100%; height: auto; margin: 4px 0 16px; }
     .rbp-world path { fill: var(--border-strong); stroke: var(--surface); stroke-width: 1; }
     .rbp-hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }

@@ -1708,6 +1708,16 @@
       `<div class="rbp-week">${week.map(w => `<div class="${w.today ? 'today' : ''}"><b>${w.n ? num(w.n) : ''}</b><span class="bar"><i style="height:${Math.max(4, Math.round(w.n / max * 100))}%"></i></span><span>${w.l}</span></div>`).join('')}</div>
        <p class="rbp-sub" style="margin-top:10px">${T('Conta as páginas que você avança ao atualizar o progresso da leitura atual.', 'Páginas avançadas na leitura atual em cada dia.')}</p>`);
   }
+  // Calendário do mês atual (seg a dom) com os dias em que a pessoa leu acesos. Fica logo acima dos meses (Constância).
+  function monthDaysCard(days = []) {
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), [y, m, now] = today.split('-').map(Number);
+    const set = new Set(days), on = d => set.has(`${today.slice(0, 8)}${String(d).padStart(2, '0')}`);
+    const all = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => i + 1), read = all.filter(on);
+    const name = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
+    return card('Dias de leitura', read.length ? `${T('Você', first())} leu em <em>${num(read.length)} ${read.length === 1 ? 'dia' : 'dias'}</em> de ${name}` : `Nenhum dia de leitura em ${name} ainda`,
+      `<div class="rbp-months rbp-days" role="img" aria-label="${read.length ? `Dias com leitura em ${name}: ${read.join(', ')}` : `Nenhum dia com leitura em ${name}`}">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(l => `<b>${l}</b>`).join('')}${
+        all.map(d => `<span class="${on(d) ? 'on' : ''}${d === now ? ' today' : d > now ? ' next' : ''}"${d === 1 ? ` style="grid-column-start:${(new Date(y, m - 1, 1).getDay() + 6) % 7 + 1}"` : ''}>${d}</span>`).join('')}</div>`);
+  }
   // Quanto vale a estante, em reais. shortcut: estimativa pelo número de páginas (preço médio de livro novo no Brasil, R$ 35 a R$ 150);
   // trocar por preço real quando houver uma fonte de preços do Brasil (ex.: API da Amazon com conta de associado ativa).
   const priceOf = b => b.pages > 0 ? Math.min(150, Math.max(35, Math.round(28 + 0.11 * b.pages))) : 55;
@@ -1771,6 +1781,7 @@
     }
     html += '<div id="rbpCountries"></div>';
 
+    if (statsYear === 'all' || Number(statsYear) === new Date().getFullYear()) html += monthDaysCard(other ? other.days : readingDays);
     const years = countBy(read, b => b.year);
     if (years.length) {
       const year = statsYear === 'all' ? Math.max(...years.map(([y]) => y)) : Number(statsYear);
