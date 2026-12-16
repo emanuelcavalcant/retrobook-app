@@ -982,7 +982,7 @@
           let done = false;
           openDialog(o.title, `<form>
             <div class="rbp-dlg-head"><h3>${o.title}</h3>${X_BTN}</div>
-            <div class="rbp-crop${o.round ? ' round' : ''}" style="aspect-ratio:${o.aspect}"><img src="${url}" alt="" draggable="false"><i class="shade"></i></div>
+            <div class="rbp-crop${o.round ? ' round' : ''}" style="aspect-ratio:${o.aspect}${o.aspect < 1 ? `;margin-inline:auto;width:min(100%, max(180px, (100dvh - 340px) * ${o.aspect}))` : ''}"><img src="${url}" alt="" draggable="false"><i class="shade"></i></div>
             <label class="rbp-flabel" for="rbpZoom">Zoom</label>
             <input id="rbpZoom" type="range" min="1" max="4" step="0.01" value="1" style="accent-color:var(--accent)">
             ${o.fx ? `<label class="rbp-flabel" for="rbpLight">Luz</label>
@@ -1245,6 +1245,8 @@
       search(b.isbn || b.title, false);
     });
   }
+  // Para o Estúdio: foto enquadrada (grande, para as artes) ou capa achada na busca.
+  window.rbPickCover = { find: pickFoundCover, photo: () => pickAndCrop({ aspect: 2 / 3, w: 800, h: 1200, title: 'Ajustar capa do livro' }) };
   // Trocar edição: busca as edições pelo nome ou ISBN, cada uma com páginas, editora e ano. Devolve a edição escolhida.
   function pickEdition(b) {
     return new Promise(resolve => {

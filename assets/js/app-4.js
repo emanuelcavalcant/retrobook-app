@@ -112,12 +112,12 @@
       const name = `retrobook-post-${t.id}.png`;
       d.addEventListener('click', async e => {
         if (!blob) return;
-        if (e.target.closest('[data-dl]')) return window.rbDownloadFile(blob, name);
+        if (e.target.closest('[data-dl]')) { if (await window.rbDownloadFile(blob, name) === 'saved') toast('Imagem pronta! Confira nos seus downloads.'); return; }
         if (e.target.closest('[data-go]')) {
           const file = new File([blob], name, { type: 'image/png' });
           try {
             if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'RetroBook' });
-            else { window.rbDownloadFile(blob, name); toast('Story salvo. Abra o Instagram e escolha a imagem.'); }
+            else if (await window.rbDownloadFile(blob, name) === 'saved') toast('Story salvo. Abra o Instagram e escolha a imagem.');
           } catch (ex) { if (ex.name !== 'AbortError') toast('Não foi possível compartilhar. Use Baixar.'); }
         }
       });

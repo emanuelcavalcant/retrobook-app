@@ -289,6 +289,7 @@
   const pasteTextarea = document.getElementById('pasteTextarea');
   const processPasteBtn = document.getElementById('processPasteBtn');
   const errorBox = document.getElementById('errorBox');
+  const csvHelp = document.getElementById('csvHelp'), csvTemplateBtn = document.getElementById('csvTemplateBtn');
   const singleSearchPanel = document.getElementById('singleSearchPanel');
   const singleSearchForm = document.getElementById('singleSearchForm');
   const bookSearchInput = document.getElementById('bookSearchInput');
@@ -767,9 +768,30 @@ function getTodayFormatted() {
     updateBusyModal(stageText, pct);
   }
   function decodeBufferSmart(buffer) {
+    const b = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
+    if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(buffer); // "Texto Unicode" do Excel
+    if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(buffer);
     const utf8 = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
     if (utf8.includes('\uFFFD')) { try { return new TextDecoder('windows-1252').decode(buffer); } catch (_) { return utf8; } }
     return utf8;
+  }
+  // Erro da importação: o que aconteceu e o que fazer. `help` é texto nosso; o que vem do arquivo passa por escapeHtml antes.
+  function showImportError(title, help) {
+    loadingPanel.classList.add('hidden');
+    errorBox.innerHTML = `<strong>${title}</strong><br>${help}`; errorBox.classList.remove('hidden');
+    errorBox.scrollIntoView({ block: 'nearest' });
+  }
+  const SAVE_AS_CSV = 'No Excel: Arquivo → Salvar como → CSV. No Google Planilhas: Arquivo → Fazer download → CSV. Depois envie o arquivo novo.';
+  // Arquivo que não é uma lista em texto: devolve [título, ajuda], ou null se dá para tentar ler.
+  function wrongFileType(buffer, name) {
+    const b = new Uint8Array(buffer, 0, Math.min(1024, buffer.byteLength)), starts = (...sig) => sig.every((v, i) => b[i] === v);
+    if (!b.length) return ['Este arquivo está vazio.', 'Exporte sua lista de novo e envie o arquivo novo.'];
+    if (starts(0x50, 0x4B) && /\.zip$/i.test(name)) return ['Este arquivo está compactado (.zip).', 'Abra o .zip e envie o arquivo CSV que está dentro dele.'];
+    if (starts(0x50, 0x4B) && /\.numbers$/i.test(name)) return ['Esta é uma planilha do Numbers, não um CSV.', 'No Numbers: Arquivo → Exportar para → CSV. Depois envie o arquivo novo.'];
+    if ((starts(0x50, 0x4B) && !/\.(docx|pptx|epub)$/i.test(name)) || (starts(0xD0, 0xCF, 0x11, 0xE0) && /\.xls$/i.test(name))) return ['Esta é uma planilha do Excel, não um CSV.', SAVE_AS_CSV];
+    if (starts(0x25, 0x50, 0x44, 0x46)) return ['Este arquivo é um PDF, não um CSV.', 'Envie a lista em CSV, ou preencha a planilha modelo.'];
+    if (!starts(0xFF, 0xFE) && !starts(0xFE, 0xFF) && b.includes(0)) return ['Este arquivo não é uma lista em CSV.', 'Pode ser uma foto ou outro tipo de documento. Escolha um arquivo que termine em .csv.'];
+    return null;
   }
   async function processFileWithProgress(file) {
     errorBox.classList.add('hidden');
@@ -789,10 +811,12 @@ function getTodayFormatted() {
         reader.onerror = () => reject(new Error('Não foi possível ler o arquivo selecionado.'));
         reader.readAsArrayBuffer(file);
       });
+      const wrong = wrongFileType(buffer, file.name);
+      if (wrong) { hideBusyModal(); showImportError(...wrong); return; }
       await processRawTextWithProgress(decodeBufferSmart(buffer), fileLabel, startTime, 32);
     } catch (err) {
-      hideBusyModal();
-      loadingPanel.classList.add('hidden'); errorBox.textContent = err.message || 'Erro ao abrir o arquivo.'; errorBox.classList.remove('hidden');
+      console.error(err); hideBusyModal();
+      showImportError('Não conseguimos abrir este arquivo.', 'Confira se ele está salvo no aparelho (e não só na nuvem) e envie de novo.');
     }
   }
 
@@ -829,16 +853,18 @@ function getTodayFormatted() {
     const sepMatch = text.match(/^sep=(.)\r?\n/i);
     if (sepMatch) { forced = sepMatch[1]; text = text.slice(sepMatch[0].length).trim(); }
     const delimiter = forced || detectDelimiter(text.split(/\r?\n/)[0] || '');
-    const rows = []; let row = [], val = '', inQuotes = false;
+    const rows = []; let row = [], val = '', inQuotes = false, quoteAt = 0;
     for (let i = 0; i < text.length; i++) {
       const ch = text[i], next = text[i + 1];
-      if (ch === '"') { if (inQuotes && next === '"') { val += '"'; i++; } else inQuotes = !inQuotes; }
+      if (ch === '"') { if (inQuotes && next === '"') { val += '"'; i++; } else { inQuotes = !inQuotes; quoteAt = i; } }
       else if (ch === delimiter && !inQuotes) { row.push(val.trim()); val = ''; }
       else if ((ch === '\n' || ch === '\r') && !inQuotes) { if (ch === '\r' && next === '\n') i++; row.push(val.trim()); if (row.some(x => x !== '')) rows.push(row); row = []; val = ''; }
       else val += ch;
     }
     if (val.length > 0 || row.length > 0) { row.push(val.trim()); if (row.some(x => x !== '')) rows.push(row); }
-    return rows.length < 2 ? { headers: [], rows: [] } : { headers: rows[0], rows: rows.slice(1) };
+    // Aspa sem par que engoliu as linhas seguintes: os livros dali em diante sumiriam sem aviso.
+    const openQuoteLine = inQuotes && text.indexOf('\n', quoteAt) > 0 ? text.slice(0, quoteAt).split('\n').length + (sepMatch ? 1 : 0) : 0;
+    return rows.length < 2 ? { headers: [], rows: [], openQuoteLine } : { headers: rows[0], rows: rows.slice(1), openQuoteLine };
   }
   function norm(str) { return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }
   function autoMapColumns(headers) {
@@ -904,10 +930,10 @@ function getTodayFormatted() {
     if (/itacoisa|psicose|colecionador|pacientesilenciosa/.test(t)) return 'Suspense & Terror';
     if (/sombradovento/.test(t)) return 'Mistério & Policial';
     if (/principecruel|reiperverso|hobbit|harrypotter|percyjackson/.test(t)) return 'Fantasia';
-    if (/jogosvorazes|emchamas|esperanca|cantiga|amanhecer|1984/.test(t)) return 'Distopia';
+    if (/jogosvorazes|emchamas|^aesperanca|cantigadospassaros|amanhecernacolheita|1984/.test(t)) return 'Distopia';
     if (/duna|mochileiro/.test(t)) return 'Ficção Científica';
     if (/mentirosos|culpaedasestrelas/.test(t)) return 'Jovem Adulto';
-    return 'Literatura & Ficção';
+    return ''; // sem certeza, a arte mostra outro dado em vez de inventar um gênero
   }
   function parseRowsToBooks(rows, colMapOverride = null) {
     const cm = { ...(colMapOverride || state.colMap) }, list = [];
@@ -941,6 +967,7 @@ function getTodayFormatted() {
         pages, hasExplicitPages: pages > 0, currentPage: curPage, progressPct, hasCsvProgress: progressPct != null || curPage > 0, days, rating, status,
         readingState: status === 'currently-reading' ? 'reading' : 'finished',
         bookshelves: get(cm.bookshelves), explicitGenre: get(cm.genre), series: get(cm.series),
+        yearFromStart: Boolean(!dateReadObj && eff), // sem data de término, o ano vem da data de início ou cadastro
         year: eff ? eff.year : null, month: eff ? eff.month : 0, dayOfWeek: eff ? eff.dayOfWeek : null,
         startDateFormatted, dateFormatted
       });
@@ -1157,7 +1184,7 @@ function getTodayFormatted() {
     s.totalPages && [oNum(s.totalPages), 'PÁGINAS', OC.accent],
     s.avgRating ? [oNum(s.avgRating, 1), 'NOTA MÉDIA', OC.sage] : s.avgPages && s.totalBooks > 1 && [oNum(s.avgPages), 'PÁGINAS POR LIVRO', OC.sage]
   ].filter(Boolean);
-  const oAuthor = s => s.topAuthors.find(a => a.name) || null;
+  const oAuthor = s => s.facts.author ? s.topAuthors[0] : null; // só quando há um mais lido de verdade
   const oSizes = s => s.longestBook && s.shortestBook && s.longestBook.pages > s.shortestBook.pages; // com 1 livro, ou todos iguais, não há comparação
   const oFanBooks = (s, n) => [...s.topBooks].sort((a, b) => Boolean(b.coverImg) - Boolean(a.coverImg)).slice(0, n);
   function oFan(c, books, cx, cy, w, gap, tilt) {
@@ -1173,7 +1200,7 @@ function getTodayFormatted() {
       const v = (sagas.get(s.id) || sagas.set(s.id, { name: s.name, total: 0, vols: new Map() }).get(s.id)); v.total = Math.max(v.total, s.total);
       if (!v.vols.has(s.pos) || at < v.vols.get(s.pos).at) v.vols.set(s.pos, { b, at }); // releitura não conta: vale a primeira vez
     }
-    return [...sagas.values()].filter(v => v.vols.size === v.total).map(v => ({ name: (window.rbSagaPt && window.rbSagaPt(v.name)) || OURS_SAGAS[v.name] || v.name, total: v.total, end: Math.max(...[...v.vols.values()].map(x => x.at)), books: [...v.vols].sort((a, b) => a[0] - b[0]).map(x => x[1].b) }))
+    return [...sagas.values()].filter(v => v.vols.size === v.total).map(v => ({ name: (window.rbSagaPt && window.rbSagaPt(v.name)) || OURS_SAGAS[v.name] || v.name, total: v.total, end: Math.max(...[...v.vols.values()].map(x => x.at)), books: [...v.vols].sort((a, b) => a[0] - b[0]).map(x => x[1].b.artCover ? { ...x[1].b, coverImg: x[1].b.artCover.img } : x[1].b) }))
       .filter(v => v.end >= year * 12 && v.end < (year + 1) * 12).sort((a, b) => b.total - a.total || b.end - a.end)[0] || null;
   }
   // O catálogo dá o nome em inglês; estas são as sagas mais lidas com outro nome no Brasil.
@@ -1210,7 +1237,7 @@ function getTodayFormatted() {
     { name: 'O ano em números', pts: () => [[90, 455], [430, 330], [790, 425]], draw(c, s, yAt) {
       const best = oMonths(c, s, yAt), n = s.totalBooks, label = `${s.bestMonth}, o melhor mês`;
       c.save(); c.font = oSerif(34, true); const half = c.measureText(label).width / 2; c.restore();
-      const bx = Math.min(Math.max(best.x, OM + half), W - OM - half); oText(c, label, bx, Math.min(yAt(bx - half), yAt(bx), yAt(bx + half)) - 56, oSerif(34, true), OC.sage, 'center');
+      const bx = Math.min(Math.max(best.x, OM + half), W - OM - half); if (s.facts.month) oText(c, label, bx, Math.min(yAt(bx - half), yAt(bx), yAt(bx + half)) - 56, oSerif(34, true), OC.sage, 'center');
       oLine(c, oNum(n), OM, 940, OIN, 480, 160, z => oSerif(z), OC.accent);
       oText(c, n === 1 ? 'livro lido.' : 'livros lidos.', OM, 1050, oSerif(104, true), OC.ink, 'left', -3);
       const now = new Date(), y0 = oursYear(), end = now.getFullYear() === y0 ? now : new Date(y0, 11, 31), every = Math.max(1, Math.round((end - new Date(y0, 0, 0)) / 864e5 / n));
@@ -1241,7 +1268,7 @@ function getTodayFormatted() {
     { name: 'O favorito', pts: s => [[330, 640], [800, s.topBooks.length > 1 ? 885 : 1010]], draw(c, s) {
       const [b, ...more] = s.topBooks.slice(0, 3), dy = more.length ? 0 : 110, x = 596, w = W - OM - x, ty = dy + (b.title.length < 16 ? 70 : 0); // título curto desce para o meio da capa
       oCover(c, b, OM + oHalf(420, 4), 540 + dy, 420, -4, 0);
-      oText(c, 'O favorito do ano', x, 330 + ty, oSerif(38, true), OC.accent);
+      oText(c, b.rating ? 'O favorito do ano' : 'Um destaque do ano', x, 330 + ty, oSerif(38, true), OC.accent);
       const y = oRich(c, oPlain(b.title), x, 362 + ty, w, 112, { title: true, maxLines: 4 });
       oLine(c, b.author, x, y + 44, w, 30, 22, z => oSans(z), OC.muted);
       if (b.rating) oText(c, `★ ${oNum(b.rating, 1)}`, x, y + (b.author ? 100 : 50), oSerif(44), OC.sage);
@@ -1263,7 +1290,7 @@ function getTodayFormatted() {
       if (pages) oText(c, `${oNum(pages)} páginas de uma história só`, OM + nw + 22, 1240, oSans(30), OC.muted);
     } },
     // Um círculo por gênero, do tamanho do que foi lido. O fio passa por trás deles.
-    { name: 'Gêneros', pts: () => [[210, 800], [620, 720], [1010, 830]], draw(c, s) {
+    { name: 'Gêneros', when: s => s.topGenres.length, pts: () => [[210, 800], [620, 720], [1010, 830]], draw(c, s) {
       const g = s.topGenres.slice(0, 4), a = oAuthor(s), cols = [OC.accent, OC.sage, OC.amber, OC.ink];
       oRich(c, `O ano teve *${g[1] && g[0].count > g[1].count ? 'mais ' : ''}${oPlain(g[0].name)}.*`, OM, 160, OIN, 112, { title: true, maxLines: 2 });
       // Área proporcional aos livros (com um mínimo para o nome caber), em zigue-zague e sem um encostar no outro.
@@ -1354,7 +1381,7 @@ function getTodayFormatted() {
     oText(c, first[1].toLowerCase(), more.length ? OM : OM + nw + 24, more.length ? y.num + 50 : y.num, oSerif(40, true), OC.accent);
     oMonths(c, s, wave);
     const g = s.saga, sizes = oSizes(s), cw = sizes ? 470 : (OIN - 48) / 2, facts = [ // quem terminou uma saga vê a saga no lugar do autor
-      ['Favorito', fav.title, OC.accent], ['Gênero do ano', s.topGenres[0].name, OC.sage], g ? [`Saga completa, ${oBooks(g.total)}`, g.name, OC.accent, g.books] : a && ['Quem eu mais li', a.name, OC.sage], !sizes && ['Melhor mês', s.bestMonth, OC.accent]
+      [fav.rating ? 'Favorito' : 'Destaque', fav.title, OC.accent], s.facts.genre ? ['Gênero do ano', s.facts.genre.value, OC.sage] : s.facts.genres && [s.facts.genres.label, s.facts.genres.value, OC.sage], g ? [`Saga completa, ${oBooks(g.total)}`, g.name, OC.accent, g.books] : a ? ['Quem eu mais li', a.name, OC.sage] : s.facts.authors && [s.facts.authors.label, s.facts.authors.value, OC.sage], !sizes && s.facts.month && ['Melhor mês', s.facts.month.value, OC.accent]
     ].filter(Boolean);
     facts.forEach(([label, main, col, vols], i) => {
       const x = sizes ? OM : OM + (i % 2) * (cw + 48), fy = y.facts + (sizes ? i * 100 : Math.floor(i / 2) * 150), w = !sizes && facts.length % 2 && i === facts.length - 1 ? OIN : cw;
@@ -1966,23 +1993,98 @@ function getTodayFormatted() {
     }
   }
 
+  // ---------- Conferência da importação: quantos livros entraram, quais foram lidos e de que ano ----------
+  const IMPORT_STATUS = [['read', 'Lido', 'Lidos'], ['currently-reading', 'Lendo', 'Lendo'], ['to-read', 'Quero ler', 'Quero ler'], ['dnf', 'Abandonado', 'Abandonados']];
+  function setImportStatus(b, status) {
+    b.status = status; b.readingState = status === 'currently-reading' ? 'reading' : 'finished';
+    if (!b.yearFromStart) return;
+    b.dateFormatted = status === 'read' ? b.startDateFormatted : ''; // mesma regra de parseRowsToBooks
+    b.days = b.dateFormatted ? computeDaysBetweenDates(b.startDateFormatted, b.dateFormatted) : 0;
+  }
+  // Devolve { year } para seguir (year vazio quando não há escolha de ano), ou null se a pessoa cancelou.
+  function reviewImport(list, { skipped, toProfile, occasion }) {
+    return new Promise(resolve => {
+      let result = null, show = list.some(b => b.status === 'read') ? 'read' : IMPORT_STATUS.find(([k]) => list.some(b => b.status === k))[0], year = state.selectedYear === 'all' ? null : state.selectedYear; // lista nova começa no ano mais recente
+      const n = (v, one, many) => `<b>${v.toLocaleString('pt-BR')}</b> ${v === 1 ? one : many}`;
+      window.rbOpenDialog('Confira sua lista', `<form class="rbc">
+        <div class="rbp-dlg-head"><h3>Confira sua lista</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <p class="rbc-sum">Encontramos ${n(list.length, 'livro', 'livros')} no arquivo. Se algum estiver na situação errada, corrija aqui.${skipped ? ` ${n(skipped, 'linha sem título ficou', 'linhas sem título ficaram')} de fora.` : ''}</p>
+        <div class="rbc-tabs" role="group" aria-label="Situação dos livros"></div>
+        <div class="rbc-notes" aria-live="polite"></div>
+        <ul class="rbc-list"></ul>
+        <label class="rbc-year" hidden><span>Ano das artes</span><select class="clean-select"></select></label>
+        <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">${toProfile ? 'Importar' : 'Montar minhas artes'}</button></div></form>`, d => {
+        const $ = q => d.querySelector(q), ul = $('.rbc-list'), sel = $('.rbc-year select');
+        const draw = () => {
+          const of = st => list.filter(b => b.status === st), read = of('read'), undated = read.filter(b => !b.year).length, guessed = read.filter(b => b.yearFromStart).length;
+          $('.rbc-tabs').innerHTML = IMPORT_STATUS.map(([k, one, many]) => `<button type="button" data-st="${k}" aria-pressed="${k === show}"><b>${of(k).length.toLocaleString('pt-BR')}</b>${of(k).length === 1 ? one : many}</button>`).join('');
+          ul.innerHTML = of(show).map(b => `<li><span><b>${escapeHtml(b.title)}</b><small>${escapeHtml([b.hasExplicitAuthor ? b.author : '', b.year || 'sem data'].filter(Boolean).join(' • '))}</small></span>
+            <select class="clean-select" data-i="${list.indexOf(b)}" aria-label="Situação de ${escapeHtml(b.title)}">${IMPORT_STATUS.map(([k, one]) => `<option value="${k}"${k === b.status ? ' selected' : ''}>${one}</option>`).join('')}</select></li>`).join('') || '<li class="rbc-empty">Nenhum livro aqui.</li>';
+          const notes = [];
+          if (!read.length) notes.push(`Nenhum livro está como lido${toProfile ? '.' : ', e as artes do ano e do mês usam só os lidos.'}${of('to-read').length ? ' <button type="button" data-all>Marcar os “Quero ler” como lidos</button>' : ''}`);
+          if (guessed) notes.push(`${n(guessed, 'livro lido não tem', 'livros lidos não têm')} data de término. Usamos a data de início para saber o ano.`);
+          if (undated) notes.push(`${n(undated, 'livro lido está sem data', 'livros lidos estão sem data')}${toProfile ? '.' : ' e só aparece' + (undated === 1 ? '' : 'm') + ' em “Todos os anos”.'}`);
+          $('.rbc-notes').innerHTML = notes.map(t => `<p>${t}</p>`).join('');
+          const years = [...new Set(read.map(b => b.year).filter(Boolean))].sort((a, b) => b - a), pickYear = !toProfile && ['annual', 'monthly'].includes(occasion) && years.length > 0;
+          if (year !== 'all' && !years.includes(year)) year = years[0];
+          if (pickYear) sel.innerHTML = years.map(y => `<option value="${y}">${y} (${read.filter(b => b.year === y).length})</option>`).join('') + (occasion === 'annual' ? `<option value="all">Todos os anos (${read.length})</option>` : '');
+          if (pickYear) { sel.value = String(year); if (!sel.value) { year = years[0]; sel.value = String(year); } }
+          $('.rbc-year').hidden = !pickYear;
+          $('[type="submit"]').disabled = !toProfile && !read.length && !of('currently-reading').length;
+        };
+        d.addEventListener('click', e => {
+          const tab = e.target.closest('[data-st]');
+          if (tab) { show = tab.dataset.st; draw(); ul.scrollTop = 0; $(`[data-st="${show}"]`).focus(); }
+          if (e.target.closest('[data-all]')) { list.forEach(b => b.status === 'to-read' && setImportStatus(b, 'read')); show = 'read'; draw(); $('[data-st="read"]').focus(); }
+        });
+        ul.addEventListener('change', e => {
+          const at = [...ul.querySelectorAll('select')].indexOf(e.target), top = ul.scrollTop;
+          setImportStatus(list[e.target.dataset.i], e.target.value); draw(); ul.scrollTop = top;
+          const rest = ul.querySelectorAll('select'); (rest[Math.min(at, rest.length - 1)] || $(`[data-st="${show}"]`)).focus({ preventScroll: true });
+        });
+        sel.addEventListener('change', () => { year = sel.value === 'all' ? 'all' : Number(sel.value); });
+        $('form').addEventListener('submit', e => { e.preventDefault(); result = { year: $('.rbc-year').hidden ? '' : year }; d.close(); });
+        d.addEventListener('close', () => resolve(result));
+        draw();
+      });
+    });
+  }
+
   async function processRawTextWithProgress(rawText, fileLabel, startTime = performance.now(), startPct = 10) {
     const want = wantedTemplate; wantedTemplate = null;
     const toProfile = importToProfile; importToProfile = false;
+    const keepTarget = () => { wantedTemplate = want; importToProfile = toProfile; }; // a próxima tentativa segue para o mesmo lugar
+    const fail = (title, help) => { keepTarget(); showImportError(title, help); };
     showBusyModal(toProfile ? 'Importando sua estante...' : 'Gerando seu layout...', 'Analisando os livros e buscando capas...', startPct);
     try {
-      state.singleOnlyMode = false; state.singleFormat = want?.format || 'story';
       errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
       updateLoader(startPct, 'Analisando colunas do CSV...', 1.2, fileLabel); await sleep(60);
-      const { headers, rows } = parseRawCSV(rawText);
-      if (!headers.length || !rows.length) { loadingPanel.classList.add('hidden'); errorBox.innerHTML = '<strong>Não encontramos uma tabela válida neste arquivo.</strong>'; errorBox.classList.remove('hidden'); return; }
+      const { headers, rows, openQuoteLine } = parseRawCSV(rawText);
+      if (openQuoteLine && !/^\s*</.test(rawText)) { fail(`Há uma aspa (") sobrando perto da linha ${openQuoteLine}.`, 'Ela faria os livros seguintes sumirem da lista. Apague essa aspa e envie de novo.'); return; }
+      if (!headers.length || !rows.length) {
+        const text = rawText.replace(/^\uFEFF/, '').trim();
+        if (!text) fail('Este arquivo está vazio.', 'Exporte sua lista de novo e envie o arquivo novo.');
+        else fail('Este arquivo só tem uma linha.', 'A lista precisa dos nomes das colunas na primeira linha e de um livro em cada linha abaixo.');
+        return;
+      }
+      if (/^\s*<(!doctype|html|\?xml)/i.test(rawText)) { fail('Este arquivo é uma página da internet, não um CSV.', 'Isso acontece quando o site salva a página em vez da lista. Baixe o arquivo de novo pelo botão de exportar.'); return; }
       state.rawHeaders = headers; state.rawRows = rows; state.colMap = autoMapColumns(headers);
       updateLoader(38, `Lendo ${rows.length} registros da sua estante...`, 1.0, fileLabel);
       const parsed = parseRowsToBooks(rows);
-      if (!parsed.length) { loadingPanel.classList.add('hidden'); errorBox.innerHTML = `<strong>Não foi possível ler os livros deste CSV.</strong>`; errorBox.classList.remove('hidden'); return; }
+      if (!parsed.length) {
+        const cm = state.colMap, cols = headers.filter(Boolean).slice(0, 6).map(h => escapeHtml(h.length > 24 ? h.slice(0, 24) + '…' : h)).join(', ');
+        if ([cm.title, cm.bookId, cm.isbn, cm.isbn13].every(i => i < 0)) fail('Não achamos a coluna com o nome dos livros.', `A primeira linha do seu arquivo tem: ${cols}. Dê o nome “Título” à coluna dos livros e envie de novo.`);
+        else fail('As colunas estão certas, mas não há nenhum livro preenchido.', 'Preencha o título de pelo menos um livro e envie de novo.');
+        return;
+      }
 
+      hideBusyModal();
+      const review = await reviewImport(parsed, { skipped: rows.length - parsed.length, toProfile, occasion: want?.occasion || 'annual' });
+      if (!review) { keepTarget(); loadingPanel.classList.add('hidden'); return; }
       // Pelo Perfil a pessoa já confirmou ao clicar em importar; o CSV aberto no Estúdio também substitui a estante da conta.
-      if (!toProfile && window.rbConfirmImport && !(await window.rbConfirmImport())) { loadingPanel.classList.add('hidden'); return; }
+      if (!toProfile && window.rbConfirmImport && !(await window.rbConfirmImport())) { keepTarget(); loadingPanel.classList.add('hidden'); return; }
+      showBusyModal(toProfile ? 'Importando sua estante...' : 'Gerando seu layout...', 'Buscando capas...', 40);
+      state.singleOnlyMode = false; state.singleFormat = want?.format || 'story';
       state.booksAll = parsed; window.rbShelfFromCsv = true;
       await enrichBooksCascade(parsed, 40, 84, fileLabel, startTime, false);
       window.rbImportExtras && window.rbImportExtras(parsed); // não lidos vão para Meus livros e abandonados para Abandonados
@@ -1996,8 +2098,12 @@ function getTodayFormatted() {
         return;
       }
       state.occasion = want?.occasion || 'annual'; state.activeIndex = want?.index || 0;
+      if (['annual', 'monthly'].includes(state.occasion) && !parsed.some(b => b.status === 'read')) { state.occasion = 'single'; state.activeIndex = 0; } // só leituras em andamento: a arte do ano sairia em branco
+      if (review.year && review.year !== 'all') state.selectedYear = review.year;
 
-      refreshContextSelectors(); updateLoader(88, 'Montando seus modelos...', 0.3, fileLabel);
+      refreshContextSelectors();
+      if (review.year === 'all') { state.selectedYear = 'all'; yearSelect.value = 'all'; updateOccasionVisibility(); }
+      updateLoader(88, 'Montando seus modelos...', 0.3, fileLabel);
       computeStatsDataOnly(); buildThumbnailsStrip(); updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
       window.rbSyncLibrary && window.rbSyncLibrary();
 
@@ -2008,7 +2114,7 @@ function getTodayFormatted() {
       if (state.apiFoundCovers > 0 || state.apiFoundGenres > 0) { apiStatusLine.textContent = `${state.apiFoundCovers} capa(s) e ${state.apiFoundGenres} gênero(s) encontrados`; apiStatusLine.classList.remove('hidden'); }
       setTimeout(() => window.rbAskCurrentPages && window.rbAskCurrentPages(), 700);
     } catch (err) {
-      console.error(err); loadingPanel.classList.add('hidden'); errorBox.textContent = `Erro ao processar o CSV: ${err.message || 'verifique o arquivo.'}`; errorBox.classList.remove('hidden');
+      console.error(err); fail('Algo deu errado ao montar sua estante.', `Seu arquivo não foi alterado. Tente enviar de novo.${err?.message ? ` Detalhe: ${escapeHtml(err.message)}` : ''}`);
     } finally {
       hideBusyModal();
     }
@@ -2023,28 +2129,59 @@ function getTodayFormatted() {
   function getBookGenre(b) { return b.explicitGenre || getBookMetaField(b, 'genre', b.fallbackGenre || inferFallbackGenre(b.title, b.bookshelves)); }
   const BOOK_PALETTES = [['#2B1D42', '#130E24', '#FBBF24'], ['#133A3A', '#0A1F24', '#67E8F9'], ['#3B1D36', '#190C18', '#F472B6'], ['#1E2B4D', '#0D1426', '#93C5FD']];
 
+  // Arte de um livro só: sem gênero conhecido, o espaço dele mostra o ano da leitura.
+  const genreTag = b => b.genreResolved || String(b.year || 'Minha estante');
+  const genreLabel = b => b.genreResolved ? 'Gênero' : b.year ? 'Ano' : 'Estante';
+  // Fatos que dá para afirmar no período: { label, value }, ou null quando há empate ou falta o dado.
+  function buildFacts(s) {
+    const top = list => { const l = [...list].sort((a, b) => b.count - a.count); return l.length && l[0].count > (l[1] ? l[1].count : 0) && (l[0].count > 1 || s.totalBooks === 1) ? l[0] : null; };
+    const fact = (ok, label, value) => ok ? { label, value: String(value) } : null;
+    const author = top(s.topAuthors), genre = top(s.topGenres), nA = s.topAuthors.length, nG = s.topGenres.length;
+    const day = top(s.weekdayCounts.map((count, i) => ({ name: WEEKDAYS_PT[i].split('-')[0], count }))), month = top(s.monthBookCounts.map((count, i) => ({ name: MONTHS_PT[i], count })));
+    const dated = s.readBooks.map(b => ({ title: b.title, d: String(b.dateFormatted || '').split('/').reverse().join('') })).filter(b => b.d.length === 8).sort((a, b) => a.d.localeCompare(b.d));
+    return {
+      author: fact(author && s.totalBooks > 1, 'Autor #1', author?.name), genre: fact(genre && s.totalBooks > 1, 'Gênero #1', genre?.name),
+      day: fact(day && s.totalBooks > 1, 'Dia favorito', day?.name), month: fact(month, 'Mês top', month?.name),
+      longest: fact(s.longestBook?.pages, 'Maior livro', s.longestBook?.title),
+      authors: nA > 1 ? fact(true, 'Autores lidos', nA) : fact(nA, 'Autor', s.topAuthors[0]?.name),
+      genres: nG > 1 ? fact(true, 'Gêneros lidos', nG) : fact(nG, 'Gênero', s.topGenres[0]?.name),
+      rating: fact(s.avgRating, 'Nota média', `${s.avgRating.toFixed(1).replace('.', ',')} ★`),
+      avg: fact(s.avgPages && s.totalBooks > 1, 'Média p/ livro', `${s.avgPages.toLocaleString('pt-BR')} págs`),
+      first: fact(dated.length > 1, 'Primeira leitura', dated[0]?.title), last: fact(dated.length > 1, 'Última leitura', dated[dated.length - 1]?.title),
+      books: fact(true, s.totalBooks === 1 ? 'Livro lido' : 'Livros lidos', s.totalBooks), period: fact(true, 'Período', s.heroStamp === 'BOOK' ? 'Todas as leituras' : s.periodShort.replace('RetroBook ', ''))
+    };
+  }
+  // Escolhe, na ordem pedida, o primeiro fato que existe e ainda não apareceu nesta arte; depois tenta os de reserva. `used` = os que a arte já mostra.
+  function factPicker(s, ...used) {
+    const seen = new Set(used), spare = ['rating', 'longest', 'month', 'first', 'last', 'genres', 'authors', 'avg', 'period'];
+    const only = (...order) => { const id = order.find(k => s.facts[k] && !seen.has(k)); if (!id) return null; seen.add(id); return { id, ...s.facts[id] }; };
+    const pick = (...order) => only(...order, ...spare) || { id: '', label: '', value: '' };
+    pick.only = only; // sem reserva: devolve null quando nenhum dos pedidos existe
+    return pick;
+  }
+
   function buildStatsObject(booksAll, occasion, selectedYear, selectedMonth, selectedBookKey, readerName = '', hasAnyDate = true) {
     let readBooks = booksAll.filter(b => b.status === 'read'), readingNow = booksAll.filter(b => b.status === 'currently-reading'), dnfBooks = booksAll.filter(b => b.status === 'dnf');
     if (occasion !== 'single' && hasAnyDate && selectedYear !== 'all') {
       readBooks = readBooks.filter(b => b.year === Number(selectedYear)); readingNow = readingNow.filter(b => b.year === Number(selectedYear)); dnfBooks = dnfBooks.filter(b => b.year === Number(selectedYear));
       if (occasion === 'monthly') { readBooks = readBooks.filter(b => b.month === Number(selectedMonth)); readingNow = readingNow.filter(b => b.month === Number(selectedMonth)); }
     }
-    const totalBooks = readBooks.length, totalPages = readBooks.reduce((acc, b) => acc + b.pages, 0), avgPages = totalBooks ? Math.round(totalPages / totalBooks) : 0;
+    const totalBooks = readBooks.length, totalPages = readBooks.reduce((acc, b) => acc + b.pages, 0), withPages = readBooks.filter(b => b.pages > 0).length, avgPages = withPages ? Math.round(totalPages / withPages) : 0; // livro sem páginas não derruba a média
     const rated = readBooks.filter(b => b.rating > 0), avgRating = rated.length ? rated.reduce((a, b) => a + b.rating, 0) / rated.length : 0;
-    const authorAcc = {}; readBooks.forEach(b => { if (!authorAcc[b.author]) authorAcc[b.author] = { name: b.author, count: 0, pages: 0 }; authorAcc[b.author].count++; authorAcc[b.author].pages += b.pages; });
+    const authorAcc = {}; readBooks.forEach(b => { if (!b.author || b.author === 'Autor Desconhecido') return; if (!authorAcc[b.author]) authorAcc[b.author] = { name: b.author, count: 0, pages: 0 }; authorAcc[b.author].count++; authorAcc[b.author].pages += b.pages; });
     const topAuthors = Object.values(authorAcc).sort((a, b) => b.count - a.count || b.pages - a.pages);
-    const genreAcc = {}; readBooks.forEach(b => { const g = getBookGenre(b); if (!genreAcc[g]) genreAcc[g] = { name: g, count: 0, pages: 0 }; genreAcc[g].count++; genreAcc[g].pages += b.pages; });
+    const genreAcc = {}; readBooks.forEach(b => { const g = getBookGenre(b); if (!g) return; if (!genreAcc[g]) genreAcc[g] = { name: g, count: 0, pages: 0 }; genreAcc[g].count++; genreAcc[g].pages += b.pages; });
     const topGenres = Object.values(genreAcc).sort((a, b) => b.count - a.count || b.pages - a.pages);
     const weekdayCounts = [0, 0, 0, 0, 0, 0, 0], monthBookCounts = Array(12).fill(0);
     readBooks.forEach(b => { if (b.dayOfWeek !== null) weekdayCounts[b.dayOfWeek]++; if (b.year !== null) monthBookCounts[b.month]++; });
     let bestWeekdayIdx = 0; weekdayCounts.forEach((v, i) => { if (v > weekdayCounts[bestWeekdayIdx]) bestWeekdayIdx = i; });
     let bestMonthIdx = 0; monthBookCounts.forEach((v, i) => { if (v > monthBookCounts[bestMonthIdx]) bestMonthIdx = i; });
-    const enrichedBooks = readBooks.map((b, i) => ({ ...b, palette: BOOK_PALETTES[i % BOOK_PALETTES.length], genreResolved: getBookGenre(b), coverImg: getBookMetaField(b, 'coverImg', null), coverUrl: getBookMetaField(b, 'coverUrl', ''), coverSource: getBookMetaField(b, 'coverSource', '') }));
+    const enrichedBooks = readBooks.map((b, i) => ({ ...b, palette: BOOK_PALETTES[i % BOOK_PALETTES.length], genreResolved: getBookGenre(b), coverImg: b.artCover ? b.artCover.img : getBookMetaField(b, 'coverImg', null), coverUrl: getBookMetaField(b, 'coverUrl', ''), coverSource: getBookMetaField(b, 'coverSource', '') }));
 
     const qRanges = [[0,1,2],[3,4,5],[6,7,8],[9,10,11]], qLabels = ['Q1 • JAN–MAR', 'Q2 • ABR–JUN', 'Q3 • JUL–SET', 'Q4 • OUT–DEZ'];
     const quarters = qRanges.map((ms, qi) => {
-      const qb = enrichedBooks.filter(b => ms.includes(b.month)), qp = qb.reduce((a, b) => a + b.pages, 0);
-      return { q: qLabels[qi], count: qb.length, pages: qp, info: `${qb.length} ${qb.length === 1 ? 'livro' : 'livros'} • ${qp.toLocaleString('pt-BR')} págs` };
+      const qb = enrichedBooks.filter(b => b.year !== null && ms.includes(b.month)), qp = qb.reduce((a, b) => a + b.pages, 0);
+      return { q: qLabels[qi], count: qb.length, pages: qp, info: `${qb.length} ${qb.length === 1 ? 'livro' : 'livros'}${qp || !qb.length ? ` • ${qp.toLocaleString('pt-BR')} págs` : ''}` };
     });
 
     const topBooks = [...enrichedBooks].sort((a, b) => (b.rating - a.rating) || (b.pages - a.pages));
@@ -2053,7 +2190,7 @@ function getTodayFormatted() {
     const favoriteBook = topBooks[0] || null;
     const allFinished = booksAll.filter(b => b.status === 'read' || b.status === 'currently-reading');
     let rawSingle = allFinished.find(b => b.key === selectedBookKey) || allFinished[0] || booksAll[0] || null;
-    const singleBook = rawSingle ? { ...rawSingle, palette: BOOK_PALETTES[0], genreResolved: getBookGenre(rawSingle), coverImg: getBookMetaField(rawSingle, 'coverImg', null), coverUrl: getBookMetaField(rawSingle, 'coverUrl', ''), coverSource: getBookMetaField(rawSingle, 'coverSource', '') } : null;
+    const singleBook = rawSingle ? { ...rawSingle, palette: BOOK_PALETTES[0], genreResolved: getBookGenre(rawSingle), coverImg: rawSingle.artCover ? rawSingle.artCover.img : getBookMetaField(rawSingle, 'coverImg', null), coverUrl: getBookMetaField(rawSingle, 'coverUrl', ''), coverSource: getBookMetaField(rawSingle, 'coverSource', '') } : null;
 
     if (occasion === 'single' && singleBook) {
       const sp = getSpecialBookForBook(singleBook);
@@ -2072,7 +2209,7 @@ function getTodayFormatted() {
       heroStamp = occasion === 'annual' ? String(selectedYear) : MONTHS_SHORT[selectedMonth].toUpperCase();
     }
 
-    return {
+    const stats = {
       occasion, readBooks: enrichedBooks, totalBooks, totalPages, avgPages, avgRating,
       readingNowCount: readingNow.length, readingNowBook: readingNow[0] || null, dnfCount: dnfBooks.length,
       topAuthors, topGenres, weekdayCounts, bestWeekday: weekdayCounts.some(v => v > 0) ? WEEKDAYS_PT[bestWeekdayIdx] : '—',
@@ -2080,6 +2217,8 @@ function getTodayFormatted() {
       quarters, topBooks, favoriteBook, longestBook, shortestBook, singleBook, periodTitle, periodShort, heroStamp,
       selectedYear, selectedMonth, readerName: readerName.trim()
     };
+    stats.facts = buildFacts(stats);
+    return stats;
   }
   // Correções de páginas que a pessoa salvou no perfil (window.rbBookEdits) valem para todas as contas, inclusive a retrospectiva.
   function applyBookEdits() {
@@ -2149,16 +2288,18 @@ function getTodayFormatted() {
       if (rm.isReading) {
         warmSummaryLine.innerHTML = `Lendo <strong>${escapeHtml(b.title)}</strong> (${escapeHtml(b.author)}) — progresso em <strong>${rm.progressText} (${rm.pct}%)</strong>${rm.days ? ` • <strong>${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}</strong>` : ''}.${bonusNote}`;
       } else {
-        warmSummaryLine.innerHTML = `Celebrando <strong>${escapeHtml(b.title)}</strong> (${escapeHtml(b.author)}) — <strong>${b.pages || 0} páginas</strong>${rm.days ? ` em <strong>${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}</strong>` : (b.dateFormatted ? ` em <strong>${b.dateFormatted}</strong>` : '')}.${bonusNote}`;
+        warmSummaryLine.innerHTML = `Celebrando <strong>${escapeHtml(b.title)}</strong> (${escapeHtml(b.author)})${b.pages ? ` — <strong>${b.pages} páginas</strong>` : ''}${rm.days ? ` em <strong>${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}</strong>` : (b.dateFormatted ? ` em <strong>${b.dateFormatted}</strong>` : '')}.${bonusNote}`;
       }
-      if (b.coverUrl) { singleCoverPreview.src = b.coverUrl; singleCoverPreview.classList.remove('hidden'); } else singleCoverPreview.classList.add('hidden');
-      singleIsbnMetaText.innerHTML = `${b.isbn13 ? `ISBN-13: ${b.isbn13}` : 'ISBN-13: —'}<br>${b.isbn10 ? `ISBN-10: ${b.isbn10}` : 'ISBN-10: —'}<br>Capa: ${escapeHtml(b.coverSource ? `${b.coverSource} ✓` : 'Arte tipográfica')}`;
+      const shown = b.artCover ? b.artCover.url : b.coverUrl;
+      if (shown) { singleCoverPreview.src = shown; singleCoverPreview.classList.remove('hidden'); } else singleCoverPreview.classList.add('hidden');
+      singleIsbnMetaText.innerHTML = `${b.isbn13 ? `ISBN-13: ${b.isbn13}` : 'ISBN-13: —'}<br>${b.isbn10 ? `ISBN-10: ${b.isbn10}` : 'ISBN-10: —'}<br>Capa: ${escapeHtml(b.artCover ? (b.artCover.img ? 'Escolhida por você ✓' : 'Sem capa') : b.coverSource ? `${b.coverSource} ✓` : 'Arte tipográfica')}`;
       return;
     }
     singleBookMetaCard.classList.add('hidden');
     if (s.totalBooks === 0) { warmSummaryLine.innerHTML = 'Nenhum livro concluído neste período.'; return; }
     const extraParts = []; if (s.readingNowCount > 0) extraParts.push(`${s.readingNowCount} lendo`); if (s.dnfCount > 0) extraParts.push(`${s.dnfCount} ${s.dnfCount === 1 ? 'desistência' : 'desistências'}`);
-    warmSummaryLine.innerHTML = `Em <strong>${s.periodShort}</strong>: <strong>${s.totalBooks} ${s.totalBooks === 1 ? 'livro concluído' : 'livros concluídos'}</strong>${extraParts.length ? ` (${extraParts.join(' • ')})` : ''}, <strong>${s.totalPages.toLocaleString('pt-BR')} páginas</strong> e gênero #1 <strong>${escapeHtml(s.topGenres[0]?.name || '—')}</strong>.`;
+    const highlight = s.facts.genre || s.facts.author || s.facts.rating;
+    warmSummaryLine.innerHTML = `Em <strong>${s.periodShort}</strong>: <strong>${s.totalBooks} ${s.totalBooks === 1 ? 'livro concluído' : 'livros concluídos'}</strong>${extraParts.length ? ` (${extraParts.join(' • ')})` : ''}, <strong>${s.totalPages.toLocaleString('pt-BR')} páginas</strong>${highlight ? ` e ${highlight.label.toLowerCase()}: <strong>${escapeHtml(highlight.value)}</strong>` : ''}.`;
   }
   // Estante para o Perfil: só leituras de CSV ou do exemplo (não o modo "livro único").
   window.rbGetShelf = () => (state.singleOnlyMode ? [] : state.booksAll).map(b => {
@@ -2202,12 +2343,53 @@ function getTodayFormatted() {
   window.rbTopGenres = () => (state.stats?.topGenres || []).map(g => g.name).filter(Boolean);
   window.rbGenreOf = title => (state.stats?.readBooks || []).find(b => b.title === title)?.genreResolved || '';
   function escapeHtml(str) { return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+  // Capa trocada só nas artes (b.artCover): { img, url }, com img null para "sem capa". Não mexe no coverUrl, que vai para a estante da conta.
+  function editorCoverHTML(b) {
+    const url = b.artCover ? b.artCover.url : b.coverUrl;
+    return `<i>${url ? `<img src="${escapeHtml(window.rbThumb(url))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</i>Trocar`;
+  }
+  function setArtCover(book, next) {
+    if (book.artCover?.url.startsWith('blob:')) URL.revokeObjectURL(book.artCover.url);
+    book.artCover = next;
+    const row = [...genreEditorList.children].find(x => x.dataset.key === book.key); if (row) row.querySelector('.ed-cover').innerHTML = editorCoverHTML(book);
+    computeStatsDataOnly(); updateSummarySentence(); renderAllThumbnails(); renderMainStory();
+  }
+  function openCoverChooser(key) {
+    const book = state.booksAll.find(b => b.key === key); if (!book) return;
+    window.rbOpenDialog('Trocar capa', `<form class="edc">
+      <div class="rbp-dlg-head"><h3>Trocar capa</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <p class="rbc-sum"><b>${escapeHtml(book.title)}</b><br>A troca vale só para as artes que você está criando agora.</p>
+      <button type="button" class="btn btn-ghost" data-cv="find">Buscar capa de outra edição</button>
+      <button type="button" class="btn btn-ghost" data-cv="photo">Enviar uma foto</button>
+      <button type="button" class="btn btn-ghost" data-cv="none">Usar sem capa</button>
+      ${book.artCover ? '<button type="button" class="btn btn-ghost" data-cv="reset">Voltar à capa original</button>' : ''}
+      <p class="rbp-err" role="alert" hidden></p></form>`, d => {
+      const err = d.querySelector('.rbp-err'), btns = d.querySelectorAll('[data-cv]');
+      const done = (next, msg) => { setArtCover(book, next); d.close(); window.rbToast?.(msg); };
+      d.addEventListener('click', async e => {
+        const kind = e.target.closest('[data-cv]')?.dataset.cv; if (!kind) return;
+        err.hidden = true;
+        if (kind === 'none') return done({ img: null, url: '' }, 'Pronto! Este livro ficou sem capa.');
+        if (kind === 'reset') return done(null, 'Capa original de volta.');
+        let url = '';
+        if (kind === 'photo') { const blob = await window.rbPickCover.photo(); if (blob) url = URL.createObjectURL(blob); }
+        else url = await window.rbPickCover.find({ title: book.title, author: book.hasExplicitAuthor === false ? '' : book.author, isbn: book.isbn13 || book.isbn10 || '' });
+        if (!url || !d.isConnected) return;
+        btns.forEach(x => { x.disabled = true; });
+        const img = await loadCorsImage(url);
+        btns.forEach(x => { x.disabled = false; });
+        if (!d.isConnected) return;
+        if (!img) { err.textContent = 'Não foi possível usar essa capa. Escolha outra ou envie uma foto.'; err.hidden = false; return; }
+        done({ img, url }, 'Pronto! Capa trocada.');
+      });
+    });
+  }
   function renderGenreEditorUI() {
     if (state.occasion === 'single') { genreEditorDrawer.classList.add('hidden'); return; }
     const books = state.stats.readBooks;
     if (!books.length) { genreEditorDrawer.classList.add('hidden'); return; }
     genreEditorDrawer.classList.remove('hidden');
-    genreEditorList.innerHTML = books.map((b) => `<div class="edition-row" data-key="${escapeHtml(b.key)}"><span title="${escapeHtml(b.title)}">${escapeHtml(b.title)}</span><input type="text" class="ed-genre" placeholder="Gênero" value="${escapeHtml(b.genreResolved)}" /><input type="number" class="ed-rating" min="0" max="5" step="0.5" placeholder="Nota" value="${b.rating || ''}" /></div>`).join('');
+    genreEditorList.innerHTML = books.map((b) => `<div class="edition-row" data-key="${escapeHtml(b.key)}"><button type="button" class="ed-cover" aria-label="Trocar a capa de ${escapeHtml(b.title)}">${editorCoverHTML(b)}</button><span title="${escapeHtml(b.title)}">${escapeHtml(b.title)}</span><input type="text" class="ed-genre" placeholder="Gênero" value="${escapeHtml(b.genreResolved)}" /><input type="number" class="ed-rating" min="0" max="5" step="0.5" placeholder="Nota" value="${b.rating || ''}" /></div>`).join('');
     genreEditorList.querySelectorAll('.edition-row').forEach(row => {
       const k = row.dataset.key;
       const onEdit = () => {
@@ -2216,6 +2398,7 @@ function getTodayFormatted() {
         computeStatsDataOnly(); updateSummarySentence(); syncSingleStarsUI(); renderAllThumbnails(); renderMainStory();
       };
       row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', onEdit));
+      row.querySelector('.ed-cover').addEventListener('click', () => openCoverChooser(k));
     });
   }
   function syncSingleStarsUI() {
@@ -2328,7 +2511,24 @@ function getTodayFormatted() {
     while (sz > 16) { c.font = `${weight} ${sz}px ${fontFamily}`; if (c.measureText(text).width <= maxW) break; sz -= 1.5; }
     drawCleanText(c, text, x, y, withGlow, glowCol);
   }
+  // Uma linha com a fonte atual, diminuída até caber: nome de autor nunca é cortado.
+  function oneLine(c, text, x, y, maxW) {
+    const font = c.font, w = c.measureText(text).width;
+    if (w > maxW) c.font = font.replace(/(\d+(?:\.\d+)?)px/, (_, n) => `${Math.floor(n * maxW / w * 10) / 10}px`);
+    drawCleanText(c, text, x, y); c.font = font;
+  }
+  // Diminui a letra até caber; se ficar pequena demais, quebra em duas linhas (centradas na altura de uma). Nunca corta o texto.
+  function fitTwoLines(c, text, x, y, maxW, fontSize, fontFamily, weight = '700') {
+    for (let sz = fontSize; sz >= 12; sz--) {
+      c.font = `${weight} ${sz}px ${fontFamily}`;
+      if (c.measureText(text).width <= maxW && sz >= fontSize * 0.7) { drawCleanText(c, text, x, y); return; }
+      const lines = sz < fontSize * 0.7 ? getWrappedLines(c, text, maxW, 99) : [];
+      if (lines.length && lines.length <= 2 && lines.every(l => c.measureText(l).width <= maxW)) { lines.forEach((l, i) => drawCleanText(c, l, x, y - sz * 0.55 + i * sz * 1.1)); return; }
+    }
+    wrapText(c, text, x, y, maxW, 14, 2);
+  }
   function drawStarRow(c, rating, x, y, size, litColor, emptyColor, align = 'left', withGlow = false, glowCol = 'rgba(0,0,0,0.65)') {
+    if (!(rating > 0)) return; // livro sem nota não ganha estrelas
     c.save(); c.textAlign = 'left'; const gap = size * 1.15, totalW = gap * 4 + size;
     let startX = x; if (align === 'center') startX = x - totalW / 2; else if (align === 'right') startX = x - totalW;
     const r = Math.round(rating * 2) / 2; c.font = `700 ${size}px "Plus Jakarta Sans", sans-serif`;
@@ -2365,7 +2565,7 @@ function getTodayFormatted() {
     roundRect(c, x, y, w, h, 14, g, 'rgba(0,0,0,0.12)', 2);
     c.save(); c.fillStyle = fg; c.textAlign = 'center'; c.font = '700 26px "Fraunces", Georgia, serif';
     wrapText(c, book ? book.title : 'LIVRO', x + w / 2, y + h * 0.4, w - 30, 32, 4);
-    if (book) { c.font = '600 16px "Plus Jakarta Sans", sans-serif'; wrapText(c, book.author.toUpperCase(), x + w / 2, y + h - 36, w - 26, 20, 1); }
+    if (book) { c.font = '600 16px "Plus Jakarta Sans", sans-serif'; oneLine(c, book.author.toUpperCase(), x + w / 2, y + h - 36, w - 26); }
     c.restore();
   }
   function drawEmptyStory(c) {
@@ -2471,7 +2671,7 @@ function getTodayFormatted() {
     c.beginPath(); c.arc(W / 2, arcY, 470, 0, Math.PI * 2); c.stroke();
     c.setLineDash([10, 16]); c.strokeStyle = 'rgba(125, 211, 252, 0.15)';
     c.beginPath(); c.arc(W / 2, arcY, 595, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
-    [{ x: 118, y: 225, s: 12, col: '#DDD6FE' }, { x: 962, y: 275, s: 14, col: '#BAE6FD' }, { x: 90, y: 940, s: 11, col: '#C4B5FD' }, { x: 992, y: 1000, s: 11, col: '#F5D0FE' }, { x: 118, y: 1620, s: 13, col: '#BAE6FD' }, { x: 960, y: 1670, s: 12, col: '#DDD6FE' }].forEach(sp => {
+    [{ x: 118, y: 225, s: 12, col: '#DDD6FE' }, { x: 962, y: 275, s: 14, col: '#BAE6FD' }, { x: 90, y: 940, s: 11, col: '#C4B5FD' }, { x: 992, y: 1000, s: 11, col: '#F5D0FE' }, { x: 118, y: 1425, s: 13, col: '#BAE6FD' }, { x: 960, y: 1670, s: 12, col: '#DDD6FE' }].forEach(sp => {
       c.fillStyle = sp.col; c.beginPath();
       c.moveTo(sp.x, sp.y - sp.s); c.quadraticCurveTo(sp.x, sp.y, sp.x + sp.s, sp.y);
       c.quadraticCurveTo(sp.x, sp.y, sp.x, sp.y + sp.s); c.quadraticCurveTo(sp.x, sp.y, sp.x - sp.s, sp.y);
@@ -2540,6 +2740,25 @@ function getTodayFormatted() {
   }
 
   // TEMPLATE 1: MOSAICO GLOW
+  // Grade do Mosaico conforme a quantidade de livros (nenhuma capa se repete). Área das capas: x 86 a 994, y 274 a 1162.
+  function mosaicSlotsFor(n) {
+    const x0 = 86, y0 = 274, areaW = 908, areaH = 888, gap = 18;
+    if (n >= 10) {
+      const w = 213.5, smallH = 284, largeH = 354;
+      return [[0, 352, largeH], [0, 724, largeH], [1, 274, smallH], [1, 576, smallH], [1, 878, smallH], [2, 274, smallH], [2, 576, smallH], [2, 878, smallH], [3, 312, largeH], [3, 684, largeH]]
+        .map(([col, y, h]) => ({ x: x0 + col * (w + gap), y, w, h }));
+    }
+    if (n === 3) return [{ x: x0 + 4, y: y0, w: 592, h: areaH }, { x: x0 + 614, y: y0, w: 290, h: 435 }, { x: x0 + 614, y: y0 + 453, w: 290, h: 435 }]; // o favorito grande e dois ao lado
+    const rows = { 1: [1], 2: [2], 4: [2, 2], 5: [2, 3], 6: [3, 3], 7: [3, 4], 8: [4, 4], 9: [3, 3, 3] }[n];
+    const maxH = (areaH - gap * (rows.length - 1)) / rows.length;
+    const hs = rows.map(k => Math.min(maxH, (areaW - gap * (k - 1)) / k * 1.5)); // capas sempre em 2:3
+    let y = y0 + (areaH - hs.reduce((a, h) => a + h, 0) - gap * (rows.length - 1)) / 2;
+    return rows.flatMap((k, i) => {
+      const h = hs[i], w = h / 1.5, x = x0 + (areaW - k * w - gap * (k - 1)) / 2, top = y;
+      y += h + gap;
+      return Array.from({ length: k }, (_, j) => ({ x: x + j * (w + gap), y: top, w, h }));
+    });
+  }
   function drawAnnualMosaico(c, s, showStats, showStars) {
     c.fillStyle = '#090A0F'; c.fillRect(0, 0, W, H);
     c.strokeStyle = 'rgba(147, 197, 253, 0.04)'; c.lineWidth = 1.5;
@@ -2561,25 +2780,19 @@ function getTodayFormatted() {
     tg.addColorStop(0, '#FFFFFF'); tg.addColorStop(0.65, '#E2E8F0'); tg.addColorStop(1, '#93C5FD');
     c.fillStyle = tg; fitText(c, titleText, W / 2, 224, 900, 86, '"Plus Jakarta Sans", sans-serif', '800');
 
-    const colW = 213.5, gap = 18, smallH = 284, largeH = 354;
-    const mosaicSlots = [
-      { col: 0, y: 352, h: largeH, hero: true }, { col: 0, y: 724, h: largeH, hero: false },
-      { col: 1, y: 274, h: smallH, hero: false }, { col: 1, y: 576, h: smallH, hero: false }, { col: 1, y: 878, h: smallH, hero: false },
-      { col: 2, y: 274, h: smallH, hero: false }, { col: 2, y: 576, h: smallH, hero: false }, { col: 2, y: 878, h: smallH, hero: false },
-      { col: 3, y: 312, h: largeH, hero: false }, { col: 3, y: 684, h: largeH, hero: false }
-    ];
     const cardPalettes = [['#F8FAFC', '#E2E8F0'], ['#1D4ED8', '#172554'], ['#1E3A8A', '#0F172A'], ['#312E81', '#1E1B4B'], ['#0F766E', '#134E4A'], ['#4338CA', '#1E1B4B'], ['#0369A1', '#0C4A6E'], ['#1E293B', '#0F172A'], ['#2563EB', '#1E3A8A'], ['#0E7490', '#164E63']];
     const books = s.topBooks && s.topBooks.length ? s.topBooks : [{ title: 'RetroBook' }];
 
-    mosaicSlots.forEach((slot, idx) => {
-      const cx = 86 + slot.col * (colW + gap), cy = slot.y, ch = slot.h, bk = books[idx % books.length];
-      const [bgTop, bgBot] = slot.hero ? ['#F8FAFC', '#E2E8F0'] : cardPalettes[idx % cardPalettes.length];
+    mosaicSlotsFor(books.length).forEach((slot, idx) => {
+      const cx = slot.x, cy = slot.y, colW = slot.w, ch = slot.h, bk = books[idx], hero = idx === 0;
+      const titleSize = colW > 213.5 ? Math.round(colW * 0.1) : hero ? 24 : 21; // capa maior, título maior (livro sem capa)
+      const [bgTop, bgBot] = hero ? ['#F8FAFC', '#E2E8F0'] : cardPalettes[idx % cardPalettes.length];
       c.save();
-      c.shadowColor = slot.hero ? 'rgba(147, 197, 253, 0.52)' : 'rgba(0, 0, 0, 0.48)';
-      c.shadowBlur = slot.hero ? 26 : 16; c.shadowOffsetY = 8;
+      c.shadowColor = hero ? 'rgba(147, 197, 253, 0.52)' : 'rgba(0, 0, 0, 0.48)';
+      c.shadowBlur = hero ? 26 : 16; c.shadowOffsetY = 8;
       const cardGrad = c.createLinearGradient(cx, cy, cx + colW, cy + ch);
       cardGrad.addColorStop(0, bgTop); cardGrad.addColorStop(1, bgBot);
-      roundRect(c, cx, cy, colW, ch, 18, cardGrad, slot.hero ? 'rgba(255,255,255,0.92)' : 'rgba(147,197,253,0.36)', slot.hero ? 3 : 1.5);
+      roundRect(c, cx, cy, colW, ch, 18, cardGrad, hero ? 'rgba(255,255,255,0.92)' : 'rgba(147,197,253,0.36)', hero ? 3 : 1.5);
       c.shadowBlur = 0; c.shadowOffsetY = 0;
       c.save(); roundRect(c, cx + 3, cy + 3, colW - 6, ch - 6, 15); c.clip();
       if (bk && bk.coverImg) { drawImageCover(c, bk.coverImg, cx + 3, cy + 3, colW - 6, ch - 6); }
@@ -2587,21 +2800,22 @@ function getTodayFormatted() {
         const crease = c.createLinearGradient(cx, cy, cx + 16, cy);
         crease.addColorStop(0, 'rgba(255,255,255,0.22)'); crease.addColorStop(0.4, 'rgba(0,0,0,0.28)'); crease.addColorStop(1, 'rgba(0,0,0,0)');
         c.fillStyle = crease; c.fillRect(cx, cy, 16, ch);
-        c.strokeStyle = slot.hero ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.16)'; c.lineWidth = 1.5;
+        c.strokeStyle = hero ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.16)'; c.lineWidth = 1.5;
         c.strokeRect(cx + 16, cy + 16, colW - 32, ch - 32);
-        c.textAlign = 'center'; c.fillStyle = slot.hero ? '#0F172A' : '#F8FAFC';
-        c.font = `700 ${slot.hero ? 24 : 21}px "Fraunces", Georgia, serif`;
-        wrapText(c, bk.title, cx + colW / 2 + 3, cy + ch * 0.44, colW - 36, slot.hero ? 29 : 26, 4);
+        c.textAlign = 'center'; c.fillStyle = hero ? '#0F172A' : '#F8FAFC';
+        c.font = `700 ${titleSize}px "Fraunces", Georgia, serif`;
+        wrapText(c, bk.title, cx + colW / 2 + 3, cy + ch * 0.44, colW - 36, Math.round(titleSize * 1.22), 4);
       }
       c.restore(); c.restore();
     });
 
-    const cardX = 86, cardW = 908;
+    const cardX = 86, cardW = 908, pick = factPicker(s);
     let yBot = showStats ? 1214 : 1320;
     if (showStats) {
       const statH = 200;
       roundRect(c, cardX, yBot, cardW, statH, 24, 'rgba(15, 23, 42, 0.80)', 'rgba(96, 165, 250, 0.30)', 1.5);
-      const cols = [{ k: 'LIVROS LIDOS', v: String(s.totalBooks || 0) }, { k: 'PÁGINAS LIDAS', v: (s.totalPages || 0).toLocaleString('pt-BR') }, { k: 'DIA FAVORITO', v: (s.bestWeekday || '—').split('-')[0] }];
+      const pagesCol = s.totalPages ? { label: 'Páginas lidas', value: s.totalPages.toLocaleString('pt-BR') } : pick('rating', 'month'), dayCol = pick('day', 'rating', 'avg');
+      const cols = [s.facts.books, pagesCol, dayCol].map(f => ({ k: f.label.toUpperCase(), v: f.value }));
       const colW3 = cardW / 3;
       cols.forEach((cl, i) => {
         const cx = cardX + colW3 * i + colW3 / 2;
@@ -2612,24 +2826,25 @@ function getTodayFormatted() {
       yBot += statH + 30;
     }
 
-    const hasFav = showStars && s.favoriteBook, highlightH = hasFav ? 294 : 200;
-    roundRect(c, cardX, yBot, cardW, highlightH, 24, 'rgba(17, 30, 79, 0.78)', 'rgba(147, 197, 253, 0.38)', 1.5);
+    const fA = pick('author', 'longest', 'authors'), fG = pick('genre', 'genres', 'month', 'avg'), hasFacts = Boolean(fA.value || fG.value);
+    const hasFav = showStars && s.favoriteBook, highlightH = (hasFav ? 294 : 200) - (hasFacts ? 0 : 178);
+    if (hasFacts || hasFav) roundRect(c, cardX, yBot, cardW, highlightH, 24, 'rgba(17, 30, 79, 0.78)', 'rgba(147, 197, 253, 0.38)', 1.5);
     const padX = cardX + 40, halfW = (cardW - 80) / 2;
-    c.textAlign = 'left'; c.fillStyle = '#93C5FD'; c.font = '700 17px "JetBrains Mono", monospace'; c.fillText('AUTOR MAIS LIDO', padX, yBot + 52);
-    c.fillStyle = '#FFFFFF'; c.font = '700 31px "Fraunces", Georgia, serif'; wrapText(c, s.topAuthors?.[0]?.name || '—', padX, yBot + 98, halfW - 24, 37, 2);
+    c.textAlign = 'left'; c.fillStyle = '#93C5FD'; c.font = '700 17px "JetBrains Mono", monospace'; c.fillText(fA.id === 'author' ? 'AUTOR MAIS LIDO' : fA.label.toUpperCase(), padX, yBot + 52);
+    c.fillStyle = '#FFFFFF'; c.font = '700 31px "Fraunces", Georgia, serif'; wrapText(c, fA.value, padX, yBot + 98, halfW - 24, 37, 2);
     const midX = cardX + cardW / 2;
-    c.strokeStyle = 'rgba(147,197,253,0.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(midX, yBot + 34); c.lineTo(midX, yBot + 156); c.stroke();
+    c.strokeStyle = 'rgba(147,197,253,0.22)'; c.lineWidth = 1.5; c.beginPath(); if (fG.value) c.moveTo(midX, yBot + 34); c.lineTo(midX, yBot + 156); c.stroke();
     const rightColX = midX + 34;
-    c.fillStyle = '#60A5FA'; c.font = '700 17px "JetBrains Mono", monospace'; c.fillText('GÊNERO #1', rightColX, yBot + 52);
-    c.fillStyle = '#FFFFFF'; c.font = '700 31px "Fraunces", Georgia, serif'; wrapText(c, s.topGenres?.[0]?.name || '—', rightColX, yBot + 98, halfW - 24, 37, 2);
+    c.fillStyle = '#60A5FA'; c.font = '700 17px "JetBrains Mono", monospace'; c.fillText(fG.label.toUpperCase(), rightColX, yBot + 52);
+    c.fillStyle = '#FFFFFF'; c.font = '700 31px "Fraunces", Georgia, serif'; wrapText(c, fG.value, rightColX, yBot + 98, halfW - 24, 37, 2);
 
     if (hasFav) {
-      const favTopY = yBot + 178;
-      c.strokeStyle = 'rgba(147,197,253,0.22)'; c.beginPath(); c.moveTo(padX, favTopY); c.lineTo(cardX + cardW - 40, favTopY); c.stroke();
-      c.fillStyle = '#93C5FD'; c.font = '700 16px "JetBrains Mono", monospace'; c.fillText('FAVORITO DO PERÍODO', padX, favTopY + 38);
-      drawStarRow(c, s.favoriteBook.rating || 5, padX, favTopY + 82, 28, '#FBBF24', 'rgba(255,255,255,0.22)', 'left');
+      const favTopY = yBot + (hasFacts ? 178 : 0);
+      c.strokeStyle = 'rgba(147,197,253,0.22)'; c.beginPath(); if (hasFacts) c.moveTo(padX, favTopY); c.lineTo(cardX + cardW - 40, favTopY); c.stroke();
+      c.fillStyle = '#93C5FD'; c.font = '700 16px "JetBrains Mono", monospace'; c.fillText(s.favoriteBook.rating ? 'FAVORITO DO PERÍODO' : 'DESTAQUE DO PERÍODO', padX, favTopY + 38);
+      drawStarRow(c, s.favoriteBook.rating, padX, favTopY + 82, 28, '#FBBF24', 'rgba(255,255,255,0.22)', 'left');
       c.fillStyle = '#F8FAFC'; c.font = '700 26px "Plus Jakarta Sans", sans-serif';
-      wrapText(c, s.favoriteBook.title, padX + 188, favTopY + 80, cardW - 270, 30, 1);
+      wrapText(c, s.favoriteBook.title, s.favoriteBook.rating ? padX + 188 : padX, favTopY + 80, cardW - 270, 30, 1);
     }
     drawRetroBookBlueBadge(c, W / 2, H - 64, s.readerName);
   }
@@ -2705,18 +2920,17 @@ function getTodayFormatted() {
     c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(textLeft, footerTopY - 18); c.lineTo(-w / 2 + mainW - 18, footerTopY - 18); c.stroke();
 
-    if (showStats && book) {
+    const stats = !showStats || !book ? [] : [showStars && book.rating && ['NOTA', `${book.rating.toFixed(1)}★`], book.pages && ['PÁGINAS', book.pages.toLocaleString('pt-BR')]].filter(Boolean);
+    if (stats.length) {
       c.fillStyle = '#A1A1AA'; c.font = '800 10px "JetBrains Mono", monospace';
-      if (showStars) c.fillText('NOTA', textLeft, footerTopY);
-      c.fillText('PÁGINAS', showStars ? textLeft + textMaxW * 0.44 : textLeft, footerTopY);
+      stats.forEach(([k], i) => c.fillText(k, textLeft + i * textMaxW * 0.44, footerTopY));
       c.fillStyle = '#FFFFFF'; c.font = `800 ${w > 340 ? 22 : 19}px "Plus Jakarta Sans", sans-serif`;
-      if (showStars) c.fillText(book.rating ? `${book.rating.toFixed(1)}★` : '—', textLeft, footerTopY + 26);
-      c.fillText(book.pages ? book.pages.toLocaleString('pt-BR') : '—', showStars ? textLeft + textMaxW * 0.44 : textLeft, footerTopY + 26);
+      stats.forEach(([, v], i) => c.fillText(v, textLeft + i * textMaxW * 0.44, footerTopY + 26));
     } else if (book) {
       c.fillStyle = '#A1A1AA'; c.font = '800 10px "JetBrains Mono", monospace';
       c.fillText(showStars && book.rating ? `NOTA ${book.rating.toFixed(1)}★` : 'AUTOR', textLeft, footerTopY);
       c.fillStyle = '#FFFFFF'; c.font = `700 ${w > 340 ? 18 : 16}px "Plus Jakarta Sans", sans-serif`;
-      wrapText(c, book.author, textLeft, footerTopY + 24, textMaxW, 20, 1);
+      oneLine(c, book.author, textLeft, footerTopY + 24, textMaxW);
     }
     const sheen = c.createLinearGradient(-w / 2, -h / 2, w * 0.3, h * 0.3);
     sheen.addColorStop(0, 'rgba(255,255,255,0.08)'); sheen.addColorStop(0.5, 'rgba(255,255,255,0.01)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
@@ -2724,6 +2938,13 @@ function getTodayFormatted() {
     c.restore(); cardPath(); c.strokeStyle = 'rgba(255,255,255,0.14)'; c.lineWidth = 2; c.stroke();
     c.restore();
   }
+  // Com menos de 5 livros: só os cartões que existem, maiores. [x, y, escala, rotação] sobre o cartão de 392 x 520.
+  const TOP_FEW_CARDS = {
+    1: [[540, 858, 2, -0.03]],
+    2: [[294, 604, 1.24, -0.042], [786, 1088, 1.24, 0.034]],
+    3: [[540, 580, 1.14, -0.03], [300, 1155, 1, -0.025], [780, 1160, 1, 0.03]],
+    4: [[300, 566, 1.05, -0.042], [780, 586, 1.05, 0.034], [300, 1144, 1.05, -0.025], [780, 1154, 1.05, 0.03]]
+  };
   function drawTop5WrappedCards(c, s, mode, showStats, showStars) {
     const isMonthly = mode === 'monthly', monthName = MONTHS_PT[s.selectedMonth] || 'Mês';
     const stampYear = String(isMonthly ? (s.selectedYear && s.selectedYear !== 'all' ? s.selectedYear : s.heroStamp) : s.heroStamp);
@@ -2739,18 +2960,26 @@ function getTodayFormatted() {
     c.fillText(isMonthly ? `Top Livros • ${monthName}` : 'Meus Top Livros', W / 2, 222);
     c.restore();
 
-    const books = s.topBooks || [];
-    drawWrappedCollectorCard(c, { x: 340, y: 585, w: 392, h: 520, rot: -0.042, rankIdx: 0, book: books[0], stampLabel: stampYear, showStats, showStars });
-    drawWrappedCollectorCard(c, { x: 748, y: 615, w: 376, h: 498, rot: 0.034, rankIdx: 1, book: books[1], stampLabel: stampYear, showStats, showStars });
-    drawWrappedCollectorCard(c, { x: 238, y: 1150, w: 332, h: 460, rot: -0.025, rankIdx: 2, book: books[2], stampLabel: stampYear, showStats, showStars });
-    drawWrappedCollectorCard(c, { x: 562, y: 1165, w: 332, h: 460, rot: 0.02, rankIdx: 3, book: books[3], stampLabel: stampYear, showStats, showStars });
-    drawWrappedCollectorCard(c, { x: 878, y: 1180, w: 326, h: 448, rot: 0.03, rankIdx: 4, book: books[4], stampLabel: stampYear, showStats, showStars });
+    const books = s.topBooks || [], fewCards = TOP_FEW_CARDS[books.length], rows = fewCards ? books.length : 5;
+    const rowStep = { 1: 0, 2: 124, 3: 92, 4: 74 }[rows] || 61, panelH = fewCards && !showStats ? 130 + rowStep * (rows - 1) : 356, panelY = 1801 - panelH;
+    if (fewCards) fewCards.forEach(([x, y, scale, rot], i) => {
+      c.save(); c.translate(x, y + (panelY - 1445) / 2); c.scale(scale, scale);
+      drawWrappedCollectorCard(c, { x: 0, y: 0, w: 392, h: 520, rot, rankIdx: i, book: books[i], stampLabel: stampYear, showStats, showStars });
+      c.restore();
+    });
+    else {
+      drawWrappedCollectorCard(c, { x: 340, y: 585, w: 392, h: 520, rot: -0.042, rankIdx: 0, book: books[0], stampLabel: stampYear, showStats, showStars });
+      drawWrappedCollectorCard(c, { x: 748, y: 615, w: 376, h: 498, rot: 0.034, rankIdx: 1, book: books[1], stampLabel: stampYear, showStats, showStars });
+      drawWrappedCollectorCard(c, { x: 238, y: 1150, w: 332, h: 460, rot: -0.025, rankIdx: 2, book: books[2], stampLabel: stampYear, showStats, showStars });
+      drawWrappedCollectorCard(c, { x: 562, y: 1165, w: 332, h: 460, rot: 0.02, rankIdx: 3, book: books[3], stampLabel: stampYear, showStats, showStars });
+      drawWrappedCollectorCard(c, { x: 878, y: 1180, w: 326, h: 448, rot: 0.03, rankIdx: 4, book: books[4], stampLabel: stampYear, showStats, showStars });
+    }
 
-    const panelX = 72, panelW = W - 144, panelY = 1445, panelH = 356;
+    const panelX = 72, panelW = W - 144;
     c.save();
     roundRect(c, panelX, panelY, panelW, panelH, 24, 'rgba(17, 15, 31, 0.62)', 'rgba(167, 139, 250, 0.2)', 1.5);
-    const listStartY = panelY + 62, rowStep = 61, numX = panelX + 54, titleX = numX + 26, maxTitleW = showStats ? 495 : panelW - 120;
-    for (let i = 0; i < 5; i++) {
+    const listStartY = fewCards ? panelY + panelH / 2 + 11 - rowStep * (rows - 1) / 2 : panelY + 62, numX = panelX + 54, titleX = numX + 26, maxTitleW = showStats ? 495 : panelW - 120;
+    for (let i = 0; i < rows; i++) {
       const bk = books[i], ry = listStartY + i * rowStep;
       c.textAlign = 'right'; c.fillStyle = i === 0 ? '#C4B5FD' : '#8E88BA'; c.font = '800 28px "JetBrains Mono", monospace';
       c.fillText(String(i + 1), numX, ry);
@@ -2762,11 +2991,12 @@ function getTodayFormatted() {
       c.strokeStyle = 'rgba(167, 139, 250, 0.22)'; c.lineWidth = 1.5;
       c.beginPath(); c.moveTo(dividerX, panelY + 34); c.lineTo(dividerX, panelY + panelH - 34); c.stroke();
       const statX = dividerX + 36; c.textAlign = 'left';
-      c.fillStyle = '#A78BFA'; c.font = '800 16px "JetBrains Mono", monospace'; c.fillText('LIVROS LIDOS', statX, panelY + 76);
+      c.fillStyle = '#A78BFA'; c.font = '800 16px "JetBrains Mono", monospace'; c.fillText(s.totalBooks === 1 ? 'LIVRO LIDO' : 'LIVROS LIDOS', statX, panelY + 76);
       c.fillStyle = '#FFFFFF'; c.font = '900 66px "Plus Jakarta Sans", sans-serif'; c.fillText(String(s.totalBooks || 0), statX, panelY + 146);
       c.strokeStyle = 'rgba(167, 139, 250, 0.16)'; c.beginPath(); c.moveTo(statX, panelY + 178); c.lineTo(panelX + panelW - 32, panelY + 178); c.stroke();
-      c.fillStyle = '#7DD3FC'; c.font = '800 16px "JetBrains Mono", monospace'; c.fillText('PÁGINAS LIDAS', statX, panelY + 220);
-      c.fillStyle = '#FFFFFF'; c.font = '900 54px "Plus Jakarta Sans", sans-serif'; c.fillText((s.totalPages || 0).toLocaleString('pt-BR'), statX, panelY + 286);
+      c.fillStyle = '#7DD3FC'; c.font = '800 16px "JetBrains Mono", monospace'; const f2 = s.totalPages ? { label: 'Páginas lidas', value: s.totalPages.toLocaleString('pt-BR') } : factPicker(s)('rating', 'authors', 'genres');
+      c.fillText(f2.label.toUpperCase(), statX, panelY + 220);
+      c.fillStyle = '#FFFFFF'; fitText(c, f2.value, statX, panelY + 286, panelX + panelW - 32 - statX, 54, '"Plus Jakarta Sans", sans-serif', '900');
     }
     c.restore();
 
@@ -2845,8 +3075,8 @@ function getTodayFormatted() {
     const usedTitleH = wrapText(c, book.title, leftPad, titleStartY, contentMaxW, 60, 2);
     const authorY = titleStartY + usedTitleH + 12;
     c.fillStyle = 'rgba(244,243,255,0.92)'; c.font = '700 28px "Plus Jakarta Sans", sans-serif';
-    wrapText(c, book.author, leftPad, authorY, contentMaxW, 32, 1);
-    if (showStars) drawStarRow(c, book.rating || 5, leftPad, authorY + 50, 32, '#FDE047', 'rgba(255,255,255,0.28)');
+    oneLine(c, book.author, leftPad, authorY, contentMaxW);
+    if (showStars) drawStarRow(c, book.rating, leftPad, authorY + 50, 32, '#FDE047', 'rgba(255,255,255,0.28)');
 
     if (rm.isReading) {
       c.fillStyle = 'rgba(255,255,255,0.92)'; c.font = '800 18px "JetBrains Mono", monospace';
@@ -2868,14 +3098,14 @@ function getTodayFormatted() {
         c.fillText('PÁGINAS', leftPad, labelY);
         c.fillText(rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', leftPad + 245, labelY);
         c.fillStyle = '#FFFFFF'; c.font = '900 48px "Plus Jakarta Sans", sans-serif';
-        c.fillText((book.pages || 0).toLocaleString('pt-BR'), leftPad, valY);
+        c.fillText((book.pages ? book.pages.toLocaleString('pt-BR') : '—'), leftPad, valY);
         c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || stampYear), leftPad + 245, valY);
       }
     } else {
       c.fillStyle = 'rgba(255,255,255,0.88)'; c.font = '800 20px "JetBrains Mono", monospace';
-      c.fillText('GÊNERO', leftPad, labelY); c.fillText('STATUS', leftPad + 320, labelY);
+      c.fillText(genreLabel(book).toUpperCase(), leftPad, labelY); c.fillText('STATUS', leftPad + 320, labelY);
       c.fillStyle = '#FFFFFF'; c.font = '900 38px "Plus Jakarta Sans", sans-serif';
-      wrapText(c, book.genreResolved || 'Literatura', leftPad, valY - 4, 295, 42, 1);
+      wrapText(c, genreTag(book), leftPad, valY - 4, 295, 42, 1);
       c.fillText(rm.isReading ? `${rm.pct}% LENDO` : '100% LIDO', leftPad + 320, valY - 4);
     }
     const glassSheen = c.createLinearGradient(-cw / 2, -ch / 2, cw * 0.4, ch * 0.4);
@@ -2977,89 +3207,132 @@ function getTodayFormatted() {
     }
     c.restore(); roundRect(c, x, y, w, h, 10, null, INK, 3);
   }
+  // Com poucos livros (até 2 no ano, até 3 no mês): uma caixa larga só com eles, em tamanho grande. bottomY = até onde dá para desenhar.
+  function drawEditorialFewBooks(c, s, box, bottomY, line2, pills, showStats, showStars) {
+    const INK = '#0D0D0D', MUTED = '#4F4F4D', books = s.topBooks, one = books.length === 1;
+    const x = box.x + 30, right = box.x + box.w - 30, top = box.y + 152, areaH = bottomY - top;
+    c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
+    drawCleanText(c, one ? 'Livro' : 'Livros', x, box.y + 68); drawCleanText(c, line2, x, box.y + 114);
+    let px = right;
+    pills.forEach(t => { c.font = '500 26px "Inter", sans-serif'; px -= c.measureText(t).width + 48; drawPill(c, t, px, box.y + 34, 48, '#BEBEBC', INK); px -= 14; });
+    if (one) {
+      const bk = books[0], covH = Math.min(areaH, 780), covW = covH / 1.5, tx = x + covW + 36, tw = right - tx;
+      drawMiniBookCover2x3(c, bk, x, top, covW, covH);
+      let size = 44; c.fillStyle = INK;
+      const setFont = () => { c.font = `700 ${size}px "Plus Jakarta Sans", "Inter", sans-serif`; };
+      for (setFont(); size > 20 && bk.title.split(/\s+/).some(w => c.measureText(w).width > tw); setFont()) size -= 2; // palavra comprida não vaza da caixa
+      let y = top + 40; y += wrapText(c, bk.title, tx, y, tw, Math.round(size * 1.18), 5) + 10;
+      c.fillStyle = MUTED; c.font = '500 27px "Inter", sans-serif'; y += wrapText(c, bk.author, tx, y, tw, 33, 2) + 26;
+      if (showStars && bk.rating) { drawStarRow(c, bk.rating, tx, y, 36, INK, 'rgba(13,13,13,0.2)', 'left'); y += 40; }
+      if (showStats && bk.pages) { drawPill(c, `${bk.pages.toLocaleString('pt-BR')} págs`, tx, y, 50, '#BEBEBC', INK); y += 64; }
+      if (bk.dateFormatted) drawPill(c, `lido em ${bk.dateFormatted.slice(0, 5)}`, tx, y, 50, '#BEBEBC', INK);
+      return;
+    }
+    const colW = (right - x - 36 * (books.length - 1)) / books.length, covH = Math.min(areaH - 176, colW * 1.5), covW = covH / 1.5;
+    books.forEach((bk, i) => {
+      const bx = x + i * (colW + 36);
+      drawMiniBookCover2x3(c, bk, bx, top, covW, covH);
+      c.fillStyle = INK; c.font = '700 28px "Plus Jakarta Sans", "Inter", sans-serif';
+      let y = top + covH + 42; y += wrapText(c, bk.title, bx, y, colW, 34, 2) + 4;
+      c.fillStyle = MUTED; c.font = '500 23px "Inter", sans-serif';
+      oneLine(c, showStats && bk.pages ? `${bk.author} • ${bk.pages.toLocaleString('pt-BR')} págs` : bk.author, bx, y, colW);
+      if (showStars && bk.rating) drawStarRow(c, bk.rating, bx, y + 42, 26, INK, 'rgba(13,13,13,0.2)', 'left');
+    });
+  }
   function drawEditorialGrid(c, s, mode, showStats, showStars) {
     const BG_GREY = '#D2D2D0', PILL_GREY = '#BEBEBC', INK = '#0D0D0D', MUTED = '#4F4F4D';
     c.fillStyle = BG_GREY; c.fillRect(0, 0, W, H);
-    const pad = 48, gap = 14, topY = 356, botY = 1770;
+    const pad = 48, gap = 14, topY = 356, botY = 1770, few = mode !== 'individual' && s.topBooks.length > 0 && s.topBooks.length <= (mode === 'mensal' ? 3 : 2);
 
     if (mode === 'mensal') {
       drawHeroDisplayHeader(c, 'Leituras', 'do mês', 138, 82);
-      const splitX = 534, splitY = 1072;
+      const splitX = 534, splitY = few ? 1200 : 1072;
       const c1 = { x: pad, y: topY, w: splitX - pad - gap / 2, h: splitY - topY - gap / 2 };
       const c2 = { x: splitX + gap / 2, y: topY, w: W - pad - (splitX + gap / 2), h: splitY - topY - gap / 2 };
       const c3 = { x: pad, y: splitY + gap / 2, w: splitX - pad - gap / 2, h: botY - (splitY + gap / 2) };
       const c4 = { x: splitX + gap / 2, y: splitY + gap / 2, w: W - pad - (splitX + gap / 2), h: botY - (splitY + gap / 2) };
-      [c1, c2, c3, c4].forEach(box => roundRect(c, box.x, box.y, box.w, box.h, 30, BG_GREY, INK, 3.5));
+      if (few) c1.w = W - pad * 2;
+      (few ? [c1, c3, c4] : [c1, c2, c3, c4]).forEach(box => roundRect(c, box.x, box.y, box.w, box.h, 30, BG_GREY, INK, 3.5));
 
+      const periodPill = `${(MONTHS_SHORT[s.selectedMonth] || 'Geral').toUpperCase()} • ${s.selectedYear === 'all' ? 'GERAL' : s.selectedYear}`;
       let cx = c1.x + 30, cy = c1.y + 68;
-      c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
-      drawCleanText(c, 'Resumo', cx, cy); drawCleanText(c, 'Mensal', cx, cy + 46);
-      const periodPill = `${MONTHS_SHORT[s.selectedMonth].toUpperCase()} • ${s.selectedYear === 'all' ? 'GERAL' : s.selectedYear}`;
-      drawPill(c, s.readingNowCount ? `${s.readingNowCount} lendo` : 'em dia', cx, cy + 72, 48, PILL_GREY, INK);
-      drawPill(c, periodPill, cx, cy + 134, 48, PILL_GREY, INK);
-      let ly = cy + 230; c.font = '400 25px "Inter", sans-serif';
-      s.topBooks.slice(0, 4).forEach(bk => {
-        c.fillStyle = MUTED; c.beginPath(); c.arc(cx + 8, ly - 8, 4.5, 0, Math.PI * 2); c.fill();
-        wrapText(c, bk.title, cx + 26, ly, c1.w - 72, 30, 2); ly += 64;
-      });
+      if (few) drawEditorialFewBooks(c, s, c1, c1.y + c1.h - 34, 'do Mês', s.readingNowCount ? [periodPill, `${s.readingNowCount} lendo`] : [periodPill], showStats, showStars);
+      else {
+        c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
+        drawCleanText(c, 'Resumo', cx, cy); drawCleanText(c, 'Mensal', cx, cy + 46);
+        drawPill(c, s.readingNowCount ? `${s.readingNowCount} lendo` : 'em dia', cx, cy + 72, 48, PILL_GREY, INK);
+        drawPill(c, periodPill, cx, cy + 134, 48, PILL_GREY, INK);
+        let ly = cy + 230; c.font = '400 25px "Inter", sans-serif';
+        s.topBooks.slice(0, 4).forEach(bk => {
+          c.fillStyle = MUTED; c.beginPath(); c.arc(cx + 8, ly - 8, 4.5, 0, Math.PI * 2); c.fill();
+          wrapText(c, bk.title, cx + 26, ly, c1.w - 72, 30, 2); ly += 64;
+        });
 
-      cx = c2.x + 30; cy = c2.y + 68;
-      c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
-      drawCleanText(c, 'Livro', cx, cy); drawCleanText(c, 'Destaque', cx, cy + 46);
-      const feat = s.favoriteBook || s.longestBook, covW = 132, covH = 198, covY = cy + 72;
-      if (feat) {
-        drawMiniBookCover2x3(c, feat, cx, covY, covW, covH);
-        c.fillStyle = INK; c.font = '700 24px "Plus Jakarta Sans", "Inter", sans-serif';
-        const titleH = wrapText(c, feat.title, cx, covY + covH + 34, c2.w - 56, 29, 2), authY = covY + covH + 34 + titleH + 8;
-        c.fillStyle = MUTED; c.font = '500 21px "Inter", sans-serif'; wrapText(c, feat.author, cx, authY, c2.w - 56, 24, 1);
-        if (showStars) drawStarRow(c, feat.rating || 5, cx, authY + 44, 24, INK, 'rgba(13,13,13,0.22)', 'left');
+        cx = c2.x + 30; cy = c2.y + 68;
+        c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
+        drawCleanText(c, 'Livro', cx, cy); drawCleanText(c, 'Destaque', cx, cy + 46);
+        const feat = s.favoriteBook || s.longestBook, covW = 132, covH = 198, covY = cy + 72;
+        if (feat) {
+          drawMiniBookCover2x3(c, feat, cx, covY, covW, covH);
+          c.fillStyle = INK; c.font = '700 24px "Plus Jakarta Sans", "Inter", sans-serif';
+          const titleH = wrapText(c, feat.title, cx, covY + covH + 34, c2.w - 56, 29, 2), authY = covY + covH + 34 + titleH + 8;
+          c.fillStyle = MUTED; c.font = '500 21px "Inter", sans-serif'; oneLine(c, feat.author, cx, authY, c2.w - 56);
+          if (showStars) drawStarRow(c, feat.rating, cx, authY + 44, 24, INK, 'rgba(13,13,13,0.22)', 'left');
+        }
       }
 
+      const pick = factPicker(s), line = f => !f.value ? '' : `• ${f.id === 'day' ? 'dia top' : f.label.toLowerCase()}: ${f.value}`;
       cx = c3.x + 30; cy = c3.y + 68;
       c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
       drawCleanText(c, 'Volume &', cx, cy); drawCleanText(c, 'Ritmo', cx, cy + 46);
       if (showStats) {
         drawPill(c, `${s.totalBooks} ${s.totalBooks === 1 ? 'livro' : 'livros'}`, cx, cy + 76, 50, PILL_GREY, INK);
-        drawPill(c, `${s.totalPages.toLocaleString('pt-BR')} págs`, cx, cy + 140, 50, PILL_GREY, INK);
+        if (s.totalPages) drawPill(c, `${s.totalPages.toLocaleString('pt-BR')} págs`, cx, cy + 140, 50, PILL_GREY, INK);
         c.fillStyle = MUTED; c.font = '500 24px "Inter", sans-serif';
-        drawCleanText(c, `• dia top: ${s.bestWeekday.split('-')[0]}`, cx, cy + 236);
-        drawCleanText(c, `• média ${s.avgPages} págs/liv`, cx, cy + 276);
+        const ly = s.totalPages ? 236 : 172, avg = pick('avg', 'authors');
+        fitText(c, line(pick('day', 'rating', 'longest', 'authors')), cx, cy + ly, c3.w - 56, 24, '"Inter", sans-serif', '500');
+        fitText(c, avg.id === 'avg' ? `• média ${s.avgPages} págs/liv` : line(avg), cx, cy + ly + 40, c3.w - 56, 24, '"Inter", sans-serif', '500');
       } else {
         drawPill(c, 'hábito ativo', cx, cy + 76, 50, PILL_GREY, INK);
         c.fillStyle = MUTED; c.font = '500 25px "Inter", sans-serif';
-        drawCleanText(c, `• dia top: ${s.bestWeekday.split('-')[0]}`, cx, cy + 176);
-        drawCleanText(c, `• autor #1: ${(s.topAuthors[0]?.name || '—').slice(0, 18)}`, cx, cy + 220);
+        fitText(c, line(pick('day', 'longest', 'authors')), cx, cy + 176, c3.w - 56, 25, '"Inter", sans-serif', '500');
+        fitText(c, line(pick('author', 'authors', 'longest')), cx, cy + 220, c3.w - 56, 25, '"Inter", sans-serif', '500');
       }
 
       cx = c4.x + 30; cy = c4.y + 68;
       c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
-      drawCleanText(c, 'Gêneros', cx, cy); drawCleanText(c, 'Lidos', cx, cy + 46);
-      const topG = (s.topGenres[0]?.name || 'literatura').toLowerCase().slice(0, 14);
-      drawPill(c, `${topG} #1`, cx, cy + 76, 50, PILL_GREY, INK);
+      const byGenre = s.topGenres.length > 0, ranked = byGenre ? s.topGenres : s.topAuthors; // sem gênero conhecido, a caixa fala dos autores
+      drawCleanText(c, byGenre ? 'Gêneros' : 'Autores', cx, cy); drawCleanText(c, 'Lidos', cx, cy + 46);
+      const first = byGenre ? s.facts.genre : s.facts.author, total = `${ranked.length} ${byGenre ? (ranked.length === 1 ? 'gênero' : 'gêneros') : (ranked.length === 1 ? 'autor' : 'autores')}`;
+      const topTxt = first ? `${first.value.toLowerCase()} #1` : total;
+      let pf = 26; for (; pf > 16; pf--) { c.font = `500 ${pf}px "Inter", sans-serif`; if (c.measureText(topTxt).width + 48 <= c4.w - 56) break; }
+      drawPill(c, topTxt, cx, cy + 76, 50, PILL_GREY, INK, `500 ${pf}px "Inter", sans-serif`);
       let gy = cy + 172;
-      s.topGenres.slice(0, 3).forEach(g => {
-        c.fillStyle = INK; c.font = '600 24px "Inter", sans-serif';
-        wrapText(c, `• ${g.name}`, cx, gy, c4.w - 135, 28, 1);
+      ranked.slice(0, 3).forEach(g => {
+        c.fillStyle = INK; fitText(c, `• ${g.name}`, cx, gy, c4.w - 135, 24, '"Inter", sans-serif', '600');
         if (showStats) { const pct = `${Math.round((g.count / Math.max(s.totalBooks, 1)) * 100)}%`; c.fillStyle = MUTED; c.font = '700 22px "JetBrains Mono", monospace'; drawCleanText(c, pct, cx + c4.w - 115, gy); }
         gy += 46;
       });
-      drawSparkleBurstOriginalSize(c, c4.x + c4.w - 122, c4.y + c4.h - 118, -0.18, 0.72);
+      drawSparkleBurstOriginalSize(c, c4.x + c4.w - 122, c4.y + c4.h - 118, -0.18, few ? 0.5 : 0.72);
     } else if (mode === 'anual') {
       drawHeroDisplayHeader(c, 'Retrospectiva', 'anual', 134, 84);
-      const midY = 892, splitX = 560;
+      const midY = few ? 660 : 892, splitX = 560, dated = s.readBooks.some(b => b.year !== null); // sem datas não há trimestre: a caixa mostra os autores
       const topCard = { x: pad, y: topY, w: W - pad * 2, h: midY - topY - gap / 2 };
       const leftCard = { x: pad, y: midY + gap / 2, w: splitX - pad - gap / 2, h: botY - (midY + gap / 2) };
       const rightCard = { x: splitX + gap / 2, y: midY + gap / 2, w: W - pad - (splitX + gap / 2), h: botY - (midY + gap / 2) };
-      [topCard, leftCard, rightCard].forEach(box => roundRect(c, box.x, box.y, box.w, box.h, 30, BG_GREY, INK, 3.5));
+      if (few) leftCard.w = topCard.w;
+      (few ? [topCard, leftCard] : [topCard, leftCard, rightCard]).forEach(box => roundRect(c, box.x, box.y, box.w, box.h, 30, BG_GREY, INK, 3.5));
 
       let cx = topCard.x + 34, cy = topCard.y + 66;
       c.fillStyle = INK; c.font = '700 44px "Plus Jakarta Sans", "Inter", sans-serif';
       drawCleanText(c, 'Balanço Literário', cx, cy);
       const w1 = drawPill(c, `ANO • ${s.heroStamp === 'BOOK' ? 'GERAL' : s.heroStamp}`, cx, cy + 26, 48, PILL_GREY, INK);
-      drawPill(c, s.topGenres[0]?.name.toLowerCase() || 'leituras', cx + w1 + 14, cy + 26, 48, PILL_GREY, INK);
+      const pick = factPicker(s), fG = pick('genre', 'genres', 'authors');
+      drawPill(c, fG.id === 'genres' && s.topGenres.length > 1 ? `${fG.value} gêneros` : fG.id === 'authors' && s.topAuthors.length > 1 ? `${fG.value} autores` : fG.value.toLowerCase(), cx + w1 + 14, cy + 26, 48, PILL_GREY, INK);
 
       if (showStats) {
-        const stats = [{ num: String(s.totalBooks), lbl: 'livros lidos' }, { num: s.totalPages.toLocaleString('pt-BR'), lbl: 'páginas totais' }, { num: `${s.avgPages} p/liv`, lbl: 'média por obra' }];
+        const alt = () => { const f = pick.only('rating', 'month', 'authors', 'genres'); return f && { num: f.value, lbl: f.label.toLowerCase() }; };
+        const stats = [{ num: String(s.totalBooks), lbl: s.totalBooks === 1 ? 'livro lido' : 'livros lidos' }, s.totalPages ? { num: s.totalPages.toLocaleString('pt-BR'), lbl: 'páginas totais' } : alt(), s.avgPages && s.totalBooks > 1 ? { num: `${s.avgPages} p/liv`, lbl: 'média por obra' } : alt()].filter(Boolean);
         const colW = (topCard.w - 68) / 3;
         stats.forEach((st, idx) => {
           const sx = cx + idx * colW, sy = cy + 162;
@@ -3067,36 +3340,39 @@ function getTodayFormatted() {
           c.fillStyle = MUTED; c.font = '500 24px "Inter", sans-serif'; drawCleanText(c, st.lbl, sx, sy + 36);
         });
       } else {
-        c.fillStyle = MUTED; c.font = '500 27px "Inter", sans-serif';
-        drawCleanText(c, `• Autor #1: ${s.topAuthors[0]?.name || '—'}`, cx, cy + 144);
-        drawCleanText(c, `• Gênero favorito: ${s.topGenres[0]?.name || '—'}`, cx, cy + 190);
+        const lines = [pick('author', 'longest', 'authors'), s.facts.genre ? { label: 'Gênero favorito', value: s.facts.genre.value } : pick('rating', 'month', 'avg')];
+        c.fillStyle = MUTED; lines.forEach((f, i) => f.value && fitText(c, `• ${f.label}: ${f.value}`, cx, cy + 144 + i * 46, topCard.w - 68, 27, '"Inter", sans-serif', '500'));
       }
 
-      cx = leftCard.x + 30; cy = leftCard.y + 64;
-      c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
-      drawCleanText(c, 'Favoritos', cx, cy); drawCleanText(c, 'do Ano', cx, cy + 46);
-      let by = cy + 88;
-      s.topBooks.slice(0, 3).forEach((bk, i) => {
-        drawMiniBookCover2x3(c, bk, cx, by, 80, 120);
-        const tx = cx + 98;
-        drawPill(c, `#0${i + 1}`, tx, by, 34, PILL_GREY, INK, '700 18px "JetBrains Mono", monospace');
-        c.fillStyle = INK; c.font = '700 22px "Plus Jakarta Sans", "Inter", sans-serif';
-        const bTitleH = wrapText(c, bk.title, tx, by + 62, leftCard.w - 140, 26, 2);
-        if (showStars) drawStarRow(c, bk.rating || 5, tx, by + 62 + bTitleH + 16, 19, INK, 'rgba(13,13,13,0.2)', 'left');
-        by += 176;
-      });
+      if (few) drawEditorialFewBooks(c, s, leftCard, 1650, 'do Ano', [], showStats, showStars);
+      else {
+        cx = leftCard.x + 30; cy = leftCard.y + 64;
+        c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
+        drawCleanText(c, s.avgRating ? 'Favoritos' : 'Destaques', cx, cy); drawCleanText(c, 'do Ano', cx, cy + 46);
+        let by = cy + 88;
+        s.topBooks.slice(0, 3).forEach((bk, i) => {
+          drawMiniBookCover2x3(c, bk, cx, by, 80, 120);
+          const tx = cx + 98;
+          drawPill(c, `#0${i + 1}`, tx, by, 34, PILL_GREY, INK, '700 18px "JetBrains Mono", monospace');
+          c.fillStyle = INK; c.font = '700 22px "Plus Jakarta Sans", "Inter", sans-serif';
+          const bTitleH = wrapText(c, bk.title, tx, by + 62, leftCard.w - 140, 26, 2);
+          if (showStars) drawStarRow(c, bk.rating, tx, by + 62 + bTitleH + 16, 19, INK, 'rgba(13,13,13,0.2)', 'left');
+          by += 176;
+        });
 
-      cx = rightCard.x + 30; cy = rightCard.y + 64;
-      c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
-      drawCleanText(c, 'Jornada', cx, cy); drawCleanText(c, 'Trimestral', cx, cy + 46);
-      let qy = cy + 98;
-      (s.quarters || []).forEach(qt => {
-        drawPill(c, qt.q, cx, qy, 44, PILL_GREY, INK, '600 21px "JetBrains Mono", monospace');
-        c.fillStyle = MUTED; c.font = '500 23px "Inter", sans-serif';
-        drawCleanText(c, showStats ? `• ${qt.info}` : `• ${qt.count} ${qt.count === 1 ? 'leitura' : 'leituras'}`, cx + 6, qy + 76);
-        qy += 120;
-      });
-      drawSparkleBurstOriginalSize(c, rightCard.x + rightCard.w - 92, rightCard.y + rightCard.h - 140, 0.14);
+        cx = rightCard.x + 30; cy = rightCard.y + 64;
+        c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
+        drawCleanText(c, dated ? 'Jornada' : 'Autores', cx, cy); drawCleanText(c, dated ? 'Trimestral' : 'Lidos', cx, cy + 46);
+        let qy = cy + 98;
+        (dated ? s.quarters : s.topAuthors.slice(0, 4).map(a => ({ q: a.name, count: a.count, info: `${a.count} ${a.count === 1 ? 'livro' : 'livros'}` }))).forEach(qt => {
+          drawPill(c, qt.q, cx, qy, 44, PILL_GREY, INK, '600 21px "JetBrains Mono", monospace');
+          c.fillStyle = MUTED; c.font = '500 23px "Inter", sans-serif';
+          drawCleanText(c, showStats ? `• ${qt.info}` : `• ${qt.count} ${qt.count === 1 ? 'leitura' : 'leituras'}`, cx + 6, qy + 76);
+          qy += 120;
+        });
+      }
+      if (few) drawSparkleBurstOriginalSize(c, W - 78, 135, -0.24); // no alto, para não cobrir os livros
+      else drawSparkleBurstOriginalSize(c, rightCard.x + rightCard.w - 92, rightCard.y + rightCard.h - 140, 0.14);
     } else {
       const bk = s.singleBook, rm = getSingleReadingMetrics(bk);
       drawHeroDisplayHeader(c, rm.isReading ? 'Leitura' : 'Diário de', rm.isReading ? 'em curso' : 'leitura', 138, 82);
@@ -3114,14 +3390,14 @@ function getTodayFormatted() {
       let cx = metaCard.x + 34, cy = metaCard.y + 72;
       c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
       const usedH = wrapText(c, bk.title, cx, cy, metaCard.w - 68, 48, 3), authorY = cy + usedH + 14;
-      c.fillStyle = MUTED; c.font = '500 27px "Inter", sans-serif'; wrapText(c, bk.author, cx, authorY, metaCard.w - 68, 30, 1);
+      c.fillStyle = MUTED; c.font = '500 27px "Inter", sans-serif'; oneLine(c, bk.author, cx, authorY, metaCard.w - 68);
 
       const py = authorY + 42;
       const wStatus = drawPill(c, rm.isReading ? 'em andamento' : 'concluído', cx, py, 48, PILL_GREY, INK);
       const secondTag = rm.isReading ? `${rm.pct}%` : (rm.days > 0 ? `${rm.days} dias` : (bk.dateFormatted ? bk.dateFormatted.slice(0, 5) : String(bk.year || 'LIDO')));
       drawPill(c, secondTag, cx + wStatus + 14, py, 48, PILL_GREY, INK);
-      drawPill(c, (bk.genreResolved || 'literatura').toLowerCase().slice(0, 18), cx, py + 64, 48, PILL_GREY, INK);
-      if (showStars) drawStarRow(c, bk.rating || 5, cx, py + 178, 34, INK, 'rgba(13,13,13,0.2)', 'left');
+      drawPill(c, genreTag(bk).toLowerCase(), cx, py + 64, 48, PILL_GREY, INK);
+      if (showStars) drawStarRow(c, bk.rating, cx, py + 178, 34, INK, 'rgba(13,13,13,0.2)', 'left');
       if (rm.isReading) drawCanvasProgressBar(c, cx, metaCard.y + metaCard.h - 46, metaCard.w - 68, 16, rm.pct, PILL_GREY, INK, INK, 2);
 
       cx = specCard.x + 36; cy = specCard.y + 72;
@@ -3131,11 +3407,11 @@ function getTodayFormatted() {
 
       const metrics = rm.isReading ? [
         { label: 'progresso', value: showStats ? `${rm.progressText} (${rm.pct}%)` : `${rm.pct}% lido` },
-        { label: 'gênero', value: bk.genreResolved },
+        { label: genreLabel(bk).toLowerCase(), value: genreTag(bk) },
         { label: rm.days > 0 ? 'lendo há' : 'início', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') }
       ] : (showStats
-        ? [{ label: 'páginas', value: `${bk.pages ? bk.pages.toLocaleString('pt-BR') + ' págs' : '—'}` }, { label: 'gênero', value: bk.genreResolved }, { label: rm.days > 0 ? 'duração' : 'conclusão', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (bk.dateFormatted || '100% lido') }]
-        : [{ label: 'autor', value: bk.author }, { label: 'gênero', value: bk.genreResolved }, { label: 'status', value: '100% concluído' }]);
+        ? [{ label: 'páginas', value: `${bk.pages ? bk.pages.toLocaleString('pt-BR') + ' págs' : '—'}` }, { label: genreLabel(bk).toLowerCase(), value: genreTag(bk) }, { label: rm.days > 0 ? 'duração' : 'conclusão', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (bk.dateFormatted || '100% lido') }]
+        : [{ label: 'autor', value: bk.author }, { label: genreLabel(bk).toLowerCase(), value: genreTag(bk) }, { label: 'status', value: '100% concluído' }]);
       const colW = (specCard.w - 72) / 3;
       metrics.forEach((m, idx) => {
         const mx = cx + idx * colW, my = cy + 92;
@@ -3246,15 +3522,15 @@ function getTodayFormatted() {
     c.fillStyle = INK; c.font = '800 36px "Fraunces", Georgia, serif';
     const usedH = wrapText(c, b.title, -42, -92, 380, 42, 3), authorY = -92 + usedH + 14;
     c.fillStyle = '#334155'; c.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    wrapText(c, `por ${b.author}`, -42, authorY, 380, 26, 1);
+    oneLine(c, `por ${b.author}`, -42, authorY, 380);
     const divY = authorY + 28;
     c.strokeStyle = 'rgba(22,22,22,0.18)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-42, divY); c.lineTo(335, divY); c.stroke();
     if (showStars) {
-      drawStarRow(c, b.rating || 5, -42, divY + 42, 26, '#E63946', 'rgba(22,22,22,0.18)', 'left');
+      drawStarRow(c, b.rating, -42, divY + 42, 26, '#E63946', 'rgba(22,22,22,0.18)', 'left');
       c.fillStyle = INK; c.font = '800 18px "JetBrains Mono", monospace';
-      drawCleanText(c, `${(b.rating || 0).toFixed(1)} / 5.0`, 112, divY + 40);
+      if (b.rating) drawCleanText(c, `${b.rating.toFixed(1)} / 5.0`, 112, divY + 40);
     }
-    const pillY = showStars ? divY + 64 : divY + 24, gTxt = `# ${(b.genreResolved || 'LITERATURA').toUpperCase().slice(0, 16)}`;
+    const pillY = showStars ? divY + 64 : divY + 24, gTxt = `# ${genreTag(b).toUpperCase()}`;
     c.font = '800 16px "JetBrains Mono", monospace';
     const gW = Math.max(180, c.measureText(gTxt).width + 40);
     roundRect(c, -42, pillY, gW, 38, 19, '#FFFDF7', INK, 2.5);
@@ -3267,18 +3543,18 @@ function getTodayFormatted() {
     c.strokeStyle = INK; c.lineWidth = 3.5; c.beginPath(); c.moveTo(bx, by + 51); c.lineTo(bx + boxW, by + 51); c.stroke();
     c.fillStyle = INK; c.font = '800 17px "JetBrains Mono", monospace'; c.textAlign = 'left';
     drawCleanText(c, 'DADOS DA LEITURA', bx + 24, by + 33);
-    if (showStars) drawStarRow(c, b.rating || 5, bx + boxW - 24, by + 34, 18, '#E63946', 'rgba(22,22,22,0.18)', 'right');
+    if (showStars) drawStarRow(c, b.rating, bx + boxW - 24, by + 34, 18, '#E63946', 'rgba(22,22,22,0.18)', 'right');
 
     const cols = rm.isReading ? [
       { k: 'PROGRESSO', v: showStats ? rm.progressText : `${rm.pct}%` },
       { k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso') },
-      { k: 'GÊNERO', v: b.genreResolved }
+      { k: genreLabel(b).toUpperCase(), v: genreTag(b) }
     ] : (showStats ? [
       { k: 'PÁGINAS', v: `${b.pages ? b.pages.toLocaleString('pt-BR') + ' págs' : '—'}` },
       { k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (b.dateFormatted || String(b.year || '—')) },
-      { k: 'GÊNERO', v: b.genreResolved }
+      { k: genreLabel(b).toUpperCase(), v: genreTag(b) }
     ] : [
-      { k: 'AUTOR', v: b.author }, { k: 'GÊNERO', v: b.genreResolved }, { k: 'CONCLUSÃO', v: '100% Concluída' }
+      { k: 'AUTOR', v: b.author }, { k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { k: 'CONCLUSÃO', v: '100% Concluída' }
     ]);
     const colW = (boxW - 48) / 3, textTopY = rm.isReading ? (by + 92) : (by + 104);
     cols.forEach((col, i) => {
@@ -3387,15 +3663,17 @@ function getTodayFormatted() {
   }
   function drawAnnualCheckpointMint(c, s, showStats, showStars) {
     const fav = s.favoriteBook || s.longestBook;
-    const gridItems = showStats ? [
-      { ico: '◉', k: 'LIVROS LIDOS', v: String(s.totalBooks) }, { ico: '◈', k: 'PÁGINAS LIDAS', v: s.totalPages.toLocaleString('pt-BR') },
-      { ico: '★', k: s.occasion === 'monthly' ? 'MÉDIA P/ LIVRO' : 'MÊS ÁPICE', v: s.occasion === 'monthly' ? `${s.avgPages} págs` : s.bestMonth },
-      { ico: '⚡', k: 'DIA MAIS FORTE', v: s.bestWeekday.split('-')[0] }, { ico: '✦', k: 'GÊNERO #1', v: s.topGenres[0]?.name || '—' }, { ico: '❖', k: 'AUTOR #1', v: s.topAuthors[0]?.name || '—' }
+    const pick = factPicker(s, ...(showStats ? [] : ['longest'])), ICO = { author: '❖', authors: '❖', genre: '✦', genres: '✦', day: '⚡' };
+    const item = (...order) => { const f = pick(...order); return { ico: ICO[f.id] || '★', k: f.id === 'day' ? 'DIA MAIS FORTE' : f.id === 'month' ? 'MÊS ÁPICE' : f.label.toUpperCase(), v: f.value }; };
+    const gridItems = (showStats ? [
+      { ico: '◉', k: s.facts.books.label.toUpperCase(), v: s.facts.books.value }, s.totalPages ? { ico: '◈', k: 'PÁGINAS LIDAS', v: s.totalPages.toLocaleString('pt-BR') } : item('rating', 'month'),
+      s.occasion === 'monthly' && s.avgPages ? { ico: '★', k: 'MÉDIA P/ LIVRO', v: `${s.avgPages} págs` } : item('month', 'rating', 'avg', 'longest'),
+      item('day', 'rating', 'avg', 'longest'), item('genre', 'genres', 'longest', 'avg'), item('author', 'authors', 'longest')
     ] : [
-      { ico: '✦', k: 'GÊNERO #1', v: s.topGenres[0]?.name || '—' }, { ico: '❖', k: 'AUTOR #1', v: s.topAuthors[0]?.name || '—' },
-      { ico: '◉', k: 'LIVRO FAVORITO', v: fav?.title || '—' }, { ico: '◈', k: 'MAIOR OBRA', v: s.longestBook?.title || '—' }
-    ];
-    drawCheckpointMintBase(c, { s, book: fav, topTag: showStats ? `LVL ${s.totalPages}` : 'LVL LEITOR', cardSub: `CHECKPOINT ${s.heroStamp} • #01`, cardRightCode: `${s.totalBooks}L`, eyebrowText: `⚑  CHECKPOINT • ${s.periodShort.toUpperCase()}`, headlineWord: 'RESUMO', gridItems, starRating: fav ? fav.rating : 0, showStars, progressPct: null });
+      item('genre', 'genres', 'rating', 'month'), item('author', 'authors'),
+      { ico: '◉', k: fav?.rating ? 'LIVRO FAVORITO' : 'LIVRO EM DESTAQUE', v: fav?.title || '—' }, s.facts.longest ? { ico: '◈', k: 'MAIOR OBRA', v: s.facts.longest.value } : item('month', 'day', 'rating')
+    ]).filter(it => it.v);
+    drawCheckpointMintBase(c, { s, book: fav, topTag: showStats && s.totalPages ? `LVL ${s.totalPages}` : 'LVL LEITOR', cardSub: `CHECKPOINT ${s.heroStamp} • #01`, cardRightCode: `${s.totalBooks}L`, eyebrowText: `⚑  CHECKPOINT • ${s.periodShort.toUpperCase()}`, headlineWord: 'RESUMO', gridItems, starRating: fav ? fav.rating : 0, showStars, progressPct: null });
   }
   function drawSingleCheckpointMint(c, s, showStats, showStars) {
     const b = s.singleBook, rm = getSingleReadingMetrics(b);
@@ -3403,18 +3681,18 @@ function getTodayFormatted() {
       { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
       { ico: '◈', k: 'PROGRESSO', v: `${rm.progressText} (${rm.pct}%)` },
       { ico: '★', k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') },
-      { ico: '✦', k: 'GÊNERO', v: b.genreResolved || 'Literatura' }, { ico: '⚡', k: 'STATUS', v: 'Em andamento' }
+      { ico: '✦', k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { ico: '⚡', k: 'STATUS', v: 'Em andamento' }
     ] : [
       { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
-      { ico: '✦', k: 'GÊNERO', v: b.genreResolved || 'Literatura' }, { ico: '⚡', k: 'PROGRESSO', v: `${rm.pct}% lido` }
+      { ico: '✦', k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { ico: '⚡', k: 'PROGRESSO', v: `${rm.pct}% lido` }
     ]) : (showStats ? [
       { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
       { ico: '◈', k: 'PÁGINAS', v: b.pages ? `${b.pages.toLocaleString('pt-BR')} págs` : '—' },
       { ico: '★', k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (b.dateFormatted || String(b.year || '100% Lido')) },
-      { ico: '✦', k: 'GÊNERO', v: b.genreResolved || 'Literatura' }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }
+      { ico: '✦', k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }
     ] : [
       { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
-      { ico: '✦', k: 'GÊNERO', v: b.genreResolved || 'Literatura' }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }
+      { ico: '✦', k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }
     ]);
     drawCheckpointMintBase(c, {
       s, book: b,
@@ -3423,7 +3701,7 @@ function getTodayFormatted() {
       cardRightCode: `${rm.pct}%`,
       eyebrowText: rm.isReading ? '⚑  CHECKPOINT • LEITURA EM ANDAMENTO' : `⚑  CHECKPOINT • ${(b.dateFormatted || 'LIVRO CONCLUÍDO').toUpperCase()}`,
       headlineWord: rm.isReading ? 'LENDO' : 'CONCLUÍDO',
-      gridItems, starRating: b.rating || 5, showStars, progressPct: rm.isReading ? rm.pct : null
+      gridItems, starRating: b.rating, showStars, progressPct: rm.isReading ? rm.pct : null
     });
   }
   function drawTemplateTicketHolo(c, s, isDark, showStats, showStars) {
@@ -3438,12 +3716,13 @@ function getTodayFormatted() {
     drawGlobeWireframe(c, W / 2, topY + 75, 58, 22, '#181A1F', 2.5);
     c.textAlign = 'center'; c.fillStyle = '#181A1F'; c.font = '700 24px "Plus Jakarta Sans", sans-serif'; c.fillText(s.periodShort.toUpperCase(), W / 2, topY + 145);
     c.save(); c.fillStyle = '#14161A';
-    fitText(c, showStats ? `${s.totalBooks} LIVROS` : (s.heroStamp || 'LEITURAS'), W / 2, topY + 395, tw - 120, 124, '"Plus Jakarta Sans", sans-serif', '800');
+    fitText(c, showStats ? `${s.totalBooks} ${s.totalBooks === 1 ? 'LIVRO' : 'LIVROS'}` : (s.heroStamp || 'LEITURAS'), W / 2, topY + 395, tw - 120, 124, '"Plus Jakarta Sans", sans-serif', '800');
     c.strokeStyle = '#14161A'; c.lineWidth = 5; c.beginPath(); c.ellipse(W / 2, topY + 350, 315, 86, -0.14, 0, Math.PI * 2); c.stroke(); c.restore();
     c.fillStyle = '#181A1F'; c.font = '700 28px "Plus Jakarta Sans", sans-serif';
-    c.fillText(showStats ? `+  ${s.totalPages.toLocaleString('pt-BR')} PÁGINAS  +` : `+  ${(s.topAuthors[0]?.name || 'LEITOR').toUpperCase()}  +`, W / 2, topY + 530);
+    const pick = factPicker(s, 'avg'), lead = showStats && s.totalPages ? `${s.totalPages.toLocaleString('pt-BR')} PÁGINAS` : (s.facts.author || s.topBooks[0] && { value: s.topBooks[0].title }).value.toUpperCase();
+    fitText(c, `+  ${lead}  +`, W / 2, topY + 530, tw - 100, 28, '"Plus Jakarta Sans", sans-serif', '700');
     roundRect(c, W / 2 - 155, topY + 625, 310, 38, 19, 'rgba(255,255,255,0.45)', '#181A1F', 2.5);
-    c.font = '700 18px "JetBrains Mono", monospace'; c.fillText((s.topGenres[0]?.name || 'LITERATURA').toUpperCase().slice(0, 20), W / 2, topY + 651);
+    c.fillStyle = '#181A1F'; fitText(c, (s.facts.genre?.value || (s.topGenres.length > 1 ? `${s.topGenres.length} gêneros` : s.topGenres[0]?.name) || 'Minhas leituras').toUpperCase(), W / 2, topY + 651, 278, 18, '"JetBrains Mono", monospace', '700');
 
     const stubBg = isDark ? '#1A2322' : '#DCDDE1', stubText = isDark ? '#ECFDF9' : '#14161A', stubMuted = isDark ? '#8ABFB3' : '#555A64';
     roundRect(c, tx, botY, tw, botH, 36, stubBg);
@@ -3456,22 +3735,24 @@ function getTodayFormatted() {
     c.fillStyle = stubText; c.font = '800 34px "Plus Jakarta Sans", sans-serif';
     wrapText(c, (s.favoriteBook?.title || s.longestBook?.title || 'RETROSPECTIVA').toUpperCase(), tx + 52, botY + 114, 460, 38, 2);
     c.textAlign = 'right'; c.fillStyle = isDark ? '#5BF2D6' : '#14161A'; c.font = '800 54px "JetBrains Mono", monospace'; c.fillText(`${s.heroStamp}:`, tx + tw - 52, botY + 108);
-    c.font = '700 26px "JetBrains Mono", monospace'; c.fillStyle = stubMuted; c.fillText(showStats ? `${s.avgPages} P/LIV` : 'EDIÇÃO', tx + tw - 52, botY + 150);
+    c.font = '700 26px "JetBrains Mono", monospace'; c.fillStyle = stubMuted; c.fillText(showStats && s.avgPages ? `${s.avgPages} P/LIV` : 'EDIÇÃO', tx + tw - 52, botY + 150);
 
     c.textAlign = 'left';
-    const gridData = showStats ? [
-      { k1: 'LIVROS', k2: 'LIDOS', v: String(s.totalBooks), x: tx + 52, y: botY + 265 }, { k1: 'PÁGINAS', k2: 'TOTAIS', v: s.totalPages.toLocaleString('pt-BR'), x: tx + 440, y: botY + 265 },
-      { k1: 'DIA TOP', k2: 'RITMO', v: s.bestWeekday.split('-')[0].toUpperCase(), x: tx + 52, y: botY + 375 }, { k1: s.occasion === 'monthly' ? 'MÊS' : 'MÊS TOP', k2: 'ÁPICE', v: (s.occasion === 'monthly' ? MONTHS_PT[s.selectedMonth] : s.bestMonth).slice(0, 9).toUpperCase(), x: tx + 440, y: botY + 375 },
-      { k1: 'AUTOR #1', k2: 'DESTAQUE', v: (s.topAuthors[0]?.name || '—').slice(0, 14).toUpperCase(), x: tx + 52, y: botY + 485 }, { k1: 'GÊNERO #1', k2: 'TEMAS', v: (s.topGenres[0]?.name || '—').slice(0, 13).toUpperCase(), x: tx + 440, y: botY + 485 }
+    const TWO = { author: ['AUTOR #1', 'DESTAQUE'], genre: ['GÊNERO #1', 'TEMAS'], day: ['DIA TOP', 'RITMO'], month: ['MÊS TOP', 'ÁPICE'] };
+    const cell = (...order) => { const f = pick(...order), [w1, ...rest] = f.label.toUpperCase().split(' '); const [k1, k2] = TWO[f.id] || [w1, rest.join(' ')]; return { k1, k2, v: f.value.toUpperCase() }; };
+    const gridData = (showStats ? [
+      { k1: s.totalBooks === 1 ? 'LIVRO' : 'LIVROS', k2: s.totalBooks === 1 ? 'LIDO' : 'LIDOS', v: String(s.totalBooks) }, s.totalPages ? { k1: 'PÁGINAS', k2: 'TOTAIS', v: s.totalPages.toLocaleString('pt-BR') } : cell('rating', 'authors'),
+      cell('day', 'rating', 'longest'), s.occasion === 'monthly' ? { k1: 'MÊS', k2: 'ÁPICE', v: (MONTHS_PT[s.selectedMonth] || 'Geral').toUpperCase() } : cell('month', 'rating', 'avg'),
+      cell('author', 'authors', 'longest'), cell('genre', 'genres', 'longest')
     ] : [
-      { k1: 'AUTOR #1', k2: 'DESTAQUE', v: (s.topAuthors[0]?.name || '—').slice(0, 14).toUpperCase(), x: tx + 52, y: botY + 275 }, { k1: 'GÊNERO #1', k2: 'TEMAS', v: (s.topGenres[0]?.name || '—').slice(0, 13).toUpperCase(), x: tx + 440, y: botY + 275 },
-      { k1: 'LIVRO #2', k2: 'ESTANTE', v: (s.topBooks[1]?.title || s.topBooks[0]?.title || '—').slice(0, 14).toUpperCase(), x: tx + 52, y: botY + 405 }, { k1: 'RITMO', k2: 'DIA TOP', v: s.bestWeekday.split('-')[0].toUpperCase(), x: tx + 440, y: botY + 405 }
-    ];
+      cell('author', 'authors'), cell('genre', 'genres', 'longest'),
+      s.topBooks[1] ? { k1: 'LIVRO #2', k2: 'ESTANTE', v: s.topBooks[1].title.toUpperCase() } : cell('longest', 'month'), cell('day', 'rating', 'longest', 'month')
+    ]).filter(it => it.v).map((it, i) => ({ ...it, x: i % 2 ? tx + 440 : tx + 52, y: botY + (showStats ? 265 + Math.floor(i / 2) * 110 : 275 + Math.floor(i / 2) * 130) }));
     gridData.forEach(item => {
       c.fillStyle = stubMuted; c.font = '700 17px "JetBrains Mono", monospace'; c.fillText(item.k1, item.x, item.y); c.fillText(item.k2, item.x, item.y + 22);
-      c.fillStyle = stubText; c.font = '800 36px "Plus Jakarta Sans", sans-serif'; wrapText(c, item.v, item.x + 118, item.y + 20, 240, 38, 1);
+      c.fillStyle = stubText; fitTwoLines(c, item.v, item.x + 118, item.y + 20, 226, 36, '"Plus Jakarta Sans", sans-serif', '800');
     });
-    if (showStars && s.favoriteBook) drawStarRow(c, s.favoriteBook.rating, tx + 52, botY + 550, 30, isDark ? '#5BF2D6' : '#14161A', isDark ? '#324844' : '#B7BBC2', 'left');
+    if (showStars && s.favoriteBook) drawStarRow(c, s.favoriteBook.rating, tx + 52, botY + 558, 30, isDark ? '#5BF2D6' : '#14161A', isDark ? '#324844' : '#B7BBC2', 'left');
     c.strokeStyle = isDark ? '#324844' : '#B7BBC2'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx + 46, botY + 575); c.lineTo(tx + tw - 46, botY + 575); c.stroke();
     drawChecker(c, tx + 52, botY + 625, 11, 4, 15, stubText, 'transparent'); drawBarcode(c, tx + 275, botY + 625, 290, 62, stubText, false);
     c.save(); c.strokeStyle = stubText; c.lineWidth = 2.5; c.beginPath(); c.arc(tx + tw - 115, botY + 655, 50, 0, Math.PI * 2); c.stroke();
@@ -3495,10 +3776,13 @@ function getTodayFormatted() {
     titleGrad.addColorStop(0, '#BCEFFF'); titleGrad.addColorStop(0.5, '#F9E7B2'); titleGrad.addColorStop(1, '#A7F3D0');
     c.fillStyle = titleGrad; fitText(c, s.periodTitle.toUpperCase(), 70, 295, 940, 72, '"Plus Jakarta Sans", sans-serif', '800');
 
+    const pick = factPicker(s, 'avg'), pace = [pick.only('day', 'rating'), s.occasion === 'monthly' ? { value: MONTHS_PT[s.selectedMonth] || 'Geral' } : pick.only('month')].filter(Boolean).map(f => f.value.toUpperCase());
+    const genreLines = s.topGenres.slice(0, 3).map(g => showStats ? `${g.name} (${g.count})` : g.name), hasGenres = genreLines.length > 0; // sem gênero conhecido, a caixa fala só do ritmo
+    const short = (t, n) => t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t;
     const cards = [
-      { y: 350, leftBg: '#C81E2B', accent: '#1E3A8A', barBg: '#C81E2B', title: showStats ? 'LIVROS CONCLUÍDOS' : 'TOP LIVROS', pills: [s.periodShort.toUpperCase().slice(0, 14), s.readingNowCount ? `${s.readingNowCount} LENDO` : 'ESTANTE'], lines: s.topBooks.slice(0, 3).map(b => b.title.slice(0, 20)), bigLabel: showStats ? 'TOTAL' : 'TOP 1', bigNum: showStats ? String(s.totalBooks) : `#1`, book: s.favoriteBook },
-      { y: 775, leftBg: '#2F4838', accent: '#EA580C', barBg: '#2F4838', title: showStats ? 'PÁGINAS & AUTORES' : 'AUTORES FAVORITOS', pills: [showStats ? `${s.avgPages} P/LIVRO` : 'DESTAQUES', 'TOP 3'], lines: s.topAuthors.slice(0, 3).map(a => showStats ? `${a.name.slice(0, 15)} (${a.count})` : a.name.slice(0, 18)), bigLabel: showStats ? 'PÁGS' : 'AUTORES', bigNum: showStats ? s.totalPages.toLocaleString('pt-BR') : String(s.topAuthors.length), book: s.longestBook },
-      { y: 1200, leftBg: '#71C4A7', accent: '#7E22CE', barBg: '#0F172A', title: 'GÊNEROS & RITMO', pills: [s.bestWeekday.split('-')[0].toUpperCase(), (s.occasion === 'monthly' ? MONTHS_PT[s.selectedMonth] : s.bestMonth).toUpperCase()], lines: s.topGenres.slice(0, 3).map(g => showStats ? `${g.name.slice(0, 15)} (${g.count})` : g.name.slice(0, 18)), bigLabel: showStats ? 'TOP' : 'GÊNEROS', bigNum: showStats ? `${s.bestMonthCount || s.totalBooks}x` : String(s.topGenres.length), book: s.readingNowBook || s.shortestBook || s.topBooks[1] }
+      { y: 350, leftBg: '#C81E2B', accent: '#1E3A8A', barBg: '#C81E2B', title: showStats ? (s.totalBooks === 1 ? 'LIVRO CONCLUÍDO' : 'LIVROS CONCLUÍDOS') : 'TOP LIVROS', pills: [s.periodShort.toUpperCase(), s.readingNowCount ? `${s.readingNowCount} LENDO` : 'ESTANTE'], lines: s.topBooks.slice(0, 3).map(b => short(b.title, 34)), bigLabel: showStats ? 'TOTAL' : 'TOP 1', bigNum: showStats ? String(s.totalBooks) : `#1`, book: s.favoriteBook },
+      { y: 775, leftBg: '#2F4838', accent: '#EA580C', barBg: '#2F4838', title: !s.topAuthors.length ? 'MINHA ESTANTE' : showStats ? (s.totalPages ? 'PÁGINAS & AUTORES' : 'AUTORES') : 'AUTORES FAVORITOS', pills: [showStats && s.avgPages ? `${s.avgPages} P/LIVRO` : 'DESTAQUES', ...(s.topAuthors.length > 2 ? ['TOP 3'] : [])], lines: s.topAuthors.slice(0, 3).map(a => showStats ? `${a.name} (${a.count})` : a.name).concat(s.topAuthors.length ? [] : ['Autor não informado']), bigLabel: showStats && s.totalPages ? 'PÁGS' : s.topAuthors.length ? 'AUTORES' : 'LIVROS', bigNum: showStats && s.totalPages ? s.totalPages.toLocaleString('pt-BR') : String(s.topAuthors.length || s.totalBooks), book: s.longestBook },
+      { y: 1200, leftBg: '#71C4A7', accent: '#7E22CE', barBg: '#0F172A', title: hasGenres ? 'GÊNEROS & RITMO' : 'RITMO DE LEITURA', pills: pace.length ? pace : [s.periodShort.toUpperCase()], lines: hasGenres ? genreLines : [pick('first'), pick('last')].filter(f => f.value).map(f => `${f.label}: ${f.value}`), bigLabel: showStats && s.facts.month ? 'TOP' : hasGenres ? 'GÊNEROS' : 'LIVROS', bigNum: showStats && s.facts.month ? `${s.bestMonthCount}x` : String(hasGenres ? s.topGenres.length : s.totalBooks), book: s.readingNowBook || s.shortestBook || s.topBooks[1] }
     ];
     cards.forEach((cd, idx) => {
       const y = cd.y, h = 385;
@@ -3516,7 +3800,7 @@ function getTodayFormatted() {
       cd.pills.forEach(pl => { c.font = '700 16px "JetBrains Mono", monospace'; const pw = c.measureText(pl).width + 26; roundRect(c, px, y + 92, pw, 32, 16, 'transparent', '#14161A', 2); c.fillStyle = '#14161A'; c.fillText(pl, px + 13, y + 114); px += pw + 10; });
       roundRect(c, rx + 28, y + 148, 285, 148, 16, cd.accent);
       c.fillStyle = '#FFFFFF'; c.font = '700 20px "Plus Jakarta Sans", sans-serif';
-      cd.lines.forEach((ln, li) => wrapText(c, `• ${ln}`, rx + 44, y + 188 + li * 42, 255, 24, 1));
+      cd.lines.forEach((ln, li) => fitTwoLines(c, `• ${ln}`, rx + 44, y + 188 + li * 42, 255, 20, '"Plus Jakarta Sans", sans-serif', '700'));
       c.fillStyle = cd.accent; c.font = '800 22px "JetBrains Mono", monospace'; c.fillText(cd.bigLabel, rx + 332, y + 282);
       c.textAlign = 'right'; c.fillStyle = idx === 1 ? '#EA580C' : (idx === 0 ? '#1E3A8A' : '#14161A');
       fitText(c, cd.bigNum, rx + rw - 28, y + 286, 210, 108, '"Plus Jakarta Sans", sans-serif', '800'); c.textAlign = 'left';
@@ -3526,8 +3810,8 @@ function getTodayFormatted() {
     });
 
     c.fillStyle = '#9CA3AF'; c.font = '600 20px "JetBrains Mono", monospace';
-    c.fillText(`* MAIOR LIVRO: ${(s.longestBook?.title || '—').slice(0, 32).toUpperCase()}`, 70, 1655);
-    c.fillText(`* DIA MAIS ATIVO: ${s.bestWeekday.toUpperCase()}`, 70, 1695);
+    [s.facts.longest, s.facts.day && { label: 'Dia mais ativo', value: s.facts.day.value }, s.facts.rating].filter(Boolean).slice(0, 2)
+      .forEach((f, i) => fitText(c, `* ${f.label}: ${f.value}`.toUpperCase(), 70, 1655 + i * 40, 750, 20, '"JetBrains Mono", monospace', '600'));
     roundRect(c, 845, 1615, 165, 165, 16, '#FFFFFF'); drawChecker(c, 862, 1632, 7, 7, 18, '#14161A', '#FFFFFF');
     c.save(); c.textAlign = 'left'; c.fillStyle = 'rgba(234,234,234,0.72)'; c.font = '700 22px "JetBrains Mono", monospace';
     if (s.readerName) drawSignFooter(c, `${s.readerName.toUpperCase()} • ${s.periodShort.toUpperCase()}`, 70, H - 52, 34);
@@ -3555,25 +3839,31 @@ function getTodayFormatted() {
       roundRect(c, fx + 8, fy + 8, fw - 16, fh - 16, 10, grad);
       c.fillStyle = '#FFFFFF'; c.font = '700 20px "JetBrains Mono", monospace'; c.fillText('DESTAQUE DO PERÍODO', fx + 36, fy + 76);
       c.font = '700 50px "Fraunces", Georgia, serif'; wrapText(c, feat.title, fx + 36, fy + 225, fw - 72, 60, 4);
-      c.font = '600 26px "Plus Jakarta Sans", sans-serif'; wrapText(c, showStats ? `${feat.author} • ${feat.pages} págs` : feat.author, fx + 36, fy + fh - 56, fw - 72, 30, 1);
+      c.font = '600 26px "Plus Jakarta Sans", sans-serif'; oneLine(c, showStats && feat.pages ? `${feat.author} • ${feat.pages} págs` : feat.author, fx + 36, fy + fh - 56, fw - 72);
     }
 
     const col1X = 95, col2X = 560, listY = 1020;
     c.fillStyle = muted; c.font = '600 28px "Plus Jakarta Sans", sans-serif'; c.fillText('Top autores', col1X, listY); c.fillText('Top livros', col2X, listY);
-    s.topAuthors.slice(0, 5).forEach((a, i) => { const y = listY + 64 + i * 56; c.fillStyle = fg; c.font = '800 34px "Plus Jakarta Sans", sans-serif'; c.fillText(String(i + 1), col1X, y); c.font = '700 32px "Plus Jakarta Sans", sans-serif'; wrapText(c, a.name, col1X + 44, y, 390, 36, 1); });
+    s.topAuthors.slice(0, 5).forEach((a, i) => { const y = listY + 64 + i * 56; c.fillStyle = fg; c.font = '800 34px "Plus Jakarta Sans", sans-serif'; c.fillText(String(i + 1), col1X, y); c.font = '700 32px "Plus Jakarta Sans", sans-serif'; fitText(c, a.name, col1X + 44, y, 390, 32, '"Plus Jakarta Sans", sans-serif', '700'); });
     s.topBooks.slice(0, 5).forEach((b, i) => { const y = listY + 64 + i * 56; c.fillStyle = fg; c.font = '800 34px "Plus Jakarta Sans", sans-serif'; c.fillText(String(i + 1), col2X, y); c.font = '700 32px "Plus Jakarta Sans", sans-serif'; wrapText(c, b.title, col2X + 44, y, 405, 36, 1); });
 
     const statY = 1435; c.fillStyle = muted; c.font = '600 28px "Plus Jakarta Sans", sans-serif';
-    if (showStats) {
-      c.fillText(`Páginas lidas (${s.totalBooks} livros)`, col1X, statY); c.fillText('Top gênero', col2X, statY);
+    const pick = factPicker(s, 'month', 'day'), fG = pick('genre', 'genres', 'longest');
+    if (showStats && s.totalPages) {
+      c.fillText(`Páginas lidas (${s.totalBooks} ${s.totalBooks === 1 ? 'livro' : 'livros'})`, col1X, statY);
       c.fillStyle = fg; c.font = '800 84px "Plus Jakarta Sans", sans-serif'; c.fillText(s.totalPages.toLocaleString('pt-BR'), col1X, statY + 95);
     } else {
-      c.fillText('Destaque em estante', col1X, statY); c.fillText('Top gênero', col2X, statY);
-      c.fillStyle = fg; fitText(c, s.topAuthors[0]?.name || '—', col1X, statY + 86, 430, 54, '"Fraunces", serif', '700');
+      const f = showStats ? pick('books') : pick('author', 'authors');
+      c.fillText(f.id === 'author' ? 'Destaque em estante' : f.label, col1X, statY);
+      c.fillStyle = fg; fitText(c, f.value, col1X, statY + 86, 430, f.value.length < 5 ? 84 : 54, '"Fraunces", serif', '700');
     }
-    c.fillStyle = fg; fitText(c, s.topGenres[0]?.name || 'Ficção', col2X, statY + 86, 440, 62, '"Plus Jakarta Sans", sans-serif', '800');
-    if (showStars && feat) drawStarRow(c, feat.rating, col1X, 1618, 34, accent, muted, 'left');
-    else { c.fillStyle = muted; c.font = '600 24px "Plus Jakarta Sans", sans-serif'; c.fillText(s.occasion === 'monthly' ? `Dia mais ativo: ${s.bestWeekday}` : `Dia mais ativo: ${s.bestWeekday} • Mês top: ${s.bestMonth}`, col1X, 1615); }
+    c.fillStyle = muted; c.font = '600 28px "Plus Jakarta Sans", sans-serif'; c.fillText(fG.id === 'genre' ? 'Top gênero' : fG.label, col2X, statY);
+    c.fillStyle = fg; fitTwoLines(c, fG.value, col2X, statY + 86, 440, 62, '"Plus Jakarta Sans", sans-serif', '800');
+    if (showStars && feat && feat.rating) drawStarRow(c, feat.rating, col1X, 1618, 34, accent, muted, 'left');
+    else {
+      const bits = [s.facts.day && `Dia mais ativo: ${s.facts.day.value}`, s.occasion !== 'monthly' && s.facts.month && `Mês top: ${s.facts.month.value}`].filter(Boolean);
+      c.fillStyle = muted; c.font = '600 24px "Plus Jakarta Sans", sans-serif'; c.fillText(bits.join(' • '), col1X, 1615);
+    }
 
     c.save(); c.textAlign = 'left'; c.fillStyle = muted; c.font = '700 24px "JetBrains Mono", monospace';
     if (s.readerName) drawSignFooter(c, `${s.readerName.toUpperCase()} • ${s.heroStamp}`, 95, 1755, 36);
@@ -3600,7 +3890,7 @@ function getTodayFormatted() {
     c.strokeStyle = '#18181B'; c.lineWidth = 4; c.beginPath(); c.ellipse(W / 2, topY + 335, 305, 84, -0.1, 0, Math.PI * 2); c.stroke();
     c.font = '800 96px "Plus Jakarta Sans", sans-serif';
     c.fillText(`${rm.pct}% LIDO`, W / 2, topY + 368);
-    c.font = '700 26px "Plus Jakarta Sans", sans-serif'; c.fillText(`+  ${b.genreResolved.toUpperCase()}  +`, W / 2, topY + 515);
+    c.font = '700 26px "Plus Jakarta Sans", sans-serif'; c.fillText(`+  ${genreTag(b).toUpperCase()}  +`, W / 2, topY + 515);
 
     roundRect(c, tx, botY, tw, botH, 36, '#DCDDE1');
     c.fillStyle = '#0A0A0C'; c.beginPath(); c.arc(tx, botY, 24, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(tx + tw, botY, 24, 0, Math.PI * 2); c.fill();
@@ -3775,7 +4065,7 @@ function getTodayFormatted() {
     }
     c.fillStyle = '#9A6B19'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
     drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
-    if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#B47B18', 'rgba(20, 20, 22, 0.18)', 'center');
+    if (showStars) drawStarRow(c, b.rating, W / 2, ly.rY, ly.rS, '#B47B18', 'rgba(20, 20, 22, 0.18)', 'center');
     c.strokeStyle = 'rgba(180, 123, 24, 0.45)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#111115', boxBorder: '#B47B18', pagesCol: '#FFFFFF', bmCol: '#059669', retroCol: '#141417', bookCol: '#047857' }, s.readerName);
     c.restore();
@@ -3858,7 +4148,7 @@ function getTodayFormatted() {
     }
     c.fillStyle = '#99F6E4'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
     drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
-    if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#FACC15', 'rgba(255, 255, 255, 0.18)', 'center');
+    if (showStars) drawStarRow(c, b.rating, W / 2, ly.rY, ly.rS, '#FACC15', 'rgba(255, 255, 255, 0.18)', 'center');
 
     c.strokeStyle = 'rgba(94, 234, 212, 0.24)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, dividerY); c.lineTo(W - 220, dividerY); c.stroke();
     drawSpecialBrand(c, W / 2, brandY, ly.bSc, { boxBg: '#071D22', boxBorder: 'rgba(250, 204, 21, 0.55)', pagesCol: '#FFFFFF', bmCol: '#2DD4BF', retroCol: '#F5F5F3', bookCol: '#5EEAD4' }, s.readerName);
@@ -3927,7 +4217,7 @@ function getTodayFormatted() {
     }
     c.fillStyle = '#C7C5C0'; c.font = `800 ${ly.metaFont}px "JetBrains Mono", monospace`;
     drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.metaY);
-    if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.starsY, ly.starsSize, '#D8A47F', 'rgba(255, 255, 255, 0.18)', 'center');
+    if (showStars) drawStarRow(c, b.rating, W / 2, ly.starsY, ly.starsSize, '#D8A47F', 'rgba(255, 255, 255, 0.18)', 'center');
 
     c.strokeStyle = 'rgba(216, 164, 127, 0.28)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, dividerY); c.lineTo(W - 220, dividerY); c.stroke();
     drawSpecialBrand(c, W / 2, brandY, ly.brandScale, { boxBg: '#141418', boxBorder: 'rgba(216, 164, 127, 0.55)', pagesCol: '#FFFFFF', bmCol: '#D8A47F', retroCol: '#F5F5F3', bookCol: '#D8A47F' }, s.readerName);
@@ -3960,7 +4250,7 @@ function getTodayFormatted() {
     }
     c.fillStyle = '#D4D4D8'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
     drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
-    if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#F4F4F5', 'rgba(255, 255, 255, 0.18)', 'center');
+    if (showStars) drawStarRow(c, b.rating, W / 2, ly.rY, ly.rS, '#F4F4F5', 'rgba(255, 255, 255, 0.18)', 'center');
     c.strokeStyle = 'rgba(255, 255, 255, 0.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#18181B', boxBorder: 'rgba(255,255,255,0.45)', pagesCol: '#FFFFFF', bmCol: '#E4E4E7', retroCol: '#F4F4F5', bookCol: '#A1A1AA' }, s.readerName);
     c.restore();
@@ -4013,7 +4303,7 @@ function drawSpecialJogosVorazesDark(c, s, spec, showStats, showStars) {
     }
     c.fillStyle = '#FDE68A'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
     drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
-    if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center');
+    if (showStars) drawStarRow(c, b.rating, W / 2, ly.rY, ly.rS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center');
     c.strokeStyle = 'rgba(255, 248, 245, 0.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#180606', boxBorder: 'rgba(250, 204, 21, 0.5)', pagesCol: '#FFF7F5', bmCol: '#FACC15', retroCol: '#FFF7F5', bookCol: '#FACC15' }, s.readerName);
     c.restore();
@@ -4052,7 +4342,7 @@ function drawSpecialJogosVorazesDark(c, s, spec, showStats, showStars) {
     }
     c.fillStyle = '#3B4840'; c.font = `800 ${ly.mF}px "JetBrains Mono", monospace`;
     drawCleanText(c, `${(b.genreResolved || spec.genre).toUpperCase()} • ${rm.isReading ? `${rm.pct}% LIDO` : formatSpecialDateTag(b)}`, W / 2, ly.mY);
-    if (showStars) drawStarRow(c, b.rating || 5, W / 2, ly.rY, ly.rS, '#9E762F', 'rgba(35, 43, 38, 0.2)', 'center');
+    if (showStars) drawStarRow(c, b.rating, W / 2, ly.rY, ly.rS, '#9E762F', 'rgba(35, 43, 38, 0.2)', 'center');
     c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(220, ly.dY); c.lineTo(W - 220, ly.dY); c.stroke();
     drawSpecialBrand(c, W / 2, ly.bY, ly.bSc, { boxBg: '#232B26', boxBorder: '#9E762F', pagesCol: '#F4F5F3', bmCol: '#B8924A', retroCol: '#232B26', bookCol: '#8C6623' }, s.readerName);
     c.restore();
@@ -4218,10 +4508,10 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
 
     const authorY = titleY + titleSpan + cfg.gapTitleToAuthor;
     c.fillStyle = 'rgba(221, 214, 254, 0.90)'; c.font = `700 ${cfg.authorSize}px "Plus Jakarta Sans", sans-serif`;
-    wrapText(c, book.author, rx, authorY, rw, cfg.authorSize + 4, 1);
+    oneLine(c, book.author, rx, authorY, rw);
 
     let curY = authorY;
-    if (showStars) { curY = authorY + cfg.gapAuthorToStars; drawStarRow(c, book.rating || 5, rx, curY, cfg.starSize, '#FDE047', 'rgba(255, 255, 255, 0.24)', 'left'); }
+    if (showStars) { curY = authorY + cfg.gapAuthorToStars; drawStarRow(c, book.rating, rx, curY, cfg.starSize, '#FDE047', 'rgba(255, 255, 255, 0.24)', 'left'); }
     if (rm.isReading) {
       drawCanvasProgressBar(c, rx, ruleY - 12, rw - 92, 14, rm.pct, 'rgba(196, 181, 253, 0.22)', '#FDE047');
       c.fillStyle = '#FDE047'; c.font = '800 20px "JetBrains Mono", monospace'; c.textAlign = 'right';
@@ -4234,11 +4524,11 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
       const cols = rm.isReading ? [
         { k: 'PROGRESSO', v: rm.progressText },
         { k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso') },
-        { k: 'GÊNERO', v: book.genreResolved || 'Literatura' }
+        { k: genreLabel(book).toUpperCase(), v: genreTag(book) }
       ] : [
-        { k: 'PÁGINAS', v: (book.pages || 0).toLocaleString('pt-BR') },
+        { k: 'PÁGINAS', v: (book.pages ? book.pages.toLocaleString('pt-BR') : '—') },
         { k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || stampYear) },
-        { k: 'GÊNERO', v: book.genreResolved || 'Literatura' }
+        { k: genreLabel(book).toUpperCase(), v: genreTag(book) }
       ];
       cols.forEach((col, i) => {
         const cx = rx + i * colW;
@@ -4249,7 +4539,7 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
       const footY = rm.isReading ? (ruleY + 54) : (curY + 52);
       c.strokeStyle = 'rgba(196, 181, 253, 0.28)'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(rx, footY - 26); c.lineTo(rightEdge, footY - 26); c.stroke();
       c.fillStyle = '#DDD6FE'; c.font = '800 17px "JetBrains Mono", monospace';
-      drawCleanText(c, `${rm.isReading ? `${rm.pct}% LENDO` : '100% LIDO'}  •  ${(book.genreResolved || 'LITERATURA').toUpperCase()}`, rx, footY + 4);
+      drawCleanText(c, `${rm.isReading ? `${rm.pct}% LENDO` : '100% LIDO'}  •  ${genreTag(book).toUpperCase()}`, rx, footY + 4);
     }
 
     const vig = c.createRadialGradient(sx + sw / 2, sy + sh / 2, 340, sx + sw / 2, sy + sh / 2, 860);
@@ -4367,14 +4657,14 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
       lines.forEach((ln, idx) => drawCleanText(c, ln, leftX, titleY + idx * titleLH));
       const authY = titleY + titleSpan + 30;
       c.fillStyle = '#334155'; c.font = `700 ${showStars ? 20 : 22}px "Plus Jakarta Sans", sans-serif`;
-      wrapText(c, `por ${b.author}`, leftX, authY, midW - 16, 24, 1);
+      oneLine(c, `por ${b.author}`, leftX, authY, midW - 16);
 
       if (showStars) {
         const divY = authY + 18;
         c.strokeStyle = 'rgba(22, 22, 22, 0.16)'; c.lineWidth = 2; c.beginPath(); c.moveTo(leftX, divY); c.lineTo(leftX + midW - 16, divY); c.stroke();
-        drawStarRow(c, b.rating || 5, leftX, divY + 36, 26, '#E63946', 'rgba(22, 22, 22, 0.18)', 'left');
+        drawStarRow(c, b.rating, leftX, divY + 36, 26, '#E63946', 'rgba(22, 22, 22, 0.18)', 'left');
         c.fillStyle = INK; c.font = '800 16px "JetBrains Mono", monospace';
-        drawCleanText(c, `${(b.rating || 5).toFixed(1)} / 5.0`, leftX + 152, divY + 34);
+        if (b.rating) drawCleanText(c, `${b.rating.toFixed(1)} / 5.0`, leftX + 152, divY + 34);
       }
 
       const boxH = 236, by = bodyCenterY - boxH / 2 + 8;
@@ -4388,11 +4678,11 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
       const cols = rm.isReading ? [
         { k: 'PROGRESSO', v: rm.progressText },
         { k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso') },
-        { k: 'GÊNERO', v: b.genreResolved || 'Literatura' }
+        { k: genreLabel(b).toUpperCase(), v: genreTag(b) }
       ] : [
         { k: 'PÁGINAS', v: `${b.pages ? b.pages.toLocaleString('pt-BR') + ' págs' : '—'}` },
         rm.days > 0 ? { k: 'DURAÇÃO', v: `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` } : { k: 'CONCLUÍDO', v: b.dateFormatted || String(b.year || '—') },
-        { k: 'GÊNERO', v: b.genreResolved || 'Literatura' }
+        { k: genreLabel(b).toUpperCase(), v: genreTag(b) }
       ];
       const cw3 = (blueW - 32) / 3, cyBase = rm.isReading ? (by + 84) : (by + 92);
       cols.forEach((col, i) => {
@@ -4425,7 +4715,7 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
       lines.forEach((ln, idx) => drawCleanText(c, ln, leftX, titleY + idx * titleLH));
       const authY = titleY + titleSpan + 32;
       c.fillStyle = '#334155'; c.font = `700 ${showStars ? 23 : 26}px "Plus Jakarta Sans", sans-serif`;
-      wrapText(c, `por ${b.author}`, leftX, authY, fullW - 12, 28, 1);
+      oneLine(c, `por ${b.author}`, leftX, authY, fullW - 12);
 
       let divY = authY + 20;
       if (rm.isReading) {
@@ -4437,11 +4727,11 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
 
       const footY = divY + 18; let curX = leftX;
       if (showStars) {
-        drawStarRow(c, b.rating || 5, leftX, footY + 28, 30, '#E63946', 'rgba(22, 22, 22, 0.18)', 'left');
+        drawStarRow(c, b.rating, leftX, footY + 28, 30, '#E63946', 'rgba(22, 22, 22, 0.18)', 'left');
         c.fillStyle = INK; c.font = '800 16.5px "JetBrains Mono", monospace';
-        drawCleanText(c, `${(b.rating || 5).toFixed(1)} / 5.0`, leftX + 176, footY + 26); curX = leftX + 288;
+        if (b.rating) drawCleanText(c, `${b.rating.toFixed(1)} / 5.0`, leftX + 176, footY + 26); if (b.rating) curX = leftX + 288;
       }
-      const gTxt = `# ${(b.genreResolved || 'LITERATURA').toUpperCase()}`;
+      const gTxt = `# ${genreTag(b).toUpperCase()}`;
       c.font = '800 14.5px "JetBrains Mono", monospace';
       const gW = Math.max(176, c.measureText(gTxt).width + 34);
       roundRect(c, curX, footY, gW, 38, 19, '#FFFDF7', INK, 2.4);
@@ -4523,8 +4813,8 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
       lines.forEach((ln, idx) => drawCleanText(c, ln, mx, titleY + idx * titleLH));
       const authY = titleY + titleSpan + 32;
       c.fillStyle = MUTED; c.font = `500 ${showStars ? 22 : 25}px "Inter", sans-serif`;
-      wrapText(c, book.author, mx, authY, mw, 28, 1);
-      if (showStars) drawStarRow(c, book.rating || 5, mx, authY + 48, 28, INK, 'rgba(13, 13, 13, 0.2)', 'left');
+      oneLine(c, book.author, mx, authY, mw);
+      if (showStars) drawStarRow(c, book.rating, mx, authY + 48, 28, INK, 'rgba(13, 13, 13, 0.2)', 'left');
       if (rm.isReading) {
         const barY = midBox.y + midBox.h - 42;
         drawCanvasProgressBar(c, mx, barY, mw - 72, 14, rm.pct, PILL_GREY, INK, INK, 2);
@@ -4538,11 +4828,11 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
       drawSparkleBurstOriginalSize(c, specBox.x + specBox.w - 54, specBox.y + 68, -0.22, 0.17);
       const metrics = rm.isReading ? [
         { label: 'progresso', value: `${rm.progressText} (${rm.pct}%)` },
-        { label: 'gênero', value: book.genreResolved || 'Literatura' },
+        { label: genreLabel(book).toLowerCase(), value: genreTag(book) },
         { label: rm.days > 0 ? 'lendo há' : 'início', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') }
       ] : [
         { label: 'páginas', value: book.pages ? `${book.pages.toLocaleString('pt-BR')} págs` : '—' },
-        { label: 'gênero', value: book.genreResolved || 'Literatura' },
+        { label: genreLabel(book).toLowerCase(), value: genreTag(book) },
         { label: rm.days > 0 ? 'duração' : 'conclusão', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || String(book.year || 'Lido')) }
       ];
       metrics.forEach((m, idx) => {
@@ -4562,14 +4852,14 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
       const startY = Math.max(wideBox.y + 24, (wideBox.y + wideBox.h / 2) - blockH / 2);
 
       const w1 = drawPill(c, rm.isReading ? '◷ leitura em andamento' : '✓ leitura concluída', wx, startY, 44, PILL_GREY, INK, '600 19px "Inter", sans-serif', 38);
-      drawPill(c, (book.genreResolved || 'literatura').toLowerCase(), wx + w1 + 12, startY, 44, PILL_GREY, INK, '500 19px "Inter", sans-serif', 38);
+      drawPill(c, genreTag(book).toLowerCase(), wx + w1 + 12, startY, 44, PILL_GREY, INK, '500 19px "Inter", sans-serif', 38);
       const titleY = startY + 100;
       c.fillStyle = INK; c.font = `700 ${titleFont}px "Plus Jakarta Sans", "Inter", sans-serif`; c.textAlign = 'left';
       lines.forEach((ln, idx) => drawCleanText(c, ln, wx, titleY + idx * titleLH));
       const authY = titleY + titleSpan + 36;
       c.fillStyle = MUTED; c.font = `500 ${showStars ? 25 : 28}px "Inter", sans-serif`;
-      wrapText(c, book.author, wx, authY, ww, 30, 1);
-      if (showStars) drawStarRow(c, book.rating || 5, wx, authY + 54, 34, INK, 'rgba(13, 13, 13, 0.2)', 'left');
+      oneLine(c, book.author, wx, authY, ww);
+      if (showStars) drawStarRow(c, book.rating, wx, authY + 54, 34, INK, 'rgba(13, 13, 13, 0.2)', 'left');
       if (rm.isReading) {
         const barY = wideBox.y + wideBox.h - 44;
         drawCanvasProgressBar(c, wx, barY, wideBox.w - 154, 15, rm.pct, PILL_GREY, INK, INK, 2);
@@ -4617,7 +4907,7 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
     c.save(); c.strokeStyle = '#18181B'; c.lineWidth = 3.2; c.beginPath(); c.ellipse(lcx, sy + 226, 134, 52, -0.09, 0, Math.PI * 2); c.stroke();
     c.font = '800 44px "Plus Jakarta Sans", sans-serif'; drawCleanText(c, `${rm.pct}% LIDO`, lcx, sy + 242); c.restore();
 
-    const gTxt = `+ ${(book.genreResolved || 'LITERATURA').toUpperCase()} +`;
+    const gTxt = `+ ${genreTag(book).toUpperCase()} +`;
     c.font = '700 14px "JetBrains Mono", monospace';
     const gW = Math.min(300, Math.max(200, c.measureText(gTxt).width + 36));
     roundRect(c, lcx - gW / 2, sy + 322, gW, 36, 18, 'rgba(255, 255, 255, 0.45)', '#18181B', 2);
@@ -4651,8 +4941,8 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
     lines.forEach((ln, idx) => drawCleanText(c, ln, tx, titleY + idx * cfg.titleLH));
     const authY = titleY + titleSpan + cfg.gapTitleToAuth;
     c.fillStyle = '#4B5563'; c.font = `600 ${cfg.authSize}px "Plus Jakarta Sans", sans-serif`;
-    wrapText(c, book.author, tx, authY, tw, cfg.authSize + 4, 1);
-    if (showStars) drawStarRow(c, book.rating || 5, tx, authY + cfg.gapAuthToStars, cfg.starSize, '#14161A', '#B4B8C0', 'left');
+    oneLine(c, book.author, tx, authY, tw);
+    if (showStars) drawStarRow(c, book.rating, tx, authY + cfg.gapAuthToStars, cfg.starSize, '#14161A', '#B4B8C0', 'left');
     if (rm.isReading) {
       drawCanvasProgressBar(c, tx, ruleY - 10, tw - 76, 13, rm.pct, '#B7BBC2', '#14161A');
       c.fillStyle = '#14161A'; c.font = '800 18px "JetBrains Mono", monospace'; c.textAlign = 'right';
@@ -4672,7 +4962,7 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
         drawCleanText(c, 'PÁGINAS', tx, lineTop + 32);
         drawCleanText(c, rm.days > 0 ? 'DURAÇÃO' : 'DATA DE CONCLUSÃO', tx + 240, lineTop + 32);
         c.fillStyle = '#14161A'; c.font = '800 34px "Plus Jakarta Sans", sans-serif';
-        drawCleanText(c, (book.pages || 0).toLocaleString('pt-BR'), tx, lineTop + 76);
+        drawCleanText(c, (book.pages ? book.pages.toLocaleString('pt-BR') : '—'), tx, lineTop + 76);
         drawCleanText(c, rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || String(book.year || 'Concluído')), tx + 240, lineTop + 76);
       }
     }
@@ -4739,8 +5029,8 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
       lines.forEach((ln, idx) => drawCleanText(c, ln, rx, titleY + idx * titleLH));
       const authY = titleY + titleSpan + 32;
       c.fillStyle = '#A7F3D0'; c.font = `700 ${showStars ? 22 : 25}px "Plus Jakarta Sans", sans-serif`;
-      wrapText(c, `❖  ${book.author}`, rx, authY, rw, 28, 1);
-      if (showStars) drawStarRow(c, book.rating || 5, rx, authY + 44, 28, MINT, 'rgba(116, 247, 216, 0.2)', 'left');
+      oneLine(c, `❖  ${book.author}`, rx, authY, rw);
+      if (showStars) drawStarRow(c, book.rating, rx, authY + 44, 28, MINT, 'rgba(116, 247, 216, 0.2)', 'left');
       if (rm.isReading) {
         drawCanvasProgressBar(c, rx, gridY - 38, rw - 76, 13, rm.pct, 'rgba(116, 247, 216, 0.18)', MINT);
         c.fillStyle = MINT; c.font = '800 17px "JetBrains Mono", monospace'; c.textAlign = 'right';
@@ -4750,11 +5040,11 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
       const gridItems = rm.isReading ? [
         { ico: '◈', k: 'PROGRESSO', v: rm.progressText },
         { ico: '★', k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') },
-        { ico: '✦', k: 'GÊNERO', v: book.genreResolved || 'Literatura' }
+        { ico: '✦', k: genreLabel(book).toUpperCase(), v: genreTag(book) }
       ] : [
         { ico: '◈', k: 'PÁGINAS', v: book.pages ? `${book.pages.toLocaleString('pt-BR')} págs` : '—' },
         { ico: '★', k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || String(book.year || 'Lido')) },
-        { ico: '✦', k: 'GÊNERO', v: book.genreResolved || 'Literatura' }
+        { ico: '✦', k: genreLabel(book).toUpperCase(), v: genreTag(book) }
       ];
       const colW = rw / 3;
       gridItems.forEach((it, idx) => {
@@ -4775,9 +5065,9 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
       lines.forEach((ln, idx) => drawCleanText(c, ln, rx, titleY + idx * titleLH));
       const authY = titleY + titleSpan + 38;
       c.fillStyle = '#A7F3D0'; c.font = `700 ${showStars ? 26 : 28}px "Plus Jakarta Sans", sans-serif`;
-      wrapText(c, `❖  ${book.author}`, rx, authY, rw, 32, 1);
+      oneLine(c, `❖  ${book.author}`, rx, authY, rw);
       let curY = authY;
-      if (showStars) { curY = authY + 52; drawStarRow(c, book.rating || 5, rx, curY, 34, MINT, 'rgba(116, 247, 216, 0.2)', 'left'); }
+      if (showStars) { curY = authY + 52; drawStarRow(c, book.rating, rx, curY, 34, MINT, 'rgba(116, 247, 216, 0.2)', 'left'); }
       if (rm.isReading) {
         drawCanvasProgressBar(c, rx, curY + 22, rw - 82, 14, rm.pct, 'rgba(116, 247, 216, 0.18)', MINT);
         c.fillStyle = MINT; c.font = '800 18px "JetBrains Mono", monospace'; c.textAlign = 'right';
@@ -4786,7 +5076,7 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
       const footY = curY + 48;
       c.strokeStyle = 'rgba(116, 247, 216, 0.24)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(rx, footY - 24); c.lineTo(rightEdge, footY - 24); c.stroke();
       c.fillStyle = MINT; c.font = '700 18px "JetBrains Mono", monospace';
-      drawCleanText(c, `✦  GÊNERO:  ${(book.genreResolved || 'LITERATURA').toUpperCase()}`, rx, footY + 6);
+      drawCleanText(c, `✦  ${genreLabel(book).toUpperCase()}:  ${genreTag(book).toUpperCase()}`, rx, footY + 6);
     }
     c.restore();
     roundRect(c, sx, sy, sw, sh, rad, null, 'rgba(116, 247, 216, 0.45)', 3);
@@ -4916,7 +5206,7 @@ function drawSpecialStickerLeftArtwork(c, artImg, sx, sy, sw, sh, spineX, isWhit
         const titleY = pillY + cfg.pillH + cfg.g1, statusY = titleY + cfg.g2;
         c.fillStyle = '#FFFFFF'; fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Cinzel", Georgia, serif', '900', true, shCol);
         c.fillStyle = '#5EEAD4'; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#E5BD4E', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
+        if (showStars) drawStarRow(c, b.rating, cx, statusY + cfg.g3, cfg.starS, '#E5BD4E', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
         if (rm.isReading) drawCanvasProgressBar(c, rx + 70, statsTopY - 26, rw - 140, 10, rm.pct, 'rgba(94, 234, 212, 0.20)', '#E5BD4E');
 
         c.strokeStyle = 'rgba(229, 189, 78, 0.42)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 10); c.lineTo(rightEdge - 28, statsTopY - 10); c.stroke();
@@ -4941,7 +5231,7 @@ function drawSpecialStickerLeftArtwork(c, artImg, sx, sy, sw, sh, spineX, isWhit
         const titleY = pillY + cfg.pillH + cfg.g1, statusY = titleY + cfg.g2;
         c.fillStyle = '#FFFFFF'; fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Cinzel", Georgia, serif', '900', true, shCol);
         c.fillStyle = '#5EEAD4'; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#E5BD4E', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
+        let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating, cx, curY, cfg.starS, '#E5BD4E', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
         if (rm.isReading) { drawCanvasProgressBar(c, rx + 70, curY + 14, rw - 140, 12, rm.pct, 'rgba(94, 234, 212, 0.20)', '#E5BD4E'); curY += 26; }
         const footY = curY + cfg.gFoot;
         c.strokeStyle = 'rgba(229, 189, 78, 0.42)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 80, footY - 28); c.lineTo(rightEdge - 80, footY - 28); c.stroke();
@@ -4984,7 +5274,7 @@ function drawSpecialStickerLeftArtwork(c, artImg, sx, sy, sw, sh, spineX, isWhit
         const titleY = pillY + cfg.pillH + cfg.g1, statusY = titleY + cfg.g2;
         c.fillStyle = '#FFFFFF'; fitText(c, b.title || spec.title, cx, titleY, rw, cfg.titleF, '"Cinzel", Georgia, serif', '800', true, shCol);
         c.fillStyle = '#D8A47F'; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#D8A47F', 'rgba(255, 255, 255, 0.18)', 'center', true, shCol);
+        if (showStars) drawStarRow(c, b.rating, cx, statusY + cfg.g3, cfg.starS, '#D8A47F', 'rgba(255, 255, 255, 0.18)', 'center', true, shCol);
         if (rm.isReading) drawCanvasProgressBar(c, rx + 70, statsTopY - 26, rw - 140, 10, rm.pct, 'rgba(216, 164, 127, 0.20)', '#D8A47F');
 
         const ruleGrad = c.createLinearGradient(rx + 28, statsTopY - 10, rightEdge - 28, statsTopY - 10);
@@ -5012,7 +5302,7 @@ function drawSpecialStickerLeftArtwork(c, artImg, sx, sy, sw, sh, spineX, isWhit
         const titleY = pillY + cfg.pillH + cfg.g1, statusY = titleY + cfg.g2;
         c.fillStyle = '#FFFFFF'; fitText(c, b.title || spec.title, cx, titleY, rw, cfg.titleF, '"Cinzel", Georgia, serif', '800', true, shCol);
         c.fillStyle = '#D8A47F'; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#D8A47F', 'rgba(255, 255, 255, 0.18)', 'center', true, shCol); }
+        let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating, cx, curY, cfg.starS, '#D8A47F', 'rgba(255, 255, 255, 0.18)', 'center', true, shCol); }
         if (rm.isReading) { drawCanvasProgressBar(c, rx + 70, curY + 14, rw - 140, 12, rm.pct, 'rgba(216, 164, 127, 0.20)', '#D8A47F'); curY += 26; }
         const footY = curY + cfg.gFoot;
         c.strokeStyle = 'rgba(216, 164, 127, 0.30)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 80, footY - 28); c.lineTo(rightEdge - 80, footY - 28); c.stroke();
@@ -5063,7 +5353,7 @@ function drawSpecialStickerLeftArtwork(c, artImg, sx, sy, sw, sh, spineX, isWhit
         const titleY = pillY + cfg.pillH + cfg.g1, statusY = titleY + cfg.g2;
         c.fillStyle = titleCol; fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Cinzel", Georgia, serif', '900');
         c.fillStyle = statusCol; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, statusLine, cx, statusY);
-        if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, starLit, starEmpty, 'center');
+        if (showStars) drawStarRow(c, b.rating, cx, statusY + cfg.g3, cfg.starS, starLit, starEmpty, 'center');
         if (rm.isReading) drawCanvasProgressBar(c, rx + 70, statsTopY - 26, rw - 140, 10, rm.pct, isWhite ? 'rgba(180,123,24,0.18)' : 'rgba(255,255,255,0.16)', statusCol);
 
         c.strokeStyle = divCol; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 8); c.lineTo(rightEdge - 28, statsTopY - 8); c.stroke();
@@ -5089,7 +5379,7 @@ function drawSpecialStickerLeftArtwork(c, artImg, sx, sy, sw, sh, spineX, isWhit
         const titleY = pillY + cfg.pillH + cfg.g1, statusY = titleY + cfg.g2;
         c.fillStyle = titleCol; fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Cinzel", Georgia, serif', '900');
         c.fillStyle = statusCol; c.font = `900 ${cfg.statusF}px "Cinzel", Georgia, serif`; drawCleanText(c, statusLine, cx, statusY);
-        let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, starLit, starEmpty, 'center'); }
+        let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating, cx, curY, cfg.starS, starLit, starEmpty, 'center'); }
         if (rm.isReading) { drawCanvasProgressBar(c, rx + 70, curY + 14, rw - 140, 12, rm.pct, isWhite ? 'rgba(180,123,24,0.18)' : 'rgba(255,255,255,0.16)', statusCol); curY += 26; }
         const footY = curY + cfg.gFoot;
         c.strokeStyle = divCol; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 80, footY - 28); c.lineTo(rightEdge - 80, footY - 28); c.stroke();
@@ -5131,7 +5421,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         fitMetallicStickerText(c, spec.titleLines[0], cx, line1Y, rw, cfg.t1F, '"Orbitron", "Chakra Petch", sans-serif', '900', '#2A302C', '#B8924A', 2.0);
         fitMetallicStickerText(c, spec.titleLines[1], cx, line2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '800', '#323934', '#B8924A', 1.8);
         c.fillStyle = '#8C6623'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true);
-        if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#9E762F', 'rgba(35, 43, 38, 0.20)', 'center', true, 'rgba(255,255,255,0.72)');
+        if (showStars) drawStarRow(c, b.rating, cx, statusY + cfg.g3, cfg.starS, '#9E762F', 'rgba(35, 43, 38, 0.20)', 'center', true, 'rgba(255,255,255,0.72)');
         if (rm.isReading) drawCanvasProgressBar(c, rx + 70, statsTopY - 26, rw - 140, 10, rm.pct, 'rgba(35, 43, 38, 0.16)', '#8C6623');
 
         c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 28, statsTopY - 8); c.lineTo(rightEdge - 28, statsTopY - 8); c.stroke();
@@ -5156,7 +5446,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         fitMetallicStickerText(c, spec.titleLines[0], cx, line1Y, rw, cfg.t1F, '"Orbitron", "Chakra Petch", sans-serif', '900', '#2A302C', '#B8924A', 2.2);
         fitMetallicStickerText(c, spec.titleLines[1], cx, line2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '800', '#323934', '#B8924A', 2.0);
         c.fillStyle = '#8C6623'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true);
-        let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#9E762F', 'rgba(35, 43, 38, 0.20)', 'center', true, 'rgba(255,255,255,0.72)'); }
+        let curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating, cx, curY, cfg.starS, '#9E762F', 'rgba(35, 43, 38, 0.20)', 'center', true, 'rgba(255,255,255,0.72)'); }
         if (rm.isReading) { drawCanvasProgressBar(c, rx + 70, curY + 14, rw - 140, 12, rm.pct, 'rgba(35, 43, 38, 0.16)', '#8C6623'); curY += 26; }
         const footY = curY + cfg.gFoot;
         c.strokeStyle = 'rgba(140, 102, 35, 0.35)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rx + 80, footY - 28); c.lineTo(rightEdge - 80, footY - 28); c.stroke();
@@ -5205,7 +5495,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         fitText(c, spec.titleLines[2], cx, l3Y, rw, cfg.t3F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         statusY = l3Y + cfg.g2;
         c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
+        if (showStars) drawStarRow(c, b.rating, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
       } else if (is1Line) {
         const cfg = showStars ? { pillH: 40, pillF: 18, titleF: 46, statusF: 21, starS: 26, g1: 54, g2: 36, g3: 36 } : { pillH: 46, pillF: 20, titleF: 54, statusF: 25, starS: 0, g1: 66, g2: 42, g3: 0 };
         const blockH = cfg.pillH + cfg.g1 + cfg.g2 + (showStars ? cfg.g3 : 0), pillY = Math.max(zoneTop + 4, upperCenterY - blockH / 2);
@@ -5217,7 +5507,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         statusY = titleY + cfg.g2;
         c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
+        if (showStars) drawStarRow(c, b.rating, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
       } else {
         const cfg = showStars ? { pillH: 36, pillF: 17, t1F: 28, t2F: 44, statusF: 20, starS: 25, g1: 42, gLine: 44, g2: 32, g3: 34 } : { pillH: 42, pillF: 18, t1F: 34, t2F: 52, statusF: 24, starS: 0, g1: 50, gLine: 52, g2: 38, g3: 0 };
         const blockH = cfg.pillH + cfg.g1 + cfg.gLine + cfg.g2 + (showStars ? cfg.g3 : 0), pillY = Math.max(zoneTop + 4, upperCenterY - blockH / 2);
@@ -5230,7 +5520,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         fitText(c, spec.titleLines[1], cx, l2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         statusY = l2Y + cfg.g2;
         c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        if (showStars) drawStarRow(c, b.rating || 5, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
+        if (showStars) drawStarRow(c, b.rating, cx, statusY + cfg.g3, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol);
       }
 
       if (rm.isReading) drawCanvasProgressBar(c, rx + 70, statsTopY - 26, rw - 140, 10, rm.pct, 'rgba(255, 255, 255, 0.18)', '#FACC15');
@@ -5258,7 +5548,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         fitText(c, spec.titleLines[1], cx, l2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         fitText(c, spec.titleLines[2], cx, l3Y, rw, cfg.t3F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
+        curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
       } else if (is1Line) {
         const cfg = showStars ? { pillH: 46, pillF: 20, titleF: 56, statusF: 26, starS: 34, g1: 64, g2: 44, g3: 48, gFoot: 50 } : { pillH: 52, pillF: 22, titleF: 64, statusF: 31, starS: 0, g1: 74, g2: 50, g3: 0, gFoot: 56 };
         footGap = cfg.gFoot;
@@ -5270,7 +5560,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         const titleY = pillY + cfg.pillH + cfg.g1, statusY = titleY + cfg.g2;
         fitText(c, (b.title || spec.title).toUpperCase(), cx, titleY, rw, cfg.titleF, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
+        curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
       } else {
         const cfg = showStars ? { pillH: 44, pillF: 19, t1F: 36, t2F: 54, statusF: 25, starS: 32, g1: 54, gLine: 56, g2: 40, g3: 46, gFoot: 48 } : { pillH: 48, pillF: 20, t1F: 42, t2F: 64, statusF: 29, starS: 0, g1: 62, gLine: 64, g2: 46, g3: 0, gFoot: 54 };
         footGap = cfg.gFoot;
@@ -5283,7 +5573,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         fitText(c, spec.titleLines[0], cx, l1Y, rw, cfg.t1F, '"Orbitron", "Chakra Petch", sans-serif', '800', true, shCol);
         fitText(c, spec.titleLines[1], cx, l2Y, rw, cfg.t2F, '"Orbitron", "Chakra Petch", sans-serif', '900', true, shCol);
         c.fillStyle = '#FACC15'; c.font = `700 ${cfg.statusF}px "Chakra Petch", sans-serif`; drawCleanText(c, statusLine, cx, statusY, true, shCol);
-        curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating || 5, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
+        curY = statusY; if (showStars) { curY = statusY + cfg.g3; drawStarRow(c, b.rating, cx, curY, cfg.starS, '#FACC15', 'rgba(255, 255, 255, 0.22)', 'center', true, shCol); }
       }
       if (rm.isReading) { drawCanvasProgressBar(c, rx + 70, curY + 14, rw - 140, 12, rm.pct, 'rgba(255, 255, 255, 0.18)', '#FACC15'); curY += 26; }
       const footY = curY + footGap;
@@ -5524,7 +5814,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
           pages, hasExplicitPages: pages > 0, currentPage: reading ? Number(b.currentPage) || 0 : 0, progressPct: null, hasCsvProgress: Boolean(b.csvProgress),
           days: b.start && b.date ? computeDaysBetweenDates(b.start, b.date) : 0, rating: Number(b.rating) || 0,
           status: reading ? 'currently-reading' : 'read', readingState: reading ? 'reading' : 'finished',
-          bookshelves: '', explicitGenre: b.genre || '', series: b.series || '', saga: b.saga || null,
+          bookshelves: '', explicitGenre: b.genre === 'Literatura & Ficção' ? '' : b.genre || '', series: b.series || '', saga: b.saga || null, // rótulo genérico que o app gravava antes
           year: d ? d.year : (b.year || null), month: d ? d.month : 0, dayOfWeek: d ? d.dayOfWeek : null,
           startDateFormatted: b.start || '', dateFormatted: reading ? '' : (b.date || ''),
           coverUrl: b.coverUrl || '', origCover: b.cover0 || b.coverUrl || ''
@@ -6159,6 +6449,7 @@ function getActiveFanSpec() {
     srcGenericBtn.classList.toggle('active', mode === 'generic');
     srcSingleSearchBtn.classList.toggle('active', mode === 'single-search');
     errorBox.classList.add('hidden'); loadingPanel.classList.add('hidden');
+    csvHelp.classList.toggle('hidden', mode === 'single-search');
     if (mode === 'single-search') {
       dropZone.classList.add('hidden'); pasteBox.classList.add('hidden'); singleSearchPanel.classList.remove('hidden');
       if (!window.matchMedia('(pointer: coarse)').matches) setTimeout(() => { try { bookSearchInput.focus({ preventScroll: true }); } catch (_) {} }, 60);
@@ -6229,7 +6520,7 @@ function getActiveFanSpec() {
     reader.onload = (ev) => {
       const dataUrl = ev.target.result, img = new Image();
       img.onload = () => {
-        updateActiveSingleBook(b => { b.coverImg = img; b.coverUrl = dataUrl; b.coverSource = 'Capa local'; });
+        updateActiveSingleBook(b => { b.artCover = null; b.coverImg = img; b.coverUrl = dataUrl; b.coverSource = 'Capa local'; });
         apiStatusLine.textContent = 'Capa local aplicada ✓'; apiStatusLine.classList.remove('hidden');
       };
       img.src = dataUrl;
@@ -6238,7 +6529,11 @@ function getActiveFanSpec() {
   });
 
   togglePasteBtn.addEventListener('click', () => pasteBox.classList.toggle('hidden'));
-  processPasteBtn.addEventListener('click', () => { const txt = pasteTextarea.value.trim(); if (txt) processRawTextWithProgress(txt, 'Texto colado manualmente', performance.now(), 20); });
+  processPasteBtn.addEventListener('click', () => { const txt = pasteTextarea.value.trim(); if (txt) processRawTextWithProgress(txt, 'Texto colado manualmente', performance.now(), 20); else showImportError('Você ainda não colou nada.', 'Cole a lista na caixa acima, com os nomes das colunas na primeira linha.'); });
+  csvTemplateBtn.addEventListener('click', async () => {
+    const csv = '\ufeff' + ['Título;Autor;ISBN;Páginas;Status;Data início;Data término;Nota;Gênero', 'Dom Casmurro;Machado de Assis;;256;Lido;02/01/2026;15/01/2026;5;Clássicos'].join('\r\n');
+    if (await window.rbDownloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'retrobook-planilha-modelo.csv') === 'saved') window.rbToast?.('Planilha pronta! Confira nos seus downloads.');
+  });
   csvInput.addEventListener('change', (e) => { const file = e.target.files[0]; if (file) processFileWithProgress(file); csvInput.value = ''; });
   dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
@@ -6289,7 +6584,35 @@ function getActiveFanSpec() {
     setTimeout(() => { if (link.parentNode) link.parentNode.removeChild(link); }, 1000);
     setTimeout(() => URL.revokeObjectURL(url), 45000);
   }
-  window.rbDownloadFile = triggerBlobDownload;
+  // No app Android o WebView ignora links de download: grava no cache e abre o "Compartilhar" do sistema, como na exportação do CSV.
+  // Devolve 'shared', 'canceled' ou '' (fora do app, ou se o app não conseguiu).
+  async function shareInApp(items) {
+    const P = window.Capacitor?.Plugins;
+    if (!P?.Filesystem || !P?.Share) return '';
+    try {
+      const files = [];
+      for (const { blob, filename } of items) {
+        const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result.split(',')[1]); fr.onerror = () => no(fr.error); fr.readAsDataURL(blob); });
+        files.push((await P.Filesystem.writeFile({ path: filename, data, directory: 'CACHE' })).uri);
+      }
+      hideBusyModal(); // a janela do sistema assume daqui
+      await P.Share.share({ title: items.length > 1 ? 'RetroBook' : items[0].filename, files });
+      return 'shared';
+    } catch (e) {
+      if (/cancel/i.test(String(e?.message || e))) return 'canceled';
+      console.error('Compartilhar no app:', e); return '';
+    }
+  }
+  // Salva os arquivos pelo caminho que funciona no aparelho. Devolve 'shared', 'canceled', 'saved' ou 'failed'.
+  async function saveFiles(items) {
+    const shared = await shareInApp(items);
+    if (shared) return shared;
+    for (const [i, it] of items.entries()) { if (i) await sleep(500); triggerBlobDownload(it.blob, it.filename); }
+    if (!window.Capacitor?.isNativePlatform?.()) return 'saved';
+    window.rbPopup({ title: 'Não foi possível salvar pelo app', text: 'Atualize o RetroBook ou abra retrobookapp.pages.dev no navegador do celular para baixar.' });
+    return 'failed';
+  }
+  window.rbDownloadFile = (blob, filename) => saveFiles([{ blob, filename }]);
   window.rbLoadImage = loadCorsImage;
   window.rbBookStory = item => openSingleSearchedBook(item, null, 'story');
   function triggerDesktopDownload(canvas, filename) {
@@ -6305,8 +6628,10 @@ function getActiveFanSpec() {
       try {
         if (canvas.toBlob) {
           canvas.toBlob((blob) => {
-            if (blob) saveUrl(URL.createObjectURL(blob), true);
-            else saveUrl(canvasToPngDataAndBlob(canvas).dataUrl, false);
+            try {
+              if (blob) saveUrl(URL.createObjectURL(blob), true);
+              else saveUrl(canvasToPngDataAndBlob(canvas).dataUrl, false);
+            } catch (err) { reject(err); }
           }, 'image/png');
         } else {
           saveUrl(canvasToPngDataAndBlob(canvas).dataUrl, false);
@@ -6354,73 +6679,69 @@ function getActiveFanSpec() {
   }
 
   const coverBlocked = () => window.rbPopup({ title: 'Não foi possível baixar a imagem', text: 'Uma das capas está bloqueada pelo site de origem. Troque a capa ou envie uma foto dela.' });
+  const exportName = tpl => `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${tpl.id}${isStickerMode() ? '-adesivo-3x1' : ''}.png`;
+  // Aviso depois de salvar. Quem cancelou não vê nada, e a falha já tem a própria mensagem.
+  function announceSaved(result, n = 1) {
+    if (result === 'saved') window.rbToast?.(n > 1 ? `${n} imagens prontas! Se o navegador perguntar, permita vários downloads.` : 'Imagem pronta! Confira nos seus downloads.');
+    if (result === 'shared') window.rbToast?.(n > 1 ? 'Pronto! Imagens salvas ou enviadas.' : 'Pronto! Imagem salva ou enviada.');
+  }
   downloadCurrentBtn.addEventListener('click', async () => {
-    const list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
-    const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[state.activeIndex].id}${suffix}.png`;
-    renderMainStory();
+    const filename = exportName(getActiveTemplatesList()[state.activeIndex]), busyLabel = () => { downloadCurrentLabel.textContent = 'Gerando imagem...'; };
+    downloadCurrentBtn.disabled = true; downloadCurrentBtn.setAttribute('aria-busy', 'true'); busyLabel();
+    try {
+      if (!isIOS) await sleep(40); // deixa o aviso aparecer; no iPhone a espera poderia bloquear o Compartilhar
+      renderMainStory(); busyLabel(); // renderMainStory repõe o nome do botão
 
-    if (isDesktopBrowser) {
-      try { await triggerDesktopDownload(storyCanvas, filename); }
-      catch (e) { coverBlocked(); }
-      return;
+      if (isDesktopBrowser) {
+        try { await triggerDesktopDownload(storyCanvas, filename); announceSaved('saved'); }
+        catch (e) { coverBlocked(); }
+        return;
+      }
+
+      let exported;
+      try { exported = canvasToPngDataAndBlob(storyCanvas); }
+      catch (e) { coverBlocked(); return; }
+
+      if (isIOS) {
+        try {
+          const file = new File([exported.blob], filename, { type: 'image/png' });
+          if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+            await navigator.share({ files: [file], title: filename }); announceSaved('shared');
+            return;
+          }
+        } catch (err) { if (err && err.name === 'AbortError') return; }
+        openIosSaveModal([{ filename, ...exported }]); return;
+      }
+      announceSaved(await saveFiles([{ filename, ...exported }]));
+    } finally {
+      syncCanvasFormatUI(); downloadCurrentBtn.disabled = false; downloadCurrentBtn.removeAttribute('aria-busy');
     }
-
-    let exported;
-    try { exported = canvasToPngDataAndBlob(storyCanvas); }
-    catch (e) { coverBlocked(); return; }
-
-    if (isIOS) {
-      try {
-        const file = new File([exported.blob], filename, { type: 'image/png' });
-        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-          navigator.share({ files: [file], title: filename }).catch((err) => {
-            if (!err || err.name !== 'AbortError') openIosSaveModal([{ filename, ...exported }]);
-          });
-          return;
-        }
-      } catch (_) {}
-      openIosSaveModal([{ filename, ...exported }]); return;
-    }
-    triggerBlobDownload(exported.blob, filename);
   });
 
   downloadAllBtn.addEventListener('click', async () => {
-    const prev = state.activeIndex, list = getActiveTemplatesList(), suffix = isStickerMode() ? '-adesivo-3x1' : '';
-
-    if (isDesktopBrowser) {
+    const list = getActiveTemplatesList(), items = [];
+    let result = 'saved';
+    showBusyModal('Gerando suas imagens...', `Imagem 1 de ${list.length}`, 4);
+    try {
       for (let i = 0; i < list.length; i++) {
+        updateBusyModal(`Imagem ${i + 1} de ${list.length}`, (i + 1) / list.length * 100);
+        await sleep(isDesktopBrowser && i ? 500 : 40);
         renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
-        const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
-        try { await triggerDesktopDownload(storyCanvas, filename); }
-        catch (e) { coverBlocked(); break; }
-        await sleep(500);
+        const filename = exportName(list[i]);
+        if (isDesktopBrowser) await triggerDesktopDownload(storyCanvas, filename);
+        else { const { dataUrl, blob } = canvasToPngDataAndBlob(storyCanvas); items.push(isIOS ? { filename, dataUrl, blob } : { filename, blob }); }
       }
-      renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
-      return;
-    }
+    } catch (e) { result = 'failed'; coverBlocked(); }
+    renderMainStory();
+    try {
+      if (!isDesktopBrowser && !isIOS && items.length) {
+        updateBusyModal('Preparando para salvar...', 100);
+        const r = await saveFiles(items); if (result === 'saved') result = r;
+      }
+    } finally { hideBusyModal(); }
 
-    if (isIOS) {
-      const items = [];
-      try {
-        for (let i = 0; i < list.length; i++) {
-          renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
-          const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
-          items.push({ filename, ...canvasToPngDataAndBlob(storyCanvas) });
-        }
-      } catch (e) { coverBlocked(); }
-      renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
-      if (items.length) openIosSaveModal(items);
-      return;
-    }
-
-    for (let i = 0; i < list.length; i++) {
-      renderTemplateByOccasion(mainCtx, state.occasion, i, state.stats);
-      const filename = `RetroBook-${state.occasion === 'ours' ? 'retrospectiva' : state.occasion}-${list[i].id}${suffix}.png`;
-      try { const { blob } = canvasToPngDataAndBlob(storyCanvas); triggerBlobDownload(blob, filename); }
-      catch (e) { coverBlocked(); break; }
-      await sleep(500);
-    }
-    renderTemplateByOccasion(mainCtx, state.occasion, prev, state.stats);
+    if (isIOS) { if (items.length) openIosSaveModal(items); return; }
+    announceSaved(result, list.length);
   });
 
   runSplashIntro();
