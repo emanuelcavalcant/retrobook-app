@@ -1,16 +1,19 @@
-// GET /api/search?q=... -> livros pelo nome, autor ou ISBN, no catálogo do Hardcover, já na edição em português quando existe
+// GET /api/search?q=... -> {books}; com mais de um q -> {lists}, uma lista por busca, na mesma ordem. Livros pelo nome, autor ou ISBN, no catálogo do Hardcover, já na edição em português quando existe
 // (edição brasileira primeiro). Fica no servidor porque a chave do Hardcover não pode ir para o navegador.
-// Cada busca gasta 2 consultas das 5.000 do dia do plano grátis; o resultado fica 7 dias em cache.
+// Cada busca por nome gasta 1 consulta das 5.000 do dia do plano grátis, e cada pedido (de 1 a 10 buscas) mais 1 ou 2; o resultado fica 7 dias em cache.
 // shortcut: depende só do Hardcover; se ele falhar, o navegador volta para Google Books/Open Library. Somar outra fonte se faltar livro.
-const API = 'https://api.hardcover.app/v1/graphql';
+const API = 'https://api.hardcover.app/v1/graphql', MAX = 10;
 const ED = 'title isbn_13 isbn_10 pages release_date image { url } publisher { name } language { language }';
 
-async function hc(token, query, variables) {
+// Plano grátis: 60 consultas por minuto, no máximo 10 de uma vez, e cada campo da raiz (r0, r1…) conta como uma. Se ele mandar esperar (429), espera.
+async function hc(token, query, variables, until = Date.now() + 25000) {
   const r = await fetch(API, {
     method: 'POST', signal: AbortSignal.timeout(9000),
     headers: { 'Content-Type': 'application/json', 'User-Agent': 'RetroBook (busca de livros)', authorization: /^bearer /i.test(token) ? token : `Bearer ${token}` },
     body: JSON.stringify({ query, variables }),
   });
+  const wait = r.status === 429 ? (Number(r.headers.get('Retry-After')) || 1) * 1000 + 200 : 0;
+  if (wait && wait <= 11000 && Date.now() + wait < until) { await new Promise(ok => setTimeout(ok, wait)); return hc(token, query, variables, until); }
   const d = r.ok ? await r.json() : null;
   if (!d?.data) throw new Error('hardcover');
   return d.data;
@@ -25,41 +28,54 @@ const book = (b, e) => {
   };
 };
 
+// Texto da busca -> livros, já com a edição em português na frente. pt: livro -> edições em português.
+function pick(docs, pt, all) {
+  // Edição em português primeiro; descarta registro sem autor e sem capa (costuma ser cópia malfeita do mesmo livro).
+  return docs.filter(x => (x.author_names || []).length || x.image?.url).sort((x, y) => (pt.has(Number(y.id)) ? 1 : 0) - (pt.has(Number(x.id)) ? 1 : 0)).flatMap(x => {
+    const base = { title: x.title, author: (x.author_names || [])[0], pages: x.pages, year: x.release_year ? String(x.release_year) : '', genre: (x.genres || [])[0] || '', cover: x.image?.url };
+    const eds = (pt.get(Number(x.id)) || []).sort((a, b) => brFirst(a) - brFirst(b));
+    if (!all || eds.length < 2) return [book(base, eds[0])];
+    // Uma linha por edição diferente (páginas ou editora), até 4 por livro.
+    const seen = new Set();
+    return eds.filter(e => { const k = `${e.pages || 0}|${e.publisher?.name || ''}`; return !seen.has(k) && seen.add(k); }).slice(0, 4).map(e => book(base, e));
+  });
+}
+// Várias buscas num pedido só: uma consulta por nome, mais uma para todos os ISBNs e outra para todas as edições em português.
+async function lookup(token, qs, all) {
+  const isbns = qs.map(q => q.replace(/[-\s]/g, '')).map(i => /^(97[89])?\d{9}[\dX]$/i.test(i) ? i.toUpperCase() : ''), codes = isbns.filter(Boolean);
+  const names = qs.map((q, n) => n).filter(n => !isbns[n]), defs = names.map(n => `$q${n}: String!`), fields = names.map(n => `r${n}: search(query: $q${n}, query_type: "Book", per_page: 10, page: 1) { results }`);
+  if (codes.length) {
+    defs.push('$codes: [String!]');
+    fields.push(`byIsbn: editions(where: {_or: [{isbn_13: {_in: $codes}}, {isbn_10: {_in: $codes}}]}) { ${ED} book { title pages contributions(limit: 1) { author { name } } } }`);
+  }
+  const d = await hc(token, `query(${defs.join(', ')}) { ${fields.join(' ')} }`, { ...Object.fromEntries(names.map(n => [`q${n}`, qs[n]])), ...(codes.length ? { codes } : {}) });
+  const docs = qs.map((_, n) => isbns[n] ? [] : (d[`r${n}`]?.results?.hits || []).map(h => h.document).filter(x => x?.id));
+  const ids = [...new Set(docs.flat().map(x => Number(x.id)))], pt = new Map();
+  if (ids.length) {
+    // O id desempata edições com o mesmo número de leitores; sem ele a ordem muda de uma consulta para outra.
+    const p = await hc(token, `query($ids: [Int!]) { editions(where: {book_id: {_in: $ids}, language: {language: {_eq: "Portuguese"}}}, order_by: [{users_count: desc_nulls_last}, {id: desc}]) { book_id ${ED} } }`, { ids });
+    for (const e of p.editions || []) (pt.get(e.book_id) || pt.set(e.book_id, []).get(e.book_id)).push(e);
+  }
+  return qs.map((_, n) => isbns[n] ? (d.byIsbn || []).filter(e => [e.isbn_13, e.isbn_10].includes(isbns[n])).slice(0, 1).map(e => book({ title: e.book?.title, pages: e.book?.pages, author: e.book?.contributions?.[0]?.author?.name }, e)) : pick(docs[n], pt, all));
+}
+
 export async function onRequestGet({ request, env }) {
-  const q = (new URL(request.url).searchParams.get('q') || '').trim().slice(0, 120);
-  const all = new URL(request.url).searchParams.get('ed') === '1'; // ed=1: cada edição em português vira um resultado (para escolher pela quantidade de páginas)
+  const params = new URL(request.url).searchParams, qs = params.getAll('q').map(q => q.trim().slice(0, 120)).slice(0, MAX);
+  const all = params.get('ed') === '1'; // ed=1: cada edição em português vira um resultado (para escolher pela quantidade de páginas)
   const token = (env.HARDCOVER_TOKEN || '').trim();
-  if (q.length < 2 || !token) return Response.json({ books: [] });
-  const key = new Request(`https://retrobook.cache/search-v2${all ? '-ed' : ''}/${encodeURIComponent(q.toLowerCase())}`);
-  const hit = await caches.default.match(key);
-  if (hit) return hit;
-  let books = [];
-  try {
-    const isbn = q.replace(/[-\s]/g, '');
-    if (/^(97[89])?\d{9}[\dX]$/i.test(isbn)) {
-      const d = await hc(token, `query($i: String!) { editions(where: {_or: [{isbn_13: {_eq: $i}}, {isbn_10: {_eq: $i}}]}, limit: 1) { ${ED} book { title pages contributions(limit: 1) { author { name } } } } }`, { i: isbn.toUpperCase() });
-      books = (d.editions || []).map(e => book({ title: e.book?.title, pages: e.book?.pages, author: e.book?.contributions?.[0]?.author?.name }, e));
-    } else {
-      const s = await hc(token, 'query($q: String!) { search(query: $q, query_type: "Book", per_page: 10, page: 1) { results } }', { q });
-      const docs = (s.search?.results?.hits || []).map(h => h.document).filter(x => x?.id);
-      const ids = docs.map(x => Number(x.id));
-      const pt = new Map();
-      if (ids.length) {
-        const d = await hc(token, `query($ids: [Int!]) { editions(where: {book_id: {_in: $ids}, language: {language: {_eq: "Portuguese"}}}, order_by: {users_count: desc_nulls_last}) { book_id ${ED} } }`, { ids });
-        for (const e of d.editions || []) (pt.get(e.book_id) || pt.set(e.book_id, []).get(e.book_id)).push(e);
-      }
-      // Edição em português primeiro; descarta registro sem autor e sem capa (costuma ser cópia malfeita do mesmo livro).
-      books = docs.filter(x => (x.author_names || []).length || x.image?.url).sort((x, y) => (pt.has(Number(y.id)) ? 1 : 0) - (pt.has(Number(x.id)) ? 1 : 0)).flatMap(x => {
-        const base = { title: x.title, author: (x.author_names || [])[0], pages: x.pages, year: x.release_year ? String(x.release_year) : '', genre: (x.genres || [])[0] || '', cover: x.image?.url };
-        const eds = (pt.get(Number(x.id)) || []).sort((a, b) => brFirst(a) - brFirst(b));
-        if (!all || eds.length < 2) return [book(base, eds[0])];
-        // Uma linha por edição diferente (páginas ou editora), até 4 por livro.
-        const seen = new Set();
-        return eds.filter(e => { const k = `${e.pages || 0}|${e.publisher?.name || ''}`; return !seen.has(k) && seen.add(k); }).slice(0, 4).map(e => book(base, e));
-      });
-    }
-  } catch { return Response.json({ books: [], error: 'hardcover' }); } // sem cache: tenta de novo na próxima busca
-  const res = Response.json({ books }, { headers: { 'Cache-Control': 'public, max-age=3600' } });
-  if (books.length) await caches.default.put(key, new Response(res.clone().body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=604800' } }));
-  return res;
+  const keyOf = q => new Request(`https://retrobook.cache/search-v2${all ? '-ed' : ''}/${encodeURIComponent(q.toLowerCase())}`);
+  const lists = await Promise.all(qs.map(async q => q.length < 2 || !token ? [] : (await (await caches.default.match(keyOf(q)))?.json())?.books));
+  const todo = qs.map((_, n) => n).filter(n => !lists[n]);
+  let failed = false;
+  if (todo.length) {
+    try {
+      const found = await lookup(token, todo.map(n => qs[n]), all);
+      await Promise.all(todo.map((n, k) => {
+        lists[n] = found[k];
+        return found[k].length && caches.default.put(keyOf(qs[n]), Response.json({ books: found[k] }, { headers: { 'Cache-Control': 'public, max-age=604800' } }));
+      }));
+    } catch { failed = true; } // sem cache: tenta de novo na próxima busca
+  }
+  const body = qs.length > 1 ? { lists: lists.map(l => l || []) } : { books: lists[0] || [] };
+  return Response.json(failed ? { ...body, error: 'hardcover' } : body, failed || !qs.length ? {} : { headers: { 'Cache-Control': 'public, max-age=3600' } });
 }

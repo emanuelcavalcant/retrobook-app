@@ -997,6 +997,7 @@ function getTodayFormatted() {
       // no-referrer: o Imgur recusa (403) pedidos com referer de alguns sites, como o teste local.
       const res = await fetch(httpsUrl, { mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal });
       clearTimeout(timer);
+      if (res.status === 404) return null; // a capa não existe: tentar de novo pela tag de imagem só gastaria tempo
       if (res.ok) {
         const blob = await res.blob();
         if (blob && blob.size > 100) {
@@ -1583,12 +1584,16 @@ function getTodayFormatted() {
       return { source: 'BrasilAPI (CBL)', title: d.title || '', author: Array.isArray(d.authors) ? (d.authors[0] || '') : '', pages: Number(d.page_count || 0), genre: translateGenre(Array.isArray(d.subjects) ? d.subjects[0] : ''), synopsis: d.synopsis || '', language: 'pt', coverImg: ci, coverUrl: ci ? cu : '' };
     } catch (_) { return null; }
   }
+  // Google Books sem chave divide uma cota diária com o mundo todo e costuma recusar (429). Recusou: para de perguntar por 10 minutos.
+  let googleOffUntil = 0;
+  const googleRefused = res => { if (res.status === 429) googleOffUntil = Date.now() + 600000; return !res.ok; };
   async function tryGoogleBooks(isbn, ptOnly = false) {
+    if (Date.now() < googleOffUntil) return null;
     try {
       const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 3800);
       const langParam = ptOnly ? '&langRestrict=pt' : '';
       const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}${langParam}`, { signal: ctrl.signal });
-      clearTimeout(t); if (!res.ok) return null;
+      clearTimeout(t); if (googleRefused(res)) return null;
       const json = await res.json(), items = json.items || [];
       // Só vale a edição que tem exatamente este ISBN (a busca do Google às vezes devolve outra edição).
       const want = String(isbn).replace(/[^0-9X]/gi, '').toUpperCase();
@@ -1637,10 +1642,11 @@ function getTodayFormatted() {
   }
 
   async function searchGoogleBooksByTitle(query) {
+    if (Date.now() < googleOffUntil) return [];
     try {
       const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 3800);
       const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=8&printType=books`, { signal: ctrl.signal });
-      clearTimeout(t); if (!res.ok) return [];
+      clearTimeout(t); if (googleRefused(res)) return [];
       const json = await res.json();
       return (json.items || []).map(item => {
         const info = item.volumeInfo || {}, ids = info.industryIdentifiers || [];
@@ -1704,7 +1710,22 @@ function getTodayFormatted() {
   }
 
   // Busca de livros: primeiro a do site (Hardcover, edição em português); se não achar, Google Books + Open Library.
-  window.rbSearchHardcover = (q, editions) => fetch(`/api/search?q=${encodeURIComponent(q)}${editions ? '&ed=1' : ''}`, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => d?.books || []).catch(() => []);
+  const askHardcover = (qs, ed = '') => {
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 40000);
+    return fetch(`/api/search?${qs.map(q => `q=${encodeURIComponent(q)}`).join('&')}${ed}`, { credentials: 'same-origin', signal: ctrl.signal }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t));
+  };
+  // O catálogo limita as consultas por minuto: na importação vai um pedido por vez, com até 6 buscas; as outras esperam na fila.
+  const hcQueue = []; let hcBusy = false;
+  const flushHardcover = async () => {
+    if (hcBusy) return;
+    hcBusy = true; await new Promise(ok => setTimeout(ok, 60)); // junta as buscas feitas quase no mesmo instante
+    while (hcQueue.length) {
+      const jobs = hcQueue.splice(0, 6), d = await askHardcover(jobs.map(j => j.q));
+      jobs.forEach((j, n) => j.done((jobs.length > 1 ? d?.lists?.[n] : d?.books) || []));
+    }
+    hcBusy = false;
+  };
+  window.rbSearchHardcover = (q, editions) => editions ? askHardcover([q], '&ed=1').then(d => d?.books || []) : new Promise(done => { hcQueue.push({ q, done }); flushHardcover(); });
   // Páginas pelo ISBN, quando o CSV não traz: catálogo do site (Hardcover, edição exata), depois BrasilAPI, Google Books e Open Library.
   window.rbFindPages = async isbns => {
     const list = (isbns || []).filter(x => /^\d{13}$/.test(x)).concat((isbns || []).filter(x => !/^\d{13}$/.test(x))).slice(0, 3);
@@ -1916,8 +1937,10 @@ function getTodayFormatted() {
     const targets = books.filter(b => (b.status === 'read' || b.status === 'currently-reading') && (b.isbns.length > 0 || b.title));
     if (!targets.length) return;
     let done = 0; const totalBooks = targets.length, providers = [tryGoodreads, tryBrasilAPI, tryGoogleBooks, tryAppleBooks, tryOpenLibrary, tryAlicerce];
-    for (let i = 0; i < totalBooks; i += 3) {
-      await Promise.all(targets.slice(i, i + 3).map(async (book) => {
+    // Seis livros por vez, cada vaga pega o próximo da lista: um livro demorado não segura os outros.
+    const queue = targets.values();
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (const book of queue) {
         let bestGenre = book.explicitGenre || '', bestCover = book.coverImg || null, bestCoverUrl = book.coverUrl || '', coverSource = book.coverSource || '';
         let bestTitle = book.hasExplicitTitle ? book.title : '', bestAuthor = book.hasExplicitAuthor ? book.author : '';
         let bestPages = book.hasExplicitPages ? (book.pages || 0) : 0;
@@ -1990,9 +2013,9 @@ function getTodayFormatted() {
           const elapsed = (performance.now() - startTime) / 1000;
           updateLoader(startPct + ((done / Math.max(totalBooks, 1)) * (endPct - startPct)), `Buscando capas e gêneros por ISBN (${done}/${totalBooks})...`, ((totalBooks - done) / Math.max(done / elapsed, 0.8)) + 0.3, fileLabel);
         }
-      }));
-      if (onBatchDone) onBatchDone();
-    }
+        if (onBatchDone && (done % 3 === 0 || done === totalBooks)) onBatchDone();
+      }
+    }));
   }
 
   // ---------- Conferência da importação: quantos livros entraram, quais foram lidos e de que ano ----------
