@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
   let myCounts = null; // seus seguidores/seguindo (do /api/follows)
-  let me = null, showAllRead = false, shelfView = 'all', readView = '', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
+  let me = null, showAllRead = false, shelfView = 'all', readView = '', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', statsGroup = 'pace', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
   let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
   // Notas de meia em meia estrela (0,5 a 5). As estrelas cheias, a metade pintada e as vazias.
@@ -89,7 +89,10 @@
       $('rbProfile').hidden = false;
       renderProfile(); window.rbSyncUrl();
       loadBookEdits();
-      fetch('/api/library', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => { if (d?.books?.length) { myLibrary = d.books; renderProfile(); } }).catch(() => {});
+      fetch('/api/library', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
+        if (d?.books?.length) { myLibrary = d.books; renderProfile(); }
+        else if (d && !lsGet('rb_guide')) { lsSet('rb_guide', 'on'); renderProfile(); } // conta nova: mostra os primeiros passos
+      }).catch(() => {});
       window.rbOnLogin && window.rbOnLogin();
       if (sessionStorage.getItem('rb_after_login')) { sessionStorage.removeItem('rb_after_login'); openProfile(); }
       // Primeiro acesso: pede o @ uma vez por visita até a pessoa escolher.
@@ -101,6 +104,7 @@
   async function logout() {
     if (!await window.rbPopup({ title: 'Sair da sua conta?', text: 'Seus livros continuam salvos. É só entrar de novo com o Google para ver tudo.', ok: 'Sair', cancel: 'Cancelar' })) return;
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    lsSet('rb_guide', ''); // os primeiros passos são de quem estava na conta
     if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // as cores estão na conta: não passam para a próxima pessoa que entrar aqui
     location.reload();
   }
@@ -167,13 +171,37 @@
         <button type="button" class="gf-pill" data-rbp-action="import">Importar minha estante <b aria-hidden="true">→</b></button>
         <button type="button" class="gf-apk-pill" data-rbp-action="register">Registrar primeira leitura</button>
       </div></section>`;
+  // ---------- Primeira visita: trazer os livros, escolher os favoritos e criar a primeira arte ----------
+  // Só começa em conta que entrou sem nenhum livro. Fica neste aparelho: rb_guide = 'on', 'sem-top' (pulou os favoritos) ou 'fim'.
+  const endGuide = () => { if (lsGet('rb_guide')) { lsSet('rb_guide', 'fim'); renderProfile(); } };
+  window.rbGuideArt = () => { if (me && myBooks().length) endGuide(); };
+  const GUIDE_DO = { // ações dos passos, no Perfil e no Feed
+    import: () => importCsv(), register: () => openRegisterReading(), 'edit-top': () => openEditTop(), 'guide-end': endGuide,
+    'guide-skip': () => { lsSet('rb_guide', 'sem-top'); renderProfile(); },
+    'guide-art': () => window.rbStudioArt(myBooks().some(b => b.status === 'read' && b.year) ? 'annual' : 'single')
+  };
+  $('rbfGuide').addEventListener('click', e => GUIDE_DO[e.target.closest('[data-rbp-action]')?.dataset.rbpAction]?.());
+  function guideCard() {
+    const at = lsGet('rb_guide'); if (!me || other || !at || at === 'fim') return '';
+    const books = notAbandoned(myBooks()), read = books.some(b => b.status === 'read');
+    const top = books.some(b => b.top), step = !books.length ? 1 : read && !top && at !== 'sem-top' ? 2 : 3;
+    const btn = (action, label, main) => `<button type="button" class="${main ? 'gf-pill' : 'gf-apk-pill'}" data-rbp-action="${action}">${label}</button>`;
+    const steps = [
+      ['Traga seus livros', 'Importe a lista do Maratona.app, do Skoob ou de uma planilha, ou registre uma leitura.', btn('import', 'Importar lista', true) + btn('register', 'Registrar leitura')],
+      ['Escolha seus favoritos', step === 3 && !top ? (read ? 'Você pulou este passo. Dá para escolher depois, no Top 3.' : 'Você escolhe quando terminar o primeiro livro.') : 'Três livros que abrem o seu perfil.', btn('edit-top', 'Escolher', true) + btn('guide-skip', 'Pular')],
+      ['Crie sua primeira arte', 'Um Story pronto com as suas leituras.', btn('guide-art', 'Criar arte', true)]];
+    return `<section class="rbp-card rbp-guide" aria-label="Primeiros passos"><div class="rbp-top-head"><div><p class="rbp-label">Primeiros passos</p><h3 class="rbp-title">${step === 1 ? 'Comece em três passos' : step === 2 ? 'Seus livros chegaram!' : 'Falta só a sua arte'}</h3></div>
+      ${X_BTN.replace('data-close aria-label="Fechar"', 'data-rbp-action="guide-end" aria-label="Fechar os primeiros passos"')}</div>
+      <ol>${steps.map(([t, p, b], i) => { const n = i + 1, done = n < step && (n !== 2 || top);
+        return `<li class="${done ? 'is-done' : n === step ? 'is-now' : ''}"${n === step ? ' aria-current="step"' : ''}><i${done ? ' role="img" aria-label="Feito"' : ' aria-hidden="true"'}>${done ? '✓' : n}</i><div><b>${t}</b>${done ? '' : `<p>${p}</p>`}${n === step ? `<div class="rbp-guide-go">${b}</div>` : ''}</div></li>`; }).join('')}</ol></section>`;
+  }
   function shelfPanel(books, read, reading) {
     const none = !books.length && !ownedUnread(read, reading).length; // quem só tem livros não lidos também vê a estante
     if (none && other) {
       return `<section class="rbp-card rbp-empty"><p class="rbp-label">Estante</p><h3 class="rbp-title">Estante vazia</h3>
         <p class="rbp-sub">${first()} ainda não importou as leituras.</p></section>`;
     }
-    if (none) return emptyShelf();
+    if (none) return guideCard() ? '' : emptyShelf(); // os primeiros passos, no topo do perfil, já pedem os livros
     const seg = `<div class="rbp-seg" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Sagas lidas']].map(([v, l]) =>
       `<button type="button" role="tab" data-rbp-action="shelf-view" data-v="${v}" aria-selected="${shelfView === v}">${l}</button>`).join('')}</div>`;
     if (shelfView === 'sagas') return seg + sagasPanel(read, reading);
@@ -1735,7 +1763,7 @@
        <p class="rbp-sub" style="margin-top:8px;font-size:12px">Estimativa pelo preço médio de livros novos no Brasil, conforme o número de páginas de cada um.</p>`);
   }
   function statsPanel(books, allRead) {
-    if (!allRead.length) return other ? card('Estatísticas', 'Ainda sem estatísticas', `<p class="rbp-sub">${first()} ainda não tem livros lidos.</p>`) : emptyShelf().replace('Sua estante ainda está vazia', 'Ainda sem estatísticas');
+    if (!allRead.length) return other ? card('Estatísticas', 'Ainda sem estatísticas', `<p class="rbp-sub">${first()} ainda não tem livros lidos.</p>`) : guideCard() ? card('Estatísticas', 'Ainda sem estatísticas', '<p class="rbp-sub">Elas aparecem aqui quando você terminar o primeiro livro.</p>') : emptyShelf().replace('Sua estante ainda está vazia', 'Ainda sem estatísticas');
     const yearList = [...new Set(allRead.map(b => b.year).filter(Boolean))].sort((a, b) => b - a);
     if (statsYear !== 'all' && !yearList.includes(Number(statsYear))) statsYear = 'all';
     const read = statsYear === 'all' ? allRead : allRead.filter(b => b.year === Number(statsYear));
@@ -1756,36 +1784,33 @@
     }
     const streakCard = card('Sequência', streak ? `${T('Você', first())} está há <em>${num(streak)} ${streak === 1 ? 'dia' : 'dias'}</em> lendo sem parar` : T('Sua sequência começa hoje', 'Nenhuma sequência ativa agora'),
       `<p class="rbp-sub">${streak ? T('Conta cada dia em que você atualiza a página da sua leitura atual.', 'Conta cada dia em que a página da leitura atual foi atualizada.') : T('Atualize a página em que você está todo dia para manter a sequência.', 'A sequência conta os dias seguidos com a página da leitura atualizada.')}</p>`);
-    let html = chips + `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages);
+    const group = { pace: `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages), taste: '', best: '', shelf: '' }; let dropped = '';
 
     const pages = read.reduce((s, b) => s + b.pages, 0);
     const withPages = read.filter(b => b.pages > 0);
-    html += `<div class="rbp-grid2">
+    const totals = `<div class="rbp-grid2 rbp-totals">
       ${card('Livros lidos', `<span class="rbp-big">${num(read.length)}</span>`, `<p class="rbp-sub">${statsYear !== 'all' ? `em ${statsYear}` : books.length - allRead.length ? `+ ${books.length - allRead.length} em andamento` : 'Nenhuma leitura em andamento'}</p>`)}
       ${card('Páginas lidas', `<span class="rbp-big">${num(pages)}</span>`, `<p class="rbp-sub">${withPages.length ? `média de ${fmt(Math.round(pages / withPages.length))} por livro` : 'sem número de páginas no CSV'}</p>`)}
     </div>`;
-    if (statsYear === 'all') html += shelfProgressCard(allRead, books.filter(b => b.status === 'reading'));
+    if (statsYear === 'all') group.shelf += shelfProgressCard(allRead, books.filter(b => b.status === 'reading'));
     if (statsYear === 'all' && abandonedList.length) {
       const n = abandonedList.length, rate = Math.round(n / (n + allRead.length) * 100);
-      html += card('Abandonados', `<span class="rbp-big">${num(n)}</span>`, `<p class="rbp-sub">${n === 1 ? 'livro abandonado' : 'livros abandonados'} • ${rate}% dos livros que ${T('você', first())} começou e não terminou</p>`);
+      dropped = card('Abandonados', `<span class="rbp-big">${num(n)}</span>`, `<p class="rbp-sub">${n === 1 ? 'livro abandonado' : 'livros abandonados'} • ${rate}% dos livros que ${T('você', first())} começou e não terminou</p>`);
     }
-    if (!read.length) return html;
     // No Geral, o valor conta também o que está lendo, os não lidos de Meus livros e os abandonados.
     if (statsYear === 'all') {
       const reading = books.filter(b => b.status === 'reading'), seenK = new Set();
-      html += shelfValueCard([...read, ...reading, ...ownedUnread(read, reading), ...(other ? [] : abandonedList)].filter(b => { const k = bookKey(b); return !seenK.has(k) && seenK.add(k); }));
-    } else html += shelfValueCard(read);
+      group.shelf += shelfValueCard([...read, ...reading, ...ownedUnread(read, reading), ...(other ? [] : abandonedList)].filter(b => { const k = bookKey(b); return !seenK.has(k) && seenK.add(k); }));
+    } else group.shelf += shelfValueCard(read);
 
     const sagas = countBy(read, sagaRaw);
     if (sagas.length && sagas[0][1] > 1) {
       const [name, n] = sagas[0];
       window.rbSagaPtFill?.([name], () => { if (activeTab === 'stats') renderProfile(); });
-      html += card('Maior saga', `${T('Sua', 'A')} maior saga é <em>${esc(sagaPt(name))}</em>, com ${num(n)} livros lidos`,
+      group.best += card('Maior saga', `${T('Sua', 'A')} maior saga é <em>${esc(sagaPt(name))}</em>, com ${num(n)} livros lidos`,
         `<div class="rbp-authorrow">${read.filter(b => sagaRaw(b) === name).slice(0, 6).map(b => cover(b)).join('')}</div>`);
     }
-    html += '<div id="rbpCountries"></div>';
-
-    if (statsYear === 'all' || Number(statsYear) === new Date().getFullYear()) html += monthDaysCard(other ? other.days : readingDays);
+    if (statsYear === 'all' || Number(statsYear) === new Date().getFullYear()) group.pace += monthDaysCard(other ? other.days : readingDays);
     const years = countBy(read, b => b.year);
     if (years.length) {
       const year = statsYear === 'all' ? Math.max(...years.map(([y]) => y)) : Number(statsYear);
@@ -1793,7 +1818,7 @@
       const on = new Set(inYear.map(b => b.month).filter(Boolean));
       let best = 0, run = 0;
       for (let m = 1; m <= 12; m++) { run = on.has(m) ? run + 1 : 0; best = Math.max(best, run); }
-      html += card('Constância', `${T('Você', first())} leu em <em>${num(on.size)} de 12 meses</em> em ${year}`,
+      group.pace += card('Constância', `${T('Você', first())} leu em <em>${num(on.size)} de 12 meses</em> em ${year}`,
         `<div class="rbp-months">${MONTHS.map((n, i) => `<span class="${on.has(i + 1) ? 'on' : ''}">${n}</span>`).join('')}</div>
          <p class="rbp-sub" style="margin-top:12px">Melhor sequência: ${best} ${best === 1 ? 'mês' : 'meses'} seguidos</p>`);
     }
@@ -1801,13 +1826,13 @@
     const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
     if (authors.length && authors[0][1] > 1) {
       const [name, n] = authors[0];
-      html += card('Autor favorito', `${T('Seu', 'O')} autor favorito é <em>${esc(name)}</em>, com ${num(n)} livros lidos`,
+      group.taste += card('Autor favorito', `${T('Seu', 'O')} autor favorito é <em>${esc(name)}</em>, com ${num(n)} livros lidos`,
         `<div class="rbp-authorrow">${read.filter(b => b.author === name).slice(0, 4).map(b => cover(b)).join('')}</div>`);
     }
 
     const genres = countBy(read, b => b.genre);
     if (genres.length) {
-      html += card('Gêneros', `${T('Você', first())} lê principalmente <em>${esc(genres[0][0])}</em>`, hbars(genres.slice(0, 5), genres.reduce((s, g) => s + g[1], 0)));
+      group.taste += card('Gêneros', `${T('Você', first())} lê principalmente <em>${esc(genres[0][0])}</em>`, hbars(genres.slice(0, 5), genres.reduce((s, g) => s + g[1], 0)));
     }
 
     const rated = read.filter(b => b.rating > 0);
@@ -1815,23 +1840,27 @@
       const avg = rated.reduce((s, b) => s + b.rating, 0) / rated.length;
       const dist = [1, 2, 3, 4, 5].map(s => rated.filter(b => Math.round(b.rating) === s).length);
       const max = Math.max(...dist, 1);
-      html += card('Avaliações', `${T('Sua', 'A')} nota média é <em>★ ${num(avg, avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 }))}</em>`,
+      group.taste += card('Avaliações', `${T('Sua', 'A')} nota média é <em>★ ${num(avg, avg.toLocaleString('pt-BR', { maximumFractionDigits: 1 }))}</em>`,
         `<div class="rbp-cols">${dist.map((n, i) => `<div><span>${n ? num(n) : ''}</span><i style="height:${Math.max(3, n / max * 100)}%;background:${COLORS[i]}"></i>${i + 1}★</div>`).join('')}</div>`);
     }
 
     if (years.length > 1 && statsYear === 'all') {
       const ys = [...years].sort((a, b) => a[0] - b[0]).slice(-6), max = Math.max(...ys.map(y => y[1]));
       const topYear = [...years].sort((a, b) => b[1] - a[1])[0];
-      html += card('Por ano', `${T('Seu', 'O')} ano mais intenso foi <em>${topYear[0]}</em>, com ${num(topYear[1])} livros`,
+      group.pace += card('Por ano', `${T('Seu', 'O')} ano mais intenso foi <em>${topYear[0]}</em>, com ${num(topYear[1])} livros`,
         `<div class="rbp-cols">${ys.map(([y, n], i) => `<div><span>${num(n)}</span><i style="height:${n / max * 100}%;background:${COLORS[i % COLORS.length]}"></i>${y}</div>`).join('')}</div>`);
     }
 
     const bySize = [...withPages].sort((a, b) => b.pages - a.pages), longest = bySize[0], shortest = bySize.length > 1 && bySize[bySize.length - 1];
     const sizeCard = (label, title, b) => card(label, title,
       `<div class="rbp-long">${cover(b)}<div><h4>${esc(b.title)}</h4><p class="rbp-sub">${esc(b.author)}<br>${fmt(b.pages)} páginas</p></div></div>`);
-    if (longest) html += sizeCard('Livro mais longo', `O maior livro que ${T('você', first())} encarou`, longest);
-    if (shortest) html += sizeCard('Livro mais curto', `O menor livro que ${T('você', first())} leu`, shortest);
-    return html;
+    if (longest) group.best += sizeCard('Livro mais longo', `O maior livro que ${T('você', first())} encarou`, longest);
+    if (shortest) group.best += sizeCard('Livro mais curto', `O menor livro que ${T('você', first())} leu`, shortest);
+    const tabs = `<div class="rbp-seg rbp-stat-seg" role="tablist" aria-label="Grupo de estatísticas">${[['pace', 'Ritmo'], ['taste', 'Gostos'], ['best', 'Recordes']].map(([v, l]) =>
+      `<button type="button" role="tab" data-rbp-action="stats-group" data-v="${v}" aria-selected="${statsGroup === v}">${l}</button>`).join('')}</div>`;
+    if (!group.taste && !authors.length) group.taste = card('Gostos', 'Ainda sem dados', `<p class="rbp-sub">Gêneros, autores e notas aparecem aqui conforme os livros têm essas informações.</p>`);
+    group.taste += '<div id="rbpCountries"></div>' + dropped; group.best += group.shelf;
+    return chips + totals + tabs + group[statsGroup];
   }
 
   // Livros do seu perfil: os do CSV aberto neste aparelho ou, sem CSV, a cópia salva na conta (com as páginas corrigidas).
@@ -1911,6 +1940,8 @@
     if (!me && !other) return;
     const P = other || me;
     abandonedOf();
+    const guide = guideCard();
+    if (!other) $('rbfGuide').innerHTML = guide;
     if (!other && !reviews && !reviewsLoading && !reviewsError) loadReviews();
     const books = notAbandoned(other ? withRates(other.books, other.reviews) : myBooks());
     shelfByKey = new Map([...(other ? [...other.reviews.values()].map(r => [bookKey(r), { title: r.title, author: r.author, coverUrl: r.coverUrl }]) : []), ...books.map(b => [bookKey(b), b])]);
@@ -1932,7 +1963,7 @@
 
     $('rbProfile').classList.toggle('is-other', !!other);
     $('rbProfile').innerHTML = `
-      ${other ? '<button type="button" class="rbp-back" data-rbp-action="back"><span aria-hidden="true">←</span> Voltar</button>' : ''}
+      ${other ? '<button type="button" class="rbp-back" data-rbp-action="back"><span aria-hidden="true">←</span> Voltar</button>' : guide}
       <section class="rbp-head">
         <div class="rbp-banner${preset ? ` preset-${esc(preset)}` : ''}">${bannerImg ? `<img src="${esc(bannerImg)}" alt=""${ownBanner ? ' class="own"' : ''} referrerpolicy="no-referrer">` : ''}</div>
         <div class="rbp-id">
@@ -1992,9 +2023,9 @@
     if (seq !== openSeq) return;
     routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
-    if (!other) { ownState = { activeTab, statsYear, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
+    if (!other) { ownState = { activeTab, statsYear, statsGroup, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
     other = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
-    activeTab = 'shelf'; statsYear = 'all'; showAllRead = false;
+    activeTab = 'shelf'; statsYear = 'all'; statsGroup = 'pace'; showAllRead = false;
     document.body.classList.add('rb-viewing-other');
     $('rbProfile').hidden = false;
     opening = true; openProfile(); opening = false;
@@ -2002,7 +2033,7 @@
   };
   function closeOther(goBack) {
     other = null; window.rbSyncTheme();
-    if (ownState) ({ activeTab, statsYear, showAllRead } = ownState);
+    if (ownState) ({ activeTab, statsYear, statsGroup, showAllRead } = ownState);
     document.body.classList.remove('rb-viewing-other');
     $('rbProfile').classList.remove('is-other');
     if (!me) $('rbProfile').hidden = true;
@@ -2187,6 +2218,7 @@
       if (action === 'read-view') { readView = e.target.closest('[data-v]').dataset.v; showAllRead = false; return renderProfile(); }
       if (action === 'more') { showAllRead = !showAllRead; return renderProfile(); }
       if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; statStart.clear(); return renderProfile(); }
+      if (action === 'stats-group') { statsGroup = e.target.closest('[data-v]').dataset.v; return renderProfile(); }
       if (action === 'shelf-view') { shelfView = e.target.closest('[data-v]').dataset.v; return renderProfile(); }
       if (action === 'saga-filter') { sagaFilter = e.target.closest('[data-saga]').dataset.saga; return renderProfile(); }
       const b = shelfByKey.get(e.target.closest('[data-key]')?.dataset.key);
@@ -2198,9 +2230,7 @@
     if (action === 'logout') logout();
     if (action === 'read-view') { readView = e.target.closest('[data-v]').dataset.v; showAllRead = false; renderProfile(); }
     if (action === 'more') { showAllRead = !showAllRead; renderProfile(); }
-    if (action === 'edit-top') openEditTop();
-    if (action === 'import') importCsv();
-    if (action === 'register') openRegisterReading();
+    if (GUIDE_DO[action]) GUIDE_DO[action]();
     if (action === 'reload-reviews') { reviewsError = false; renderProfile(); }
     if (action === 'ours') window.rbOpenOurs();
     if (action === 'menu') toggleProfileMenu(e.target.closest('[data-rbp-action]'));
@@ -2208,6 +2238,7 @@
     if (action === 'people') openPeople(me.handle, e.target.closest('[data-list]').dataset.list);
     if (action === 'share') shareProfile();
     if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; statStart.clear(); renderProfile(); }
+    if (action === 'stats-group') { statsGroup = e.target.closest('[data-v]').dataset.v; renderProfile(); }
     if (action === 'shelf-view') { shelfView = e.target.closest('[data-v]').dataset.v; renderProfile(); }
     if (action === 'saga-filter') { sagaFilter = e.target.closest('[data-saga]').dataset.saga; renderProfile(); }
     if (action === 'edit-profile') openEditProfile();

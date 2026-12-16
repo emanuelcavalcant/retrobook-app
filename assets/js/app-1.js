@@ -5795,6 +5795,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
   }
 
   // Estúdio com login: a retrospectiva sai das leituras salvas na conta (a mesma estante do Perfil).
+  window.rbStudioArt = occasion => { switchAppView('studio'); loadAccountInStudio(occasion); };
   window.rbOpenOurs = () => { switchAppView('studio'); loadAccountInStudio('ours'); };
   async function loadAccountInStudio(occasion, index = null, format = 'story') {
     if (occasion === 'ours') { // completa o lugar de cada livro na saga antes de montar; se falhar, segue sem a saga
@@ -5854,6 +5855,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       switchAppView('studio');
       renderAllThumbnails(); renderMainStory();
       updateLoader(100, 'Pronto!', 0, fileLabel); loadingPanel.classList.add('hidden');
+      window.rbGuideArt?.();
     } catch (err) {
       console.error(err); loadingPanel.classList.add('hidden');
       errorBox.textContent = `Erro ao montar a retrospectiva: ${err.message || 'tente novamente.'}`;
