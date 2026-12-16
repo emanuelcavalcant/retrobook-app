@@ -193,7 +193,7 @@
     if (top.length || (read.length && !other)) {
       html += `<section class="rbp-card"><div class="rbp-top-head"><div><p class="rbp-label">Top 3 livros</p><h3 class="rbp-title">${!top.length ? 'Escolha seus livros favoritos' : picked ? T('Seus livros favoritos', `Livros favoritos de ${first()}`) : T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas')}</h3></div>
         ${other ? '' : `<button type="button" class="rbp-chipbtn" data-rbp-action="edit-top">${top.length ? 'Editar' : 'Escolher'}</button>`}</div>
-        ${top.length ? `<div class="rbp-top3">${top.map((b, i) => cover(b, `<span class="rbp-rank">#${i + 1}</span>${b.rating > 0 ? `<span class="rbp-stars">★ ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</span>` : ''}`)).join('')}</div>` : ''}</section>`;
+        ${top.length ? `<div class="rbp-shelf rbp-estante rbp-top3">${top.map((b, i) => `<button type="button" class="rbp-shelf-btn" data-key="${esc(bookKey(b))}" title="${esc(b.title)}">${b.rating > 0 ? `<span class="rbp-etq is-stars" role="img" aria-label="Nota ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} de 5"><i style="--nota:${Math.min(100, b.rating * 20)}%">★★★★★</i></span>` : ''}${cover(b)}<span class="rbp-plq">${i + 1}º</span></button>`).join('')}</div>` : ''}</section>`;
     }
     // Card dos lidos com a chave Lidos | Meus livros: Meus livros junta os lidos, o que está lendo e os que a pessoa tem e ainda não leu.
     const mine = minePanel(read, reading), view = readView || (books.length ? 'read' : 'mine'); // só com não lidos, abre direto em Meus livros
@@ -215,7 +215,7 @@
     }
     if (abandonedList.length) {
       html += card('Abandonados', `${abandonedList.length} ${abandonedList.length === 1 ? 'livro abandonado' : 'livros abandonados'}`,
-        `<div class="rbp-shelf">${abandonedList.map(b => `<button type="button" class="rbp-shelf-btn rbp-ab" data-rbp-action="ab-book" data-i="${b.i}" title="${esc(b.title)} • abandonado">${cover(b, '<span class="rbp-rank rbp-unread">Abandonado</span>')}</button>`).join('')}</div>`);
+        `<div class="rbp-shelf rbp-estante is-velha">${abandonedList.map(b => `<button type="button" class="rbp-shelf-btn rbp-ab" data-rbp-action="ab-book" data-i="${b.i}" title="${esc(b.title)} • abandonado"><span class="rbp-etq">Abandonado</span>${cover(b)}</button>`).join('')}</div>`);
     }
     return html;
   }
@@ -2215,7 +2215,7 @@
     if (action === 'quick-rate' && shelfByKey.has(key)) quickRate(shelfByKey.get(key), tapRate(e, e.target.closest('[data-n]')), e.target.closest('.rbp-qstars'));
     if (action === 'pages' && shelfByKey.has(key)) openPagesDialog(shelfByKey.get(key));
     if (action === 'book' && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
-    if (!action && e.target.closest('.rbp-reading, .rbp-top3 .rbp-cover') && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
+    if (!action && e.target.closest('.rbp-reading, .rbp-top3 .rbp-shelf-btn') && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
     if (action === 'edit' && reviews?.has(key)) {
       const r = reviews.get(key);
       openReviewDialog(shelfByKey.get(key) || { title: r.title, author: r.author, coverUrl: r.coverUrl }, r);
