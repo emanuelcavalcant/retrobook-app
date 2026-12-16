@@ -1937,19 +1937,25 @@
   window.rbMyBooks = () => notAbandoned(myBooks());
   // Envia sua estante para a conta: é o que os outros veem no seu perfil. Nunca envia o exemplo nem uma estante vazia.
   let syncTimer;
-  window.rbSyncLibrary = () => { clearTimeout(syncTimer); syncTimer = setTimeout(window.rbSyncNow, 600); };
-  window.rbSyncNow = async () => {
+  window.rbSyncLibrary = () => { clearTimeout(syncTimer); syncTimer = setTimeout(() => window.rbSyncNow(), 600); };
+  // quiet: não avisa se falhar (o salvamento do começo da importação; o do fim avisa).
+  window.rbSyncNow = async quiet => {
       clearTimeout(syncTimer);
       const local = window.rbGetShelf ? window.rbGetShelf() : [];
       if (!me || !((local.length && window.rbShelfFromCsv) || myLibrary)) return; // mesma regra do myBooks
       const books = myBooks(); if (!books.length) return;
       myLibrary = books;
       await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) })
-        .then(r => r.ok ? r.json() : null).then(j => {
-          const map = j?.series || {}, sagas = j?.sagas || {}; if (!Object.keys(map).length && !Object.keys(sagas).length) return;
+        .then(r => r.ok ? r.json() : Promise.reject(r)).then(j => {
+          const map = j.series || {}, sagas = j.sagas || {}; if (!Object.keys(map).length && !Object.keys(sagas).length) return;
           myLibrary = myLibrary.map(b => ({ ...b, series: b.series || map[b.isbn] || '', saga: b.saga || sagas[b.isbn] || null }));
           window.rbApplySeries?.(map, sagas); renderProfile();
-        }).catch(() => {});
+        }).catch(r => {
+          console.error('estante não salva', r); if (quiet) return;
+          const out = r?.status === 401; // sem await: quem chamou não espera a resposta da pessoa
+          window.rbPopup({ title: 'Seus livros não foram salvos', text: out ? 'Sua sessão terminou. Entre de novo com o Google e importe a lista outra vez.' : 'Eles aparecem só neste aparelho por enquanto. Confira a internet e tente de novo.', ok: out ? 'Entendi' : 'Tentar de novo', ...(out ? {} : { cancel: 'Agora não' }) })
+            .then(yes => { if (yes && !out) window.rbSyncNow(); });
+        });
   };
 
   // Abas do perfil: só ícone; a escolhida mostra também o nome.

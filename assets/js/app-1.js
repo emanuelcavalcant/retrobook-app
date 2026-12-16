@@ -2103,6 +2103,7 @@ function getTodayFormatted() {
       showBusyModal(toProfile ? 'Importando sua estante...' : 'Gerando seu layout...', 'Buscando capas...', 40);
       state.singleOnlyMode = false; state.singleFormat = want?.format || 'story';
       state.booksAll = parsed; window.rbShelfFromCsv = true;
+      window.rbSyncNow?.(true); // já salva na conta: buscar as capas demora, e a pessoa pode fechar o app antes do fim
       await enrichBooksCascade(parsed, 40, 84, fileLabel, startTime, false);
       window.rbImportExtras && window.rbImportExtras(parsed); // não lidos vão para Meus livros e abandonados para Abandonados
       if (toProfile) {

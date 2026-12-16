@@ -115,9 +115,10 @@ export async function onRequestPost({ request, env }) {
       if (n + rows.length >= MAX_BOOKS) break;
     }
     // Repetidos ficam como estão (ON CONFLICT); os novos entram no fim, na ordem do CSV.
-    for (let i = 0; i < rows.length; i += 50) await DB.batch(rows.slice(i, i + 50).map(([title, author, cover, key], j) => DB.prepare(
-      `INSERT INTO shelf_books (shelf_id, book_key, title, author, cover, position, added_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-      .bind(shelfId, key, title, author, cover, n + i + j, now)));
+    // Um comando só: o plano grátis do Cloudflare limita as consultas por pedido.
+    if (rows.length) await DB.prepare(`INSERT INTO shelf_books (shelf_id, book_key, title, author, cover, position, added_at)
+      SELECT ?1, value ->> 3, value ->> 0, value ->> 1, value ->> 2, ?2 + key, ?3 FROM json_each(?4) WHERE true ON CONFLICT DO NOTHING`)
+      .bind(shelfId, n, now, JSON.stringify(rows)).run();
   } else if (d.action === 'remove' || d.action === 'sort') {
     const shelfId = Number(d.shelfId);
     if (!(await own(env, user.id, shelfId))) return json({ error: 'Estante não encontrada.' }, 404);

@@ -44,17 +44,21 @@ export async function onRequestPut({ request, env }) {
   let list; try { list = JSON.parse(raw); } catch { return json({ error: 'json' }, 400); }
   if (!Array.isArray(list)) return json({ error: 'json' }, 400);
   const books = list.slice(0, MAX_BOOKS).map(cleanBook).filter(Boolean);
+  // Grava antes de tudo: a procura das sagas é um extra e não pode impedir a estante de ser salva.
+  const now = Date.now();
+  await env.DB.prepare(`INSERT INTO user_library (user_id, data, updated_at) VALUES (?1, ?2, ?3)
+    ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, JSON.stringify(books), now).run();
   // Livro sem série ou sem o lugar dele na saga: pergunta ao Hardcover pelo ISBN.
   const ask = books.filter(b => !b.saga && b.isbn), series = {}, sagas = {};
-  if (ask.length) {
-    const found = await seriesByIsbn(env, ask.map(b => b.isbn));
+  if (ask.length) try {
+    const found = await seriesByIsbn(env, ask.map(b => b.isbn), user.id);
     for (const b of ask) {
       const s = found.get(b.isbn); if (!s?.name) continue;
       if (!b.series) series[b.isbn] = b.series = str(s.name, 120);
       if ((b.saga = cleanSaga(s))) sagas[b.isbn] = b.saga;
     }
-  }
-  await env.DB.prepare(`INSERT INTO user_library (user_id, data, updated_at) VALUES (?1, ?2, ?3)
-    ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, JSON.stringify(books), Date.now()).run();
+    // Só se ninguém salvou uma estante mais nova enquanto as sagas eram procuradas.
+    if (Object.keys(series).length || Object.keys(sagas).length) await env.DB.prepare('UPDATE user_library SET data = ? WHERE user_id = ? AND updated_at = ?').bind(JSON.stringify(books), user.id, now).run();
+  } catch (e) { console.error('sagas da estante', e); }
   return json({ ok: true, count: books.length, series, sagas }); // séries achadas, para o aparelho mostrar já
 }
