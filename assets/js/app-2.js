@@ -905,7 +905,7 @@
         <p class="rbp-hint">Formato quadrado, 400 × 400 px. Você ajusta o enquadramento depois de escolher.</p></div>
       <div class="rbp-form-sec" id="rbpBannerSec"><span class="rbp-flabel">Capa do perfil</span>
         <button type="button" class="rbp-chipbtn" data-upload="banner" style="justify-self:start">Enviar imagem da galeria</button>
-        <p class="rbp-hint">Tamanho ideal: 1500 × 500 px (formato 3:1). Você arrasta e dá zoom para ajustar dentro do quadro.</p>
+        <p class="rbp-hint">Tamanho ideal: 1400 × 700 px (formato 2:1). Você arrasta e dá zoom para ajustar, e o que ficar no quadro é o que aparece no perfil.</p>
         <fieldset class="rbp-banners"><legend style="position:absolute;left:-9999px">Capa do perfil</legend>
           ${opt('', '<span class="none">Automática</span>')}
           ${current.startsWith('/api/img') ? opt(current, '', `style="background-image:url('${esc(current)}')" title="Sua imagem"`) : ''}
@@ -922,7 +922,7 @@
         const up = e.target.closest('[data-upload]');
         if (up) {
           const kind = up.dataset.upload;
-          const blob = await pickAndCrop(kind === 'avatar' ? { aspect: 1, w: 400, h: 400, round: true, title: 'Ajustar foto' } : { aspect: 3, w: 1500, h: 500, title: 'Ajustar capa', fx: true });
+          const blob = await pickAndCrop(kind === 'avatar' ? { aspect: 1, w: 400, h: 400, round: true, title: 'Ajustar foto' } : { aspect: 2, w: 1400, h: 700, title: 'Ajustar capa', fx: true });
           if (!blob) return;
           up.disabled = true;
           try {
@@ -968,8 +968,11 @@
   // Escolhe uma imagem e deixa a pessoa arrastar/dar zoom dentro do quadro. Devolve um JPEG do tamanho pedido.
   function pickAndCrop(o) {
     return new Promise(resolve => {
-      const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+      const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
+      document.body.appendChild(input); // solto na memória, o navegador podia descartá-lo com a galeria aberta e a foto escolhida se perdia
+      input.addEventListener('cancel', () => { input.remove(); resolve(null); });
       input.addEventListener('change', () => {
+        input.remove();
         const file = input.files[0]; if (!file) return resolve(null);
         const img = new Image(), url = URL.createObjectURL(file);
         img.onerror = () => { URL.revokeObjectURL(url); oops('Não foi possível abrir essa imagem.'); resolve(null); };

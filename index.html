@@ -361,7 +361,7 @@
     .rbp { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .rbp[hidden] { display: none; }
     .rbp-head { background: var(--surface); border: 1px solid var(--border); border-radius: 26px; box-shadow: var(--shadow-md); overflow: hidden; }
-    .rbp-banner { height: 168px; margin: 12px 12px 0; border-radius: 18px; background: linear-gradient(120deg, var(--accent), var(--amber)); position: relative; overflow: hidden; }
+    .rbp-banner { aspect-ratio: 2 / 1; /* igual ao quadro de Ajustar capa (app-2.js) */ margin: 12px 12px 0; border-radius: 18px; background: linear-gradient(120deg, var(--accent), var(--amber)); position: relative; overflow: hidden; }
     .rbp-banner img { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(18px) saturate(1.2); opacity: 0.85; }
     .rbp-banner img.own { inset: 0; width: 100%; height: 100%; filter: none; opacity: 1; }
     .rbp-id { display: flex; flex-direction: column; padding: 0 24px 24px; margin-top: -51px; position: relative; }
@@ -664,10 +664,7 @@
     @media (min-width: 961px) { #viewAbout, #viewFeed { padding-top: 40px; } }
     body.is-member #viewAbout > .rbp-toolbar { display: none; } /* com login, Configurações fica nos três pontinhos do perfil */
     /* No computador o perfil vira uma coluna central, como em apps de leitura, em vez de esticar na tela toda. */
-    @media (min-width: 961px) {
-      #viewAbout > .rbp { width: min(100%, 720px); margin-inline: auto; }
-      .rbp-banner { height: 230px; }
-    }
+    #viewAbout > .rbp { width: min(100%, 720px); margin-inline: auto; }
     .rbp-chipbtn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
     .rbp-chipbtn:hover { border-color: var(--accent); color: var(--accent); }
     html[data-theme] .rbp-chipbtn.rbp-dots, .rbp-chipbtn.rbp-dots { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; justify-content: center; flex: none; }
@@ -711,7 +708,7 @@
     .rbp-palettes .pv i + i { background: var(--accent); opacity: 1; width: 45%; }
     .rbp-accents label:has(input:focus-visible), .rbp-palettes label:has(input:focus-visible), .rbp-seg label:has(input:focus-visible), .rbp-banners label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     .rbp-banners { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; border: 0; padding: 0; margin: 0; }
-    .rbp-banners label { aspect-ratio: 16 / 9; border-radius: 10px; cursor: pointer; overflow: hidden; position: relative; border: 2px solid transparent; background-size: cover; background-position: center; }
+    .rbp-banners label { aspect-ratio: 2 / 1; border-radius: 10px; cursor: pointer; overflow: hidden; position: relative; border: 2px solid transparent; background-size: cover; background-position: center; }
     .rbp-banners label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
     .rbp-banners .none { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: var(--muted); background: var(--surface-soft); }
     .rbp-row-btns { display: flex; flex-direction: column; gap: 8px; }
