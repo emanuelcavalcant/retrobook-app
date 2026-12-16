@@ -353,6 +353,9 @@
     }
     .rb-logout-btn:hover { border-color: var(--accent); color: var(--accent); }
     .rb-profile-note { margin: 4px 0 0; font-size: 12.5px; color: var(--muted, #8a7f76); max-width: 38ch; }
+    .rb-benefits { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 10px; text-align: left; font-size: 14px; max-width: 36ch; }
+    .rb-benefits li { position: relative; padding-left: 20px; }
+    .rb-benefits li::before { content: ''; position: absolute; left: 2px; top: .5em; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
     .rb-google-btn[hidden], .rb-logout-btn[hidden], .rb-profile-card[hidden] { display: none; }
     .mtb-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
     .mtb-btn.is-active .mtb-avatar { box-shadow: 0 0 0 2px var(--accent); }
@@ -1154,13 +1157,12 @@
     .insta-ring-inner { width: 100%; height: 100%; border-radius: 50%; background: #171416; display: grid; place-items: center; padding: 8px; }
     .insta-profile-meta { min-width: 0; flex: 1; }
     .insta-profile-meta strong { display: flex; align-items: center; gap: 6px; font-size: 0.98rem; color: #FFFFFF; overflow-wrap: anywhere; }
-    .insta-verified { width: 16px; height: 16px; border-radius: 50%; background: #38BDF8; color: #0F172A; display: inline-grid; place-items: center; font-size: 10px; font-weight: 900; flex-shrink: 0; }
     .insta-profile-meta span { display: block; font-size: 0.76rem; color: #B8AFB6; }
     .insta-profile-bio { font-size: 0.82rem; color: #E4DEE4; line-height: 1.5; background: rgba(0,0,0,0.22); border-radius: 14px; padding: 12px 14px; border: 1px solid rgba(255,255,255,0.08); }
     .insta-story-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .insta-mini-story { aspect-ratio: 9 / 14; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid rgba(255,255,255,0.16); position: relative; overflow: hidden; text-decoration: none; color: #FFFFFF; transition: transform 0.22s var(--ease); }
     .insta-mini-story:hover { transform: translateY(-3px); }
-    .insta-mini-story span { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; font-weight: 700; opacity: 0.85; }
+    .insta-mini-story span { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; opacity: 0.85; }
     .insta-mini-story strong { font-family: 'Fraunces', serif; font-size: 0.82rem; line-height: 1.15; }
 
     .about-creator-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: clamp(20px, 4vw, 42px); box-shadow: var(--shadow-md); display: grid; grid-template-columns: 290px 1fr; gap: clamp(22px, 3.6vw, 42px); align-items: center; position: relative; overflow: hidden; background-image: radial-gradient(circle at 0% 100%, var(--sage-soft), transparent 45%); min-width: 0; }
@@ -1345,7 +1347,6 @@
        MOBILE APP SHELL (HEADER + BOTTOM TAB BAR + BOTTOM SHEETS)
        ========================================================================= */
     .mobile-tabbar { display: none; }
-    @media (max-width: 960px) { #viewAbout #sobre { display: none; } } /* no celular ele fica na aba Sobre */
 
     @media (max-width: 960px) {
       .app-shell { grid-template-columns: 1fr; }
@@ -1440,6 +1441,7 @@
     @media (prefers-reduced-motion: reduce) {
       .rb-splash *, .app-view, .rb-busy-ring { transition: none !important; animation: none !important; }
     }
+    .app-nav-item[hidden], .mtb-btn[hidden] { display: none !important; } /* Clube do Livro: tirar o hidden no lançamento */
     body.is-app [data-site-only], body.is-app:not(.app-login) [data-login] { display: none !important; }
     body:not(.is-member) [data-member-only], body.is-member [data-guest-only] { display: none !important; }
     body.is-member :is(#sidebarApkBtn, #topbarApkBtn, #heroApkBtn) { display: none !important; }
@@ -1619,21 +1621,18 @@
       .mtb-btn.is-active svg { transform: translateY(-1px) scale(1.06); }
       .mtb-btn span { font-size: 12px; letter-spacing: 0.01em; }
 
-      /* Rolar para baixo encolhe a barra num círculo só com o ícone da aba aberta (.is-min, posto pelo app-1.js); rolar para cima ou tocar volta. */
+      /* Rolar para baixo esconde a barra (.is-min, posto pelo app-1.js); rolar para cima ou chegar ao fim da página traz de volta. */
       .mobile-tabbar {
-        --mtb-move: .4s cubic-bezier(.32,.72,0,1);
         right: auto; width: calc(100% - 28px); height: var(--tabbar-h); box-sizing: border-box; overflow: hidden;
-        display: flex; border-radius: calc(var(--tabbar-h) / 2); transition: width var(--mtb-move), padding var(--mtb-move);
+        display: flex; border-radius: calc(var(--tabbar-h) / 2); transition: transform .32s cubic-bezier(.32,.72,0,1);
       }
-      .mtb-btn { flex: 1 1 0; min-width: 0; padding: 4px 0; transition: color .18s, transform .18s, opacity .25s, flex-grow var(--mtb-move), gap var(--mtb-move); }
+      .mtb-btn { flex: 1 1 0; min-width: 0; padding: 4px 0; transition: color .18s, transform .18s; }
       .mtb-btn > * { flex: none; }
-      .mtb-btn span:not(.mtb-dot) { height: 11px; white-space: nowrap; transition: opacity .2s, height var(--mtb-move); }
-      .mobile-tabbar.is-min { width: var(--tabbar-h); padding-inline: 0; cursor: pointer; }
-      .is-min .mtb-btn { gap: 0; }
-      .is-min .mtb-btn:not(.is-active) { flex-grow: 0; opacity: 0; overflow: hidden; pointer-events: none; }
-      .is-min .mtb-btn span:not(.mtb-dot) { opacity: 0; height: 0; }
-      .mobile-tabbar.is-min .mtb-indicator { opacity: 0; }
-      @media (prefers-reduced-motion: reduce) { .mobile-tabbar, .mtb-btn, .mtb-btn span:not(.mtb-dot) { transition: none; } }
+      .mtb-btn span:not(.mtb-dot) { height: 11px; white-space: nowrap; }
+      .mobile-tabbar.is-min { transform: translateY(calc(100% + 24px + var(--safe-b))); }
+      .download-actions { transition: bottom .32s cubic-bezier(.32,.72,0,1); }
+      body:has(.mobile-tabbar.is-min) .download-actions { bottom: calc(12px + var(--safe-b)); }
+      @media (prefers-reduced-motion: reduce) { .mobile-tabbar, .mtb-btn, .download-actions { transition: none; } }
 
       /* Início */
       .home-hero-open { padding-top: 10px; gap: 12px; }
@@ -2607,7 +2606,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
         <span class="nav-item-text">Início</span>
       </button>
-      <button type="button" class="app-nav-item" data-view="club">
+      <button type="button" class="app-nav-item" data-view="club" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2zM22 5.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg>
         <span class="nav-item-text">Clube do Livro</span>
       </button>
@@ -2622,6 +2621,10 @@
       <button type="button" class="app-nav-item" data-view="about">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
         <span class="nav-item-text">Perfil</span>
+      </button>
+      <button type="button" class="app-nav-item" data-view="sobre" data-guest-only>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.8" r="0.6" fill="currentColor"/></svg>
+        <span class="nav-item-text">Sobre</span>
       </button>
       <a class="app-nav-item" id="sidebarApkBtn" data-site-only href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -2645,7 +2648,7 @@
         </a>
         <div class="topbar-view-meta">
           <strong id="topbarTitle">Início</strong>
-          <span id="topbarSubtitle">Estúdio Editorial • Stories 9:16 &amp; Adesivos 3:1</span>
+          <span id="topbarSubtitle">Conheça o RetroBook</span>
         </div>
       </div>
 
@@ -2671,7 +2674,7 @@
       <!-- TÍTULO GRANDE ESTILO APP NATIVO (MOBILE) -->
       <div class="m-large-title" aria-hidden="true">
         <h1 id="mLargeTitle">Início</h1>
-        <p id="mLargeSub">Estúdio Editorial • Stories 9:16 &amp; Adesivos 3:1</p>
+        <p id="mLargeSub">Conheça o RetroBook</p>
       </div>
       <!-- ===============================================================
            FEED: rede social (posts, curtidas, reposts)
@@ -2711,7 +2714,7 @@
           <section id="sorte" class="lucky-panel">
           <div class="lucky-header">
             <div class="lucky-header-copy">
-              <span class="section-eyebrow">[ ESTOU COM SORTE? ]</span>
+              <span class="section-eyebrow">Estou com sorte?</span>
               <h2>Descubra uma <em>nova leitura</em> ao acaso</h2>
               <p>Clique no botão para sortear um livro aleatório.</p>
             </div>
@@ -2918,7 +2921,7 @@
         <div class="quick-dock-section">
           <div class="quick-dock-head">
             <h3>Comece em um toque</h3>
-            <span class="home-stage-hint">[ ESCOLHA SUA FONTE ]</span>
+            <span class="home-stage-hint">De onde vêm seus livros?</span>
           </div>
           <div class="quick-dock-list">
             <button type="button" class="quick-dock-item" id="launchMaratonaBtn">
@@ -2926,7 +2929,7 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
               </div>
               <div class="quick-dock-text">
-                <strong>Maratona.app (CSV)</strong>
+                <strong>Maratona.app</strong>
                 <span>Concluídos, lendo e metas</span>
               </div>
             </button>
@@ -2937,7 +2940,7 @@
               </div>
               <div class="quick-dock-text">
                 <strong>Skoob / Planilha</strong>
-                <span>Tabelas em vírgula ou ;</span>
+                <span>Lista em arquivo CSV</span>
               </div>
             </button>
 
@@ -2946,7 +2949,7 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               </div>
               <div class="quick-dock-text">
-                <strong>Livro Único (ISBN)</strong>
+                <strong>Um livro só</strong>
                 <span>Story 9:16 ou Adesivo 3:1</span>
               </div>
             </button>
@@ -2966,13 +2969,13 @@
         <!-- BANDA EDITORIAL ABERTA + PRÉVIA AO VIVO DE ADESIVOS 3:1 -->
         <section class="home-editorial-band" id="historia">
           <div class="home-editorial-copy">
-            <span class="section-eyebrow">[ ADESIVOS 3:1 &amp; EDIÇÕES ESPECIAIS ]</span>
+            <span class="section-eyebrow">Adesivos e edições especiais</span>
             <h2>Stories verticais e <em>adesivos 3:1</em> prontos para colar nas suas fotos.</h2>
             <p>
               Além das retrospectivas anual e mensal, gere adesivos horizontais transparentes para usar sobre fotos de leitura no Instagram — com barra de progresso para quem ainda está lendo.
             </p>
             <div class="home-editorial-links">
-              <button type="button" class="btn btn-primary btn-sm" id="homeGoGalleryBtn">Explorar os 37 Modelos →</button>
+              <button type="button" class="btn btn-primary btn-sm" id="homeGoGalleryBtn">Ver todos os modelos →</button>
             </div>
           </div>
 
@@ -3062,7 +3065,7 @@
               <button type="button" class="rbs-src rbs-acc" data-acc="monthly"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></i><b>Mensal</b><small>O seu mês de leitura</small></button>
               <button type="button" class="rbs-src rbs-acc" data-acc="single"><i class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19.5V5a2.5 2.5 0 0 1 2.5-2.5H19v19H7.5a2.5 2.5 0 0 1 0-5H19"/><path d="M9.5 7.5h5"/></svg></i><b>Livro único</b><small>Um livro da sua estante</small></button>
               <button type="button" class="rbs-src" data-src="maratona"><b>Maratona.app</b><small>Importar o CSV da sua estante</small></button>
-              <button type="button" class="rbs-src" data-src="generic"><b>Skoob / Planilha</b><small>CSV separado por vírgula ou ;</small></button>
+              <button type="button" class="rbs-src" data-src="generic"><b>Skoob / Planilha</b><small>Lista em arquivo CSV</small></button>
               <button type="button" class="rbs-src" data-src="single-search"><b>Buscar um livro</b><small>Por nome ou ISBN</small></button>
               <button type="button" id="emptyOpenStudioBtn" hidden></button>
             </div>
@@ -3105,7 +3108,7 @@
               <section class="rbs-step rbs-custom" aria-labelledby="rbsCustomTitle">
                 <div class="rbs-step-h"><span>4</span><h3 id="rbsCustomTitle">Personalize</h3></div>
                 <div id="studioQuickSearchBox" class="hidden">
-              <span class="step-label"><span>[ BUSCAR OUTRO LIVRO ]</span><span>NOME / ISBN</span></span>
+              <span class="step-label"><span>Buscar outro livro</span><span>NOME / ISBN</span></span>
               <div class="fields-stack">
                 <form id="studioSearchForm" class="studio-mini-search">
                   <input type="text" id="studioSearchInput" class="clean-input" placeholder="Buscar por nome ou ISBN..." autocomplete="off" />
@@ -3189,7 +3192,7 @@
                 <div class="api-badge hidden" id="apiStatusLine"></div>
               </div>
                 <details class="edit-drawer hidden" id="genreEditorDrawer">
-              <summary><span>[ Trocar capas, gêneros ou notas ]</span><span>+</span></summary>
+              <summary><span>Trocar capas, gêneros ou notas</span><span>+</span></summary>
               <div class="edition-editor-list" id="genreEditorList"></div>
             </details>
               </section>
@@ -3219,17 +3222,17 @@
         <section class="showcase-box" id="vitrine">
           <div class="showcase-bar">
             <div>
-              <span class="section-eyebrow">[ GALERIA DE TEMPLATES REAIS ]</span>
-              <h2 style="font-family: 'Fraunces', serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 600;">Explore os 39 modelos reais</h2>
+              <span class="section-eyebrow">Galeria de modelos</span>
+              <h2 style="font-family: 'Fraunces', serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 600;">Explore os modelos</h2>
               <p style="font-size: 0.9rem; color: var(--muted);">Toque em qualquer modelo para ver de perto e criar o seu.</p>
             </div>
             <div class="showcase-pills" role="tablist" aria-label="Ocasiões na galeria">
-              <button type="button" class="active" data-preview="annual">Anual (9)</button>
-              <button type="button" data-preview="monthly">Mensal (9)</button>
-              <button type="button" data-preview="single">Livro Único (6)</button>
-              <button type="button" data-preview="sticker">Adesivos 3:1 (15)</button>
-              <button type="button" data-preview="special">Especiais (9)</button>
-              <button type="button" data-preview="all">Todos (37)</button>
+              <button type="button" class="active" data-preview="annual">Anual</button>
+              <button type="button" data-preview="monthly">Mensal</button>
+              <button type="button" data-preview="single">Livro Único</button>
+              <button type="button" data-preview="sticker">Adesivos 3:1</button>
+              <button type="button" data-preview="special">Especiais</button>
+              <button type="button" data-preview="all">Todos</button>
             </div>
           </div>
           <div class="real-gallery-grid" id="realShowcaseGrid"></div>
@@ -3239,58 +3242,28 @@
       <!-- ===============================================================
            VIEW 5: SOBRE, INSTAGRAM & APK
            =============================================================== -->
-      <section class="app-view hidden" id="viewSobre"></section>
-      <section class="app-view hidden" id="viewAbout">
-        <div class="rbp-toolbar">
-          <button type="button" class="rbp-chipbtn" id="settingsBtn" aria-haspopup="dialog">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>Configurações</span>
-          </button>
-        </div>
-        <section class="rb-profile-card" aria-labelledby="profileTitle">
-          <div class="rb-profile-ring">
-            <div class="rb-profile-avatar">
-              <svg id="profileIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
-              <img id="profileAvatar" alt="" referrerpolicy="no-referrer" hidden>
+      <!-- Sobre: criador, Instagram e aplicativo (só para visitantes) -->
+      <section class="app-view hidden" id="viewSobre">
+        <section id="sobre" class="about-creator-panel" data-guest-only>
+          <div class="creator-polaroid">
+            <div class="creator-photo-wrap">
+              <img src="https://i.imgur.com/Euhkns1.jpeg" alt="Foto de Emanuel Cavalcante, criador do RetroBook" referrerpolicy="no-referrer" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';" />
+              <div style="display:none; width:100%; height:100%; place-items:center; background:#1F1B18; color:#FAF9F6; font-family:'Fraunces',serif; font-size:2.4rem; font-weight:700;">EC</div>
             </div>
+            <div class="creator-polaroid-cap"><strong>Emanuel Cavalcante</strong><span>MA • BRASIL</span></div>
           </div>
-          <h2 id="profileTitle">Entre no RetroBook</h2>
-          <p class="rb-profile-sub" id="profileSub">Salve sua estante, os livros que já leu e o progresso das suas leituras.</p>
-          <a class="rb-google-btn" id="profileLoginBtn" href="/api/auth/login">
-            <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-            <span>Continuar com o Google</span>
-          </a>
-          <button type="button" class="rb-logout-btn" id="profileLogoutBtn" hidden>Sair da conta</button>
-          <p class="rb-profile-note" id="profileNote">Usamos só seu nome, e-mail e foto do Google. Nada é publicado em seu nome.</p>
-        </section>
-        <div class="rbp" id="rbProfile" hidden></div>
-        <section id="app-android" class="apk-banner-card" data-site-only data-guest-only>
-          <div class="apk-banner-info">
-            <div class="apk-icon-box" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="6" y="3" width="12" height="18" rx="3"/>
-                <line x1="11" y1="18" x2="13" y2="18"/>
-              </svg>
-            </div>
-            <div>
-              <span class="section-eyebrow">[ APP ANDROID • DOWNLOAD DIRETO ]</span>
-              <h3>Baixe o RetroBook para Android (.APK)</h3>
-              <p>Instale o aplicativo direto no seu celular. O download começa imediatamente ao clicar no botão.</p>
-            </div>
-          </div>
-          <div class="apk-banner-cta">
-            <a id="downloadApkBtn" class="btn btn-primary" href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              Baixar APK Direto
-            </a>
-            <span class="apk-meta-tag" id="apkVersionTag">Android • Download direto (.apk)</span>
-            <span class="apk-feedback hidden" id="apkDownloadFeedback" aria-live="polite"></span>
+          <div class="creator-story">
+            <span class="section-eyebrow">Sobre o criador</span>
+            <h2>A história por trás do <em>RetroBook</em></h2>
+            <p>Oi! Eu sou <strong>Emanuel Cavalcante</strong>, tenho 24 anos e sou de Senador Lá Rocque, no Maranhão.</p>
+            <p>Sou leitor e, depois de gerar algumas retrospectivas por aí, quis uma com mais estilo, com cara de pôster e de revista. Foi assim que criei o <strong>RetroBook</strong>.</p>
+            <p>Ele é gratuito e existe para celebrar cada meta batida e cada livro terminado.</p>
           </div>
         </section>
 
         <section id="instagram" class="insta-showcase" data-guest-only>
           <div class="insta-copy">
-            <span class="insta-badge"><span class="insta-badge-dot" aria-hidden="true"></span> @RETROBOOK.APP • COMUNIDADE OFICIAL</span>
+            <span class="insta-badge"><span class="insta-badge-dot" aria-hidden="true"></span> RetroBook no Instagram</span>
             <h2>Bastidores, novidades e <em>leituras reais</em> no Instagram.</h2>
             <p>
               Siga o perfil oficial do RetroBook para acompanhar lançamentos de modelos especiais, prévias dos próximos livros temáticos, dicas de Adesivo 3:1 e reposts dos leitores.
@@ -3325,8 +3298,8 @@
                 </div>
               </div>
               <div class="insta-profile-meta">
-                <strong>@retrobook.app <span class="insta-verified" aria-hidden="true">✓</span></strong>
-                <span>RetroBook • Estúdio Editorial Literário</span>
+                <strong>@retrobook.app</strong>
+                <span>Suas leituras em Stories e adesivos</span>
               </div>
             </div>
             <div class="insta-profile-bio">
@@ -3334,7 +3307,7 @@
             </div>
             <div class="insta-story-strip">
               <a class="insta-mini-story" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(155deg, #1E1B4B, #312E81);">
-                <span>STORY 01</span>
+                <span>STORIES</span>
                 <strong>Edição Especial</strong>
               </a>
               <a class="insta-mini-story" href="https://www.instagram.com/retrobook.app/" target="_blank" rel="noopener noreferrer" style="background: linear-gradient(155deg, #273A2F, #0F241D);">
@@ -3349,26 +3322,63 @@
           </div>
         </section>
 
-        <section id="sobre" class="about-creator-panel" data-guest-only>
-          <div class="creator-polaroid">
-            <div class="creator-photo-wrap">
-              <img src="https://i.imgur.com/Euhkns1.jpeg" alt="Foto de Emanuel Cavalcante, criador do RetroBook" referrerpolicy="no-referrer" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';" />
-              <div style="display:none; width:100%; height:100%; place-items:center; background:#1F1B18; color:#FAF9F6; font-family:'Fraunces',serif; font-size:2.4rem; font-weight:700;">EC</div>
+        <section id="app-android" class="apk-banner-card" data-site-only data-guest-only>
+          <div class="apk-banner-info">
+            <div class="apk-icon-box" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="3" width="12" height="18" rx="3"/>
+                <line x1="11" y1="18" x2="13" y2="18"/>
+              </svg>
             </div>
-            <div class="creator-polaroid-cap"><strong>Emanuel Cavalcante</strong><span>MA • BRASIL</span></div>
+            <div>
+              <span class="section-eyebrow">Aplicativo para Android</span>
+              <h3>RetroBook no seu celular</h3>
+              <p>O mesmo RetroBook, com ícone na tela inicial. Baixe o arquivo, abra e toque em instalar.</p>
+            </div>
           </div>
-          <div class="creator-story">
-            <span class="section-eyebrow">[ SOBRE O CRIADOR ]</span>
-            <h2>A história por trás do <em>RetroBook</em></h2>
-            <p>Oi! Eu sou <strong>Emanuel Cavalcante</strong>, tenho 24 anos e sou de Senador Lá Rocque, no Maranhão.</p>
-            <p>Sou leitor e, depois de gerar algumas retrospectivas por aí, quis uma com mais estilo, com cara de pôster e de revista. Foi assim que criei o <strong>RetroBook</strong>.</p>
-            <p>Ele é gratuito e existe para celebrar cada meta batida e cada livro terminado.</p>
+          <div class="apk-banner-cta">
+            <a id="downloadApkBtn" class="btn btn-primary" href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Baixar o aplicativo
+            </a>
+            <span class="apk-meta-tag" id="apkVersionTag">Para Android • arquivo .apk</span>
+            <span class="apk-feedback hidden" id="apkDownloadFeedback" aria-live="polite"></span>
           </div>
         </section>
       </section>
+      <section class="app-view hidden" id="viewAbout">
+        <div class="rbp-toolbar">
+          <button type="button" class="rbp-chipbtn" id="settingsBtn" aria-haspopup="dialog">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Configurações</span>
+          </button>
+        </div>
+        <section class="rb-profile-card" aria-labelledby="profileTitle">
+          <div class="rb-profile-ring">
+            <div class="rb-profile-avatar">
+              <svg id="profileIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+              <img id="profileAvatar" alt="" referrerpolicy="no-referrer" hidden>
+            </div>
+          </div>
+          <h2 id="profileTitle">Entre no RetroBook</h2>
+          <p class="rb-profile-sub" id="profileSub">Salve sua estante, os livros que já leu e o progresso das suas leituras.</p>
+          <a class="rb-google-btn" id="profileLoginBtn" href="/api/auth/login">
+            <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+            <span>Continuar com o Google</span>
+          </a>
+          <ul class="rb-benefits" data-guest-only>
+            <li><b>Sua estante</b> com o que leu, está lendo e quer ler</li>
+            <li><b>Suas estatísticas</b> de páginas, gêneros e dias de leitura</li>
+            <li><b>Seus Stories</b> prontos com os livros da conta</li>
+          </ul>
+          <button type="button" class="rb-logout-btn" id="profileLogoutBtn" hidden>Sair da conta</button>
+          <p class="rb-profile-note" id="profileNote">Usamos só seu nome, e-mail e foto do Google. Nada é publicado em seu nome.</p>
+        </section>
+        <div class="rbp" id="rbProfile" hidden></div>
+      </section>
 
       <footer class="editorial-footer rb-hide-mobile">
-        <span>[ RetroBook ©26 • Criado por Emanuel Cavalcante ]</span>
+        <span>RetroBook © 2026 • Criado por Emanuel Cavalcante</span>
       </footer>
     </main>
 
@@ -3377,7 +3387,7 @@
       <div class="site-footer-inner">
         <div class="site-footer-brand">
           <span class="brand-wordmark"><span class="w-retro">Retro</span><span class="w-book">Book</span></span>
-          <p>Da sua estante ao Story pronto, com visual de pôster e revista. Grátis, direto no navegador.</p>
+          <p>Da sua estante ao Story pronto, com visual de pôster e revista. Grátis, sem instalar nada.</p>
           <button type="button" class="btn btn-primary" data-goto="studio">Criar minha Retro →</button>
         </div>
         <nav class="site-footer-col" aria-label="Produto">
@@ -3390,6 +3400,7 @@
         <nav class="site-footer-col" aria-label="Conta e app">
           <h4>Conta e app</h4>
           <button type="button" data-goto="about">Meu perfil</button>
+          <button type="button" data-goto="sobre" data-guest-only>Sobre o RetroBook</button>
           <a data-site-only href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk">Baixar app Android</a>
         </nav>
       </div>
@@ -3402,12 +3413,12 @@
 <div id="uploadCardSlot" class="hidden">
   <section class="panel upload-panel" id="uploadCard">
     <div style="text-align: center; margin-bottom: 16px;">
-      <span class="section-eyebrow">[ ESTÚDIO GERADOR • 100% NO NAVEGADOR ]</span>
+      <span class="section-eyebrow">Traga seus livros</span>
     </div>
     <div class="source-switch" role="tablist" aria-label="Origem dos dados">
-      <button type="button" class="source-btn active" id="srcMaratonaBtn">01 · Maratona.app (CSV)</button>
-      <button type="button" class="source-btn" id="srcGenericBtn">02 · Skoob / Goodreads / Planilha</button>
-      <button type="button" class="source-btn" id="srcSingleSearchBtn">03 · Livro Único (Nome/ISBN)</button>
+      <button type="button" class="source-btn active" id="srcMaratonaBtn">Maratona.app</button>
+      <button type="button" class="source-btn" id="srcGenericBtn">Skoob / Goodreads / Planilha</button>
+      <button type="button" class="source-btn" id="srcSingleSearchBtn">Buscar um livro</button>
     </div>
 
     <div class="dropzone" id="dropZone">
@@ -3417,7 +3428,7 @@
         </svg>
       </div>
       <div>
-        <h2>Escolha ou arraste seu arquivo .CSV</h2>
+        <h2>Escolha ou arraste seu arquivo CSV</h2>
         <p class="drop-sub" id="sourceTip">Separa livros concluídos, em andamento, lista de desejos e desistências automaticamente, além de buscar capas pelo ISBN e título.</p>
       </div>
       <div class="btn-group">
@@ -3501,7 +3512,7 @@
 <!-- MODAL DE PREVIEW DA GALERIA -->
 <div class="preview-modal hidden" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
   <div class="preview-modal-card">
-    <div class="preview-modal-head"><strong id="previewModalTitle">Template</strong><button type="button" class="btn btn-ghost btn-sm" id="closeModalBtn">Fechar ✕</button></div>
+    <div class="preview-modal-head"><strong id="previewModalTitle">Modelo</strong><button type="button" class="btn btn-ghost btn-sm" id="closeModalBtn">Fechar ✕</button></div>
     <div class="preview-modal-canvas-wrap" id="modalCanvasWrap"><canvas id="modalCanvas" width="1080" height="1920"></canvas></div>
     <div style="display:flex; gap:10px; width:100%;"><button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="modalTryStudioBtn">Criar o meu</button></div>
   </div>
@@ -3555,7 +3566,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
     <span>Livros</span>
   </button>
-  <button type="button" class="mtb-btn" data-view="club" aria-label="Clube do Livro">
+  <button type="button" class="mtb-btn" data-view="club" aria-label="Clube do Livro" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2zM22 5.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg>
     <span>Clube</span>
   </button>

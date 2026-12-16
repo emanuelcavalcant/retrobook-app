@@ -179,10 +179,10 @@
     books: { title: 'Livros', sub: 'Busque por nome, autor ou ISBN' },
     club: { title: 'Clube do Livro', sub: 'Em breve no RetroBook' },
     home: { title: 'Início', sub: 'Conheça o RetroBook' },
-    studio: { title: 'Estúdio', sub: 'Seu template de leitura, do seu jeito' },
+    studio: { title: 'Estúdio', sub: 'Suas leituras em Stories e adesivos' },
     lucky: { title: 'Estou com sorte?', sub: 'Descoberta literária aleatória' },
-    about: { title: 'Perfil', sub: 'Sua conta RetroBook • Comunidade e App Android' },
-    sobre: { title: 'Sobre', sub: 'A história por trás do RetroBook' }
+    about: { title: 'Perfil', sub: 'Sua conta no RetroBook' },
+    sobre: { title: 'Sobre', sub: 'A história, o Instagram e o aplicativo' }
   };
 
   const rbSplash = document.getElementById('rbSplash');
@@ -408,7 +408,6 @@
     if (!mobileTabBar || !mtbIndicator || window.innerWidth > 960) return;
     const activeBtn = mobileTabBar.querySelector(`.mtb-btn[data-view="${state.activeView}"]`);
     if (!activeBtn) return;
-    // Conta pela barra inteira, não pelo tamanho de agora: ela pode estar encolhida ou no meio da animação.
     const btns = [...mobileTabBar.querySelectorAll('.mtb-btn')].filter(b => getComputedStyle(b).display !== 'none');
     const pad = 6, full = document.documentElement.clientWidth - 2 * mobileTabBar.offsetLeft - 2 - 2 * pad, btnW = full / btns.length; // 2 = bordas
     const w = Math.min(54, Math.max(40, btnW - 14));
@@ -445,6 +444,7 @@
     if (toGallery) viewKey = 'studio';
     // Feed e Livros são da rede social: sem login, volta para a página inicial.
     if ((viewKey === 'feed' || viewKey === 'books') && !document.body.classList.contains('is-member')) viewKey = 'home';
+    if (viewKey === 'club') viewKey = startView(); // fora do menu até o lançamento; o link antigo /clube cai na página inicial
     if (!viewEls[viewKey]) viewKey = 'home';
     state.activeView = viewKey;
     if (viewKey === 'home' || toGallery) ensureLandingDemos();
@@ -452,9 +452,6 @@
     Object.entries(viewEls).forEach(([k, el]) => {
       if (el) el.classList.toggle('hidden', k !== viewKey);
     });
-    const sobreEl = document.getElementById('sobre');
-    if (sobreEl && viewKey === 'sobre') viewEls.sobre.appendChild(sobreEl);
-    if (sobreEl && viewKey === 'about') document.getElementById('instagram')?.after(sobreEl);
 
     if (appSidebar) {
       appSidebar.querySelectorAll('.app-nav-item[data-view]').forEach(btn => {
@@ -563,7 +560,7 @@
     el.href = APK_CONFIG.url;
     el.download = APK_CONFIG.filename;
   });
-  if (apkVersionTag) apkVersionTag.textContent = `Android ${APK_CONFIG.version} • Download direto (.apk)`;
+  if (apkVersionTag) apkVersionTag.textContent = `Android ${APK_CONFIG.version} • arquivo .apk`;
   if (downloadApkBtn) {
     downloadApkBtn.addEventListener('click', (e) => {
       if (!APK_CONFIG.url || APK_CONFIG.url.includes('SEU-USUARIO') || APK_CONFIG.url.includes('SEU-REPOSITORIO')) {
@@ -636,22 +633,17 @@
     if (scrollProgressFill) scrollProgressFill.style.transform = `scaleX(${progress.toFixed(4)})`;
     document.body.classList.toggle('is-scrolled', y > 24);
     tabBlur?.style.setProperty('opacity', tabBlurAt(y)); // some aos poucos nos primeiros 160px de rolagem
-    shrinkTabBar(Math.min(Math.max(0, y), maxScroll)); // sem o "elástico" do iPhone nas pontas da página
+    shrinkTabBar(Math.min(Math.max(0, y), maxScroll), maxScroll); // sem o "elástico" do iPhone nas pontas da página
     positionMobileTabIndicator(); // sem "instant": a rolagem ao trocar de aba não pode cortar o deslize
   }
-  // Barra de abas do celular: encolhe num círculo ao rolar para baixo; volta ao rolar para cima, no topo ou com um toque.
+  // Barra de abas do celular: some ao rolar para baixo; volta ao rolar para cima, no topo e no fim da página.
   let tabBarY = 0;
-  function shrinkTabBar(y) {
+  function shrinkTabBar(y, end) {
     if (!mobileTabBar) return;
-    if (y < 60) { tabBarY = y; return mobileTabBar.classList.remove('is-min'); }
+    if (y < 60 || y > end - 4) { tabBarY = y; return mobileTabBar.classList.remove('is-min'); }
     if (Math.abs(y - tabBarY) < 6) return; // soma os passos pequenos, para a rolagem lenta também contar
     mobileTabBar.classList.toggle('is-min', y > tabBarY); tabBarY = y;
   }
-  // Tocar no círculo só abre a barra. Na captura da janela, antes de qualquer outro clique: a aba não pode ser acionada junto.
-  window.addEventListener('click', e => {
-    if (!mobileTabBar?.classList.contains('is-min') || !mobileTabBar.contains(e.target)) return;
-    e.preventDefault(); e.stopImmediatePropagation(); mobileTabBar.classList.remove('is-min');
-  }, true);
   mobileTabBar?.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) mobileTabBar.classList.remove('is-min'); }); // navegação pelo teclado
   window.addEventListener('scroll', scheduleScrollSync, { passive: true });
   window.addEventListener('resize', () => { scheduleScrollSync(); positionMobileTabIndicator(true); }, { passive: true });
@@ -1107,7 +1099,7 @@ function getTodayFormatted() {
   function oBrand(c, x, y) {
     drawRetroBookIconGlyph(c, x, y, 42, { boxTop: OC.ink, boxBot: OC.ink, boxBorder: OC.ink, bookFill: OC.bg, spineColor: OC.ink, bmTop: OC.accent, bmBot: OC.accent });
     const w = oText(c, 'Retro', x + 54, y + 32, 'italic 600 34px "Fraunces", Georgia, serif', OC.ink, 'left', -0.7);
-    oText(c, 'BOOK', x + 56 + w, y + 32, oSans(28, 800), OC.ink, 'left', 0.5);
+    oText(c, 'Book', x + 56 + w, y + 32, oSans(28, 800), OC.ink, 'left', 0.5);
   }
   function oSign(c, x, cy, align = 'left') {
     if (!state.readerName) return;
@@ -2136,7 +2128,7 @@ function getTodayFormatted() {
       switchAppView('studio');
       renderAllThumbnails(); renderMainStory(); requestAnimationFrame(introCovers);
       updateLoader(100, 'Pronto!', 0, fileLabel); loadingPanel.classList.add('hidden');
-      if (state.apiFoundCovers > 0 || state.apiFoundGenres > 0) { apiStatusLine.textContent = `${state.apiFoundCovers} capa(s) e ${state.apiFoundGenres} gênero(s) encontrados`; apiStatusLine.classList.remove('hidden'); }
+      if (state.apiFoundCovers > 0 || state.apiFoundGenres > 0) { apiStatusLine.textContent = `Encontramos ${[[state.apiFoundCovers, 'capa', 'capas'], [state.apiFoundGenres, 'gênero', 'gêneros']].filter(([n]) => n).map(([n, um, mais]) => `${n} ${n === 1 ? um : mais}`).join(' e ')} ✓`; apiStatusLine.classList.remove('hidden'); }
       setTimeout(() => window.rbAskCurrentPages && window.rbAskCurrentPages(), 700);
     } catch (err) {
       console.error(err); fail('Algo deu errado ao montar sua estante.', `Seu arquivo não foi alterado. Tente enviar de novo.${err?.message ? ` Detalhe: ${escapeHtml(err.message)}` : ''}`);
@@ -3475,7 +3467,7 @@ function getTodayFormatted() {
     roundRect(c, -458, -688, 916, 1432, 34, '#98C33E', INK, 5);
     c.save(); c.translate(-424, 15); c.rotate(-Math.PI / 2);
     c.fillStyle = INK; c.font = '700 20px "Silkscreen", "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, 'RETROBOOK SECRET LAB', 0, 0); c.restore();
+    drawCleanText(c, 'RETROBOOK LEITURAS', 0, 0); c.restore();
 
     roundRect(c, -384, -604, 782, 1272, 20, '#FBF7EC', INK, 4.5);
     c.save(); c.beginPath(); roundRect(c, -380, -600, 774, 1264, 18); c.clip();
@@ -3596,7 +3588,7 @@ function getTodayFormatted() {
     c.save(); c.translate(bx + 112, by); c.rotate(-0.05);
     roundRect(c, -64, -18, 128, 30, 7, '#FBB448', INK, 2.8);
     c.fillStyle = INK; c.font = '800 13px "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, rm.isReading ? `LENDO ${rm.pct}%` : 'REGISTRO #01', 0, 2); c.restore(); c.restore();
+    drawCleanText(c, rm.isReading ? `LENDO ${rm.pct}%` : 'LIVRO LIDO', 0, 2); c.restore(); c.restore();
 
     c.save(); c.translate(W / 2, H / 2 + 28); c.rotate(-0.022);
     c.save(); c.translate(362, -556); c.rotate(0.42);
@@ -3646,20 +3638,20 @@ function getTodayFormatted() {
     const mint = '#74F7D8';
     c.save(); c.translate(650, 505); c.rotate(0.14);
     roundRect(c, -210, -280, 420, 560, 20, mint); roundRect(c, -182, -252, 364, 504, 12, '#07100E');
-    c.fillStyle = mint; for (let py = -220; py < 220; py += 26) for (let px = -150; px < 150; px += 26) if ((Math.abs(px + py) / 26) % 3 !== 0) c.fillRect(px, py, 14, 14);
+    c.fillStyle = mint; for (let py = -220; py < 220; py += 26) for (let px = -150; px < 150; px += 26) { c.beginPath(); c.arc(px + 7, py + 7, 5, 0, Math.PI * 2); c.fill(); } // estampa regular: com falhas parecia um QR Code
     c.restore();
 
     c.save(); c.translate(390, 470); c.rotate(-0.08);
     c.shadowColor = 'rgba(116, 247, 216, 0.25)'; c.shadowBlur = 32; roundRect(c, -215, -295, 430, 590, 20, mint); c.shadowBlur = 0;
     c.fillStyle = '#07100E'; c.font = '800 18px "JetBrains Mono", monospace'; c.fillText(topTag, -180, -245);
-    for (let bi = 0; bi < 10; bi++) { c.fillStyle = bi < 8 ? '#07100E' : 'rgba(7,16,14,0.22)'; c.fillRect(-180 + bi * 18, -230, 12, 16); }
+    for (let bi = 0; bi < 10; bi++) { c.fillStyle = bi < Math.round((progressPct ?? 100) / 10) ? '#07100E' : 'rgba(7,16,14,0.22)'; c.fillRect(-180 + bi * 18, -230, 12, 16); }
     roundRect(c, -175, -204, 350, 340, 14, 'rgba(7, 16, 14, 0.12)', 'rgba(7, 16, 14, 0.22)', 2);
     c.save(); c.shadowColor = 'rgba(0, 0, 0, 0.35)'; c.shadowBlur = 14; c.shadowOffsetY = 6;
     drawBookCoverOrArt(c, book, -108, -196, 216, 324, '#0F2922', '#07100E', mint); c.restore();
     c.fillStyle = '#07100E'; c.font = '700 16px "JetBrains Mono", monospace'; c.fillText(cardSub, -175, 168);
     c.font = '800 32px "Plus Jakarta Sans", sans-serif'; wrapText(c, book ? book.title : s.periodTitle, -175, 208, 350, 36, 1);
     drawGlobeWireframe(c, -145, 250, 28, 16, '#07100E', 2); drawBarcode(c, -95, 232, 120, 34, '#07100E');
-    c.fillStyle = '#07100E'; c.font = '800 20px "JetBrains Mono", monospace'; c.fillText(cardRightCode, 145, 256); c.restore();
+    c.fillStyle = '#07100E'; c.font = '800 20px "JetBrains Mono", monospace'; c.textAlign = 'right'; c.fillText(cardRightCode, 187, 256); c.restore();
 
     c.textAlign = 'left'; c.fillStyle = mint; c.font = '700 26px "JetBrains Mono", monospace'; c.fillText(eyebrowText, 85, 975);
     fitText(c, headlineWord, 82, 1110, 916, 136, '"Plus Jakarta Sans", sans-serif', '800');
@@ -3698,7 +3690,7 @@ function getTodayFormatted() {
       item('genre', 'genres', 'rating', 'month'), item('author', 'authors'),
       { ico: '◉', k: fav?.rating ? 'LIVRO FAVORITO' : 'LIVRO EM DESTAQUE', v: fav?.title || '—' }, s.facts.longest ? { ico: '◈', k: 'MAIOR OBRA', v: s.facts.longest.value } : item('month', 'day', 'rating')
     ]).filter(it => it.v);
-    drawCheckpointMintBase(c, { s, book: fav, topTag: showStats && s.totalPages ? `LVL ${s.totalPages}` : 'LVL LEITOR', cardSub: `CHECKPOINT ${s.heroStamp} • #01`, cardRightCode: `${s.totalBooks}L`, eyebrowText: `⚑  CHECKPOINT • ${s.periodShort.toUpperCase()}`, headlineWord: 'RESUMO', gridItems, starRating: fav ? fav.rating : 0, showStars, progressPct: null });
+    drawCheckpointMintBase(c, { s, book: fav, topTag: showStats && s.totalPages ? `${s.totalPages.toLocaleString('pt-BR')} PÁGINAS` : 'MINHAS LEITURAS', cardSub: `CHECKPOINT ${s.heroStamp}`, cardRightCode: showStats ? `${s.totalBooks} ${s.totalBooks === 1 ? 'livro' : 'livros'}` : '', eyebrowText: `⚑  CHECKPOINT • ${s.periodShort.toUpperCase()}`, headlineWord: 'RESUMO', gridItems, starRating: fav ? fav.rating : 0, showStars, progressPct: null });
   }
   function drawSingleCheckpointMint(c, s, showStats, showStars) {
     const b = s.singleBook, rm = getSingleReadingMetrics(b);
@@ -3721,7 +3713,7 @@ function getTodayFormatted() {
     ]);
     drawCheckpointMintBase(c, {
       s, book: b,
-      topTag: rm.isReading ? `LVL ${rm.currentPage}` : (showStats && b.pages ? `LVL ${b.pages}` : '100% LIDO'),
+      topTag: rm.isReading ? (showStats && rm.currentPage ? `PÁGINA ${rm.currentPage.toLocaleString('pt-BR')}` : 'LENDO AGORA') : (showStats && b.pages ? `${b.pages.toLocaleString('pt-BR')} PÁGINAS` : 'LIVRO LIDO'),
       cardSub: rm.isReading ? `CHECKPOINT ${b.year || 'ATUAL'} • ${rm.pct}%` : `CHECKPOINT ${b.year || 'LIDO'} • 100%`,
       cardRightCode: `${rm.pct}%`,
       eyebrowText: rm.isReading ? '⚑  CHECKPOINT • LEITURA EM ANDAMENTO' : `⚑  CHECKPOINT • ${(b.dateFormatted || 'LIVRO CONCLUÍDO').toUpperCase()}`,
@@ -3830,14 +3822,13 @@ function getTodayFormatted() {
       c.textAlign = 'right'; c.fillStyle = idx === 1 ? '#EA580C' : (idx === 0 ? '#1E3A8A' : '#14161A');
       fitText(c, cd.bigNum, rx + rw - 28, y + 286, 210, 108, '"Plus Jakarta Sans", sans-serif', '800'); c.textAlign = 'left';
       roundRect(c, rx + 28, y + 318, rw - 56, 44, 10, cd.barBg);
-      c.fillStyle = '#FFFFFF'; c.font = '700 17px "JetBrains Mono", monospace'; c.fillText(`BOOK SUMMARY • ${s.periodShort.toUpperCase()}`, rx + 46, y + 346);
+      c.fillStyle = '#FFFFFF'; c.font = '700 17px "JetBrains Mono", monospace'; c.fillText(`RESUMO • ${s.periodShort.toUpperCase()}`, rx + 46, y + 346);
       if (showStars && cd.book) drawStarRow(c, cd.book.rating, rx + rw - 42, y + 347, 19, '#FDE047', 'rgba(255,255,255,0.28)', 'right');
     });
 
     c.fillStyle = '#9CA3AF'; c.font = '600 20px "JetBrains Mono", monospace';
     [s.facts.longest, s.facts.day && { label: 'Dia mais ativo', value: s.facts.day.value }, s.facts.rating].filter(Boolean).slice(0, 2)
       .forEach((f, i) => fitText(c, `* ${f.label}: ${f.value}`.toUpperCase(), 70, 1655 + i * 40, 750, 20, '"JetBrains Mono", monospace', '600'));
-    roundRect(c, 845, 1615, 165, 165, 16, '#FFFFFF'); drawChecker(c, 862, 1632, 7, 7, 18, '#14161A', '#FFFFFF');
     c.save(); c.textAlign = 'left'; c.fillStyle = 'rgba(234,234,234,0.72)'; c.font = '700 22px "JetBrains Mono", monospace';
     if (s.readerName) drawSignFooter(c, `${s.readerName.toUpperCase()} • ${s.periodShort.toUpperCase()}`, 70, H - 52, 34);
     else drawCleanText(c, s.periodShort.toUpperCase(), 70, H - 52);
@@ -4606,7 +4597,7 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
     roundRect(c, clipX, clipY, clipW, clipH, 28, '#98C33E', INK, 4.5);
     c.save(); c.translate(clipX + 26, sy + sh / 2); c.rotate(-Math.PI / 2);
     c.fillStyle = INK; c.font = '700 16px "Silkscreen", "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, 'RETROBOOK SECRET LAB', 0, 5); c.restore();
+    drawCleanText(c, 'RETROBOOK LEITURAS', 0, 5); c.restore();
 
     const px = clipX + 48, py = clipY + 26, pw = clipW - 70, ph = clipH - 46;
     roundRect(c, px, py, pw, ph, 16, '#FBF7EC', INK, 4);
@@ -4724,7 +4715,7 @@ function drawTiltedHoloMiniCard(c, book, rm, cx, cy) {
       c.save(); c.translate(blueX + 88, by); c.rotate(-0.045);
       roundRect(c, -54, -14, 108, 24, 6, '#FBB448', INK, 2.4);
       c.fillStyle = INK; c.font = '800 11.5px "JetBrains Mono", monospace'; c.textAlign = 'center';
-      drawCleanText(c, rm.isReading ? `LENDO ${rm.pct}%` : 'REGISTRO #01', 0, 2); c.restore();
+      drawCleanText(c, rm.isReading ? `LENDO ${rm.pct}%` : 'LIVRO LIDO', 0, 2); c.restore();
     } else {
       const fullW = rightEdge - leftX, titleFont = showStars ? 42 : 48, titleLH = showStars ? 48 : 54;
       c.font = `800 ${titleFont}px "Fraunces", Georgia, serif`;
@@ -5023,14 +5014,14 @@ function drawRightArchFooter3x1(c, sx, sy, sw, sh) {
     c.save(); c.translate(sx + 266, sy + sh / 2 + 12); c.rotate(0.14);
     roundRect(c, -120, -165, 240, 330, 16, MINT); roundRect(c, -104, -149, 208, 298, 10, BG_DARK);
     c.fillStyle = MINT;
-    for (let py = -126; py < 126; py += 20) for (let px = -84; px < 84; px += 20) if ((Math.abs(px + py) / 20) % 3 !== 0) c.fillRect(px, py, 10, 10);
+    for (let py = -126; py < 126; py += 20) for (let px = -84; px < 84; px += 20) { c.beginPath(); c.arc(px + 5, py + 5, 3.8, 0, Math.PI * 2); c.fill(); }
     c.restore();
 
     c.save(); c.translate(sx + 178, sy + sh / 2); c.rotate(-0.08);
     c.shadowColor = 'rgba(116, 247, 216, 0.25)'; c.shadowBlur = 26; roundRect(c, -128, -184, 256, 368, 16, MINT); c.shadowBlur = 0;
     c.fillStyle = BG_DARK; c.font = '800 13px "JetBrains Mono", monospace'; c.textAlign = 'left';
-    drawCleanText(c, rm.isReading ? `CHECKPOINT • ${rm.pct}%` : 'CHECKPOINT #01', -102, -152);
-    for (let bi = 0; bi < 10; bi++) { c.fillStyle = bi < (rm.isReading ? Math.round(rm.pct / 10) : 8) ? BG_DARK : 'rgba(7, 16, 14, 0.22)'; c.fillRect(-102 + bi * 14, -140, 9, 12); }
+    drawCleanText(c, rm.isReading ? `CHECKPOINT • ${rm.pct}%` : 'CHECKPOINT', -102, -152);
+    for (let bi = 0; bi < 10; bi++) { c.fillStyle = bi < (rm.isReading ? Math.round(rm.pct / 10) : 10) ? BG_DARK : 'rgba(7, 16, 14, 0.22)'; c.fillRect(-102 + bi * 14, -140, 9, 12); }
     roundRect(c, -102, -118, 204, 246, 12, 'rgba(7, 16, 14, 0.12)', 'rgba(7, 16, 14, 0.22)', 1.8);
     c.save(); c.shadowColor = 'rgba(0, 0, 0, 0.35)'; c.shadowBlur = 12; c.shadowOffsetY = 5;
     drawBookCoverOrArt(c, book, -78, -111, 156, 232, '#0F2922', BG_DARK, MINT); c.restore();
@@ -6244,6 +6235,7 @@ function getActiveFanSpec() {
     });
   }
   document.querySelectorAll('.showcase-pills button').forEach(btn => {
+    btn.textContent += ` (${getShowcaseItems(btn.dataset.preview).length})`;
     btn.addEventListener('click', () => {
       document.querySelectorAll('.showcase-pills button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active'); demoLanding.showcaseFilter = btn.dataset.preview; buildRealShowcaseGrid();
