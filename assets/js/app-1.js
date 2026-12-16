@@ -2352,7 +2352,7 @@ function getTodayFormatted() {
       const cur = Number(b.currentPage) || 0, pages = Number(b.pages) || 0;
       return reading && pages
         ? { kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genreResolved || b.explicitGenre || '', pct: Math.min(100, Math.round(cur / pages * 100)), body: `Página ${cur} de ${pages}.` }
-        : { kind: 'review', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genreResolved || b.explicitGenre || '', rating: Math.min(5, Math.max(1, Math.round(Number(b.rating) || 5))), body: '' };
+        : { kind: 'review', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genreResolved || b.explicitGenre || '', rating: b.rating > 0 ? Math.min(5, Math.max(0.5, Math.round(b.rating * 2) / 2)) : null, body: '' };
     }
     return null; // Retrospectivas e stories 9:16 são só para baixar.
   };
@@ -5780,7 +5780,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         author: item.author || 'Autor Desconhecido', hasExplicitAuthor: item.hasExplicitAuthor !== false,
         isbn10: item.isbn10 || '', isbn13: item.isbn13 || '', isbns: item.isbns || [],
         pages: pagesNum, hasExplicitPages: item.hasExplicitPages !== false && pagesNum > 0,
-        currentPage: 0, days: daysCalc, rating: item.rating !== undefined ? item.rating : 5, status: 'read',
+        currentPage: 0, days: daysCalc, rating: item.rating || 0, status: 'read',
         readingState: 'finished', bookshelves: '', explicitGenre: item.genre || '', year: yyyy, month: now.getMonth(), dayOfWeek: now.getDay(),
         startDateFormatted, dateFormatted, coverImg, coverUrl: coverImg ? coverUrl : '', coverSource
       };

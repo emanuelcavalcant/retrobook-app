@@ -278,7 +278,7 @@
   function openEditTop() {
     const seen = new Set(), read = byRecent(window.rbMyBooks().filter(b => b.status === 'read')).filter(b => { const k = bookKey(b); return !seen.has(k) && seen.add(k); });
     const byKey = new Map(read.map(b => [bookKey(b), b]));
-    const slots = [1, 2, 3].map(n => { const b = read.find(x => x.top === n); return b ? bookKey(b) : ''; });
+    const now = topThree(read), slots = [0, 1, 2].map(i => now[i] ? bookKey(now[i]) : ''); // abre com os mesmos três que o perfil mostra
     let at = Math.max(0, slots.indexOf(''));
     openDialog('Editar Top 3', `<form class="rbp-topf">
       <div class="rbp-dlg-head"><h3>Seu Top 3</h3>${X_BTN}</div>
@@ -708,13 +708,14 @@
     if (reviewsError) return card('Resenhas', 'Não foi possível carregar suas resenhas', `<button type="button" class="rbp-more" data-rbp-action="reload-reviews">Tentar de novo</button>`);
     if (!reviews) { loadReviews(); return card('Resenhas', 'Carregando suas resenhas…', ''); }
     let html = '';
-    const todo = byRecent(read.filter(b => !reviews.has(bookKey(b))));
+    // Sem nota primeiro; os que já vieram com nota na lista ficam depois, com as estrelas acesas, só para quem quiser escrever.
+    const pending = byRecent(read.filter(b => !reviews.has(bookKey(b)))), unrated = pending.filter(b => !half(b.rating)), todo = [...unrated, ...pending.filter(b => half(b.rating))];
     if (todo.length) {
       // Dá para só tocar nas estrelas (nota sem texto) ou abrir a resenha completa, que é opcional.
-      html += card('Para avaliar', `Você terminou <em>${todo.length} ${todo.length === 1 ? 'livro' : 'livros'}</em> sem nota`,
+      html += card('Para avaliar', unrated.length ? `Você terminou <em>${unrated.length} ${unrated.length === 1 ? 'livro' : 'livros'}</em> sem nota` : `<em>${todo.length} ${todo.length === 1 ? 'livro' : 'livros'}</em> com nota e sem resenha`,
         `<p class="rbp-sub" style="margin:-6px 0 12px">Toque nas estrelas para dar só a nota: no meio da estrela vale meia. A resenha escrita é opcional.</p>
          <div class="rbp-todo">${todo.map(b => `<div class="rbp-todo-it"><button type="button" data-rbp-action="review" data-key="${esc(bookKey(b))}">${cover(b)}</button>
-           <div class="rbp-qstars" role="group" aria-label="Nota para ${esc(b.title)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-rbp-action="quick-rate" data-key="${esc(bookKey(b))}" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</div>
+           <div class="rbp-qstars" role="group" aria-label="Nota para ${esc(b.title)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= half(b.rating) ? 'on' : n - 0.5 === half(b.rating) ? 'half' : ''}" data-rbp-action="quick-rate" data-key="${esc(bookKey(b))}" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</div>
            <button type="button" class="rbp-todo-w" data-rbp-action="review" data-key="${esc(bookKey(b))}">+ Escrever resenha</button></div>`).join('')}</div>`);
     }
     const list = [...reviews.values()];
@@ -1172,7 +1173,7 @@
       ${reading ? `<div class="rbp-form-sec"><label class="rbp-flabel" for="rbpCur">Página em que você está</label>
         <div class="rbp-input"><input id="rbpCur" name="cur" type="number" inputmode="numeric" min="0" step="1" value="${b.currentPage || 0}" required></div>
         <div class="rbp-row" style="margin-top:10px"><div class="rbp-bar"><i id="rbpPctBar"></i></div><b id="rbpPct">0%</b></div></div>
-        <label class="rbf-share"><input type="checkbox" name="share" checked> Postar o progresso no feed</label>` : ''}
+        <label class="rbf-share"><input type="checkbox" name="share"${lsGet('rb_share_progress') ? ' checked' : ''}> Postar o progresso no feed</label>` : ''}
       <p class="rbp-err" hidden></p>
       <div class="actions">${reading ? '<button type="button" class="gf-apk-pill rbp-done-btn" data-done>Terminei</button>' : ''}<button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
     </form>`, d => {
@@ -1199,6 +1200,7 @@
           window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...book });
           if (reading) await finishBook(b, body.pages, body.currentPage);
           window.rbRefreshStats && window.rbRefreshStats();
+          if (form.share && body.currentPage !== body.pages) lsSet('rb_share_progress', form.share.checked ? '1' : ''); // lembra a última escolha
           if (form.share?.checked && window.rbPost && body.currentPage !== body.pages) window.rbPost(readingPost(b, body.pages, body.currentPage));
           d.close(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
           party && party();
@@ -1839,12 +1841,14 @@
     if (years.length) {
       const year = statsYear === 'all' ? Math.max(...years.map(([y]) => y)) : Number(statsYear);
       const inYear = read.filter(b => b.year === year);
-      const on = new Set(inYear.map(b => b.month).filter(Boolean));
+      // Mês lido: tem livro terminado ou dia de leitura marcado no calendário. 0 = janeiro; pela data, porque a conta guarda janeiro sem o mês.
+      const on = new Set(inYear.map(b => (dateOf(b.date) || dateOf(b.start))?.getMonth() ?? b.month).filter(m => m != null));
+      (other ? other.days : readingDays).forEach(d => { if (Number(d.slice(0, 4)) === year) on.add(Number(d.slice(5, 7)) - 1); });
       let best = 0, run = 0;
-      for (let m = 1; m <= 12; m++) { run = on.has(m) ? run + 1 : 0; best = Math.max(best, run); }
+      for (let m = 0; m < 12; m++) { run = on.has(m) ? run + 1 : 0; best = Math.max(best, run); }
       group.pace += card('Constância', `${T('Você', first())} leu em <em>${num(on.size)} de 12 meses</em> em ${year}`,
-        `<div class="rbp-months">${MONTHS.map((n, i) => `<span class="${on.has(i + 1) ? 'on' : ''}">${n}</span>`).join('')}</div>
-         <p class="rbp-sub" style="margin-top:12px">Melhor sequência: ${best} ${best === 1 ? 'mês' : 'meses'} seguidos</p>`);
+        `<div class="rbp-months">${MONTHS.map((n, i) => `<span class="${on.has(i) ? 'on' : ''}">${n}</span>`).join('')}</div>
+         <p class="rbp-sub" style="margin-top:12px">Melhor sequência: ${best} ${best === 1 ? 'mês' : 'meses seguidos'}</p>`);
     }
 
     const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
