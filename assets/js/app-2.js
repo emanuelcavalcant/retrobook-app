@@ -209,8 +209,8 @@
       const empty = view === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque no + para colocar os livros que você tem e ainda não leu.</p>' : '';
       html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
         <div class="rbp-shelf rbp-estante">${shown.map(b => b.owned
-          ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido">${cover(b, '<span class="rbp-rank rbp-unread">Não lido</span>')}</button>`
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${cover(b, b.now ? '<span class="rbp-rank">Lendo</span>' : '')}</button>`).join('')}</div>
+          ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido"><span class="rbp-etq">Não lido</span>${cover(b)}</button>`
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${b.now ? '<span class="rbp-etq is-now">Lendo</span>' : ''}${cover(b)}</button>`).join('')}</div>
          ${shelf.length > 15 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}</section>`;
     }
     if (abandonedList.length) {

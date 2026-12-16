@@ -180,7 +180,6 @@
     club: { title: 'Clube do Livro', sub: 'Em breve no RetroBook' },
     home: { title: 'Início', sub: 'Conheça o RetroBook' },
     studio: { title: 'Estúdio', sub: 'Seu template de leitura, do seu jeito' },
-    gallery: { title: 'Galeria de Modelos', sub: '37 layouts reais para Stories 9:16 e Adesivos 3:1' },
     lucky: { title: 'Estou com sorte?', sub: 'Descoberta literária aleatória' },
     about: { title: 'Perfil', sub: 'Sua conta RetroBook • Comunidade e App Android' },
     sobre: { title: 'Sobre', sub: 'A história por trás do RetroBook' }
@@ -219,7 +218,6 @@
     club: document.getElementById('viewClub'),
     home: document.getElementById('viewHome'),
     studio: document.getElementById('viewStudio'),
-    gallery: document.getElementById('viewGallery'),
     about: document.getElementById('viewAbout'),
     sobre: document.getElementById('viewSobre')
   };
@@ -439,11 +437,14 @@
     // "Estou com sorte?" agora fica dentro de Livros (só para quem entrou na conta).
     const toLucky = viewKey === 'lucky';
     if (toLucky) viewKey = document.body.classList.contains('is-member') ? 'books' : 'home';
+    // A Galeria de modelos agora fica dentro do Estúdio, abaixo da criação.
+    const toGallery = viewKey === 'gallery';
+    if (toGallery) viewKey = 'studio';
     // Feed e Livros são da rede social: sem login, volta para a página inicial.
     if ((viewKey === 'feed' || viewKey === 'books') && !document.body.classList.contains('is-member')) viewKey = 'home';
     if (!viewEls[viewKey]) viewKey = 'home';
     state.activeView = viewKey;
-    if (viewKey === 'home' || viewKey === 'gallery') ensureLandingDemos();
+    if (viewKey === 'home' || toGallery) ensureLandingDemos();
 
     Object.entries(viewEls).forEach(([k, el]) => {
       if (el) el.classList.toggle('hidden', k !== viewKey);
@@ -486,9 +487,6 @@
         if (typeof renderHomeStickerCanvases === 'function') renderHomeStickerCanvases();
       });
     }
-    if (viewKey === 'gallery' && typeof renderRealShowcaseCanvases === 'function') {
-      requestAnimationFrame(() => renderRealShowcaseCanvases());
-    }
     if (viewKey === 'studio' && state.stats) {
       requestAnimationFrame(() => {
         if (typeof renderAllThumbnails === 'function') renderAllThumbnails();
@@ -497,6 +495,7 @@
     }
 
     if (toLucky && viewKey === 'books') requestAnimationFrame(() => document.getElementById('sorte')?.scrollIntoView({ behavior: 'smooth' }));
+    else if (toGallery) requestAnimationFrame(() => document.getElementById('vitrine')?.scrollIntoView());
     else if (!opts.keepScroll) {
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (_) { window.scrollTo(0, 0); }
     }
@@ -6005,6 +6004,8 @@ function getActiveFanSpec() {
   // (quem já entrou na conta abre no Feed e não paga esse custo ao recarregar).
   var landingReady = false;
   function ensureLandingDemos() { if (!landingReady) { landingReady = true; initLandingDemos(); } }
+  // No Estúdio, os modelos da galeria só são desenhados quando a pessoa rola até perto deles.
+  new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { io.disconnect(); ensureLandingDemos(); renderRealShowcaseCanvases(); } }, { rootMargin: '300px' }).observe(document.getElementById('vitrine'));
   function initLandingDemos() {
     const { books, highlightMonth } = createRandom2026Books(16);
     const readPool = books.filter(b => b.status === 'read');
