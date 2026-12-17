@@ -4,7 +4,7 @@ import { currentUser, json, readJson } from '../_auth.js';
 // GET /api/saga-vols -> {vols: [{saga, pos, title, author, cover, pages, hidden}]}
 // POST /api/saga-vols {action: 'add', saga, pos, title, author, cover, pages} | {action: 'hide', saga, pos} | {action: 'undo', saga, pos} | {action: 'name', saga, title} -> {vols}
 // Linha com pos 0 = nome que a pessoa deu à saga.
-// saga: "id:123" (saga do catálogo) ou "n:nome". Sem a tabela saga_vols (migrate-012), GET volta vazio e POST avisa.
+// saga: "id:123" (saga do catálogo), "id:c5" (saga criada por um leitor, /api/custom-sagas) ou "n:nome". Sem a tabela saga_vols (migrate-012), GET volta vazio e POST avisa.
 export const noSagaVols = e => { if (!/no such table: saga_vols/i.test(String(e?.message))) throw e; return { results: [], missing: true }; };
 
 async function list(env, userId) {
@@ -24,7 +24,7 @@ export async function onRequestPost({ request, env }) {
   const d = await readJson(request, 3000);
   const txt = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
   const saga = txt(d?.saga, 200), pos = d?.action === 'name' ? 0 : Number(d?.pos);
-  if (!/^(id:\d+|n:.+)$/.test(saga)) return json({ error: 'Saga inválida.' }, 400);
+  if (!/^(id:c?\d+|n:.+)$/.test(saga)) return json({ error: 'Saga inválida.' }, 400);
   if (d.action !== 'name' && (!Number.isFinite(pos) || pos <= 0 || pos > 999 || Math.round(pos * 10) !== pos * 10)) return json({ error: 'Volume inválido.' }, 400);
   let st;
   if (d.action === 'name') { // nome que a pessoa deu à saga: linha com pos 0; vazio volta ao nome automático
