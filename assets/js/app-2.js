@@ -428,7 +428,7 @@
   // Pop-up de um livro de Meus livros (não lido) ou de Abandonados: detalhes, lápis para capa e páginas, e começar ou voltar a ler.
   function openShelfBook(b) {
     if (other) return openOtherBook(b);
-    const owned = !!b.owned;
+    const owned = !!b.owned, inSaga = takeSagaHere();
     openDialog(b.title, `<div class="rbp-bk">
       <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
@@ -436,9 +436,11 @@
       <p class="rbp-hint" style="text-align:center;margin-top:14px">${owned ? 'Está em Meus livros, ainda não lido.' : 'Você abandonou este livro.'}</p>
       <button type="button" class="gf-pill rbp-bk-want" data-start>${owned ? 'Começar a ler' : 'Voltar a ler'}</button>
       ${owned ? '' : '<button type="button" class="gf-apk-pill rbp-bk-want" data-back style="margin-top:8px">Tirar de Abandonados</button>'}
+      ${sagaOutBtn(inSaga)}
     </div>`, d => {
       d.addEventListener('click', async e => {
         if (e.target.closest('[data-edit]')) { d.close(); return openBookEdit(b); }
+        if (e.target.closest('[data-out]')) { d.close(); return sagaDrop(inSaga); }
         if (e.target.closest('[data-start]')) {
           const btn = e.target.closest('[data-start]'); btn.disabled = true;
           try { await startReading(b); d.close(); window.rbToast?.(`“${b.title}” agora está em Lendo`); }
@@ -682,7 +684,8 @@
       const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo", e os dois antes do não lido)
       const rank = b => ({ read: 0, reading: 1 })[b.status] ?? 2;
       // Número que veio do Google: o do catálogo vale sempre; o lido na descrição só se nenhum outro livro já estiver nesse lugar.
-      const placed = bs.map(b => ({ b, pos: posOf(b) })), taken = new Set(placed.map(x => x.pos));
+      const out = new Set(editsOf(skey).filter(e => e.pos < 0).map(e => e.title)); // livros seus que você tirou desta saga
+      const placed = bs.filter(b => !out.has(bookKey(b))).map(b => ({ b, pos: posOf(b) })), taken = new Set(placed.map(x => x.pos));
       for (const x of placed) { const p = !x.pos && gbPos.get(x.b); if (p && (p.sure || !taken.has(p.num))) { x.pos = p.num; taken.add(p.num); } }
       const vols = placed
         .sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || rank(x.b) - rank(y.b) || x.b.title.localeCompare(y.b.title, 'pt-BR'))
@@ -694,7 +697,7 @@
       const total = cat ? Math.max(cat.vols.length, ...vols.map(x => Math.floor(x.pos)))
         : Math.max(0, ...bs.filter(b => !id || b.saga?.id === id).map(b => b.saga?.total || 0), ...vols.map(x => Math.floor(x.pos)));
       return { key: `n:${nk(name)}`, skey, id, names, name: myName || name, auto: name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
-    }).filter(g => g.total >= 2).sort((a, b) => b.done - a.done || b.reading - a.reading || a.name.localeCompare(b.name, 'pt-BR')); // saga só com não lidos também aparece, no fim
+    }).filter(g => g.total >= 2 && g.vols.length >= 2).sort((a, b) => b.done - a.done || b.reading - a.reading || a.name.localeCompare(b.name, 'pt-BR')); // saga só com não lidos também aparece, no fim
   }
   // ---------- Saga dos livros de Meus livros: eles só têm título e autor. Acha a edição (ISBN) pelo nome e pergunta ao catálogo a saga dela. ----------
   // Fica guardado no aparelho: bookKey -> [saga ou 0, quando]. "Não tem saga" é perguntado de novo depois de 7 dias.
@@ -807,6 +810,14 @@
     const title = v.trim() === g.auto ? '' : v.trim();
     if (await sagaEdit({ action: 'name', saga: g.skey, title })) window.rbToast?.(title ? 'Nome da saga salvo' : 'A saga voltou ao nome original');
   }
+  // Livro seu (lido, lendo ou não lido) aberto de dentro de uma saga: guarda de qual saga veio, para os detalhes oferecerem tirar.
+  const sagaBookOut = new Map(); let sagaHere = null;
+  const takeSagaHere = () => { const s = sagaHere; sagaHere = null; return s; };
+  const sagaOutBtn = s => (s ? '<button type="button" class="rbp-bk-out" data-out>Não é desta saga</button>' : '');
+  async function sagaDrop(s) {
+    if (!await window.rbPopup({ title: `Tirar “${s.title}” desta saga?`, text: 'Ele sai desta saga só no seu perfil e continua na sua estante.', ok: 'Tirar', cancel: 'Cancelar', danger: true })) return;
+    if (await sagaEdit({ action: 'drop', saga: s.skey, key: s.key })) window.rbToast?.(`“${s.title}” saiu da saga`);
+  }
   // Tirar um volume que não é da saga (do catálogo ou um que você pôs).
   async function sagaOut(v) {
     const n = v.sagaOut.pos.toLocaleString('pt-BR');
@@ -918,6 +929,9 @@
       .map(([v, l]) => `<button type="button" data-rbp-action="saga-filter" data-saga="${esc(v)}" aria-pressed="${sagaFilter === v}">${esc(l)}</button>`).join('')}</div>`;
     const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
     const vol = x => (x.pos ? `<span class="rbp-rank">Vol. ${n1(x.pos)}</span>` : '');
+    // Livro seu na saga: ao abrir, os detalhes trazem "Não é desta saga" (só no seu perfil).
+    const sout = (g, b) => { if (other) return ''; const id = String(sagaBookOut.size); sagaBookOut.set(id, { skey: g.skey, key: bookKey(b), title: cleanTitle(b.title) }); return ` data-sout="${id}"`; };
+    sagaBookOut.clear();
     return chips + (sagaFilter ? all.filter(g => g.key === sagaFilter) : all).map(g => {
       const full = g.total > 1 && g.done >= g.total;
       if (!other) sagaAdd.set(g.key, { skey: g.skey, name: g.name, auto: g.auto, next: Math.floor(Math.max(0, ...g.vols.map(x => x.pos || 0))) + 1 });
@@ -931,8 +945,8 @@
         <div class="rbp-shelf rbp-estante">${g.vols.map(x => x.lock
           ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0, ...(other ? {} : { sagaOut: { skey: g.skey, pos: x.pos, mine: x.mine } }) }),
             `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, você ainda não tem">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}</button>`)
-          : x.b.owned ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${x.b.i}" title="${esc(cleanTitle(x.b.title))} • não lido"><span class="rbp-etq">Não lido</span>${cover(x.b, vol(x))}</button>`
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}${other ? ''
+          : x.b.owned ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${x.b.i}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))} • não lido"><span class="rbp-etq">Não lido</span>${cover(x.b, vol(x))}</button>`
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}${other ? ''
           : `<button type="button" class="rbp-shelf-btn rbp-saga-add" data-rbp-action="saga-add" data-saga="${esc(g.key)}" title="Adicionar volume à saga"><span class="rbp-cover"><span class="rbp-plus" aria-hidden="true">+</span><b>Volume</b></span></button>`}</div></section>`;
     }).join('') + sagaNewCard();
   }
@@ -1574,7 +1588,7 @@
       [end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : ''],
       ['Formato', b.format === 'ebook' ? 'E-book' : 'Livro físico']
     ].filter(f => f[1]);
-    const stars = half(b.rating);
+    const stars = half(b.rating), inSaga = takeSagaHere();
     openDialog(b.title, `<div class="rbp-bk">
       <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}
@@ -1582,9 +1596,11 @@
         ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
       ${readingNow(b)}${facts.length ? `<dl class="rbp-bk-facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
       ${b.status === 'reading' && !other ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-abandon>Abandonar leitura</button>' : ''}
+      ${sagaOutBtn(inSaga)}
     </div>`, d => {
       d.addEventListener('click', async e => {
         if (e.target.closest('[data-edit]')) { d.close(); openBookEdit(b); }
+        if (e.target.closest('[data-out]')) { d.close(); return sagaDrop(inSaga); }
         if (e.target.closest('[data-abandon]')) {
           d.close();
           try { await window.rbShelvesCall({ action: 'add', abandoned: true, book: { title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' } }); window.rbToast?.(`“${b.title}” foi para Abandonados`); }
@@ -2684,6 +2700,7 @@
       statStart.clear(); activeTab = tab.dataset.rbpTab; return renderProfile();
     }
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
+    sagaHere = sagaBookOut.get(e.target.closest('.rbp-saga [data-sout]')?.dataset.sout) || null;
     if (action === 'owned-book') { const b = ownedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openOwnedBook(b); }
     if (action === 'ab-book') { const b = abandonedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openAbandonedBook(b); }
     if (action === 'saga-share') return shareSaga(sagaShares.get(e.target.closest('[data-saga]').dataset.saga));
