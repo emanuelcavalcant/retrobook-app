@@ -911,12 +911,12 @@
   }
   // Avisos e perguntas do próprio app, no lugar das janelas do navegador. ok/cancel: textos dos botões; value: mostra um campo de texto.
   // Devolve o texto digitado, true (confirmou) ou null (cancelou, fechou ou apertou Esc).
-  window.rbPopup = ({ title, text = '', ok = 'Entendi', cancel = '', value }) => new Promise(resolve => {
+  window.rbPopup = ({ title, text = '', ok = 'Entendi', cancel = '', value, danger }) => new Promise(resolve => {
     let res = null; const field = value !== undefined;
     openDialog(title, `<form class="rbp-pop">
       <h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
       ${field ? `<div class="rbp-input"><input name="v" maxlength="40" required aria-label="${esc(title)}" value="${esc(value)}"></div>` : ''}
-      <div class="actions">${cancel ? `<button type="button" class="gf-apk-pill" data-close>${esc(cancel)}</button>` : ''}<button type="submit" class="gf-pill"${field ? '' : ' autofocus'}>${esc(ok)}</button></div></form>`, d => {
+      <div class="actions">${cancel ? `<button type="button" class="gf-apk-pill" data-close>${esc(cancel)}</button>` : ''}<button type="submit" class="gf-pill${danger ? ' rbp-danger-pill' : ''}"${field ? '' : ' autofocus'}>${esc(ok)}</button></div></form>`, d => {
       d.classList.add('is-pop');
       d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); res = field ? e.target.elements.v.value.trim() || null : true; d.close(); });
       d.addEventListener('close', () => resolve(res));
@@ -1490,13 +1490,15 @@
   }
   // Para o Estúdio: foto enquadrada (grande, para as artes) ou capa achada na busca.
   window.rbPickCover = { find: pickFoundCover, photo: () => pickAndCrop({ aspect: 2 / 3, w: 800, h: 1200, title: 'Ajustar capa do livro' }) };
+  // Título e autor da edição escolhida (sem autor no catálogo, fica o que o livro já tinha).
+  const edInfo = (ed, b) => ({ title: String(ed.title || b.title).trim(), author: ed.author && ed.author !== 'Autor Desconhecido' ? String(ed.author).trim() : (b.author || '') });
   // Trocar edição: busca as edições pelo nome ou ISBN, cada uma com páginas, editora e ano. Devolve a edição escolhida.
   function pickEdition(b) {
     return new Promise(resolve => {
       let chosen = null, found = [];
       const dlg = openDialog('Trocar edição', `<form class="rbp-mine-form">
         <div class="rbp-dlg-head"><h3>Trocar edição</h3>${X_BTN}</div>
-        <p class="rbp-hint" style="margin:2px 0 12px">Escolha a edição com o número de páginas do seu livro${b.pages ? ` (hoje: ${fmt(b.pages)} páginas)` : ''}.</p>
+        <p class="rbp-hint" style="margin:2px 0 12px">Escolha a edição do seu livro${b.pages ? ` (hoje: ${fmt(b.pages)} páginas)` : ''}. Título, autor, capa, páginas e ISBN passam a ser os dela.</p>
         <div class="rbp-ask-in" style="margin:0"><div class="rbp-input"><input name="q" type="search" placeholder="Nome do livro ou ISBN" autocomplete="off" enterkeyhint="search" required value="${esc(b.title)}"></div>
           <button type="submit" class="gf-pill">Buscar</button></div>
         <div class="rbp-mine-results" data-results></div>
@@ -1527,6 +1529,39 @@
     await api('/api/library', books);
     myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
   }
+  // Livros excluídos ou com a edição trocada neste aparelho: {chave antiga: chave nova, ou '' se excluído}. Assim o CSV não traz o antigo de volta.
+  const ALIAS_KEY = 'rb-book-alias-v1';
+  const aliases = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(ALIAS_KEY) || '{}'))); } catch { return new Map(); } })();
+  function setAlias(from, to) {
+    aliases.delete(to); aliases.set(from, to);
+    for (const [k, v] of aliases) if (v === from) aliases.set(k, to);
+    try { localStorage.setItem(ALIAS_KEY, JSON.stringify(Object.fromEntries([...aliases].slice(-2000)))); } catch {}
+  }
+  // Leva (ou apaga, sem `to`) o que está guardado neste aparelho com a chave do livro.
+  function moveLocal(from, to, info) {
+    const e = window.rbBookEdits.get(from); window.rbBookEdits.delete(from);
+    if (to && e) window.rbBookEdits.set(to, { ...e, bookKey: to });
+    for (const m of [bookDays, focusData]) if (m && from in m) { if (to) m[to] = m[from]; delete m[from]; }
+    const r = reviews?.get(from);
+    if (r) { reviews.delete(from); if (to) reviews.set(to, { ...r, ...info, bookKey: to }); }
+  }
+  // A chave já é de outro livro seu (lidos, lendo, Meus livros ou Abandonados)?
+  const haveKey = k => myBooks().some(x => bookKey(x) === k) || shelvesNow().some(sh => (sh.owned || sh.abandoned) && sh.books.some(x => bookKey(x) === k));
+  // Excluir da estante: some com nota, resenha, progresso, Foco e capa trocada. Os dias de leitura e os posts ficam.
+  async function deleteBook(b) {
+    const ok = await window.rbPopup({ title: `Excluir “${b.title}”?`, text: 'Ele sai da sua estante junto com a nota, a resenha, o progresso e a capa trocada. Posts já publicados continuam. Não dá para desfazer.', ok: 'Excluir', cancel: 'Cancelar', danger: true });
+    if (!ok) return;
+    const key = bookKey(b);
+    try {
+      await api('/api/books', { action: 'delete', bookKey: key, title: b.title, author: b.author || '' }, 'POST');
+      const all = myBooks();
+      if (all.some(x => bookKey(x) === key)) { const books = all.filter(x => bookKey(x) !== key); await api('/api/library', books); myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books; }
+      setAlias(key, ''); moveLocal(key);
+      await window.rbShelvesCall?.().catch(() => {});
+      window.rbRefreshStats && window.rbRefreshStats(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail();
+      window.rbToast?.(`“${b.title}” foi excluído`);
+    } catch (ex) { oops(ex.message); }
+  }
   // Marcado como lido sem querer: volta para Lendo na página que a pessoa disser.
   async function unfinish(b) {
     const key = bookKey(b), today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
@@ -1548,11 +1583,11 @@
   function openBookEdit(b) {
     const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading', read = b.status === 'read';
     const iso = s => dateOf(s)?.toLocaleDateString('sv-SE') || '', todayIso = new Date().toLocaleDateString('sv-SE');
-    let blob = null, reset = false;
+    let blob = null, reset = false, ed = null;
     openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
       <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
-        <div class="rbp-bked-side"><strong>${esc(b.title)}</strong>${b.author ? `<span>${esc(b.author)}</span>` : ''}
+        <div class="rbp-bked-side"><strong data-t>${esc(b.title)}</strong><span data-a${b.author ? '' : ' hidden'}>${esc(b.author || '')}</span>
           <div class="rbp-bked-btns"><button type="button" class="rbp-bked-btn" data-find>Buscar capa</button><button type="button" class="rbp-bked-btn" data-pick>Enviar foto</button><button type="button" class="rbp-bked-btn" data-edition>Trocar edição</button></div>
           <p class="rbp-hint" data-ed-note hidden></p>
           ${edit.cover ? '<button type="button" class="rbp-bked-link" data-reset>Voltar à capa original</button>' : ''}</div></div>
@@ -1568,6 +1603,7 @@
       ${read ? '<button type="button" class="rbp-bked-link" data-unfinish>Ainda não terminei este livro</button>' : ''}
       <p class="rbp-err" hidden></p>
       <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+      <button type="button" class="rbp-bked-link rbp-bked-del" data-delete>Excluir livro</button>
     </form>`, d => {
       const f = d.querySelector('form'), err = d.querySelector('.rbp-err'), prev = d.querySelector('[data-prev]');
       d.addEventListener('click', async e => {
@@ -1582,12 +1618,15 @@
           if (out) { blob = out; reset = false; err.hidden = true; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
         }
         if (e.target.closest('[data-edition]')) {
-          const ed = await pickEdition({ ...b, pages: Number(f.elements.pages.value) || b.pages });
-          if (ed) {
+          const pick = await pickEdition({ ...b, pages: Number(f.elements.pages.value) || b.pages });
+          if (pick) {
+            ed = pick;
             if (ed.pages) f.elements.pages.value = ed.pages;
             if (f.elements.cur && ed.pages && Number(f.elements.cur.value) > ed.pages) f.elements.cur.value = ed.pages;
+            const { title, author } = edInfo(ed, b), a = d.querySelector('[data-a]');
+            d.querySelector('[data-t]').textContent = title; a.textContent = author; a.hidden = !author;
             const note = d.querySelector('[data-ed-note]');
-            note.textContent = `Edição escolhida: ${[ed.pages ? `${fmt(ed.pages)} páginas` : '', ed.publisher, ed.year].filter(Boolean).join(' • ')}. Toque em Salvar para trocar.`; note.hidden = false;
+            note.textContent = `Nova edição: ${[ed.pages ? `${fmt(ed.pages)} páginas` : '', ed.publisher, ed.year].filter(Boolean).join(' • ') || 'escolhida'}. Toque em Salvar para trocar.`; note.hidden = false;
             const out = ed.coverUrl && await window.rbCoverBlob(ed.coverUrl);
             if (out) { blob = out; reset = false; err.hidden = true; prev.innerHTML = cover({ ...b, coverUrl: URL.createObjectURL(out) }); }
           }
@@ -1595,33 +1634,48 @@
         if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); e.target.closest('[data-reset]').hidden = true; }
       });
       d.querySelector('[data-unfinish]')?.addEventListener('click', () => { d.close(); unfinish(b); });
+      d.querySelector('[data-delete]').addEventListener('click', () => { d.close(); deleteBook(b); });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         const start = f.elements.start?.value, end = f.elements.end?.value;
         if (start && end && end < start) { err.textContent = 'A data de término é antes do início.'; err.hidden = false; return; }
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try {
-          const next = { ...(window.rbBookEdits.get(key) || { bookKey: key }) };
+          // Edição nova: o livro passa a ter o título, o autor, o ISBN e a capa dela; nota, resenha, progresso e estantes vão junto.
+          let k = key, bk = b;
+          if (ed) {
+            const { title, author } = edInfo(ed, b), isbn = ed.isbn13 || ed.isbn10 || (ed.isbns || [])[0] || '';
+            const url = String(ed.coverUrl || '').startsWith('https://') ? ed.coverUrl : '', to = bookKey({ title, author });
+            if (to !== key && haveKey(to)) throw new Error(`“${title}” já está na sua estante. Exclua este livro em vez de trocar a edição.`);
+            await api('/api/books', { action: 'rename', from: key, to, fromTitle: b.title, fromAuthor: b.author || '', title, author, cover: url }, 'POST');
+            if (to !== key) { setAlias(key, to); moveLocal(key, to, { title, author, ...(url ? { coverUrl: url } : {}) }); }
+            const patch = { title, author, ...(isbn ? { isbn } : {}), ...(url ? { coverUrl: url, cover0: url } : {}), ...(isbn && isbn !== b.isbn ? { series: '', saga: null } : {}) };
+            if (myBooks().some(x => bookKey(x) === key)) await changeBook(key, patch);
+            if (b.shelfId) await window.rbShelvesCall?.().catch(() => {});
+            k = to; bk = { ...b, ...patch };
+          }
+          const next = { ...(window.rbBookEdits.get(k) || { bookKey: k }) };
           if (blob) {
-            const r = await fetch(`/api/img?k=cover&book=${encodeURIComponent(key)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob });
+            const r = await fetch(`/api/img?k=cover&book=${encodeURIComponent(k)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': blob.type }, body: blob });
             const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Não foi possível salvar a capa.');
             next.cover = j.cover;
           } else if (reset) {
-            await fetch(`/api/img?k=cover&book=${encodeURIComponent(key)}`, { method: 'DELETE', credentials: 'same-origin' });
+            await fetch(`/api/img?k=cover&book=${encodeURIComponent(k)}`, { method: 'DELETE', credentials: 'same-origin' });
             next.cover = '';
           }
           const pages = Number(f.elements.pages.value), cur = f.elements.cur ? Number(f.elements.cur.value) : null; let party;
           if (pages && (pages !== b.pages || (cur !== null && cur !== b.currentPage))) {
             const same = cur !== null && cur === (next.currentPage ?? b.currentPage); // só trocou as páginas (ex.: outra edição): não conta como leitura do dia
-            const { book, bookDays: bd, counted } = await api('/api/books', { bookKey: key, pages, currentPage: cur, ...(same ? { baseline: true } : {}) }); bookDays = bd || bookDays;
-            if (cur !== null && !same) party = celebrateProgress({ ...b, coverUrl: next.cover || b.coverUrl }, pages, cur, counted);
+            const { book, bookDays: bd, counted } = await api('/api/books', { bookKey: k, pages, currentPage: cur, ...(same ? { baseline: true } : {}) }); bookDays = bd || bookDays;
+            if (cur !== null && !same) party = celebrateProgress({ ...bk, coverUrl: next.cover || bk.coverUrl }, pages, cur, counted);
             Object.assign(next, book);
           }
-          window.rbBookEdits.set(key, next);
-          if (cur !== null && b.status === 'reading') await finishBook(b, pages, cur);
-          if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(key, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
+          window.rbBookEdits.set(k, next);
+          if (cur !== null && b.status === 'reading') await finishBook(bk, pages, cur);
+          if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(k, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
           window.rbRefreshStats && window.rbRefreshStats();
           d.close(); renderProfile(); window.rbSyncLibrary();
+          if (ed && k !== key) window.rbToast?.(`Edição trocada: agora é “${bk.title}”`);
           party && party();
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
@@ -2087,8 +2141,11 @@
   let mergeBase = null;
   function mergeShelf(csv, base) {
     const byKey = new Map(base.map(b => [bookKey(b), b])), seen = new Set();
-    const out = csv.map(c => {
-      const k = bookKey(c), a = byKey.get(k); seen.add(k);
+    const out = csv.flatMap(c => {
+      let k = bookKey(c);
+      if (!byKey.has(k) && aliases.has(k)) { if (!aliases.get(k)) return []; k = aliases.get(k); } // excluído ou com a edição trocada aqui
+      if (seen.has(k)) return [];
+      const a = byKey.get(k); seen.add(k);
       if (!a) return c;
       const e = window.rbBookEdits.get(k) || {};
       if (a.edited) return { ...c, ...a };

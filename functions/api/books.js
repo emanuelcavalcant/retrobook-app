@@ -1,5 +1,7 @@
 import { currentUser, json, readJson } from '../_auth.js';
-import { focusOf } from './focus.js';
+import { focusOf, noFocus } from './focus.js';
+import { coverKey } from './img.js';
+import { bookKey as shelfKey } from './shelves.js';
 
 // Páginas da edição e página atual que a própria pessoa corrigiu (valem só no perfil dela).
 
@@ -74,4 +76,60 @@ export async function onRequestPut({ request, env }) {
       .bind(user.id, bookKey, today(), cur - prev.cur).run().catch(noBookDays);
   }
   return json({ ok: true, book: { bookKey, pages, currentPage: cur }, counted, bookDays: await recentPages(env, user.id) });
+}
+
+// POST /api/books {action: 'rename' | 'delete', ...} -> troca de edição que muda título/autor, ou livro excluído.
+//   rename {from, to, fromTitle, fromAuthor, title, author, cover?}: leva para a chave nova as páginas, o progresso, os dias, o Foco,
+//     a resenha, a capa trocada e o lugar nas estantes. A estante de leituras (user_library) o aparelho salva à parte.
+//   delete {bookKey, title, author}: apaga tudo isso do livro. Os dias de leitura (sequência) e os posts publicados ficam.
+export async function onRequestPost({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  const d = await readJson(request, 3000);
+  const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
+  const DB = env.DB, id = user.id;
+  const coverOf = async k => { const key = await coverKey(id, k); return { key, hash: key.split('/')[2] }; };
+  const myShelves = 'shelf_id IN (SELECT id FROM shelves WHERE user_id = ?)';
+
+  if (d?.action === 'delete') {
+    const key = str(d.bookKey, 300), sk = shelfKey(str(d.title, 300), str(d.author, 200));
+    if (!key || !str(d.title, 300)) return json({ error: 'Livro inválido.' }, 400);
+    const c = await coverOf(key);
+    await DB.prepare('DELETE FROM book_days WHERE user_id = ? AND book_key = ?').bind(id, key).run().catch(noBookDays);
+    await DB.prepare('DELETE FROM focus_sessions WHERE user_id = ? AND book_key = ?').bind(id, key).run().catch(noFocus);
+    await DB.batch([
+      DB.prepare('DELETE FROM book_edits WHERE user_id = ? AND book_key = ?').bind(id, key),
+      DB.prepare('DELETE FROM reviews WHERE user_id = ? AND book_key = ?').bind(id, key),
+      DB.prepare('DELETE FROM book_covers WHERE user_id = ? AND hash = ?').bind(id, c.hash),
+      DB.prepare(`DELETE FROM shelf_books WHERE book_key = ? AND ${myShelves}`).bind(sk, id),
+    ]);
+    if (env.IMAGES) await env.IMAGES.delete(c.key);
+    return json({ ok: true });
+  }
+
+  if (d?.action !== 'rename') return json({ error: 'Ação inválida.' }, 400);
+  const from = str(d.from, 300), to = str(d.to, 300), title = str(d.title, 300), author = str(d.author, 200);
+  const cover = typeof d.cover === 'string' && d.cover.startsWith('https://') ? d.cover.slice(0, 600) : '';
+  if (!from || !to || !title) return json({ error: 'Livro inválido.' }, 400);
+  if (from !== to) {
+    // OR REPLACE: se a chave nova já tinha algo (raro), fica o que veio do livro antigo.
+    await DB.prepare('UPDATE OR REPLACE book_days SET book_key = ? WHERE user_id = ? AND book_key = ?').bind(to, id, from).run().catch(noBookDays);
+    await DB.prepare('UPDATE focus_sessions SET book_key = ? WHERE user_id = ? AND book_key = ?').bind(to, id, from).run().catch(noFocus);
+    await DB.batch([
+      DB.prepare('UPDATE OR REPLACE book_edits SET book_key = ? WHERE user_id = ? AND book_key = ?').bind(to, id, from),
+      DB.prepare(`UPDATE OR REPLACE reviews SET book_key = ?1, title = ?2, author = ?3, cover_url = CASE WHEN ?4 <> '' THEN ?4 ELSE cover_url END WHERE user_id = ?5 AND book_key = ?6`).bind(to, title, author, cover, id, from),
+    ]);
+    // Capa trocada pela pessoa: vai para a chave nova (a da edição nova, se houver, é enviada depois e grava por cima).
+    const a = await coverOf(from), b = await coverOf(to);
+    if (env.IMAGES) {
+      const o = await env.IMAGES.get(a.key);
+      if (o) { await env.IMAGES.put(b.key, await o.arrayBuffer(), { httpMetadata: o.httpMetadata, customMetadata: { bookKey: to } }); await env.IMAGES.delete(a.key); }
+    }
+    await DB.prepare('UPDATE OR REPLACE book_covers SET hash = ?, book_key = ? WHERE user_id = ? AND hash = ?').bind(b.hash, to, id, a.hash).run();
+  }
+  // Estantes (Meus livros, Abandonados, Quero ler e as suas) usam outra chave: título|autor.
+  const sFrom = shelfKey(str(d.fromTitle, 300), str(d.fromAuthor, 200)), sTo = shelfKey(title, author);
+  await DB.prepare(`UPDATE OR REPLACE shelf_books SET book_key = ?1, title = ?2, author = ?3, cover = CASE WHEN ?4 <> '' THEN ?4 ELSE cover END WHERE book_key = ?5 AND ${myShelves.replace('?', '?6')}`)
+    .bind(sTo, title, author, cover, sFrom, id).run();
+  return json({ ok: true });
 }
