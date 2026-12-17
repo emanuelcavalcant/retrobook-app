@@ -1529,9 +1529,18 @@ function getTodayFormatted() {
   function oFootNums(c, nums, y) {
     if (!nums.length) return;
     const [first, ...more] = nums, hw = Math.min(330, oInk(c, first[0], oSerif(150)));
-    const xs = oSpread([Math.max(hw, oInk(c, first[1], oSerif(34, true))), ...more.map(([v, l]) => Math.max(oInk(c, v, oSerif(80)), oInk(c, l, oSans(27))))]);
-    oLine(c, first[0], OM, y, 330, 150, 70, z => oSerif(z), OC.accent); oText(c, first[1], OM, y + 52, oSerif(34, true), OC.accent);
-    more.forEach(([v, l], i) => { oText(c, v, xs[i + 1], y, oSerif(80), OC.ink); oText(c, l, xs[i + 1], y + 48, oSans(27), OC.muted); });
+    // Números longos ("1 ano", "30 de 115") não cabem lado a lado: as letras diminuem até sobrar 32 px entre eles.
+    const widths = k => [Math.max(hw * k, oInk(c, first[1], oSerif(34 * k, true))), ...more.map(([v, l]) => Math.max(oInk(c, v, oSerif(80 * k)), oInk(c, l, oSans(27 * k))))];
+    let k = 1; while (k > 0.6 && widths(k).reduce((a, b) => a + b, 0) + 32 * more.length > OIN) k -= 0.02;
+    const xs = oSpread(widths(k));
+    oLine(c, first[0], OM, y, 330 * k, 150 * k, 70 * k, z => oSerif(z), OC.accent); oText(c, first[1], OM, y + 52, oSerif(34 * k, true), OC.accent);
+    more.forEach(([v, l], i) => { oText(c, v, xs[i + 1], y, oSerif(80 * k), OC.ink); oText(c, l, xs[i + 1], y + 48 * k, oSans(27 * k), OC.muted); });
+  }
+  // No máximo 12 capas, as dos volumes mais recentes: até o que está sendo lido (ou o último lido), do mais recente para o mais antigo.
+  // Quem leu menos de 12 vê também os próximos que faltam, com cadeado. As contas do rodapé continuam com a saga inteira.
+  function sagaRecent(books, max = 12) {
+    const end = Math.max(books.findIndex(b => b.now), books.map(b => !b.lock).lastIndexOf(true)), stop = Math.min(books.length, Math.max(end + 1, max));
+    return books.slice(Math.max(0, stop - max), stop).reverse();
   }
   // sg: { name, author, books: [{ title, author, pages, coverImg, lock, now }], pages, days, from, to } (from/to em DD/MM/AAAA)
   // Saga em andamento: todos os volumes; lock = ainda falta (capa apagada com cadeado), now = sendo lido agora.
@@ -1555,8 +1564,9 @@ function getTodayFormatted() {
     if (sg.author) oLine(c, sg.author, OM, 448, OIN, 30, 22, z => oSans(z), OC.muted);
     // O fio passa por trás das capas, como na Nossa Leitura.
     oThread(c, oCurve([[-160, 820], [300, 930], [780, 1060], [1240, 990]]), W); oThread(c, wave, W);
-    oSagaCovers(c, sg.books, 520, 1390);
-    oSagaBeads(c, wave, sg.books);
+    const shown = sagaRecent(sg.books);
+    oSagaCovers(c, shown, 520, 1390);
+    oSagaBeads(c, wave, [...shown].reverse()); // o fio segue a leitura: do mais antigo até o mais recente, que fica verde
     if (from) oText(c, from, OM, 1542, oSans(27, 600), OC.muted);
     if (to) oText(c, to, W - OM, 1542, oSans(27, 600), OC.sage, 'right');
     oFootNums(c, nums, 1738);

@@ -56,3 +56,16 @@ test('sagas de A a Z pelo nome que a pessoa deu, sem ligar para quantos leu', ()
     edits: [posto('Verão', 0), posto('Água', 0, { saga: 'id:2' }), posto('Bosque', 0, { saga: 'id:3' })] });
   assert.deepEqual([...gs].map(g => g.name), ['Água', 'Bosque', 'Verão']);
 });
+
+// Story de saga: no máximo 12 capas, as mais recentes primeiro.
+test('story da saga: até 12 capas, do volume mais recente ao mais antigo', () => {
+  const src1 = readFileSync(new URL('../assets/js/app-1.js', import.meta.url), 'utf8'), i = src1.indexOf('  function sagaRecent(');
+  const sagaRecent = vm.runInNewContext(`(${src1.slice(i, src1.indexOf('\n  }', i) + 4).trim()})`);
+  const vols = (n, lidos, lendo) => Array.from({ length: n }, (_, k) => ({ v: k + 1, lock: k >= lidos && k + 1 !== lendo, now: k + 1 === lendo }));
+  const nums = l => [...sagaRecent(l)].map(b => b.v);
+  assert.deepEqual(nums(vols(42, 42)), [42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31]);
+  assert.deepEqual(nums(vols(115, 30, 31)), [31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20]);
+  assert.deepEqual(nums(vols(42, 3)), [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(nums(vols(9, 9)), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(nums(vols(2, 1)), [2, 1]);
+});
