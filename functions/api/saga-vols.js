@@ -2,7 +2,8 @@ import { currentUser, json, readJson } from '../_auth.js';
 
 // Volumes de saga que a pessoa corrigiu: pôs um que o catálogo não conhecia (Absolute Batman 6) ou tirou um que não é da saga.
 // GET /api/saga-vols -> {vols: [{saga, pos, title, author, cover, pages, hidden}]}
-// POST /api/saga-vols {action: 'add', saga, pos, title, author, cover, pages} | {action: 'hide', saga, pos} | {action: 'undo', saga, pos} -> {vols}
+// POST /api/saga-vols {action: 'add', saga, pos, title, author, cover, pages} | {action: 'hide', saga, pos} | {action: 'undo', saga, pos} | {action: 'name', saga, title} -> {vols}
+// Linha com pos 0 = nome que a pessoa deu à saga.
 // saga: "id:123" (saga do catálogo) ou "n:nome". Sem a tabela saga_vols (migrate-012), GET volta vazio e POST avisa.
 export const noSagaVols = e => { if (!/no such table: saga_vols/i.test(String(e?.message))) throw e; return { results: [], missing: true }; };
 
@@ -22,10 +23,15 @@ export async function onRequestPost({ request, env }) {
   if (!user) return json({ error: 'login' }, 401);
   const d = await readJson(request, 3000);
   const txt = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
-  const saga = txt(d?.saga, 200), pos = Number(d?.pos);
-  if (!/^(id:\d+|n:.+)$/.test(saga) || !Number.isFinite(pos) || pos <= 0 || pos > 999 || Math.round(pos * 10) !== pos * 10) return json({ error: 'Volume inválido.' }, 400);
+  const saga = txt(d?.saga, 200), pos = d?.action === 'name' ? 0 : Number(d?.pos);
+  if (!/^(id:\d+|n:.+)$/.test(saga)) return json({ error: 'Saga inválida.' }, 400);
+  if (d.action !== 'name' && (!Number.isFinite(pos) || pos <= 0 || pos > 999 || Math.round(pos * 10) !== pos * 10)) return json({ error: 'Volume inválido.' }, 400);
   let st;
-  if (d.action === 'add') {
+  if (d.action === 'name') { // nome que a pessoa deu à saga: linha com pos 0; vazio volta ao nome automático
+    const title = txt(d.title, 120);
+    st = title ? env.DB.prepare('INSERT OR REPLACE INTO saga_vols (user_id, saga, pos, title, hidden, created_at) VALUES (?, ?, 0, ?, 0, ?)').bind(user.id, saga, title, Date.now())
+      : env.DB.prepare('DELETE FROM saga_vols WHERE user_id = ? AND saga = ? AND pos = 0').bind(user.id, saga);
+  } else if (d.action === 'add') {
     const title = txt(d.title, 300), cover = txt(d.cover, 1000), pages = Math.max(0, Math.min(20000, Math.round(Number(d.pages) || 0)));
     if (!title) return json({ error: 'Falta o nome do livro.' }, 400);
     st = env.DB.prepare('INSERT OR REPLACE INTO saga_vols (user_id, saga, pos, title, author, cover, pages, hidden, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)')
