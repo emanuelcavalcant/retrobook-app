@@ -604,7 +604,8 @@
   // ou o título de um dos volumes dela. Antes, "The Folk of the Air" e "O Povo do Ar" viravam duas sagas.
   function sagaGroups(read, reading) {
     // Todos os livros entram: o que não tem saga nenhuma ainda pode cair numa pelo título de um dos volumes dela no catálogo.
-    const books = [...read, ...reading];
+    // Os de Meus livros que a pessoa tem e não leu também: ocupam o lugar do volume (etiqueta "Não lido", sem cadeado), mas não contam como lidos.
+    const books = [...read, ...reading, ...ownedUnread(read, reading).map(b => ({ ...b, status: 'unread' }))];
     const par = books.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i])));
     const owner = new Map();
     const link = (key, i) => { if (!key || key.endsWith(':')) return; if (owner.has(key)) par[find(i)] = find(owner.get(key)); else owner.set(key, i); };
@@ -635,12 +636,13 @@
       const name = names.map(sagaPt).find((p, k) => p && p !== names[k]) || asTitle || bs.map(b => b.series).find(Boolean) || names[0] || cat?.name || '';
       const catPos = b => cat ? cat.vols.find(v => [v.title, v.alt].some(t => t && (nk(t) === nk(cleanTitle(b.title)) || tk(t) === tk(cleanTitle(b.title)))))?.pos || cat.vols.find(v => isVol(v, b))?.pos || 0 : 0;
       const posOf = b => (b.saga?.pos && b.saga.id === id ? b.saga.pos : 0) || catPos(b) || volOf(b.title) || b.saga?.pos || 0;
-      const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo")
+      const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo", e os dois antes do não lido)
+      const rank = b => ({ read: 0, reading: 1 })[b.status] ?? 2;
       // Número que veio do Google: o do catálogo vale sempre; o lido na descrição só se nenhum outro livro já estiver nesse lugar.
       const placed = bs.map(b => ({ b, pos: posOf(b) })), taken = new Set(placed.map(x => x.pos));
       for (const x of placed) { const p = !x.pos && gbPos.get(x.b); if (p && (p.sure || !taken.has(p.num))) { x.pos = p.num; taken.add(p.num); } }
       const vols = placed
-        .sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || (y.b.status === 'read') - (x.b.status === 'read') || x.b.title.localeCompare(y.b.title, 'pt-BR'))
+        .sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || rank(x.b) - rank(y.b) || x.b.title.localeCompare(y.b.title, 'pt-BR'))
         .filter(x => { const k = x.pos ? `#${x.pos}` : bookKey(x.b); return !seen.has(k) && seen.add(k); });
       const have = new Set(vols.map(x => Math.floor(x.pos)));
       const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => ({ lock: true, pos: v.pos, title: v.title, cover: v.cover, author: v.author, pages: v.pages })) : [];
@@ -698,15 +700,17 @@
     return chips + (sagaFilter ? all.filter(g => g.key === sagaFilter) : all).map(g => {
       const full = g.total > 1 && g.done >= g.total;
       if (!other) sagaShares.set(g.key, { name: g.name, complete: full, books: full ? g.vols.filter(x => !x.lock && x.b.status === 'read').map(x => x.b)
-        : g.vols.map(x => x.lock ? { lock: true, title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0 } : x.b) });
+        : g.vols.map(x => x.lock ? { lock: true, title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0 }
+          : x.b.owned ? { lock: true, title: x.b.title, author: x.b.author || '', coverUrl: x.b.coverUrl || '', pages: 0 } : x.b) }); // no story, o que você tem e não leu ainda falta ler
       return `<section class="rbp-card rbp-saga"><div class="rbp-top-head"><div><p class="rbp-label">Saga${full ? ' • completa' : ''}</p>
         <h3 class="rbp-title">${esc(g.name)}</h3></div>${other ? '' : `<button type="button" class="rbp-chipbtn rbp-iconbtn" data-rbp-action="saga-share" data-saga="${esc(g.key)}" aria-label="Compartilhar a saga ${esc(g.name)} em formato story" title="Compartilhar">${shareSvg}</button>`}</div>
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
         <div class="rbp-shelf rbp-estante">${g.vols.map(x => x.lock
           ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0 }),
-            `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, ainda não lido">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}</button>`)
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : ''}${cover(x.b, vol(x))}</button>`).join('')}</div></section>`;
+            `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, você ainda não tem">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}</button>`)
+          : x.b.owned ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${x.b.i}" title="${esc(cleanTitle(x.b.title))} • não lido"><span class="rbp-etq">Não lido</span>${cover(x.b, vol(x))}</button>`
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}</div></section>`;
     }).join('');
   }
 
