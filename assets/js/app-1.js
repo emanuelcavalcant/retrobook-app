@@ -1431,21 +1431,22 @@ function getTodayFormatted() {
       : [[`${rm.pct}%`, 'do livro'], rm.totalPages && [oNum(rm.currentPage), `de ${oNum(rm.totalPages)} páginas`], left > 0 ? [oNum(left), left === 1 ? 'página para o fim' : 'páginas para o fim'] : days]).filter(Boolean);
     return { b, read, pct: rm.pct, nums, stars: showStars && read && b.rating > 0 ? `★ ${oNum(b.rating, 1)}` : '', from: day(rm.startTag) && `Comecei em ${day(rm.startTag)}`, to: read ? day(rm.endTag) && `Terminei em ${day(rm.endTag)}` : '' };
   }
-  function drawSingleOurs(c, s, showStats, showStars) {
+  function drawSingleOurs(c, s, showStats, showStars, compact = false) { // compact: story da saga em andamento, com título menor e capa maior
     ensureOursFonts();
     const { b, read, pct, nums, stars, from, to } = oBookFacts(s, showStats, showStars), genre = getBookGenre(b);
     oPaper(c, W, H, [[900, 230, O_RGB[0]], [120, 920, O_RGB[2]], [960, 1650, O_RGB[1]]]);
     const dy = nums.length ? 0 : 90, wave = oCurve([[-120, 1424 + dy], [330, 1364 + dy], [780, 1412 + dy], [1200, 1356 + dy]]);
     oBrand(c, OM, 110); oSign(c, W - OM, 131, 'right');
-    oRich(c, read ? 'Livro *concluído.*' : 'Leitura em *andamento.*', OM, 226, OIN, 176, { title: true, maxLines: 2 });
+    oRich(c, read ? 'Livro *concluído.*' : 'Leitura em *andamento.*', OM, compact ? 206 : 226, OIN, compact ? 108 : 176, { title: true, maxLines: compact ? 1 : 2 });
+    const cy = compact ? 860 : 945, ry = cy - 945; // centro da capa e quanto o bloco sobe no modo compacto
     // Página de revista: a capa grande de um lado, o livro do outro.
-    const cw = 430, x = OM + 2 * oHalf(cw, 4) + 56, w = W - OM - x;
+    const cw = compact ? 500 : 430, x = OM + 2 * oHalf(cw, 4) + 56, w = W - OM - x;
     // Mede o bloco do texto fora da tela para centralizar na altura da capa.
     const title = y => oRich(c, oPlain(b.title), x, y, w, 92, { title: true, maxLines: 4 }), th = title(-4000) + 4000, bh = th + (b.author ? 46 : 0) + (stars ? 76 : 0);
-    const ty = 945 + dy - bh / 2, up = Math.min(690 + dy, ty - 92);
+    const ty = cy + dy - bh / 2, up = Math.min(690 + ry + dy, ty - 92);
     // O fio sai de trás da capa e passa por cima do texto, seja qual for o tamanho do título.
-    oThread(c, oCurve([[-160, 800 + dy], [300, 840 + dy], [x - 30, up + 10], [x + 190, up - 14], [1240, up + 20]]), W); oThread(c, wave, W);
-    oCover(c, b, OM + oHalf(cw, 4), 945 + dy, cw, -4, 0);
+    oThread(c, oCurve([[-160, 800 + ry + dy], [300, 840 + ry + dy], [x - 30, up + 10], [x + 190, up - 14], [1240, up + 20]]), W); oThread(c, wave, W);
+    oCover(c, b, OM + oHalf(cw, 4), cy + dy, cw, -4, 0);
     const y = title(ty);
     if (genre) oLine(c, genre, x, ty - 26, w, 34, 24, z => oSerif(z, true), OC.sage);
     if (b.author) oLine(c, b.author, x, y + 40, w, 32, 22, z => oSans(z), OC.muted);
@@ -1454,6 +1455,7 @@ function getTodayFormatted() {
     if (from) oText(c, from, OM, 1486 + dy, oSans(28, 600), OC.muted);
     if (to) oText(c, to, W - OM, 1486 + dy, oSans(28, 600), OC.sage, 'right');
     if (!nums.length) return;
+    if (compact) return oFootNums(c, nums, 1712);
     const [first, ...more] = nums, hw = Math.min(350, oInk(c, first[0], oSerif(230)));
     const xs = oSpread([Math.max(hw, oInk(c, first[1], oSerif(40, true))), ...more.map(([n, l]) => Math.max(oInk(c, n, oSerif(92)), oInk(c, l, oSans(28))))]);
     oLine(c, first[0], OM, 1712, 350, 230, 90, z => oSerif(z), OC.accent); oText(c, first[1], OM, 1770, oSerif(40, true), OC.accent);
@@ -1482,6 +1484,66 @@ function getTodayFormatted() {
     if (ends[0]) oText(c, ends[0], x, 456, oSans(30, 600), OC.muted);
     if (ends[1]) oText(c, ends[1], right, 456, oSans(30, 600), read ? OC.sage : OC.muted, 'right');
     c.restore();
+  }
+
+  // ---------- Saga concluída: todos os volumes juntos, no visual da Nossa Leitura ----------
+  // Capas de 2 a 12 (saga é de 2 livros para cima): escolhe 1, 2 ou 3 fileiras, a que deixar as capas maiores. A fileira de cima fica com a metade maior.
+  function oSagaCovers(c, books, top, bottom) {
+    const n = books.length, gap = n <= 3 ? 40 : 28, vgap = 36, cap = n === 2 ? 390 : 999;
+    const fit = rows => { const per = Math.ceil(n / rows); return Math.min(cap, (OIN + 40 - (per - 1) * gap) / per, (bottom - top - (rows - 1) * vgap) / rows / 1.5); };
+    let rows = 1; for (let r = 2; r <= 3 && r <= n; r++) if (fit(r) > fit(rows) + 1) rows = r;
+    const w = fit(rows), h = w * 1.5, y0 = (top + bottom) / 2 - (rows * h + (rows - 1) * vgap) / 2 + h / 2;
+    const counts = Array.from({ length: rows }, (_, r) => Math.ceil((n - r) / rows)); // 7 em 2 fileiras: 4 e 3
+    for (let r = 0, k = 0; r < rows; r++) {
+      const m = counts[r], x0 = W / 2 - (m * w + (m - 1) * gap) / 2 + w / 2;
+      for (let i = 0; i < m; i++, k++) {
+        const arc = rows === 1 && n > 2 ? Math.abs(i - (m - 1) / 2) ** 2 * w * 0.06 : 0;
+        oCover(c, books[k], x0 + i * (w + gap), y0 + r * (h + vgap) + arc, w, [-4, 3, -2, 4, -3][k % 5], k);
+      }
+    }
+  }
+  // Uma conta no fio para cada volume, todas cheias; a última, verde e maior.
+  function oSagaBeads(c, yAt, n) {
+    const r = n > 8 ? 13 : 15;
+    for (let i = 0; i < n; i++) {
+      const last = i === n - 1, R = last ? r * 1.35 : r, x = OM + r * 1.35 + i * (OIN - r * 2.7) / (n - 1);
+      c.beginPath(); c.arc(x, yAt(x), R, 0, Math.PI * 2); c.fillStyle = last ? OC.sage : OC.accent; c.fill(); c.strokeStyle = OC.bg; c.lineWidth = 5; c.stroke();
+    }
+  }
+  // Os números do rodapé, mais contidos: o primeiro em destaque, os outros espalhados até a régua da direita.
+  function oFootNums(c, nums, y) {
+    if (!nums.length) return;
+    const [first, ...more] = nums, hw = Math.min(330, oInk(c, first[0], oSerif(150)));
+    const xs = oSpread([Math.max(hw, oInk(c, first[1], oSerif(34, true))), ...more.map(([v, l]) => Math.max(oInk(c, v, oSerif(80)), oInk(c, l, oSans(27))))]);
+    oLine(c, first[0], OM, y, 330, 150, 70, z => oSerif(z), OC.accent); oText(c, first[1], OM, y + 52, oSerif(34, true), OC.accent);
+    more.forEach(([v, l], i) => { oText(c, v, xs[i + 1], y, oSerif(80), OC.ink); oText(c, l, xs[i + 1], y + 48, oSans(27), OC.muted); });
+  }
+  // sg: { name, author, books: [{ title, author, pages, coverImg }], pages, days, from, to } (from/to em DD/MM/AAAA)
+  function drawSagaOurs(c, sg) {
+    const n = sg.books.length;
+    const day = t => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ''); return m && MONTHS_SHORT[m[2] - 1] ? `${Number(m[1])} de ${MONTHS_SHORT[m[2] - 1].toLowerCase()} de ${m[3]}` : ''; };
+    // Tempo: menos de 1 mês em dias, até 1 ano em meses, depois anos e meses ("1 ano" e "e 3 meses de leitura").
+    const d = sg.days, dm = t => /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ''), a = dm(sg.from), z = dm(sg.to);
+    const mo = !d ? 0 : a && z ? (z[3] - a[3]) * 12 + (z[2] - a[2]) - (Number(z[1]) < Number(a[1]) ? 1 : 0) : Math.floor(d / 30.44);
+    const yr = Math.floor(mo / 12), rest = mo % 12, mes = k => k === 1 ? 'mês' : 'meses';
+    const time = !d ? null : mo < 1 ? [oNum(d), d === 1 ? 'dia de leitura' : 'dias de leitura']
+      : yr < 1 ? [oNum(mo), `${mes(mo)} de leitura`]
+      : [`${oNum(yr)} ${yr === 1 ? 'ano' : 'anos'}`, rest ? `e ${oNum(rest)} ${mes(rest)} de leitura` : 'de leitura'];
+    const nums = [sg.pages && [oNum(sg.pages), 'páginas lidas'], time, [oNum(n), n === 1 ? 'livro' : 'livros']].filter(Boolean);
+    const from = day(sg.from) && `Comecei em ${day(sg.from)}`, to = day(sg.to) && `Terminei em ${day(sg.to)}`;
+    oPaper(c, W, H, [[900, 230, O_RGB[0]], [120, 920, O_RGB[2]], [960, 1650, O_RGB[1]]]);
+    const wave = oCurve([[-120, 1478], [330, 1430], [780, 1468], [1200, 1420]]);
+    oBrand(c, OM, 110); oSign(c, W - OM, 131, 'right');
+    oRich(c, 'Saga *concluída.*', OM, 206, OIN, 108, { title: true, maxLines: 1 });
+    oLine(c, oPlain(sg.name), OM, 402, OIN, 56, 34, z => oSerif(z), OC.ink);
+    if (sg.author) oLine(c, sg.author, OM, 448, OIN, 30, 22, z => oSans(z), OC.muted);
+    // O fio passa por trás das capas, como na Nossa Leitura.
+    oThread(c, oCurve([[-160, 820], [300, 930], [780, 1060], [1240, 990]]), W); oThread(c, wave, W);
+    oSagaCovers(c, sg.books, 520, 1390);
+    oSagaBeads(c, wave, n);
+    if (from) oText(c, from, OM, 1542, oSans(27, 600), OC.muted);
+    if (to) oText(c, to, W - OM, 1542, oSans(27, 600), OC.sage, 'right');
+    oFootNums(c, nums, 1738);
   }
 
   function getTemplatesForOccasion(occasion, singleBook = null) {
@@ -6722,6 +6784,30 @@ function getActiveFanSpec() {
   window.rbDownloadFile = (blob, filename) => saveFiles([{ blob, filename }]);
   window.rbLoadImage = loadCorsImage;
   window.rbBookStory = item => openSingleSearchedBook(item, null, 'story');
+  // Compartilhar uma saga (aba Sagas lidas do Perfil). Saga completa: o modelo de saga concluída com todas as capas.
+  // Saga em andamento: o modelo Nossa Leitura do volume que está sendo lido (ou do último lido). Devolve o PNG 1080 × 1920.
+  window.rbSagaStory = async ({ name, complete, books }) => {
+    applyMemberSignature();
+    await Promise.all([oSerif(40), oSerif(40, true), oSans(40), oSans(40, 600), oSans(40, 700), oSans(40, 800)].map(f => document.fonts?.load(f, 'Aç9★').catch(() => {})));
+    if (state.signAvatarUrl && !state.signAvatar) state.signAvatar = await loadCorsImage(state.signAvatarUrl);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    const dateNum = t => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ''); return m ? Number(m[3] + m[2] + m[1]) : 0; };
+    if (complete && books.length >= 2) {
+      const bs = await Promise.all(books.map(async b => ({ title: b.title, author: b.author, pages: Number(b.pages) || 0, coverImg: await loadCorsImage(b.coverUrl) })));
+      const starts = books.map(b => b.start || b.date).filter(dateNum).sort((a, b) => dateNum(a) - dateNum(b)), ends = books.map(b => b.date).filter(dateNum).sort((a, b) => dateNum(a) - dateNum(b));
+      const from = starts[0] || '', to = ends[ends.length - 1] || '';
+      const authors = [...new Set(books.map(b => b.author).filter(Boolean))];
+      drawSagaOurs(c, { name, author: authors.length === 1 ? authors[0] : '', books: bs, pages: bs.reduce((a, b) => a + b.pages, 0), from, to, days: from && to ? computeDaysBetweenDates(from, to) : 0 });
+    } else {
+      const b = books.find(x => x.status === 'reading') || [...books].sort((x, y) => dateNum(y.date) - dateNum(x.date))[0];
+      const reading = b.status === 'reading';
+      const singleBook = { title: b.title, author: b.author || '', pages: Number(b.pages) || 0, currentPage: Number(b.currentPage) || 0, rating: Number(b.rating) || 0,
+        readingState: reading ? 'reading' : 'finished', startDateFormatted: b.start || '', dateFormatted: reading ? '' : b.date || '', explicitGenre: b.genre || '',
+        isbns: [], bookshelves: '', coverImg: await loadCorsImage(b.coverUrl) };
+      drawSingleOurs(c, { singleBook }, true, true, true);
+    }
+    return new Promise(r => cv.toBlob(r, 'image/png'));
+  };
   function triggerDesktopDownload(canvas, filename) {
     return new Promise((resolve, reject) => {
       const saveUrl = (url, shouldRevoke = false) => {

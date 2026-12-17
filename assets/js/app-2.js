@@ -649,9 +649,39 @@
       const total = cat ? Math.max(cat.vols.length, ...vols.map(x => Math.floor(x.pos)))
         : Math.max(0, ...bs.filter(b => !id || b.saga?.id === id).map(b => b.saga?.total || 0), ...vols.map(x => Math.floor(x.pos)));
       return { key: `n:${nk(name)}`, id, names, name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
-    }).filter(g => g.done > 0 || g.reading).sort((a, b) => b.done - a.done || a.name.localeCompare(b.name, 'pt-BR'));
+    }).filter(g => g.total >= 2 && (g.done > 0 || g.reading)).sort((a, b) => b.done - a.done || a.name.localeCompare(b.name, 'pt-BR'));
   }
   const lockedVols = new Map(); // volume bloqueado -> dados do livro, para abrir os detalhes
+  const sagaShares = new Map(); // saga do seu perfil -> o que vai no story dela
+  const shareSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+  // Story da saga: completa vira "Saga concluída" com todas as capas; em andamento, o "Leitura em andamento" do volume que está sendo lido.
+  function shareSaga(g) {
+    if (!g || !g.books.length || !window.rbSagaStory) return;
+    let blob, url;
+    const name = `retrobook-saga-${nk(g.name).trim().replace(/ +/g, '-') || 'saga'}.png`;
+    openDialog('Compartilhar saga', `<div class="rbf-share">
+      <div class="rbp-dlg-head"><h3>${g.complete ? 'Saga concluída' : 'Estou lendo'}</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbf-share-pv"><p class="rbp-hint">Montando o story…</p></div>
+      <div class="rbf-share-acts"><button type="button" class="gf-apk-pill" data-dl disabled>Baixar</button><button type="button" class="gf-pill" data-go disabled>Compartilhar</button></div></div>`, async d => {
+      d.addEventListener('close', () => url && URL.revokeObjectURL(url));
+      d.addEventListener('click', async e => {
+        if (!blob) return;
+        if (e.target.closest('[data-dl]')) { if (await window.rbDownloadFile(blob, name) === 'saved') window.rbToast?.('Imagem pronta! Confira nos seus downloads.'); return; }
+        if (!e.target.closest('[data-go]')) return;
+        const file = new File([blob], name, { type: 'image/png' });
+        try {
+          if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'RetroBook' });
+          else if (await window.rbDownloadFile(blob, name) === 'saved') window.rbToast?.('Story salvo. Abra o Instagram e escolha a imagem.');
+        } catch (ex) { if (ex.name !== 'AbortError') window.rbToast?.('Não foi possível compartilhar. Use Baixar.'); }
+      });
+      try {
+        blob = await window.rbSagaStory(g);
+        url = URL.createObjectURL(blob);
+        d.querySelector('.rbf-share-pv').innerHTML = `<img src="${url}" alt="Prévia do story da saga ${esc(g.name)}">`;
+        d.querySelectorAll('[data-dl], [data-go]').forEach(b => { b.disabled = false; });
+      } catch { d.querySelector('.rbf-share-pv').innerHTML = '<p class="rbp-hint">Não foi possível montar o story. Tente de novo.</p>'; }
+    });
+  }
   const lockSvg = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
   function sagasPanel(read, reading) {
     const all = sagaGroups(read, reading);
@@ -667,8 +697,9 @@
     const vol = x => (x.pos ? `<span class="rbp-rank">Vol. ${n1(x.pos)}</span>` : '');
     return chips + (sagaFilter ? all.filter(g => g.key === sagaFilter) : all).map(g => {
       const full = g.total > 1 && g.done >= g.total;
-      return `<section class="rbp-card rbp-saga"><p class="rbp-label">Saga${full ? ' • completa' : ''}</p>
-        <h3 class="rbp-title">${esc(g.name)}</h3>
+      if (!other) sagaShares.set(g.key, { name: g.name, complete: full, books: g.vols.filter(x => !x.lock && (full ? x.b.status === 'read' : true)).map(x => x.b) });
+      return `<section class="rbp-card rbp-saga"><div class="rbp-top-head"><div><p class="rbp-label">Saga${full ? ' • completa' : ''}</p>
+        <h3 class="rbp-title">${esc(g.name)}</h3></div>${other ? '' : `<button type="button" class="rbp-chipbtn" data-rbp-action="saga-share" data-saga="${esc(g.key)}" aria-label="Compartilhar a saga ${esc(g.name)} em formato story">${shareSvg}Compartilhar</button>`}</div>
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
         <div class="rbp-saga-row">${g.vols.map(x => x.lock
@@ -2239,6 +2270,7 @@
     const action = e.target.closest('[data-rbp-action]')?.dataset.rbpAction;
     if (action === 'owned-book') { const b = ownedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openOwnedBook(b); }
     if (action === 'ab-book') { const b = abandonedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openAbandonedBook(b); }
+    if (action === 'saga-share') return shareSaga(sagaShares.get(e.target.closest('[data-saga]').dataset.saga));
     if (action === 'saga-vol') { const v = lockedVols.get(e.target.closest('[data-vol]').dataset.vol); return v && openOtherBook(v); } // volume ainda não lido: detalhes e Quero ler
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return history.state?.rbProfile ? history.back() : closeOther(true);
