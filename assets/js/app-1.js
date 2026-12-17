@@ -1489,7 +1489,7 @@ function getTodayFormatted() {
   // ---------- Saga concluída: todos os volumes juntos, no visual da Nossa Leitura ----------
   // Capas de 2 a 12 (saga é de 2 livros para cima): escolhe 1, 2 ou 3 fileiras, a que deixar as capas maiores. A fileira de cima fica com a metade maior.
   function oSagaCovers(c, books, top, bottom) {
-    const n = books.length, gap = n <= 3 ? 40 : 28, vgap = 36, cap = n === 2 ? 390 : 999;
+    const n = books.length, gap = n <= 3 ? 40 : 28, vgap = 36, cap = [0, 460, 390][n] || 999;
     const fit = rows => { const per = Math.ceil(n / rows); return Math.min(cap, (OIN + 40 - (per - 1) * gap) / per, (bottom - top - (rows - 1) * vgap) / rows / 1.5); };
     let rows = 1; for (let r = 2; r <= 3 && r <= n; r++) if (fit(r) > fit(rows) + 1) rows = r;
     const w = fit(rows), h = w * 1.5, y0 = (top + bottom) / 2 - (rows * h + (rows - 1) * vgap) / 2 + h / 2;
@@ -1502,12 +1502,13 @@ function getTodayFormatted() {
       }
     }
   }
-  // Uma conta no fio para cada volume, todas cheias; a última, verde e maior.
-  function oSagaBeads(c, yAt, n) {
+  // Uma conta no fio para cada volume da saga: as dos lidos cheias, a do último lido verde e maior, as que faltam vazias.
+  function oSagaBeads(c, yAt, n, done = n) {
     const r = n > 8 ? 13 : 15;
     for (let i = 0; i < n; i++) {
-      const last = i === n - 1, R = last ? r * 1.35 : r, x = OM + r * 1.35 + i * (OIN - r * 2.7) / (n - 1);
-      c.beginPath(); c.arc(x, yAt(x), R, 0, Math.PI * 2); c.fillStyle = last ? OC.sage : OC.accent; c.fill(); c.strokeStyle = OC.bg; c.lineWidth = 5; c.stroke();
+      const on = i < done, last = i === done - 1, R = last ? r * 1.35 : r, x = OM + r * 1.35 + i * (OIN - r * 2.7) / (n - 1);
+      c.beginPath(); c.arc(x, yAt(x), R, 0, Math.PI * 2); c.fillStyle = on ? (last ? OC.sage : OC.accent) : OC.bg; c.fill();
+      c.strokeStyle = on ? OC.bg : OC.edge; c.lineWidth = on ? 5 : 4; c.stroke();
     }
   }
   // Os números do rodapé, mais contidos: o primeiro em destaque, os outros espalhados até a régua da direita.
@@ -1518,9 +1519,10 @@ function getTodayFormatted() {
     oLine(c, first[0], OM, y, 330, 150, 70, z => oSerif(z), OC.accent); oText(c, first[1], OM, y + 52, oSerif(34, true), OC.accent);
     more.forEach(([v, l], i) => { oText(c, v, xs[i + 1], y, oSerif(80), OC.ink); oText(c, l, xs[i + 1], y + 48, oSans(27), OC.muted); });
   }
-  // sg: { name, author, books: [{ title, author, pages, coverImg }], pages, days, from, to } (from/to em DD/MM/AAAA)
+  // sg: { name, author, books: [{ title, author, pages, coverImg }], pages, days, from, to, total } (from/to em DD/MM/AAAA)
+  // total maior que os livros: saga em andamento, com só os volumes já lidos e as contas dos que faltam vazias.
   function drawSagaOurs(c, sg) {
-    const n = sg.books.length;
+    const n = sg.books.length, total = Math.max(n, sg.total || 0), open = total > n;
     const day = t => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ''); return m && MONTHS_SHORT[m[2] - 1] ? `${Number(m[1])} de ${MONTHS_SHORT[m[2] - 1].toLowerCase()} de ${m[3]}` : ''; };
     // Tempo: menos de 1 mês em dias, até 1 ano em meses, depois anos e meses ("1 ano" e "e 3 meses de leitura").
     const d = sg.days, dm = t => /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ''), a = dm(sg.from), z = dm(sg.to);
@@ -1529,18 +1531,18 @@ function getTodayFormatted() {
     const time = !d ? null : mo < 1 ? [oNum(d), d === 1 ? 'dia de leitura' : 'dias de leitura']
       : yr < 1 ? [oNum(mo), `${mes(mo)} de leitura`]
       : [`${oNum(yr)} ${yr === 1 ? 'ano' : 'anos'}`, rest ? `e ${oNum(rest)} ${mes(rest)} de leitura` : 'de leitura'];
-    const nums = [sg.pages && [oNum(sg.pages), 'páginas lidas'], time, [oNum(n), n === 1 ? 'livro' : 'livros']].filter(Boolean);
-    const from = day(sg.from) && `Comecei em ${day(sg.from)}`, to = day(sg.to) && `Terminei em ${day(sg.to)}`;
+    const nums = [sg.pages && [oNum(sg.pages), 'páginas lidas'], time, open ? [`${oNum(n)} de ${oNum(total)}`, n === 1 ? 'livro lido' : 'livros lidos'] : [oNum(n), n === 1 ? 'livro' : 'livros']].filter(Boolean);
+    const from = day(sg.from) && `Comecei em ${day(sg.from)}`, to = day(sg.to) && `${open ? 'Último lido em' : 'Terminei em'} ${day(sg.to)}`;
     oPaper(c, W, H, [[900, 230, O_RGB[0]], [120, 920, O_RGB[2]], [960, 1650, O_RGB[1]]]);
     const wave = oCurve([[-120, 1478], [330, 1430], [780, 1468], [1200, 1420]]);
     oBrand(c, OM, 110); oSign(c, W - OM, 131, 'right');
-    oRich(c, 'Saga *concluída.*', OM, 206, OIN, 108, { title: true, maxLines: 1 });
+    oRich(c, open ? 'Saga em *andamento.*' : 'Saga *concluída.*', OM, 206, OIN, 108, { title: true, maxLines: 1 });
     oLine(c, oPlain(sg.name), OM, 402, OIN, 56, 34, z => oSerif(z), OC.ink);
     if (sg.author) oLine(c, sg.author, OM, 448, OIN, 30, 22, z => oSans(z), OC.muted);
     // O fio passa por trás das capas, como na Nossa Leitura.
     oThread(c, oCurve([[-160, 820], [300, 930], [780, 1060], [1240, 990]]), W); oThread(c, wave, W);
     oSagaCovers(c, sg.books, 520, 1390);
-    oSagaBeads(c, wave, n);
+    oSagaBeads(c, wave, total, n);
     if (from) oText(c, from, OM, 1542, oSans(27, 600), OC.muted);
     if (to) oText(c, to, W - OM, 1542, oSans(27, 600), OC.sage, 'right');
     oFootNums(c, nums, 1738);
@@ -6786,20 +6788,23 @@ function getActiveFanSpec() {
   window.rbBookStory = item => openSingleSearchedBook(item, null, 'story');
   // Compartilhar uma saga (aba Sagas lidas do Perfil). Saga completa: o modelo de saga concluída com todas as capas.
   // Saga em andamento: o modelo Nossa Leitura do volume que está sendo lido (ou do último lido). Devolve o PNG 1080 × 1920.
-  window.rbSagaStory = async ({ name, complete, books }) => {
+  window.rbSagaStory = async ({ name, complete, books, total = 0 }) => {
     applyMemberSignature();
     await Promise.all([oSerif(40), oSerif(40, true), oSans(40), oSans(40, 600), oSans(40, 700), oSans(40, 800)].map(f => document.fonts?.load(f, 'Aç9★').catch(() => {})));
     if (state.signAvatarUrl && !state.signAvatar) state.signAvatar = await loadCorsImage(state.signAvatarUrl);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
     const dateNum = t => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ''); return m ? Number(m[3] + m[2] + m[1]) : 0; };
-    if (complete && books.length >= 2) {
+    // Saga completa: todas as capas. Lendo um volume: o "Leitura em andamento" dele. Faltando livro sem nenhum em leitura: só os já lidos.
+    const now = books.find(x => x.status === 'reading'), done = books.filter(x => x.status === 'read');
+    if ((complete && books.length >= 2) || (!now && done.length)) {
+      if (!complete) books = done;
       const bs = await Promise.all(books.map(async b => ({ title: b.title, author: b.author, pages: Number(b.pages) || 0, coverImg: await loadCorsImage(b.coverUrl) })));
       const starts = books.map(b => b.start || b.date).filter(dateNum).sort((a, b) => dateNum(a) - dateNum(b)), ends = books.map(b => b.date).filter(dateNum).sort((a, b) => dateNum(a) - dateNum(b));
       const from = starts[0] || '', to = ends[ends.length - 1] || '';
       const authors = [...new Set(books.map(b => b.author).filter(Boolean))];
-      drawSagaOurs(c, { name, author: authors.length === 1 ? authors[0] : '', books: bs, pages: bs.reduce((a, b) => a + b.pages, 0), from, to, days: from && to ? computeDaysBetweenDates(from, to) : 0 });
+      drawSagaOurs(c, { name, author: authors.length === 1 ? authors[0] : '', books: bs, pages: bs.reduce((a, b) => a + b.pages, 0), from, to, days: from && to ? computeDaysBetweenDates(from, to) : 0, total: complete ? 0 : total });
     } else {
-      const b = books.find(x => x.status === 'reading') || [...books].sort((x, y) => dateNum(y.date) - dateNum(x.date))[0];
+      const b = now || books[0];
       const reading = b.status === 'reading';
       const singleBook = { title: b.title, author: b.author || '', pages: Number(b.pages) || 0, currentPage: Number(b.currentPage) || 0, rating: Number(b.rating) || 0,
         readingState: reading ? 'reading' : 'finished', startDateFormatted: b.start || '', dateFormatted: reading ? '' : b.date || '', explicitGenre: b.genre || '',
