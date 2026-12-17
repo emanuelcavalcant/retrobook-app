@@ -576,6 +576,7 @@
   let shelves = null, shelvesEl = null, organizing = null;
   async function shelvesCall(body) { shelves = (await call(body ? 'POST' : 'GET', '/api/shelves', body)).shelves; renderShelves(); window.rbShelvesChanged?.(); return shelves; }
   window.rbMyShelves = () => shelves;
+  const shelfCover = b => window.rbShelfCover ? window.rbShelfCover(b) : cover(b); // capa em pé, igual à estante de Lidos e Meus livros
   window.rbShelvesCall = body => shelvesCall(body);
   window.rbToast = msg => toast(msg);
   window.rbSaveBook = async (book, pick) => { // pick: true = sempre perguntar a estante (toque na capa); 'want' = direto em Quero ler
@@ -605,7 +606,7 @@
     el.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Estantes</p><h3 class="rbp-title" style="margin:0">Listas de ${name}</h3></div></div>`
       + list.map(s => `<section class="rbf-card rbf-pad rbf-shelf">
         <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}</small></div></div>
-        ${s.books.length ? `<div class="rbf-shelf-row">${s.books.map(b => `<button type="button" class="rbf-shelf-book" data-save-i="${books.push(b) - 1}" title="Ver ${esc(b.title)}">${cover(b)}</button>`).join('')}</div>` : '<p class="rbf-legal">Estante vazia.</p>'}
+        ${s.books.length ? `<div class="rbp-shelf rbp-estante">${s.books.map(b => `<button type="button" class="rbp-shelf-btn" data-save-i="${books.push(b) - 1}" title="Ver ${esc(b.title)}">${shelfCover(b)}</button>`).join('')}</div>` : '<p class="rbf-legal">Estante vazia.</p>'}
       </section>`).join('');
     el.onclick = e => { const b = books[e.target.closest('[data-save-i]')?.dataset.saveI]; if (b) window.rbOpenOtherBook({ title: b.title, author: b.author, coverUrl: b.cover }); };
   };
@@ -635,7 +636,7 @@
               <button type="button" data-bk="del" data-j="${j}" aria-label="Tirar ${esc(b.title)} da estante">✕</button></li>`).join('') || '<li class="rbf-legal">Nenhum livro nesta estante.</li>'}</ol>
 `
           : s.books.length
-            ? `<div class="rbf-shelf-row">${s.books.map(b => `<div class="rbf-shelf-book" title="${esc(b.title)}">${cover(b)}</div>`).join('')}</div>`
+            ? `<div class="rbp-shelf rbp-estante">${s.books.map((b, j) => `<button type="button" class="rbp-shelf-btn" data-sh-book="${j}" title="${esc(b.title)}">${shelfCover(b)}</button>`).join('')}</div>`
             : `<p class="rbf-legal">Estante vazia. Salve livros do feed nela.</p>`}
       </section>`).join('')
       + (vis.some(s => s.kind === 'want') ? '' : '<p class="rbf-legal">Viu um livro legal? Toque em “Quero ler” e a estante aparece aqui.</p>');
@@ -647,6 +648,8 @@
     try {
       if (sh === 'new') { const name = await window.rbPopup({ title: 'Nova estante', text: 'Que nome ela vai ter?', ok: 'Criar', cancel: 'Cancelar', value: '' }); if (name) { await shelvesCall({ action: 'create', name }); toast('Estante criada'); } return; }
       if (!s) return;
+      const sb = e.target.closest('[data-sh-book]');
+      if (sb) return window.rbOpenMyShelfBook?.(s.books[Number(sb.dataset.shBook)], s);
       if (sh === 'up' || sh === 'down') {
         const ids = shelves.filter(x => !x.owned && !x.abandoned).map(x => x.id), i = ids.indexOf(s.id), j = sh === 'up' ? i - 1 : i + 1;
         [ids[i], ids[j]] = [ids[j], ids[i]]; await shelvesCall({ action: 'order', ids: [...ids, ...shelves.filter(x => x.owned || x.abandoned).map(x => x.id)] });

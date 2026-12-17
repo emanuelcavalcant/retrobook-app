@@ -703,11 +703,10 @@
         <h3 class="rbp-title">${esc(g.name)}</h3></div>${other ? '' : `<button type="button" class="rbp-chipbtn rbp-iconbtn" data-rbp-action="saga-share" data-saga="${esc(g.key)}" aria-label="Compartilhar a saga ${esc(g.name)} em formato story" title="Compartilhar">${shareSvg}</button>`}</div>
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
-        <div class="rbp-saga-row">${g.vols.map(x => x.lock
+        <div class="rbp-shelf rbp-estante">${g.vols.map(x => x.lock
           ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0 }),
-            `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, ainda não lido">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}<small>${esc(x.title)}</small></button>`)
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(x.b.title)}">${cover(x.b,
-          `${vol(x)}${x.b.status === 'reading' ? '<span class="rbp-stars">Lendo</span>' : ''}`)}<small>${esc(cleanTitle(x.b.title))}</small></button>`).join('')}</div></section>`;
+            `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, ainda não lido">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}</button>`)
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : ''}${cover(x.b, vol(x))}</button>`).join('')}</div></section>`;
     }).join('');
   }
 
@@ -1298,6 +1297,31 @@
     });
   }
   window.rbOpenOtherBook = b => openOtherBook(other?.books.find(x => bookKey(x) === bookKey(b)) || b);
+  // Estantes suas (Quero ler e as que você criou) usam a mesma capa da estante de madeira.
+  window.rbShelfCover = b => cover({ title: b.title, author: b.author || '', coverUrl: b.cover || '' });
+  // Livro de uma estante sua: quando você tiver o livro, ele vai para Meus livros como não lido (e sai do Quero ler).
+  window.rbOpenMyShelfBook = (sb, shelf) => {
+    const b = { title: sb.title, author: sb.author || '', coverUrl: sb.cover || '' }, k = bookKey(b), want = shelf.kind === 'want';
+    const have = myBooks().some(x => bookKey(x) === k) || (shelvesNow()?.find(sh => sh.owned)?.books || []).some(x => bookKey(x) === k);
+    openDialog(b.title, `<div class="rbp-bk">
+      <div class="rbp-bk-bar">${X_BTN}</div>
+      <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
+      <p class="rbp-hint" style="text-align:center;margin-top:14px">${have ? 'Este livro já está em Meus livros.' : `Já tem este livro? Ele vai para Meus livros como não lido${want ? ' e sai do Quero ler' : ''}.`}</p>
+      ${have ? '' : '<button type="button" class="gf-pill rbp-bk-want" data-own>Adicionar aos Meus livros</button>'}
+      ${have && want ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-unwant>Tirar do Quero ler</button>' : ''}
+    </div>`, d => {
+      d.addEventListener('click', async e => {
+        const own = e.target.closest('[data-own]'), unwant = e.target.closest('[data-unwant]');
+        if (!own && !unwant) return;
+        (own || unwant).disabled = true;
+        try {
+          if (own) await window.rbShelvesCall({ action: 'add', owned: true, book: { title: b.title, author: b.author, cover: b.coverUrl } });
+          if (want) await window.rbShelvesCall({ action: 'remove', shelfId: shelf.id, key: sb.key });
+          d.close(); window.rbToast?.(own ? `“${b.title}” foi para Meus livros` : `“${b.title}” saiu do Quero ler`);
+        } catch (ex) { (own || unwant).disabled = false; window.rbToast?.(ex.message); }
+      });
+    });
+  };
   // Grade com as capas de todas as fontes: primeiro as do ISBN do livro, depois as de outras edições.
   // O campo de cima busca por outro nome ou ISBN. Devolve a URL escolhida.
   function pickFoundCover(b) {
