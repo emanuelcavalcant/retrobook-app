@@ -1,4 +1,5 @@
 import { currentUser, json, readJson } from '../_auth.js';
+import { focusOf } from './focus.js';
 
 // Páginas da edição e página atual que a própria pessoa corrigiu (valem só no perfil dela).
 
@@ -36,7 +37,7 @@ export async function onRequestGet({ request, env }) {
   }
   const inDb = (await env.DB.prepare('SELECT hash, book_key, updated_at FROM book_covers WHERE user_id = ?').bind(user.id).all()).results;
   for (const c of inDb) covers.push({ bookKey: c.book_key, cover: `/api/img?u=${user.id}&k=cover&b=${c.hash}&v=${c.updated_at}` });
-  return json({ books: results, days, dayPages, covers, bookDays: await recentPages(env, user.id) });
+  return json({ books: results, days, dayPages, covers, bookDays: await recentPages(env, user.id), focus: await focusOf(env, user.id) });
 }
 
 // PUT /api/books {bookKey, pages, currentPage, baseline?} -> salva a correção de um livro.

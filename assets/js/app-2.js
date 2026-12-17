@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
   let myCounts = null; // seus seguidores/seguindo (do /api/follows)
-  let me = null, showAllRead = false, shelfView = 'all', readView = '', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', statsGroup = 'pace', readingDays = [], dayPages = {}, bookDays = {}, daysLoaded = false;
+  let me = null, showAllRead = false, shelfView = 'all', readView = '', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', statsGroup = 'pace', readingDays = [], dayPages = {}, bookDays = {}, focusData = {}, daysLoaded = false;
   let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
   // Notas de meia em meia estrela (0,5 a 5). As estrelas cheias, a metade pintada e as vazias.
@@ -153,13 +153,32 @@
     return { pace, days: n, date: new Date(Date.parse(today) + n * 864e5) };
   }
   window.rbFinishEstimate = finishEstimate;
+  // Previsão pelo Foco: tempo por página das sessões cronometradas × páginas que faltam = tempo de leitura que falta.
+  // A data sai do tempo lido por dia no Foco (últimos 14 dias, dia sem Foco conta), com a mesma regra de hoje do finishEstimate.
+  function focusEstimate(b, f, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })) {
+    const left = b.pages - b.currentPage;
+    if (!f || f.pages < 1 || f.sec < 1 || !b.pages || left <= 0) return null;
+    const perPage = f.sec / f.pages, leftSec = Math.round(left * perPage), days = Object.keys(f.days || {}).sort();
+    if (!days.length) return { perPage, leftSec, date: null };
+    const sum = days.reduce((s, d) => s + f.days[d], 0), before = Math.round((Date.parse(today) - Date.parse(days[0])) / 864e5), now = f.days[today] || 0;
+    const perDay = Math.max(60, sum / (before + 1), before ? (sum - now) / before : 0), room = Math.max(0, perDay - now);
+    const n = leftSec <= room ? 0 : Math.ceil((leftSec - room) / perDay);
+    return { perPage, leftSec, perDay, days: n, date: new Date(Date.parse(today) + n * 864e5) };
+  }
+  window.rbFocusEstimate = focusEstimate;
+  // 3725 s -> "1 h 2 min"; por página: 90 s -> "1 min 30 s".
+  const dur = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+  const perPageTxt = s => { s = Math.max(1, Math.round(s)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`; };
+  // Data curta ("1 de jan."); o ano só aparece quando falta quase um ano ou mais.
+  const whenHtml = e => e.days < 2 ? `Termina <b>${e.days ? 'amanhã' : 'hoje'}</b>`
+    : `Termina por volta de <b>${e.date.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(e.days < 300 ? {} : { year: 'numeric' }) })}</b>`;
   function estimateHtml(b) {
     if (other || b.pct === null || b.pct >= 100) return '';
-    const e = finishEstimate(b, bookDays[bookKey(b)]);
-    if (!e) return '<p class="rbp-eta">Atualize o progresso conforme for lendo para ver quando você deve terminar.</p>';
-    const sameYear = e.date.getUTCFullYear() === new Date().getFullYear();
-    const when = e.days < 2 ? `Você pode terminar <b>${e.days ? 'amanhã' : 'hoje'}</b>` : `Termina por volta de <b>${e.date.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })}</b>`;
-    return `<p class="rbp-eta">${when}<small>No seu ritmo de <b>${fmt(e.pace)} ${e.pace > 1 ? 'páginas' : 'página'}</b> por dia</small></p>`;
+    // Curto de propósito: a data e uma linha só. Com o Foco, a linha é o tempo de leitura que falta; sem ele, o ritmo em páginas.
+    const f = focusEstimate(b, focusData[bookKey(b)]), e = f?.date ? f : finishEstimate(b, bookDays[bookKey(b)]);
+    const sub = f ? `Faltam ~${dur(f.leftSec)} de leitura` : e ? `${fmt(e.pace)} ${e.pace > 1 ? 'páginas' : 'página'} por dia` : '';
+    if (!e && !f) return '<p class="rbp-eta">Atualize o progresso para ver quando termina.</p>';
+    return `<p class="rbp-eta">${e ? whenHtml(e) : ''}${e ? `<small>${sub}</small>` : sub}</p>`;
   }
 
   const emptyShelf = () => `<section class="rbp-card rbp-empty">
@@ -214,7 +233,7 @@
             ? `<div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>
                <p class="rbp-pages">${fmt(b.currentPage)} de ${fmt(b.pages)} páginas</p>${estimateHtml(b)}`
             : `<p class="rbp-pages">Lendo • informe o total de páginas da sua edição</p>`}
-          <button type="button" class="rbp-chipbtn rbp-upd" ${other ? 'aria-haspopup="dialog">Ver livro' : 'data-rbp-action="pages">Atualizar progresso'}</button>
+          <div class="rbp-upd-row"><button type="button" class="rbp-chipbtn rbp-upd" ${other ? 'aria-haspopup="dialog">Ver livro' : 'data-rbp-action="pages">Atualizar progresso'}</button>${!other && b.pct !== null ? `${((on = focusRun()?.key === bookKey(b)) => `<button type="button" class="rbp-chipbtn rbp-upd rbp-focus-btn${on ? ' is-on' : ''}" data-rbp-action="focus" aria-label="${on ? 'Voltar ao Foco' : 'Foco'}" title="${on ? 'Voltar ao Foco' : 'Foco: timer de leitura'}">${FOCUS_ICON}</button>`)()}` : ''}</div>
         </div></div>`).join(''));
     }
     const top = topThree(read), picked = read.some(b => b.top);
@@ -1181,7 +1200,7 @@
   window.rbBookKey = b => bookKey(b);
   function loadBookEdits() {
     fetch('/api/books', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-      daysLoaded = Boolean(d); readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; refreshMyCounts();
+      daysLoaded = Boolean(d); readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; focusData = d?.focus || {}; refreshMyCounts();
       (d?.covers || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), cover: c.cover }));
       if (!d?.books?.length && !d?.covers?.length) return renderProfile();
       (d.books || []).forEach(e => window.rbBookEdits.set(e.bookKey, { ...(window.rbBookEdits.get(e.bookKey) || {}), ...e }));
@@ -1266,6 +1285,92 @@
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
       });
+    });
+  }
+
+  // ---------- Foco: timer de leitura. Play na página em que começa; no pause pergunta a página em que parou, salva o progresso
+  // e guarda a sessão (tempo e páginas) para a previsão de término pelo tempo por página. ----------
+  // A sessão em andamento fica neste aparelho (rb-focus-run): fechar o pop-up ou recarregar a página não perde o tempo.
+  // {key, from, acc: ms já contados, at: quando o play começou (null = pausado)}
+  const FOCUS_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>';
+  const focusRun = () => { try { return JSON.parse(lsGet('rb-focus-run') || 'null'); } catch { return null; } };
+  const setFocusRun = r => lsSet('rb-focus-run', r ? JSON.stringify(r) : '');
+  const clock = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`; };
+  async function openFocus(b) {
+    let run = focusRun();
+    if (run && run.key !== bookKey(b)) { // outro livro já está no Foco
+      const t = myBooks().find(x => bookKey(x) === run.key)?.title || 'outro livro';
+      if (!await window.rbPopup({ title: 'Trocar o livro do Foco?', text: `Há uma sessão aberta de ${t}. O tempo dela não vai ser salvo.`, ok: 'Trocar', cancel: 'Cancelar' })) return;
+      setFocusRun(null); run = null;
+    }
+    const key = bookKey(b), elapsed = () => run ? run.acc + (run.at ? Date.now() - run.at : 0) : 0;
+    let book = b, party = null, tick = 0;
+    openDialog(`Foco em ${b.title}`, `<form class="rbp-focus" novalidate>
+      <div class="rbp-dlg-head"><h3>Foco</h3>${X_BTN}</div>
+      <div class="rbp-focus-book">${cover(b)}<div><b>${esc(b.title)}</b><p>${esc(b.author || '')}</p><p data-where></p></div></div>
+      <p class="rbp-focus-clock" role="timer" aria-live="off" data-clock>00:00</p>
+      <div data-stage></div>
+      <p class="rbp-err" hidden></p>
+    </form>`, d => {
+      const form = d.querySelector('form'), stage = d.querySelector('[data-stage]'), err = d.querySelector('.rbp-err'), clk = d.querySelector('[data-clock]');
+      const paintClock = () => { clk.textContent = clock(elapsed()); };
+      const where = () => { d.querySelector('[data-where]').textContent = `Página ${fmt(book.currentPage || 0)} de ${fmt(book.pages)}`; };
+      const show = name => {
+        err.hidden = true; clearInterval(tick); paintClock(); where();
+        d.dataset.stage = name;
+        if (name === 'ready') stage.innerHTML = `<label class="rbp-flabel" for="rbfFrom">Começar na página</label>
+          <div class="rbp-input"><input id="rbfFrom" name="from" type="number" inputmode="numeric" min="0" max="${book.pages}" step="1" value="${book.currentPage || 0}"></div>
+          <button type="button" class="gf-pill rbp-focus-go" data-go="play">▶ Começar</button>
+          <p class="rbp-hint">Leia no seu ritmo. Quando pausar, você conta em que página parou e a previsão de término usa o seu tempo por página.</p>`;
+        if (name === 'run') {
+          stage.innerHTML = `<p class="rbp-hint rbp-focus-from">Começou na página ${fmt(run.from)}</p><button type="button" class="gf-pill rbp-focus-go" data-go="pause">❚❚ Pausar</button>`;
+          tick = setInterval(paintClock, 500);
+        }
+        if (name === 'ask') stage.innerHTML = `<label class="rbp-flabel" for="rbfTo">Em que página você parou?</label>
+          <div class="rbp-input"><input id="rbfTo" name="to" type="number" inputmode="numeric" min="0" max="${book.pages}" step="1" value="${run.from}" required></div>
+          <div class="actions"><button type="button" class="gf-apk-pill" data-go="resume">Voltar ao timer</button><button type="submit" class="gf-pill">Salvar</button></div>`;
+        if (name === 'ask') setTimeout(() => { const i = form.to; i.focus(); i.select(); });
+      };
+      const done = (read, secs) => {
+        stage.innerHTML = `<div class="rbp-focus-sum">${read > 0 ? `<p>Você leu <b>${fmt(read)} ${read > 1 ? 'páginas' : 'página'}</b> em <b>${dur(secs)}</b>${secs >= 30 ? ` (${perPageTxt(secs / read)} por página)` : ''}.</p>` : '<p>Nenhuma página nova nesta sessão.</p>'}
+          ${book.currentPage >= book.pages ? '<p><b>Livro concluído!</b></p>' : estimateHtml(book)}
+</div>
+          <div class="actions"><button type="button" class="gf-apk-pill" data-close>Fechar</button>${book.currentPage < book.pages ? '<button type="button" class="gf-pill" data-go="again">Continuar lendo</button>' : ''}</div>`;
+        clk.textContent = clock(secs * 1000); where(); d.dataset.stage = 'done';
+      };
+      d.addEventListener('click', e => {
+        const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
+        if (go === 'play') {
+          const from = Number(form.from.value);
+          if (!Number.isInteger(from) || from < 0 || from > book.pages) { err.textContent = `Informe uma página de 0 a ${fmt(book.pages)}.`; err.hidden = false; return; }
+          if (from >= book.pages) { err.textContent = 'Essa é a última página do livro.'; err.hidden = false; return; }
+          run = { key, from, acc: 0, at: Date.now() }; setFocusRun(run); show('run'); renderProfile();
+        }
+        if (go === 'pause') { run = { ...run, acc: elapsed(), at: null }; setFocusRun(run); show('ask'); }
+        if (go === 'resume') { run = { ...run, at: Date.now() }; setFocusRun(run); show('run'); }
+        if (go === 'again') { run = null; show('ready'); }
+      });
+      form.addEventListener('submit', async e => {
+        e.preventDefault(); if (d.dataset.stage !== 'ask') return;
+        const to = Number(form.to.value), secs = Math.round(elapsed() / 1000), read = to - run.from;
+        if (!Number.isInteger(to) || to < 0 || to > book.pages) { err.textContent = `Informe uma página de 0 a ${fmt(book.pages)}.`; err.hidden = false; return; }
+        const btn = form.querySelector('[type="submit"]'); btn.disabled = true; err.hidden = true;
+        try {
+          if (to !== (book.currentPage || 0)) {
+            const { book: ed, bookDays: bd, counted } = await api('/api/books', { bookKey: key, pages: book.pages, currentPage: to }); bookDays = bd || bookDays;
+            party = celebrateProgress(book, book.pages, to, counted);
+            window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...ed });
+            await finishBook(book, book.pages, to);
+          }
+          if (read > 0 && secs >= 30) focusData = (await api('/api/focus', { bookKey: key, seconds: secs, pages: read }, 'POST')).focus || focusData; // menos de 30 s: clique sem querer, não entra no tempo por página
+          setFocusRun(null); run = null;
+          book = { ...book, currentPage: to, pct: Math.round(to / book.pages * 100) };
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; return; }
+        done(read, secs);
+        renderProfile(); window.rbRefreshStats && window.rbRefreshStats(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
+      });
+      d.addEventListener('close', () => { clearInterval(tick); renderProfile(); party && party(); });
+      show(!run ? 'ready' : run.at ? 'run' : 'ask');
     });
   }
 
@@ -2365,6 +2470,7 @@
     if (action === 'review' && shelfByKey.has(key)) openReviewDialog(shelfByKey.get(key), null);
     if (action === 'quick-rate' && shelfByKey.has(key)) quickRate(shelfByKey.get(key), tapRate(e, e.target.closest('[data-n]')), e.target.closest('.rbp-qstars'));
     if (action === 'pages' && shelfByKey.has(key)) openPagesDialog(shelfByKey.get(key));
+    if (action === 'focus' && shelfByKey.has(key)) openFocus(shelfByKey.get(key));
     if (action === 'book' && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
     if (!action && e.target.closest('.rbp-reading, .rbp-top3 .rbp-shelf-btn') && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));
     if (action === 'edit' && reviews?.has(key)) {
