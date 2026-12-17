@@ -1834,8 +1834,8 @@ function getTodayFormatted() {
     const seen = new Set();
     return [...gb, ...ol].filter(b => { const k = norm(b.title) + '::' + norm(b.author); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
   };
-  // Para o lápis do perfil: capas de todas as fontes. Pelo ISBN (Goodreads, BrasilAPI, Google, Open Library, Apple, Alicerce, Hardcover)
-  // e pelo nome (Hardcover, Google, Open Library, Apple); os ISBNs que a busca pelo nome acha também passam pelas fontes de ISBN.
+  // Para o lápis do perfil: capas de todas as fontes. Primeiro pelo ISBN (Goodreads, BrasilAPI, Google, Open Library, Apple, Alicerce, Hardcover);
+  // só sem nenhuma capa pelo ISBN busca pelo nome (Hardcover, Google, Open Library, Apple), e os ISBNs achados pelo nome passam pelas fontes de ISBN.
   // onUpdate(lista) é chamado a cada fonte que responde, para a grade ir enchendo. loose: busca digitada pela pessoa (sem filtro de título).
   window.rbFindCovers = async (isbn, title, author, onUpdate, loose) => {
     const out = [], seen = new Set(), tried = new Set(), push = () => onUpdate && onUpdate(out.slice().sort((a, b) => b.exact - a.exact));
@@ -1846,7 +1846,9 @@ function getTodayFormatted() {
       const fs = [tryGoodreads, tryBrasilAPI, tryGoogleBooks, tryOpenLibrary, tryAppleBooks]; if (all) fs.push(tryAlicerce);
       return Promise.all(fs.map(f => f(i).then(r => { add(r?.coverUrl, r?.source, exact); push(); }, () => {}))); };
     const jobs = own.map(i => byIsbn(i, true, true));
-    if (own.length) jobs.push(window.rbSearchHardcover(own[0]).then(l => { l.forEach(c => add(c.coverUrl, c.source, true)); push(); }));
+    if (own.length) jobs.push(window.rbSearchHardcover(own[0]).then(l => { l.forEach(c => add(c.coverUrl, c.source, true)); push(); }, () => {}));
+    // Primeiro só pelo ISBN do livro; o nome só entra se o ISBN não achar nenhuma capa.
+    if (own.length && title) { await Promise.all(jobs); jobs.length = 0; if (out.length) { push(); return out.sort((a, b) => b.exact - a.exact); } }
     if (title) {
       const clean = title.replace(/\s*\([^)]*\)/g, '').trim(), q = author ? `${clean} ${author}` : clean;
       const fits = c => c.coverUrl && (loose || titlesMatch(c.title, clean));

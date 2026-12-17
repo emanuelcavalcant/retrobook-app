@@ -1657,7 +1657,7 @@
           box.innerHTML = !list.length ? `<p class="rbp-hint rbp-fc-wait">${done ? 'Não achamos capas. Tente outro nome ou ISBN, ou use "Enviar foto".' : 'Buscando capas em todas as fontes…'}</p>`
             : `${ex.length ? `<p class="rbp-flabel">${isbn ? 'Deste ISBN' : 'Desta edição (ISBN)'}</p><div class="rbp-fc-grid">${grid(ex)}</div>` : ''}
                ${other.length ? `<p class="rbp-flabel">${ex.length ? 'Outras edições' : 'Edições encontradas pelo nome'}</p><div class="rbp-fc-grid">${grid(other)}</div>` : ''}
-               ${done ? '' : '<p class="rbp-hint rbp-fc-wait">Buscando em mais fontes…</p>'}`;
+               ${done ? (!typed && b.isbn && ex.length && !other.length ? '<p class="rbp-hint">Achamos pelo ISBN. Para outra edição, busque pelo nome acima.</p>' : '') : '<p class="rbp-hint rbp-fc-wait">Buscando em mais fontes…</p>'}`;
         };
         show([], false);
         const args = !typed ? [b.isbn, b.title, b.author] : isbn ? [q, '', ''] : ['', q, ''];
