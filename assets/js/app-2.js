@@ -654,13 +654,13 @@
   const lockedVols = new Map(); // volume bloqueado -> dados do livro, para abrir os detalhes
   const sagaShares = new Map(); // saga do seu perfil -> o que vai no story dela
   const shareSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
-  // Story da saga: completa vira "Saga concluída" com todas as capas; lendo um volume, o "Leitura em andamento" dele; faltando livro sem nenhum em leitura, "Saga em andamento" com os já lidos.
+  // Story da saga: completa vira "Saga concluída" com todas as capas; faltando livro, "Saga em andamento" com todos os volumes, os que faltam apagados e com cadeado.
   function shareSaga(g) {
     if (!g || !g.books.length || !window.rbSagaStory) return;
     let blob, url;
     const name = `retrobook-saga-${nk(g.name).trim().replace(/ +/g, '-') || 'saga'}.png`;
     openDialog('Compartilhar saga', `<div class="rbf-share">
-      <div class="rbp-dlg-head"><h3>${g.complete ? 'Saga concluída' : g.books.some(b => b.status === 'reading') ? 'Estou lendo' : 'Saga em andamento'}</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbp-dlg-head"><h3>${g.complete ? 'Saga concluída' : 'Saga em andamento'}</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="rbf-share-pv"><p class="rbp-hint">Montando o story…</p></div>
       <div class="rbf-share-acts"><button type="button" class="gf-apk-pill" data-dl disabled>Baixar</button><button type="button" class="gf-pill" data-go disabled>Compartilhar</button></div></div>`, async d => {
       d.addEventListener('close', () => url && URL.revokeObjectURL(url));
@@ -697,7 +697,8 @@
     const vol = x => (x.pos ? `<span class="rbp-rank">Vol. ${n1(x.pos)}</span>` : '');
     return chips + (sagaFilter ? all.filter(g => g.key === sagaFilter) : all).map(g => {
       const full = g.total > 1 && g.done >= g.total;
-      if (!other) sagaShares.set(g.key, { name: g.name, complete: full, total: g.total, books: g.vols.filter(x => !x.lock && (full ? x.b.status === 'read' : true)).map(x => x.b) });
+      if (!other) sagaShares.set(g.key, { name: g.name, complete: full, books: full ? g.vols.filter(x => !x.lock && x.b.status === 'read').map(x => x.b)
+        : g.vols.map(x => x.lock ? { lock: true, title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0 } : x.b) });
       return `<section class="rbp-card rbp-saga"><div class="rbp-top-head"><div><p class="rbp-label">Saga${full ? ' • completa' : ''}</p>
         <h3 class="rbp-title">${esc(g.name)}</h3></div>${other ? '' : `<button type="button" class="rbp-chipbtn rbp-iconbtn" data-rbp-action="saga-share" data-saga="${esc(g.key)}" aria-label="Compartilhar a saga ${esc(g.name)} em formato story" title="Compartilhar">${shareSvg}</button>`}</div>
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
