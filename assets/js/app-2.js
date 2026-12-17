@@ -774,14 +774,18 @@
         const q = f.q.value.trim(); if (!q) return;
         box.innerHTML = '<p class="rbp-hint rbp-mine-wait">Buscando…</p>';
         const w = nk(q), mine = [...myBooks(), ...ownedList].filter(b => w && nk(cleanTitle(b.title)).includes(w)).slice(0, 4);
-        let more = [];
-        try { more = await window.rbSearchHardcover(q, true); if (!more.length && window.rbSearchBooks) more = await window.rbSearchBooks(q); } catch {}
+        // ISBN (10 ou 13, com ou sem hífen): busca o código em todas as fontes; nome: catálogo e, se não achar, Google Books e Open Library.
+        const byIsbn = window.rbLookupIsbn ? await window.rbLookupIsbn(q).catch(() => []) : null;
+        let more = byIsbn || [];
+        if (!byIsbn) try { more = await window.rbSearchHardcover(q, true); if (!more.length && window.rbSearchBooks) more = await window.rbSearchBooks(q); } catch {}
         const seen = new Set(mine.map(bookKey));
-        found = [...mine.map(b => ({ ...b, yours: true })), ...more.filter(b => !seen.has(bookKey(b)))].slice(0, 12);
-        box.innerHTML = found.length ? found.map((b, i) => `<div class="rbp-mine-hit">${cover({ title: b.title, author: b.author, coverUrl: b.coverUrl })}
-            <div><b>${esc(cleanTitle(b.title))}</b><span>${esc(b.author || '')}</span>${b.yours ? '<span class="rbp-mine-ed">Na sua estante</span>' : ''}</div>
-            <button type="button" class="rbp-chipbtn" data-add="${i}">Adicionar</button></div>`).join('')
-          : '<p class="rbp-hint rbp-mine-wait">Nenhum livro encontrado. Tente outro nome ou o ISBN.</p>';
+        found = [...(byIsbn ? [] : mine.map(b => ({ ...b, yours: true }))), ...more.filter(b => !seen.has(bookKey(b)))].slice(0, 12);
+        // Não achou o livro certo: entra com o nome digitado (sem capa), para o volume ficar salvo na saga do mesmo jeito.
+        if (!byIsbn) found.push({ title: q, author: '', typed: true });
+        box.innerHTML = (found.some(b => !b.typed) ? '' : `<p class="rbp-hint rbp-mine-wait">${byIsbn ? 'Nenhum livro com esse ISBN. Tente pelo nome do livro.' : 'Nenhum livro encontrado com esse nome.'}</p>`)
+          + found.map((b, i) => `<div class="rbp-mine-hit">${cover({ title: b.title, author: b.author, coverUrl: b.coverUrl })}
+            <div><b>${esc(cleanTitle(b.title))}</b><span>${esc(b.typed ? 'Usar o nome que você digitou' : b.author || '')}</span>${b.yours ? '<span class="rbp-mine-ed">Na sua estante</span>' : ''}</div>
+            <button type="button" class="rbp-chipbtn" data-add="${i}">Adicionar</button></div>`).join('');
       });
       box.addEventListener('click', async e => {
         const btn = e.target.closest('[data-add]'); if (!btn) return;

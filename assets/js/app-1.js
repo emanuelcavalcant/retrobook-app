@@ -1826,6 +1826,18 @@ function getTodayFormatted() {
     const b = await tryBrasilAPI(i);
     return b?.title ? [{ ...b, isbn13: i.length === 13 ? i : '', isbn10: i.length === 10 ? i : '', isbns: [i] }] : [];
   };
+  // Busca por ISBN (10 ou 13, com ou sem hífen): o catálogo do site com as duas formas do código, depois BrasilAPI, Google Books, Open Library e Apple.
+  // Junta o que cada fonte achou num livro só. Não é ISBN: null.
+  window.rbLookupIsbn = async q => {
+    const raw = String(q || '').replace(/[-\s.]/g, '').toUpperCase(); if (!/^(97[89])?\d{9}[\dX]$/.test(raw)) return null;
+    const { isbn10, isbn13, list } = extractIsbnPair(raw.length === 10 ? raw : '', raw.length === 13 ? raw : '');
+    const hc = await askHardcover(list).then(d => (list.length > 1 ? (d?.lists || []).flat() : d?.books) || [], () => []);
+    if (hc[0]?.title) return [{ ...hc[0], isbn10, isbn13, isbns: list }];
+    const tries = await Promise.all(list.flatMap(i => [tryBrasilAPI, tryGoogleBooks, tryOpenLibrary, tryAppleBooks].map(f => f(i).catch(() => null))));
+    const got = tries.filter(r => r?.title); if (!got.length) return [];
+    const first = k => (got.find(r => r[k]) || {})[k] || '';
+    return [{ title: got[0].title, author: first('author'), pages: Number(first('pages')) || 0, genre: first('genre'), coverUrl: first('coverUrl'), isbn10, isbn13, isbns: list, source: got[0].source }];
+  };
   window.rbSearchBooks = async q => {
     const hc = await window.rbSearchHardcover(q);
     if (hc.length) return hc.slice(0, 8);
