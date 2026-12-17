@@ -508,6 +508,28 @@
   // Volumes de cada saga no catálogo (para mostrar bloqueados os que ainda não foram lidos). null = carregando, false = sem dados.
   const sagaVols = new Map(), sagaByName = new Map(); // sagaByName: nome comparável -> número da saga no catálogo (0 = não achou)
   let sagaTries = 0;
+  // Volumes que você pôs numa saga (o catálogo não conhecia) ou tirou dela: /api/saga-vols, só no seu perfil. null = ainda não veio.
+  let sagaEdits = null, sagaEditsBusy = false, sagaEditsOff = false;
+  function loadSagaEdits(rerender) {
+    if (sagaEdits || sagaEditsBusy || sagaEditsOff || !me) return;
+    sagaEditsBusy = true;
+    fetch('/api/saga-vols', { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).catch(() => null).then(d => {
+      sagaEditsBusy = false;
+      if (!d?.vols) { sagaEditsOff = true; return; }
+      sagaEdits = d.vols; if (d.vols.length) rerender();
+    });
+  }
+  const editsOf = skey => (other ? [] : (sagaEdits || []).filter(v => v.saga === skey));
+  // Catálogo da saga com as suas correções: volume que você pôs entra (no lugar do que tinha o mesmo número), o que você tirou sai.
+  function withEdits(base, skey) {
+    const ed = editsOf(skey); if (!ed.length) return base;
+    const out = new Map((base?.vols || []).map(v => [v.pos, v]));
+    for (const e of ed) {
+      if (e.hidden) out.delete(e.pos);
+      else out.set(e.pos, { pos: e.pos, title: e.title, author: e.author, cover: e.cover, pages: e.pages, mine: true });
+    }
+    return { name: base?.name || '', vols: [...out.values()].sort((a, b) => a.pos - b.pos) };
+  }
   function loadSagaVols(ids, groups) {
     const todo = ids.filter(id => !sagaVols.has(id)).slice(0, 30);
     // Saga que só tem o nome (veio da série do CSV): procura pelo nome, em inglês primeiro.
@@ -636,6 +658,7 @@
     });
     for (const [n, id] of sagaByName) if (id && owner.has(`n:${n}`)) link(`id:${id}`, owner.get(`n:${n}`));
     for (const [id, s] of sagaVols) if (s && owner.has(`id:${id}`)) for (const v of s.vols) for (const t of [v.title, v.alt]) if (t) { link(`t:${nk(t)}`, owner.get(`id:${id}`)); link(`t:${tk(t)}`, owner.get(`id:${id}`)); }
+    for (const e of other ? [] : sagaEdits || []) if (!e.hidden && e.title && owner.has(e.saga)) { link(`t:${nk(e.title)}`, owner.get(e.saga)); link(`t:${tk(e.title)}`, owner.get(e.saga)); }
     books.forEach((b, i) => { link(`t:${nk(cleanTitle(b.title))}`, i); link(`t:${tk(cleanTitle(b.title))}`, i); });
     // Livro lido com o nome em português quando o catálogo da saga só tem o nome em inglês: entra pelo ISBN ou pelo título de outra edição.
     for (const [id, s] of sagaVols) if (s && owner.has(`id:${id}`)) for (const v of s.vols) books.forEach((b, i) => { if (!b.saga?.id && isVol(v, b)) par[find(i)] = find(owner.get(`id:${id}`)); });
@@ -649,10 +672,11 @@
       const names = [...new Set(bs.flatMap(namesOf))];
       const size = id => sagaVols.get(id)?.vols?.length || Math.max(0, ...bs.filter(b => b.saga?.id === id).map(b => b.saga.total || 0));
       // Empate (um livro em cada idioma): fica o catálogo mais completo, para os volumes que faltam aparecerem.
-      const id = [...count].sort((x, y) => y[1] - x[1] || size(y[0]) - size(x[0]))[0]?.[0] || names.map(n => sagaByName.get(nk(n))).find(Boolean) || 0, cat = id ? sagaVols.get(id) : null;
+      const id = [...count].sort((x, y) => y[1] - x[1] || size(y[0]) - size(x[0]))[0]?.[0] || names.map(n => sagaByName.get(nk(n))).find(Boolean) || 0, base = id ? sagaVols.get(id) : null;
       // Nome em português quando algum dos nomes tem tradução; senão o da série do CSV (que costuma vir em português); senão o do catálogo.
       const asTitle = names.find(n => bs.some(b => tk(cleanTitle(b.title)) === nk(n))); // "Todo Dia", quando o livro lido se chama "Todo dia"
-      const name = names.map(sagaPt).find((p, k) => p && p !== names[k]) || asTitle || bs.map(b => b.series).find(Boolean) || names[0] || cat?.name || '';
+      const name = names.map(sagaPt).find((p, k) => p && p !== names[k]) || asTitle || bs.map(b => b.series).find(Boolean) || names[0] || base?.name || '';
+      const skey = id ? `id:${id}` : `n:${nk(name)}`, cat = withEdits(base, skey);
       const catPos = b => cat ? cat.vols.find(v => [v.title, v.alt].some(t => t && (nk(t) === nk(cleanTitle(b.title)) || tk(t) === tk(cleanTitle(b.title)))))?.pos || cat.vols.find(v => isVol(v, b))?.pos || 0 : 0;
       const posOf = b => (b.saga?.pos && b.saga.id === id ? b.saga.pos : 0) || catPos(b) || volOf(b.title) || b.saga?.pos || 0;
       const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo", e os dois antes do não lido)
@@ -664,12 +688,12 @@
         .sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || rank(x.b) - rank(y.b) || x.b.title.localeCompare(y.b.title, 'pt-BR'))
         .filter(x => { const k = x.pos ? `#${x.pos}` : bookKey(x.b); return !seen.has(k) && seen.add(k); });
       const have = new Set(vols.map(x => Math.floor(x.pos)));
-      const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => ({ lock: true, pos: v.pos, title: v.title, cover: v.cover, author: v.author, pages: v.pages })) : [];
+      const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => ({ lock: true, pos: v.pos, title: v.title, cover: v.cover, author: v.author, pages: v.pages, mine: !!v.mine })) : [];
       const all = [...vols, ...locked].sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4));
       const done = vols.filter(x => x.b.status === 'read').length;
       const total = cat ? Math.max(cat.vols.length, ...vols.map(x => Math.floor(x.pos)))
         : Math.max(0, ...bs.filter(b => !id || b.saga?.id === id).map(b => b.saga?.total || 0), ...vols.map(x => Math.floor(x.pos)));
-      return { key: `n:${nk(name)}`, id, names, name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
+      return { key: `n:${nk(name)}`, skey, id, names, name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
     }).filter(g => g.total >= 2).sort((a, b) => b.done - a.done || b.reading - a.reading || a.name.localeCompare(b.name, 'pt-BR')); // saga só com não lidos também aparece, no fim
   }
   // ---------- Saga dos livros de Meus livros: eles só têm título e autor. Acha a edição (ISBN) pelo nome e pergunta ao catálogo a saga dela. ----------
@@ -726,6 +750,56 @@
       } catch { d.querySelector('.rbf-share-pv').innerHTML = '<p class="rbp-hint">Não foi possível montar o story. Tente de novo.</p>'; }
     });
   }
+  const sagaAdd = new Map(); // saga do seu perfil -> {skey, name, next}: para o + Volume
+  async function sagaEdit(body) {
+    try { const d = await api('/api/saga-vols', body, 'POST'); sagaEdits = d.vols || []; renderProfile(); return true; }
+    catch (ex) { oops(ex.message); return false; }
+  }
+  // + Volume: escolhe o número e o livro (os seus primeiro, depois a busca). Fica só no seu perfil.
+  function openSagaAdd(g) {
+    if (!g) return;
+    openDialog('Adicionar volume', `<form class="rbp-mine-form">
+      <div class="rbp-dlg-head"><h3>Adicionar volume</h3>${X_BTN}</div>
+      <p class="rbp-hint" style="margin:2px 0 12px">${esc(g.name)}: escolha o número do volume e busque o livro.</p>
+      <div class="rbp-ask-in" style="margin:0"><div class="rbp-input rbp-volnum"><input name="pos" type="number" inputmode="decimal" min="0.1" max="999" step="0.1" value="${g.next}" aria-label="Número do volume" required></div>
+        <div class="rbp-input"><input name="q" type="search" placeholder="Nome do livro ou ISBN" autocomplete="off" enterkeyhint="search" required></div>
+        <button type="submit" class="gf-pill">Buscar</button></div>
+      <div class="rbp-mine-results" data-results></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), box = d.querySelector('[data-results]');
+      let found = [];
+      setTimeout(() => f.q.focus(), 50);
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const q = f.q.value.trim(); if (!q) return;
+        box.innerHTML = '<p class="rbp-hint rbp-mine-wait">Buscando…</p>';
+        const w = nk(q), mine = [...myBooks(), ...ownedList].filter(b => w && nk(cleanTitle(b.title)).includes(w)).slice(0, 4);
+        let more = [];
+        try { more = await window.rbSearchHardcover(q, true); if (!more.length && window.rbSearchBooks) more = await window.rbSearchBooks(q); } catch {}
+        const seen = new Set(mine.map(bookKey));
+        found = [...mine.map(b => ({ ...b, yours: true })), ...more.filter(b => !seen.has(bookKey(b)))].slice(0, 12);
+        box.innerHTML = found.length ? found.map((b, i) => `<div class="rbp-mine-hit">${cover({ title: b.title, author: b.author, coverUrl: b.coverUrl })}
+            <div><b>${esc(cleanTitle(b.title))}</b><span>${esc(b.author || '')}</span>${b.yours ? '<span class="rbp-mine-ed">Na sua estante</span>' : ''}</div>
+            <button type="button" class="rbp-chipbtn" data-add="${i}">Adicionar</button></div>`).join('')
+          : '<p class="rbp-hint rbp-mine-wait">Nenhum livro encontrado. Tente outro nome ou o ISBN.</p>';
+      });
+      box.addEventListener('click', async e => {
+        const btn = e.target.closest('[data-add]'); if (!btn) return;
+        const b = found[Number(btn.dataset.add)], pos = Math.round(Number(f.pos.value) * 10) / 10;
+        if (!(pos > 0)) return f.pos.reportValidity();
+        btn.disabled = true;
+        if (await sagaEdit({ action: 'add', saga: g.skey, pos, title: cleanTitle(b.title), author: b.author || '', cover: b.coverUrl || '', pages: b.pages || 0 })) {
+          d.close(); window.rbToast?.(`Vol. ${pos.toLocaleString('pt-BR')} entrou em ${g.name}`);
+        } else btn.disabled = false;
+      });
+    });
+  }
+  // Tirar um volume que não é da saga (do catálogo ou um que você pôs).
+  async function sagaOut(v) {
+    const n = v.sagaOut.pos.toLocaleString('pt-BR');
+    if (!await window.rbPopup({ title: `Tirar o Vol. ${n}?`, text: 'Ele sai desta saga só no seu perfil.', ok: 'Tirar', cancel: 'Cancelar', danger: true })) return;
+    if (await sagaEdit({ action: v.sagaOut.mine ? 'undo' : 'hide', saga: v.sagaOut.skey, pos: v.sagaOut.pos })) window.rbToast?.(`Vol. ${n} saiu da saga`);
+  }
   const lockSvg = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
   function sagasPanel(read, reading) {
     const all = sagaGroups(read, reading);
@@ -733,6 +807,7 @@
     window.rbSagaPtFill?.([...new Set(all.flatMap(g => g.names))], rerender);
     loadSagaVols([...new Set(all.map(g => g.id).filter(Boolean))], all);
     findOwnedSagas(ownedList, rerender); // livros que você tem e não leu: descobre de que saga são
+    if (!other) loadSagaEdits(rerender);
     if (![...sagaVols.values(), ...sagaByName.values()].includes(null)) loadGoogle(rerender); // só depois do catálogo, para perguntar ao Google apenas o que sobrou
     if (!all.length) return card('Minhas sagas', 'Nenhuma saga por aqui ainda', `<p class="rbp-sub">${T('Quando você ler ou tiver livros de uma saga, eles aparecem aqui juntos, na ordem dos volumes.', `Quando ${first()} ler ou tiver livros de uma saga, eles aparecem aqui.`)}</p>`);
     if (sagaFilter && !all.some(g => g.key === sagaFilter)) sagaFilter = '';
@@ -742,6 +817,7 @@
     const vol = x => (x.pos ? `<span class="rbp-rank">Vol. ${n1(x.pos)}</span>` : '');
     return chips + (sagaFilter ? all.filter(g => g.key === sagaFilter) : all).map(g => {
       const full = g.total > 1 && g.done >= g.total;
+      if (!other) sagaAdd.set(g.key, { skey: g.skey, name: g.name, next: Math.floor(Math.max(0, ...g.vols.map(x => x.pos || 0))) + 1 });
       if (!other) sagaShares.set(g.key, { name: g.name, complete: full, books: full ? g.vols.filter(x => !x.lock && x.b.status === 'read').map(x => x.b)
         : g.vols.map(x => x.lock ? { lock: true, title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0 }
           : x.b.owned ? { lock: true, title: x.b.title, author: x.b.author || '', coverUrl: x.b.coverUrl || '', pages: 0 } : x.b) }); // no story, o que você tem e não leu ainda falta ler
@@ -750,10 +826,11 @@
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
         <div class="rbp-shelf rbp-estante">${g.vols.map(x => x.lock
-          ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0 }),
+          ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0, ...(other ? {} : { sagaOut: { skey: g.skey, pos: x.pos, mine: x.mine } }) }),
             `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, você ainda não tem">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}</button>`)
           : x.b.owned ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${x.b.i}" title="${esc(cleanTitle(x.b.title))} • não lido"><span class="rbp-etq">Não lido</span>${cover(x.b, vol(x))}</button>`
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}</div></section>`;
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}" title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}${other ? ''
+          : `<button type="button" class="rbp-shelf-btn rbp-saga-add" data-rbp-action="saga-add" data-saga="${esc(g.key)}" title="Adicionar volume à saga"><span class="rbp-cover"><span class="rbp-plus" aria-hidden="true">+</span><b>Volume</b></span></button>`}</div></section>`;
     }).join('');
   }
 
@@ -1416,8 +1493,10 @@
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
       ${readingNow(b)}<dl class="rbp-bk-facts">${facts(b)}</dl>
       <button type="button" class="gf-pill rbp-bk-want" data-want>Quero ler</button>
+      ${b.sagaOut ? '<button type="button" class="rbp-bk-out" data-out>Não é desta saga</button>' : ''}
     </div>`, d => {
       d.addEventListener('click', e => {
+        if (e.target.closest('[data-out]')) { d.close(); return sagaOut(b); }
         if (!e.target.closest('[data-want]')) return;
         d.close(); window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.coverUrl || '' }, 'want');
       });
@@ -2487,6 +2566,7 @@
     if (action === 'ab-book') { const b = abandonedList[Number(e.target.closest('[data-i]').dataset.i)]; return b && openAbandonedBook(b); }
     if (action === 'saga-share') return shareSaga(sagaShares.get(e.target.closest('[data-saga]').dataset.saga));
     if (action === 'saga-vol') { const v = lockedVols.get(e.target.closest('[data-vol]').dataset.vol); return v && openOtherBook(v); } // volume ainda não lido: detalhes e Quero ler
+    if (action === 'saga-add') return openSagaAdd(sagaAdd.get(e.target.closest('[data-saga]').dataset.saga));
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return history.state?.rbProfile ? history.back() : closeOther(true);
       if (action === 'follow') return other.followed ? askUnfollow() : toggleFollow();

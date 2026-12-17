@@ -1,0 +1,41 @@
+import { currentUser, json, readJson } from '../_auth.js';
+
+// Volumes de saga que a pessoa corrigiu: pôs um que o catálogo não conhecia (Absolute Batman 6) ou tirou um que não é da saga.
+// GET /api/saga-vols -> {vols: [{saga, pos, title, author, cover, pages, hidden}]}
+// POST /api/saga-vols {action: 'add', saga, pos, title, author, cover, pages} | {action: 'hide', saga, pos} | {action: 'undo', saga, pos} -> {vols}
+// saga: "id:123" (saga do catálogo) ou "n:nome". Sem a tabela saga_vols (migrate-012), GET volta vazio e POST avisa.
+export const noSagaVols = e => { if (!/no such table: saga_vols/i.test(String(e?.message))) throw e; return { results: [], missing: true }; };
+
+async function list(env, userId) {
+  const r = await env.DB.prepare('SELECT saga, pos, title, author, cover, pages, hidden FROM saga_vols WHERE user_id = ? ORDER BY saga, pos').bind(userId).all().catch(noSagaVols);
+  return { vols: r.results.map(v => ({ ...v, hidden: !!v.hidden })), ...(r.missing ? { missing: true } : {}) };
+}
+
+export async function onRequestGet({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  return json(await list(env, user.id));
+}
+
+export async function onRequestPost({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  const d = await readJson(request, 3000);
+  const txt = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+  const saga = txt(d?.saga, 200), pos = Number(d?.pos);
+  if (!/^(id:\d+|n:.+)$/.test(saga) || !Number.isFinite(pos) || pos <= 0 || pos > 999 || Math.round(pos * 10) !== pos * 10) return json({ error: 'Volume inválido.' }, 400);
+  let st;
+  if (d.action === 'add') {
+    const title = txt(d.title, 300), cover = txt(d.cover, 1000), pages = Math.max(0, Math.min(20000, Math.round(Number(d.pages) || 0)));
+    if (!title) return json({ error: 'Falta o nome do livro.' }, 400);
+    st = env.DB.prepare('INSERT OR REPLACE INTO saga_vols (user_id, saga, pos, title, author, cover, pages, hidden, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)')
+      .bind(user.id, saga, pos, title, txt(d.author, 200), /^https:\/\//.test(cover) ? cover : '', pages, Date.now());
+  } else if (d.action === 'hide') {
+    st = env.DB.prepare(`INSERT OR REPLACE INTO saga_vols (user_id, saga, pos, hidden, created_at) VALUES (?, ?, ?, 1, ?)`).bind(user.id, saga, pos, Date.now());
+  } else if (d.action === 'undo') {
+    st = env.DB.prepare('DELETE FROM saga_vols WHERE user_id = ? AND saga = ? AND pos = ?').bind(user.id, saga, pos);
+  } else return json({ error: 'Ação inválida.' }, 400);
+  try { await st.run(); }
+  catch (e) { noSagaVols(e); return json({ error: 'Falta criar a tabela das sagas no banco (migrate-012).' }, 503); }
+  return json({ ok: true, ...(await list(env, user.id)) });
+}

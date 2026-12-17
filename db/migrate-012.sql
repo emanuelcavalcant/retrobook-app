@@ -1,0 +1,3 @@
+-- Volumes que a pessoa pôs numa saga (o catálogo não conhecia) ou tirou dela (hidden = 1). Valem só para ela.
+-- saga: "id:123" (número da saga no catálogo) ou "n:nome" (saga sem número). Sem esta tabela, as sagas seguem só com o catálogo.
+CREATE TABLE IF NOT EXISTS saga_vols (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, saga TEXT NOT NULL, pos REAL NOT NULL, title TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '', pages INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, saga, pos));

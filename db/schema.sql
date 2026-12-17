@@ -90,3 +90,5 @@ CREATE TABLE IF NOT EXISTS user_theme (user_id INTEGER PRIMARY KEY REFERENCES us
 -- Foco: sessões cronometradas de leitura (previsão de término pelo tempo por página).
 CREATE TABLE IF NOT EXISTS focus_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, book_key TEXT NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL, pages INTEGER NOT NULL, created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS focus_sessions_user_book ON focus_sessions (user_id, book_key);
+-- Volumes que a pessoa pôs ou tirou de uma saga (por cima do catálogo).
+CREATE TABLE IF NOT EXISTS saga_vols (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, saga TEXT NOT NULL, pos REAL NOT NULL, title TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '', pages INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, saga, pos));

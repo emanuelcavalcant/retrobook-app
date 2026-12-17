@@ -693,6 +693,11 @@
     .rbp-locked .rbp-lock { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
     .rbp-locked .rbp-lock svg { width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: rgba(31,27,24,.62); box-sizing: border-box; }
     .rbp-locked small { opacity: .7; }
+    /* + Volume no fim da saga (só no seu perfil) e "Não é desta saga" nos detalhes do volume. */
+    html .rbp-saga-add .rbp-cover { aspect-ratio: 2 / 3; display: grid; place-content: center; justify-items: center; gap: 2px; background: transparent; border: 2px dashed var(--border-strong); box-shadow: none; color: var(--muted); font-size: 12.5px; }
+    .rbp-saga-add .rbp-plus { font-size: 30px; font-weight: 300; line-height: 1; } .rbp-saga-add:hover .rbp-cover { color: var(--accent); border-color: var(--accent); }
+    .rbp-volnum { flex: 0 0 68px !important; } .rbp-volnum input { text-align: center; }
+    .rbp-bk-out { all: unset; display: block; margin: 14px auto 0; padding: 6px 10px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; } .rbp-bk-out:hover { color: #C0392B; }
     .rbp-years { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; scrollbar-width: none; }
     .rbp-years button { flex-shrink: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
     .rbp-years button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
