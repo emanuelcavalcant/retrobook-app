@@ -967,14 +967,31 @@
     renderProfile(); // as notas das estrelas entram na nota média, no top 3 e nas estatísticas
   }
 
+  // Avaliações pela data em que você leu o livro (a que está no livro), não pelo dia em que deu a nota.
+  // Do mais recente ao mais antigo, com o ano em cima; livro sem data de leitura vai no fim, pelo dia da nota.
+  function byReadYear(list, read, row) {
+    const readOn = new Map();
+    read.forEach(b => { const d = dateOf(b.date), k = bookKey(b); if (d && !(readOn.get(k) > d)) readOn.set(k, d); });
+    const items = list.map(r => ({ r, d: readOn.get(r.bookKey) || null })).sort((x, y) =>
+      (x.d ? 0 : 1) - (y.d ? 0 : 1) || (y.d ? y.d - x.d : 0) || new Date(y.r.updatedAt) - new Date(x.r.updatedAt));
+    const day = t => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
+    let year = null;
+    return items.map(({ r, d }) => {
+      const y = d ? String(d.getFullYear()) : 'Sem data de leitura';
+      const head = y !== year ? `<p class="rbp-rev-year">${y}</p>` : '';
+      year = y;
+      return head + row(r, d ? `Lido em ${day(d)}` : `Avaliado em ${day(r.updatedAt)}`);
+    }).join('');
+  }
+
   function reviewsPanel(read) {
     if (other) {
       const list = [...other.reviews.values()];
       return list.length
-        ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, list.map(r => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
+        ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
             <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating)}
             ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
-            <div class="meta"><span>${new Date(r.updatedAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div></div></article>`).join(''))
+            <div class="meta"><span>${d}</span></div></div></article>`))
         : `<section class="rbp-card rbp-empty"><p class="rbp-label">Resenhas</p><h3 class="rbp-title">Nenhuma resenha ainda</h3><p class="rbp-sub">${first()} ainda não escreveu resenhas.</p></section>`;
     }
     if (reviewsError) return card('Resenhas', 'Não foi possível carregar suas resenhas', `<button type="button" class="rbp-more" data-rbp-action="reload-reviews">Tentar de novo</button>`);
@@ -994,13 +1011,13 @@
     if (list.length) {
       const written = list.filter(r => r.body).length, onlyStars = list.length - written;
       html += card('Suas avaliações', [written && `${written} ${written === 1 ? 'resenha escrita' : 'resenhas escritas'}`, onlyStars && `${onlyStars} ${onlyStars === 1 ? 'nota' : 'notas'} sem texto`].filter(Boolean).join(' • '),
-        list.map(r => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
+        byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
           <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating)}
           ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
-          <div class="meta"><span>${new Date(r.updatedAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <div class="meta"><span>${d}</span>
             <button type="button" data-rbp-action="edit" data-key="${esc(r.bookKey)}">${r.body ? 'Editar' : 'Escrever resenha'}</button>
             <button type="button" data-rbp-action="delete" data-key="${esc(r.bookKey)}">Apagar</button></div>
-        </div></article>`).join(''));
+        </div></article>`));
     } else if (!todo.length) {
       html += `<section class="rbp-card rbp-empty"><p class="rbp-label">Resenhas</p><h3 class="rbp-title">Nenhuma resenha ainda</h3>
         <p class="rbp-sub">Quando terminar um livro, ele aparece aqui para você dar sua nota e escrever o que achou. Importe sua estante para começar.</p>
