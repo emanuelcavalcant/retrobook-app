@@ -6797,7 +6797,7 @@ function getActiveFanSpec() {
   window.rbDownloadFile = (blob, filename) => saveFiles([{ blob, filename }]);
   window.rbLoadImage = loadCorsImage;
   window.rbBookStory = item => openSingleSearchedBook(item, null, 'story');
-  // Compartilhar uma saga (aba Sagas lidas do Perfil). Saga completa: o modelo de saga concluída com todas as capas.
+  // Compartilhar uma saga (aba Minhas sagas do Perfil). Saga completa: o modelo de saga concluída com todas as capas.
   // Saga em andamento: o modelo Nossa Leitura do volume que está sendo lido (ou do último lido). Devolve o PNG 1080 × 1920.
   window.rbSagaStory = async ({ name, complete, books }) => {
     applyMemberSignature();

@@ -1,8 +1,12 @@
 // GET /api/sagas?ids=1,2,3&n=The Folk of the Air|O Povo do Ar -> {sagas: {id: {name, vols: [{pos, title, alt, cover, author, pages}]}}, byName: {n: id}}
 // Todos os volumes de cada saga, no catálogo do Hardcover. `n` serve para a saga que só tem o nome (veio da série do CSV, sem número do catálogo):
 // procura pelo nome (cada nome separado por | é uma tentativa, na ordem) e devolve o número achado em byName.
-// Serve para a aba Sagas lidas mostrar, bloqueados, os volumes que a pessoa ainda não leu. Título e capa da edição em português quando existe.
+// `i=isbn,isbn` (com login): a saga de cada ISBN, em byIsbn {isbn: {id, name, pos, total}}; serve para os livros de Meus livros, que não têm saga salva.
+// Serve para a aba Minhas sagas mostrar, bloqueados, os volumes que a pessoa ainda não leu. Título e capa da edição em português quando existe.
 // Cada saga fica 30 dias em cache; uma saga nova gasta 2 consultas das 5.000 do dia do plano grátis. Sem chave ou com erro, volta vazio.
+import { currentUser } from '../_auth.js';
+import { seriesByIsbn } from '../_series.js';
+
 const API = 'https://api.hardcover.app/v1/graphql', MAX = 30;
 const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v4/${id}`);
 const SERIES = `query($ids: [Int!]) {
@@ -61,8 +65,15 @@ async function findByName(token, cache, names) {
 export async function onRequestGet({ request, env }) {
   const params = new URL(request.url).searchParams, token = (env.HARDCOVER_TOKEN || '').trim(), cache = caches.default;
   const ids = [...new Set((params.get('ids') || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0))];
-  const byName = {};
+  const byName = {}, byIsbn = {};
   let failed = false;
+  const isbns = [...new Set((params.get('i') || '').split(',').map(x => x.replace(/[^0-9X]/gi, '').toUpperCase()).filter(x => /^(\d{9}[\dX]|\d{13})$/.test(x)))].slice(0, 60);
+  if (isbns.length) {
+    const user = await currentUser(env, request);
+    if (!user) return Response.json({ sagas: {}, byName, byIsbn, error: 'login' }, { headers: { 'Cache-Control': 'no-store' } });
+    try { for (const [i, s] of await seriesByIsbn(env, isbns, user.id)) if (s?.name && s.id && isbns.includes(i)) byIsbn[i] = { id: s.id, name: s.name, pos: s.pos || 0, total: s.total || 0 }; }
+    catch { failed = true; }
+  }
   if (token) for (const n of [...new Set(params.getAll('n'))].slice(0, 15)) {
     try { const id = await findByName(token, cache, n.split('|').map(x => x.trim()).filter(Boolean).slice(0, 3)); byName[n] = id; if (id) ids.push(id); }
     catch { failed = true; }
@@ -123,5 +134,5 @@ export async function onRequestGet({ request, env }) {
   }
   // Com erro (ou sem a chave do catálogo), o aparelho não guarda a resposta, para tentar de novo logo.
   const ok = token && !failed;
-  return Response.json({ sagas: out, byName, ...(ok ? {} : { error: token ? 'catalogo' : 'sem-chave' }) }, { headers: { 'Cache-Control': ok ? 'public, max-age=600' : 'no-store' } });
+  return Response.json({ sagas: out, byName, byIsbn, ...(ok ? {} : { error: token ? 'catalogo' : 'sem-chave' }) }, { headers: { 'Cache-Control': ok ? 'public, max-age=600' : 'no-store' } });
 }
