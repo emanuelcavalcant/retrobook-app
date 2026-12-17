@@ -1034,9 +1034,12 @@ function getTodayFormatted() {
     if (item.specialId) return SPECIAL_BOOKS_CATALOG.find(s => s.id === item.specialId) || null;
     return getSpecialBookForBook({ isbns: item.isbns || [], title: item.title || '' });
   }
-  // A Nossa Retrospectiva é de um ano só: a de 2026 vale até novembro de 2027; em dezembro de 2027 entra a de 2027.
-  const oursYear = (now = new Date()) => now.getFullYear() - (now.getMonth() === 11 ? 0 : 1);
-  window.rbOursYear = oursYear;
+  // A edição da Nossa Retrospectiva, com Story, carrossel e feed: a de 2026 vale até novembro de 2027; em dezembro de 2027 entra a de 2027.
+  const oursEdition = (now = new Date()) => now.getFullYear() - (now.getMonth() === 11 ? 0 : 1);
+  window.rbOursYear = oursEdition;
+  // O ano na tela: o escolhido, se já terminou; senão o da edição. Os anos antes da edição têm só o Story.
+  const isOursYear = y => Number(y) > 0 && Number(y) <= oursEdition();
+  const oursYear = () => (isOursYear(state.selectedYear) ? Number(state.selectedYear) : oursEdition());
   // ---------- Nossa Retrospectiva ----------
   // Parte do visual dos posts do RetroBook: papel creme com manchas de cor, Fraunces com itálico terracota e capas inclinadas.
   // Um fio pontilhado, numa curva só, liga os slides passando por trás das capas e dos cartões, nunca por cima de um texto.
@@ -2378,6 +2381,7 @@ function getTodayFormatted() {
   function computeStatsDataOnly() {
     applyMemberSignature();
     applyBookEdits();
+    if (oursYear() !== oursEdition()) state.oursFormat = 'story';
     state.stats =buildStatsObject(state.booksAll, state.occasion === 'ours' ? 'annual' : state.occasion, // a nossa usa os dados do ano
       state.occasion === 'ours' ? oursYear() : state.selectedYear, state.selectedMonth, state.selectedBookKey, state.readerName, state.hasAnyDate);
     if (state.stats && state.occasion === 'ours') { state.stats.saga = oursSagaOf(state.booksAll, oursYear()); state.stats.habit = oursHabitOf(window.rbReadingLog?.() || {}, oursYear()); }
@@ -5909,8 +5913,8 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
 
   // Estúdio com login: a retrospectiva sai das leituras salvas na conta (a mesma estante do Perfil).
   window.rbStudioArt = occasion => { switchAppView('studio'); loadAccountInStudio(occasion); };
-  window.rbOpenOurs = () => { switchAppView('studio'); loadAccountInStudio('ours'); };
-  async function loadAccountInStudio(occasion, index = null, format = 'story') {
+  window.rbOpenOurs = () => { switchAppView('studio'); loadAccountInStudio('ours', null, 'story', oursEdition()); };
+  async function loadAccountInStudio(occasion, index = null, format = 'story', oursOf = null) { // oursOf: ano da Nossa Retrospectiva, sem perguntar
     if (occasion === 'ours') { // completa o lugar de cada livro na saga antes de montar; se falhar, segue sem a saga
       showBusyModal('Montando sua retrospectiva...', 'Conferindo as sagas que você leu...', 6);
       try { await window.rbSyncNow?.(); } finally { hideBusyModal(); }
@@ -5935,17 +5939,17 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
           coverUrl: b.coverUrl || '', origCover: b.cover0 || b.coverUrl || ''
         };
       });
-    // Primeiro a pessoa escolhe o ano, o mês ou o livro (a nossa já tem o ano certo); só depois carrega as capas do que entrou.
-    const year = oursYear(), ofYear = all.filter(b => b.status === 'read' && b.year === year);
-    if (occasion === 'ours' && !ofYear.length) { window.rbPopup({ title: `Nenhum livro lido em ${year}`, text: 'Registre uma leitura para ver a Nossa Retrospectiva.' }); return; }
-    const pick = occasion === 'ours' ? { books: all.filter(b => b.status !== 'read' || b.year === year), year } : await chooseAccountScope(occasion, all);
+    // Primeiro a pessoa escolhe o ano, o mês ou o livro; só depois carrega as capas do que entrou. A nossa só pergunta o ano a quem leu em mais de um.
+    const oursYears = [...new Set(all.filter(b => b.status === 'read' && isOursYear(b.year)).map(b => b.year))], only = oursOf || (oursYears.length === 1 ? oursYears[0] : null);
+    if (occasion === 'ours' && !(oursOf ? oursYears.includes(oursOf) : oursYears.length)) { window.rbPopup({ title: `Nenhum livro lido em ${oursEdition()}`, text: 'Registre uma leitura para ver a Nossa Retrospectiva.' }); return; }
+    const pick = occasion === 'ours' && only ? { books: all.filter(b => b.status !== 'read' || b.year === only), year: only } : await chooseAccountScope(occasion, all);
     if (!pick) return;
     showBusyModal('Montando sua retrospectiva...', 'Usando as leituras da sua conta...', 10);
     try {
       const startTime = performance.now(), fileLabel = 'Leituras da sua conta';
       state.singleOnlyMode = false; state.singleFormat = format;
       errorBox.classList.add('hidden'); apiStatusLine.classList.add('hidden');
-      let books = pick.books; const saga = occasion === 'ours' ? oursSagaOf(all, year) : null;
+      let books = pick.books; const saga = occasion === 'ours' ? oursSagaOf(all, pick.year) : null;
       updateLoader(14, 'Carregando as capas...', 1, fileLabel);
       if (saga) books = [...new Set([...books, ...saga.books])]; // volumes lidos em outros anos: só entram na saga, as contas são do ano
       for (let i = 0; i < books.length; i += 8) {
@@ -5981,10 +5985,10 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
   // Janela de escolha do Estúdio com login -> {books, year, month, book} ou null (fechou).
   function chooseAccountScope(occasion, all) {
     const reads = all.filter(b => b.status === 'read' && b.year), reading = all.filter(b => b.status === 'currently-reading');
-    const years = [...new Set(reads.map(b => b.year))].sort((a, b) => b - a);
+    const years = [...new Set(reads.map(b => b.year))].filter(y => occasion !== 'ours' || isOursYear(y)).sort((a, b) => b - a);
     const dayOf = b => parseDateFlexible(b.dateFormatted)?.day || 0, recent = (a, b) => (b.year * 400 + b.month * 32 + dayOf(b)) - (a.year * 400 + a.month * 32 + dayOf(a));
     const count = n => `${n} ${n === 1 ? 'livro' : 'livros'}`;
-    const title = { annual: 'Escolha o ano', monthly: 'Escolha o mês', single: 'Escolha o livro' }[occasion];
+    const title = { ours: 'Escolha o ano', annual: 'Escolha o ano', monthly: 'Escolha o mês', single: 'Escolha o livro' }[occasion];
     let body;
     if (occasion === 'single') {
       const list = [...reading, ...[...reads].sort(recent), ...all.filter(b => b.status === 'read' && !b.year)];
@@ -5993,7 +5997,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     } else if (!years.length) {
       body = '<p class="rbp-hint">Suas leituras ainda não têm data de término. Use o Livro único.</p>';
     } else if (occasion !== 'monthly') {
-      body = `<div class="rbs-pick-grid">${years.map(y => `<button type="button" data-year="${y}"><b>${y}</b><small>${count(reads.filter(b => b.year === y).length)}</small></button>`).join('')}</div>`;
+      body = `${occasion === 'ours' ? `<p class="rbp-hint">${oursEdition()} tem Story, carrossel e feed. Os outros anos têm só o Story.</p>` : ''}<div class="rbs-pick-grid">${years.map(y => `<button type="button" data-year="${y}"><b>${y}</b><small>${count(reads.filter(b => b.year === y).length)}</small></button>`).join('')}</div>`;
     } else {
       body = years.map(y => `<h4 class="rbs-pick-y">${y}</h4><div class="rbs-pick-grid">${[...new Set(reads.filter(b => b.year === y).map(b => b.month))].sort((a, b) => b - a)
         .map(m => `<button type="button" data-year="${y}" data-month="${m}"><b>${MONTHS_PT[m]}</b><small>${count(reads.filter(b => b.year === y && b.month === m).length)}</small></button>`).join('')}</div>`).join('');
@@ -6580,7 +6584,8 @@ function getActiveFanSpec() {
     document.querySelectorAll('.rbs-acc').forEach(b => b.classList.toggle('is-on', !state.singleOnlyMode && b.dataset.acc === state.occasion));
     studioGrid.dataset.occ = state.occasion; studioGrid.classList.toggle('is-loose', state.singleOnlyMode); // is-loose: livro avulso, sem dados da conta
     occOursBtn.classList.toggle('hidden', state.singleOnlyMode); occOursBtn.classList.toggle('active', state.occasion === 'ours');
-    oursFormatTabs.classList.toggle('hidden', state.singleOnlyMode || state.occasion !== 'ours');
+    const ours = state.occasion === 'ours', past = ours && oursYear() !== oursEdition(); // ano anterior: só Story, sem a escolha de formato
+    oursFormatTabs.classList.toggle('hidden', state.singleOnlyMode || !ours || past); studioGrid.classList.toggle('is-past', past);
     if (state.singleOnlyMode) {
       state.occasion = 'single';
       occAnnualBtn.classList.add('hidden'); occMonthlyBtn.classList.add('hidden');
@@ -6599,7 +6604,8 @@ function getActiveFanSpec() {
     occAnnualBtn.classList.toggle('active', state.occasion === 'annual');
     occMonthlyBtn.classList.toggle('active', state.occasion === 'monthly');
     occSingleBtn.classList.toggle('active', state.occasion === 'single');
-    yearSelect.classList.toggle('hidden', state.occasion === 'single' || state.occasion === 'ours');
+    yearSelect.classList.toggle('hidden', state.occasion === 'single');
+    [...yearSelect.options].forEach(o => { o.hidden = o.disabled = ours && !isOursYear(o.value); }); // a nossa não tem "Todos os anos" nem ano em andamento
     monthSelect.classList.toggle('hidden', state.occasion !== 'monthly' || state.selectedYear === 'all');
     bookSelect.classList.toggle('hidden', state.occasion !== 'single');
     singleStarsPicker.classList.toggle('hidden', state.occasion !== 'single');
@@ -6612,7 +6618,10 @@ function getActiveFanSpec() {
   }
   function switchOccasion(newOccasion) {
     if (state.singleOnlyMode && newOccasion !== 'single') return;
-    state.occasion = newOccasion; state.activeIndex = 0; state.templatePicked = false; updateOccasionVisibility();
+    state.occasion = newOccasion; state.activeIndex = 0; state.templatePicked = false;
+    const last = newOccasion === 'ours' && !isOursYear(state.selectedYear) && [...yearSelect.options].find(o => isOursYear(o.value)); // "Todos os anos" ou ano em andamento: vai para o último que terminou
+    if (last) { state.selectedYear = Number(last.value); yearSelect.value = last.value; populateMonthsForYear(state.selectedYear); }
+    updateOccasionVisibility();
     computeStatsDataOnly(); buildThumbnailsStrip();
     updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
     renderAllThumbnails(); renderMainStory();
@@ -6744,7 +6753,7 @@ function getActiveFanSpec() {
   occSingleBtn.addEventListener('click', () => switchOccasion('single'));
   fmtStoryBtn.addEventListener('click', () => switchSingleFormat('story'));
   fmtStickerBtn.addEventListener('click', () => switchSingleFormat('sticker'));
-  yearSelect.addEventListener('change', () => { state.selectedYear = yearSelect.value === 'all' ? 'all' : Number(yearSelect.value); populateMonthsForYear(state.selectedYear); updateOccasionVisibility(); computeStatsAndRender(); });
+  yearSelect.addEventListener('change', () => { state.selectedYear = yearSelect.value === 'all' ? 'all' : Number(yearSelect.value); populateMonthsForYear(state.selectedYear); if (state.occasion === 'ours') return switchOccasion('ours'); updateOccasionVisibility(); computeStatsAndRender(); });
   monthSelect.addEventListener('change', () => { state.selectedMonth = Number(monthSelect.value); computeStatsAndRender(); });
   bookSelect.addEventListener('change', () => { state.selectedBookKey = bookSelect.value; computeStatsAndRender(); });
   singleStarsPicker.querySelectorAll('.star-pick').forEach(btn => {

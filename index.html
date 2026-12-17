@@ -2141,6 +2141,8 @@
     .rbs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: 100%; }
     .rbs-grid.studio-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
     .rbs-grid.studio-grid.hidden { display: none; }
+    /* Nossa Retrospectiva de um ano anterior: só o Story, sem opções ao lado; a prévia vai para o meio */
+    body.is-member .rbs-grid.studio-grid.is-past { grid-template-columns: minmax(0, 360px); justify-content: center; } body.is-member .is-past .rbs-steps { display: none; }
     .rbs-steps { display: grid; gap: 18px; min-width: 0; }
     .rbs-step { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 20px; box-shadow: var(--shadow-sm); display: grid; gap: 14px; min-width: 0; }
     .rbs-step-h { display: flex; align-items: center; gap: 12px; min-width: 0; }
