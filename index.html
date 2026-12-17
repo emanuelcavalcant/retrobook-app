@@ -591,6 +591,9 @@
     .rbp-world path { fill: var(--border-strong); stroke: var(--surface); stroke-width: 1; }
     .rbp-hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
     .rbp-hbar + .rbp-hbar { margin-top: 12px; }
+    .rbp-fmtavg { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--cols), minmax(0, 96px)); gap: 10px 12px; align-items: baseline; }
+    .rbp-fmtavg b { font-size: 12.5px; color: var(--muted); text-align: right; }
+    .rbp-fmtavg span { font-size: 14px; color: var(--muted); } .rbp-fmtavg strong { font-size: 17px; text-align: right; }
     .rbp-hbar strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rbp-hbar small { color: var(--muted); font-size: 12.5px; }
     .rbp-hbar .rbp-bar { grid-column: 1 / -1; height: 10px; }

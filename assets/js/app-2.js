@@ -2320,6 +2320,17 @@
       const paper = read.length - ebooks;
       group.taste += card('Formato', `${T('Você', first())} leu <em>${num(ebooks)} ${ebooks === 1 ? 'e-book' : 'e-books'}</em> e ${num(paper)} ${paper === 1 ? 'livro físico' : 'livros físicos'}`,
         hbars([['Livro físico', paper], ['E-book', ebooks]].filter(x => x[1]).sort((a, b) => b[1] - a[1]), read.length));
+      // Médias de cada formato: nota, páginas por livro e dias para terminar (só livros com a informação). Sem dado: "—".
+      const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+      const avg = (list, f) => { const v = list.map(f).filter(x => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+      const daysTo = b => { const a = dateOf(b.start), z = dateOf(b.date); return a && z && z >= a ? Math.round((z - a) / 864e5) + 1 : 0; };
+      const sides = [['Livro físico', read.filter(b => b.format !== 'ebook')], ['E-book', read.filter(b => b.format === 'ebook')]].filter(x => x[1].length);
+      const rows = [['Nota média', l => { const v = avg(l, b => b.rating); return v ? `★ ${n1(v)}` : '—'; }],
+        ['Páginas por livro', l => { const v = avg(l, b => b.pages); return v ? fmt(Math.round(v)) : '—'; }],
+        ['Dias por livro', l => { const v = avg(l, daysTo); return v ? n1(v < 10 ? v : Math.round(v)) : '—'; }]];
+      group.taste += card('Média por formato', 'Como cada formato se sai',
+        `<div class="rbp-fmtavg" style="--cols:${sides.length}"><span></span>${sides.map(([n]) => `<b>${n}</b>`).join('')}
+          ${rows.map(([t, f]) => `<span>${t}</span>${sides.map(([, l]) => `<strong>${f(l)}</strong>`).join('')}`).join('')}</div>`);
     }
 
     const rated = read.filter(b => b.rating > 0);
