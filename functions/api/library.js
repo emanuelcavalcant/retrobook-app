@@ -30,7 +30,8 @@ export function cleanBook(b) {
     title: str(b.title, 300), author: str(b.author, 200), coverUrl, cover0, pages, isbn: str(b.isbn, 13), start: str(b.start, 10), rating: Math.min(5, Math.max(0, Number(b.rating) || 0)),
     genre: str(b.genre, 80), year: int(b.year, 3000) || null, month: int(b.month, 12) || null, date: str(b.date, 10), series: str(b.series, 120), saga: cleanSaga(b.saga),
     status: b.status, currentPage, pct: b.status === 'reading' && pages ? Math.round(currentPage / pages * 100) : null,
-    ...(b.status === 'read' && [1, 2, 3].includes(b.top) ? { top: b.top } : {}) // lugar no Top 3 escolhido pela pessoa
+    ...(b.status === 'read' && [1, 2, 3].includes(b.top) ? { top: b.top } : {}), // lugar no Top 3 escolhido pela pessoa
+    ...(b.format === 'ebook' ? { format: 'ebook' } : {}) // lido em e-book (sem o campo: livro físico)
   };
 }
 

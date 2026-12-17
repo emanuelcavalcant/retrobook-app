@@ -1556,6 +1556,10 @@
   // Em que ponto da leitura a pessoa está (só em livro que está sendo lido).
   const readingNow = b => b.status === 'reading' && b.pct != null ? `<div class="rbp-bk-now"><p>${other ? `${first()} está lendo` : 'Você está lendo'}${b.currentPage && b.pages ? ` • página ${fmt(b.currentPage)} de ${fmt(b.pages)}` : ''}</p>
     <div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-label="Progresso da leitura" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div></div>` : '';
+  // Formato da leitura (livro físico ou e-book): fica no livro da estante de leituras e só aparece quando a pessoa abre o livro.
+  const FMT_SEG = (ebook, attrs = '') => `<div class="rbp-fmt"${attrs}><span class="rbp-flabel">Formato</span>
+    <fieldset class="rbp-seg" style="grid-template-columns:1fr 1fr"><legend style="position:absolute;left:-9999px">Formato</legend>
+      <label><input type="radio" name="fmt" value="paper"${ebook ? '' : ' checked'}>Livro físico</label><label><input type="radio" name="fmt" value="ebook"${ebook ? ' checked' : ''}>E-book</label></fieldset></div>`;
   function openBookInfo(b) {
     const start = dateOf(b.start), end = b.status === 'read' ? dateOf(b.date) : null;
     const days = start ? Math.max(1, Math.round(((end || new Date()) - start) / 864e5) + 1) : null;
@@ -1563,7 +1567,8 @@
     const facts = [
       ['Gênero', esc(genre)], ['Páginas', b.pages ? fmt(b.pages) : ''],
       ['Terminou', end ? fmtDate(end) : (b.status === 'reading' ? `Lendo${b.pct != null ? ` • ${b.pct}%` : ''}` : '')],
-      [end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : '']
+      [end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : ''],
+      ['Formato', b.format === 'ebook' ? 'E-book' : 'Livro físico']
     ].filter(f => f[1]);
     const stars = half(b.rating);
     openDialog(b.title, `<div class="rbp-bk">
@@ -1760,6 +1765,7 @@
   }
   function openBookEdit(b) {
     const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading', read = b.status === 'read';
+    const inLib = (reading || read) && myBooks().some(x => bookKey(x) === key); // o formato fica nos livros lidos e em leitura
     const iso = s => dateOf(s)?.toLocaleDateString('sv-SE') || '', todayIso = new Date().toLocaleDateString('sv-SE');
     let blob = null, reset = false, ed = null;
     openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
@@ -1778,6 +1784,7 @@
         ${read ? [['start', 'Começou em', b.start], ['end', 'Terminou em', b.date]].map(([n, t, v]) => `<label><span class="rbp-flabel">${t}</span>
           <span class="rbp-input"><input name="${n}" type="date" max="${todayIso}" value="${iso(v)}"></span></label>`).join('') : ''}
       </div>
+      ${inLib ? FMT_SEG(b.format === 'ebook', ' style="margin-top:12px"') : ''}
       ${read ? '<button type="button" class="rbp-bked-link" data-unfinish>Ainda não terminei este livro</button>' : ''}
       <p class="rbp-err" hidden></p>
       <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
@@ -1850,6 +1857,8 @@
           }
           window.rbBookEdits.set(k, next);
           if (cur !== null && b.status === 'reading') await finishBook(bk, pages, cur);
+          const ebook = f.elements.fmt?.value === 'ebook';
+          if (inLib && ebook !== (b.format === 'ebook')) await changeBook(k, { format: ebook ? 'ebook' : '' });
           if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(k, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
           window.rbRefreshStats && window.rbRefreshStats();
           d.close(); renderProfile(); window.rbSyncLibrary();
@@ -1912,6 +1921,7 @@
         <fieldset class="rbp-seg rbp-reg-st"><legend style="position:absolute;left:-9999px">Situação</legend>
           ${[...(onMine ? [] : [['reading', 'Estou lendo']]), ['read', 'Já li'], ['owned', 'Tenho, não li']].map(([v, l]) => `<label><input type="radio" name="st" value="${v}"${v === (!onMine ? 'reading' : (readView || (myBooks().length ? 'read' : 'mine')) === 'mine' ? 'owned' : 'read') ? ' checked' : ''}>${l}</label>`).join('')}</fieldset>
         <p class="rbp-hint" data-if="owned" style="margin:0" hidden>Fica em Meus livros como não lido e não conta nas suas leituras.</p>
+        ${FMT_SEG(false, ' data-if="reading read"')}
         <div class="rbp-bked-fields">
           <label><span class="rbp-flabel">Páginas da sua edição</span><span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" required></span></label>
           <label data-if="reading read"><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${day}"></span></label>
@@ -1980,7 +1990,8 @@
         const book = { title: picked.title, author: picked.author || '', coverUrl: picked.coverUrl || '', pages, isbn: picked.isbn13 || picked.isbn10 || '',
           genre: picked.genre || '', start: br(start), status: st, rating: st === 'read' ? Number(f.elements.rating.value) : 0,
           date: endD ? br(end) : '', year: endD ? endD.getFullYear() : null, month: endD ? endD.getMonth() : null,
-          currentPage: st === 'reading' ? cur : pages, pct: st === 'reading' ? Math.round(cur / pages * 100) : null };
+          currentPage: st === 'reading' ? cur : pages, pct: st === 'reading' ? Math.round(cur / pages * 100) : null,
+          ...(f.elements.fmt.value === 'ebook' ? { format: 'ebook' } : {}) };
         try {
           let mine = myBooks();
           if (!mine.length) { // vazia aqui pode ser só falha ao carregar: confere na conta antes de salvar por cima
@@ -2284,6 +2295,13 @@
       group.taste += card('Gêneros', `${T('Você', first())} lê principalmente <em>${esc(genres[0][0])}</em>`, hbars(genres.slice(0, 5), genres.reduce((s, g) => s + g[1], 0)));
     }
 
+    const ebooks = read.filter(b => b.format === 'ebook').length;
+    if (ebooks) { // só quando há algum e-book marcado; os outros contam como livro físico
+      const paper = read.length - ebooks;
+      group.taste += card('Formato', `${T('Você', first())} leu <em>${num(ebooks)} ${ebooks === 1 ? 'e-book' : 'e-books'}</em> e ${num(paper)} ${paper === 1 ? 'livro físico' : 'livros físicos'}`,
+        hbars([['Livro físico', paper], ['E-book', ebooks]].filter(x => x[1]).sort((a, b) => b[1] - a[1]), read.length));
+    }
+
     const rated = read.filter(b => b.rating > 0);
     if (rated.length) {
       const avg = rated.reduce((s, b) => s + b.rating, 0) / rated.length;
@@ -2333,6 +2351,7 @@
       if (!m.rating && a.rating) m.rating = a.rating;
       if (!m.saga && a.saga) m.saga = a.saga;
       if (a.top) m.top = a.top; // lugar no Top 3 escolhido pela pessoa
+      if (a.format) m.format = a.format; // e-book marcado aqui
       if (a.pages && (!m.pages || !c.csvPages)) m.pages = a.pages; // páginas que já estavam na conta ficam; o CSV só troca se trouxer o número
       if (m.status === 'reading') {
         const page = Math.max(Number(c.currentPage) || 0, a.status === 'reading' ? Number(a.currentPage) || 0 : 0, Number(e.currentPage) || 0);
