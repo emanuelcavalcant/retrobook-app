@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const loginBtn = $('profileLoginBtn'), logoutBtn = $('profileLogoutBtn');
   let myCounts = null; // seus seguidores/seguindo (do /api/follows)
+  const sagaOpen = new Set(); // sagas grandes (mais de 6 volumes) que a pessoa abriu com "Ver todos"
   let me = null, showAllRead = false, shelfView = 'all', readView = '', sagaFilter = '', activeTab = 'shelf', statsYear = 'all', statsGroup = 'pace', readingDays = [], dayPages = {}, bookDays = {}, focusData = {}, daysLoaded = false;
   let other = null, myLibrary = null; // other: perfil de outra pessoa aberto agora; myLibrary: cópia da sua estante salva na conta
   let reviews = null, reviewsError = false, shelfByKey = new Map(); // reviews: Map(bookKey -> review) once loaded
@@ -914,6 +915,13 @@
     });
   }
   const lockSvg = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+  const SAGA_MAX = 6; // saga maior que isso aparece reduzida, com "Ver todos", para as outras sagas não ficarem lá embaixo
+  // Abre ou fecha a saga grande; ao fechar, volta para o começo dela.
+  function sagaMore(e) {
+    const k = e.target.closest('[data-saga]').dataset.saga, open = !sagaOpen.has(k);
+    open ? sagaOpen.add(k) : sagaOpen.delete(k); renderProfile();
+    if (!open) [...document.querySelectorAll('.rbp-saga [data-rbp-action="saga-more"]')].find(b => b.dataset.saga === k)?.closest('.rbp-saga')?.scrollIntoView({ block: 'start' });
+  }
   function sagasPanel(read, reading) {
     const all = sagaGroups(read, reading);
     const rerender = () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); };
@@ -942,12 +950,13 @@
         <h3 class="rbp-title">${esc(g.name)}</h3></div>${other ? '' : `<div class="rbp-saga-acts">${!g.done && !g.reading ? '' : `<button type="button" class="rbp-chipbtn rbp-iconbtn" data-rbp-action="saga-share" data-saga="${esc(g.key)}" aria-label="Compartilhar a saga ${esc(g.name)} em formato story" title="Compartilhar">${shareSvg}</button>`}<button type="button" class="rbp-chipbtn rbp-iconbtn" data-rbp-action="saga-name" data-saga="${esc(g.key)}" aria-label="Editar o nome da saga ${esc(g.name)}" title="Editar nome">${editSvg}</button></div>`}</div>
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
-        <div class="rbp-shelf rbp-estante">${g.vols.map(x => x.lock
+        <div class="rbp-shelf rbp-estante">${(g.vols.length > SAGA_MAX && !sagaOpen.has(g.key) ? g.vols.slice(0, SAGA_MAX) : g.vols).map(x => x.lock
           ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0, ...(other ? {} : { sagaOut: { skey: g.skey, pos: x.pos, mine: x.mine } }) }),
             `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, você ainda não tem">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}</button>`)
           : x.b.owned ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${x.b.i}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))} • não lido"><span class="rbp-etq">Não lido</span>${cover(x.b, vol(x))}</button>`
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}${other ? ''
-          : `<button type="button" class="rbp-shelf-btn rbp-saga-add" data-rbp-action="saga-add" data-saga="${esc(g.key)}" title="Adicionar volume à saga"><span class="rbp-cover"><span class="rbp-plus" aria-hidden="true">+</span><b>Volume</b></span></button>`}</div></section>`;
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}${other || (g.vols.length > SAGA_MAX && !sagaOpen.has(g.key)) ? ''
+          : `<button type="button" class="rbp-shelf-btn rbp-saga-add" data-rbp-action="saga-add" data-saga="${esc(g.key)}" title="Adicionar volume à saga"><span class="rbp-cover"><span class="rbp-plus" aria-hidden="true">+</span><b>Volume</b></span></button>`}</div>${g.vols.length > SAGA_MAX
+          ? `<button type="button" class="rbp-more" data-rbp-action="saga-more" data-saga="${esc(g.key)}" aria-expanded="${sagaOpen.has(g.key)}">${sagaOpen.has(g.key) ? 'Ver menos' : `Ver todos os ${g.vols.length} volumes`}</button>` : ''}</section>`;
     }).join('') + sagaNewCard();
   }
 
@@ -2749,7 +2758,8 @@
       if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; statStart.clear(); return renderProfile(); }
       if (action === 'stats-group') { statsGroup = e.target.closest('[data-v]').dataset.v; return renderProfile(); }
       if (action === 'shelf-view') { shelfView = e.target.closest('[data-v]').dataset.v; return renderProfile(); }
-      if (action === 'saga-filter') { sagaFilter = e.target.closest('[data-saga]').dataset.saga; return renderProfile(); }
+      if (action === 'saga-more') return sagaMore(e);
+    if (action === 'saga-filter') { sagaFilter = e.target.closest('[data-saga]').dataset.saga; return renderProfile(); }
       const b = shelfByKey.get(e.target.closest('[data-key]')?.dataset.key);
       if (b) openOtherBook(b);
       return;
@@ -2769,6 +2779,7 @@
     if (action === 'stats-year') { statsYear = e.target.closest('[data-year]').dataset.year; statStart.clear(); renderProfile(); }
     if (action === 'stats-group') { statsGroup = e.target.closest('[data-v]').dataset.v; renderProfile(); }
     if (action === 'shelf-view') { shelfView = e.target.closest('[data-v]').dataset.v; renderProfile(); }
+    if (action === 'saga-more') return sagaMore(e);
     if (action === 'saga-filter') { sagaFilter = e.target.closest('[data-saga]').dataset.saga; renderProfile(); }
     if (action === 'edit-profile') openEditProfile();
     if (action === 'pick-handle') openPickHandle();
