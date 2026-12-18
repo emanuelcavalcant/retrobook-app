@@ -1771,26 +1771,43 @@
   window.rbOpenOtherBook = b => openOtherBook(other?.books.find(x => bookKey(x) === bookKey(b)) || b);
   // Estantes suas (Quero ler e as que você criou) usam a mesma capa da estante de madeira.
   window.rbShelfCover = b => cover({ title: b.title, author: b.author || '', coverUrl: b.cover || '' });
-  // Livro de uma estante sua: quando você tiver o livro, ele vai para Meus livros como não lido (e sai do Quero ler).
+  // Livro de uma lista sua: vai para Meus livros como não lido (e sai do Quero ler), muda de lista ou sai dela.
   window.rbOpenMyShelfBook = (sb, shelf) => {
     const b = { title: sb.title, author: sb.author || '', coverUrl: sb.cover || '' }, k = bookKey(b), want = shelf.kind === 'want';
+    const mine = (window.rbMyShelves() || []).filter(s => !s.owned && !s.abandoned);
     const have = myBooks().some(x => bookKey(x) === k) || (shelvesNow()?.find(sh => sh.owned)?.books || []).some(x => bookKey(x) === k);
     openDialog(b.title, `<div class="rbp-bk">
       <div class="rbp-bk-bar">${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
       <p class="rbp-hint" style="text-align:center;margin-top:14px">${have ? 'Este livro já está em Meus livros.' : `Já tem este livro? Ele vai para Meus livros como não lido${want ? ' e sai do Quero ler' : ''}.`}</p>
       ${have ? '' : '<button type="button" class="gf-pill rbp-bk-want" data-own>Adicionar aos Meus livros</button>'}
-      ${have && want ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-unwant>Tirar do Quero ler</button>' : ''}
+      <div class="rbp-bk-acts"><button type="button" class="gf-apk-pill" data-move aria-expanded="false">Mover para outra lista</button><button type="button" class="gf-apk-pill is-danger" data-drop>Excluir da lista</button></div>
+      <div class="rbp-bk-lists" hidden><p class="rbp-flabel">Mover para</p>${[...(want || mine.some(s => s.kind === 'want') ? [] : [{ id: '', name: 'Quero ler', books: [] }]), ...mine.filter(s => s.id !== shelf.id)]
+        .map(s => `<button type="button" class="rbf-btn" data-to="${s.id}"><span>${esc(s.name)}${s.private ? ' 🔒' : ''}</span><small>${fmt(s.books.length)}</small></button>`).join('')}<button type="button" class="rbf-btn" data-to="new">+ Nova lista</button></div>
     </div>`, d => {
       d.addEventListener('click', async e => {
-        const own = e.target.closest('[data-own]'), unwant = e.target.closest('[data-unwant]');
-        if (!own && !unwant) return;
-        (own || unwant).disabled = true;
+        const btn = e.target.closest('[data-own], [data-drop], [data-to], [data-move]');
+        if (!btn) return;
+        if (btn.matches('[data-move]')) {
+          const box = d.querySelector('.rbp-bk-lists'); box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
+          if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          return;
+        }
+        const call = window.rbShelvesCall, book = { title: b.title, author: b.author, cover: b.coverUrl }, own = btn.matches('[data-own]');
+        let to = btn.dataset.to, name = to === undefined ? '' : btn.querySelector('span')?.textContent;
+        if (to === 'new') {
+          name = await window.rbPopup({ title: 'Nova lista', text: 'Que nome ela vai ter?', ok: 'Criar e mover', cancel: 'Cancelar', value: '' });
+          if (!name) return;
+        }
+        btn.disabled = true;
         try {
-          if (own) await window.rbShelvesCall({ action: 'add', owned: true, book: { title: b.title, author: b.author, cover: b.coverUrl } });
-          if (want) await window.rbShelvesCall({ action: 'remove', shelfId: shelf.id, key: sb.key });
-          d.close(); window.rbToast?.(own ? `“${b.title}” foi para Meus livros` : `“${b.title}” saiu do Quero ler`);
-        } catch (ex) { (own || unwant).disabled = false; window.rbToast?.(ex.message); }
+          if (to === 'new') { const old = new Set(window.rbMyShelves().map(s => s.id)); to = (await call({ action: 'create', name })).find(s => !old.has(s.id)).id; }
+          // Primeiro entra na outra lista e só depois sai desta: se algo falhar no meio, o livro não se perde.
+          if (own) await call({ action: 'add', owned: true, book });
+          if (to !== undefined) await call({ action: 'add', shelfId: Number(to), book });
+          if (!own || want) await call({ action: 'remove', shelfId: shelf.id, key: sb.key });
+          d.close(); window.rbToast?.(own ? `“${b.title}” foi para Meus livros` : to !== undefined ? `“${b.title}” foi para a lista ${name}` : `“${b.title}” saiu da lista ${shelf.name}`);
+        } catch (ex) { btn.disabled = false; window.rbToast?.(ex.message); }
       });
     });
   };
