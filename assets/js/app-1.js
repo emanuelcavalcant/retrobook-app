@@ -38,10 +38,14 @@
     { id: 'wrapped-editorial', name: '08 Wrapped Editorial', sub: 'Papel editorial claro com capa 2:3, listas e ano gigante' },
     { id: 'wrapped-dark', name: '09 Wrapped Dark', sub: 'Versão noturna com capa 2:3 e destaque neon' }
   ];
+  const TORRE_TEMPLATES = [ // só na retrospectiva mensal
+    { id: 'torre-obsidiana', name: '10 A Torre Escura', sub: 'Seus livros empilhados numa torre, com a altura em cm e uma comparação' },
+    { id: 'torre-pastel', name: '11 A Torre Clara', sub: 'A mesma torre em papel claro, com cartões em tons pastel' }
+  ];
 
   const TEMPLATES_BY_OCCASION = {
     annual: SHARED_RETRO_TEMPLATES.map(t => ({ ...t, title: 'Retrospectiva Anual' })),
-    monthly: SHARED_RETRO_TEMPLATES.map(t => ({ ...t, title: 'Retrospectiva Mensal' })),
+    monthly: [...SHARED_RETRO_TEMPLATES, ...TORRE_TEMPLATES].map(t => ({ ...t, title: 'Retrospectiva Mensal' })),
     single: [
       { id: 'card-holografico', name: '01 Card Holográfico', title: 'Livro Único', sub: 'Cartão assimétrico holográfico com capa inclinada e selo' },
       { id: 'diario-lab', name: '02 Diário Lab', title: 'Livro Único', sub: 'Prancheta verde-limão com pasta creme, clipe, fitas e ficha' },
@@ -1059,8 +1063,8 @@ function getTodayFormatted() {
   function ensureOursFonts() {
     if (oursFontsAsked || !document.fonts?.load) return;
     oursFontsAsked = true;
-    Promise.all([oSerif(40), oSerif(40, true), oSans(40), oSans(40, 700), oMono(40)].map(f => document.fonts.load(f, 'Aç9★'))).catch(() => {})
-      .then(() => { if (['ours', 'single'].includes(state.occasion) && state.stats) { renderAllThumbnails(); renderMainStory(); } renderRealShowcaseCanvases(); });
+    Promise.all([oSerif(40), oSerif(40, true), oSans(40), oSans(40, 700), oMono(40), '700 40px "Fraunces"', '600 40px "JetBrains Mono"', '600 40px "Plus Jakarta Sans"'].map(f => document.fonts.load(f, 'Aç9★'))).catch(() => {})
+      .then(() => { if (state.stats) { renderAllThumbnails(); renderMainStory(); } renderRealShowcaseCanvases(); });
   }
   // A sombra do canvas ignora a escala: sem isto ela sairia 4x maior nas miniaturas.
   function oShadow(c, blur, dy, color) {
@@ -1103,10 +1107,10 @@ function getTodayFormatted() {
     lines.slice(0, maxLines).forEach((l, i) => { c.font = font(l[0].em); const dx = align === 'center' ? -l[l.length - 1].end / 2 : c.measureText(l[0].t).actualBoundingBoxLeft; l.forEach(w => { c.font = font(w.em); c.fillStyle = title ? (w.em ? OC.accent : OC.ink) : (w.em ? OC.ink : OC.muted); c.fillText(w.t, x + dx + w.x, top + sz * 0.82 + i * sz * lh); }); });
     c.restore(); return top + Math.min(lines.length, maxLines) * sz * lh;
   }
-  function oBrand(c, x, y) {
-    drawRetroBookIconGlyph(c, x, y, 42, { boxTop: OC.ink, boxBot: OC.ink, boxBorder: OC.ink, bookFill: OC.bg, spineColor: OC.ink, bmTop: OC.accent, bmBot: OC.accent });
-    const w = oText(c, 'Retro', x + 54, y + 32, 'italic 600 34px "Fraunces", Georgia, serif', OC.ink, 'left', -0.7);
-    oText(c, 'Book', x + 56 + w, y + 32, oSans(28, 800), OC.ink, 'left', 0.5);
+  function oBrand(c, x, y, t = OC) {
+    drawRetroBookIconGlyph(c, x, y, 42, { boxTop: t.ink, boxBot: t.ink, boxBorder: t.ink, bookFill: t.bg, spineColor: t.ink, bmTop: t.accent, bmBot: t.accent });
+    const w = oText(c, 'Retro', x + 54, y + 32, 'italic 600 34px "Fraunces", Georgia, serif', t.ink, 'left', -0.7);
+    oText(c, 'Book', x + 56 + w, y + 32, oSans(28, 800), t.ink, 'left', 0.5);
   }
   function oSign(c, x, cy, align = 'left') {
     if (!state.readerName) return;
@@ -3943,6 +3947,130 @@ function getTodayFormatted() {
     drawRetroBookInlineRight(c, W - 70, H - 50, { boxTop: '#1C1E22', boxBot: '#0D0E10', boxBorder: 'rgba(234, 234, 234, 0.55)', bookFill: '#EAEAEA', spineColor: '#0D0E10', bmTop: '#EA580C', bmBot: '#C81E2B', retroColor: '#EAEAEA', bookGrad1: '#F9E7B2', bookGrad2: '#EA580C' });
     c.restore();
   }
+  // ---------- A Torre: os livros do período empilhados, do mais grosso (base) ao mais fino ----------
+  // Espessura estimada pelas páginas, em cm: 350 páginas dão cerca de 2 cm (papel comum, capa brochura).
+  const torreCm = pages => 0.16 + pages * 0.0053;
+  const torreAlt = cm => cm >= 100 ? `${(cm / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m` : `${cm.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} cm`;
+  // [objeto, altura em cm]: só coisas do dia a dia no Brasil, que se entende sem pensar.
+  const TORRE_REFS = [
+    ['um lápis deitado', 0.7], ['uma peça de dominó deitada', 1], ['um dado de jogo', 1.6], ['uma moeda de 1 real em pé', 2.7], ['um pão de queijo', 3.5], ['uma bola de pingue-pongue', 4],
+    ['uma caixinha de fósforos em pé', 5], ['um cubo mágico', 5.7], ['um ovo em pé', 6], ['uma coxinha', 7], ['uma maçã', 7.5], ['uma lata de leite condensado', 8], ['um copo americano', 9],
+    ['uma caneca de café', 9.5], ['um rolo de papel higiênico', 10], ['um copo de requeijão', 11], ['uma lata de refrigerante', 12.2], ['um celular pequeno em pé', 14],
+    ['uma nota de 100 reais em pé', 15.6], ['um celular grande em pé', 16.5], ['um lápis novo em pé', 18], ['uma caixa de leite', 19.5], ['uma garrafinha de água', 21],
+    ['uma bola de futebol', 22], ['uma garrafa long neck', 23], ['uma bola de basquete', 24], ['um caderno universitário', 27.5], ['uma garrafa de cerveja de 600 ml', 29],
+    ['uma garrafa de vinho', 30.5], ['um disco de vinil', 31.5], ['uma garrafa PET de 2 litros', 34], ['um liquidificador', 39], ['uma mochila escolar', 43],
+    ['um banquinho de plástico', 45], ['um botijão de gás', 48], ['uma mala de mão', 55], ['um filtro de barro', 60], ['um cone de trânsito', 70], ['uma mesa de jantar', 75],
+    ['um skate em pé', 80], ['um fogão de quatro bocas', 86], ['uma pia de cozinha', 90], ['um violão em pé', 100], ['uma bicicleta', 108], ['uma criança de 7 anos', 120],
+    ['uma criança de 10 anos', 138], ['uma geladeira pequena', 147], ['uma pessoa de 1,60 m', 160], ['uma pessoa de 1,70 m', 170], ['uma geladeira duplex', 180],
+    ['um jogador de vôlei', 195], ['uma porta', 210], ['um guarda-roupa', 225], ['uma trave de futebol', 244], ['uma parede de casa', 265], ['uma cesta de basquete', 305],
+    ['um ônibus', 320], ['um elefante', 335], ['uma casa térrea com telhado', 380], ['um ônibus de dois andares', 430], ['uma girafa', 500], ['um sobrado', 600],
+  ];
+  // O objeto de altura mais próxima, com a frase já pronta.
+  function torreRef(cm) {
+    const [nome, alt] = TORRE_REFS.reduce((a, b) => Math.abs(b[1] - cm) < Math.abs(a[1] - cm) ? b : a), pct = Math.round(cm / alt * 100);
+    const frase = pct > 115 ? 'é mais alta que' : pct > 103 ? 'passa um pouco de' : pct >= 97 ? 'tem a altura de' : pct >= 85 ? 'tem quase a altura de' : 'é menor que';
+    return { alt, pct, text: `Sua pilha ${frase} ${nome}` };
+  }
+  // Altura de cada lombada no desenho: até 10 livros na proporção real; acima disso, comprimida para a pilha inteira caber.
+  function torreSpines(cms, room) {
+    const n = cms.length, gap = n <= 12 ? 6 : n <= 35 ? 4 : n <= 150 ? 2 : 0, usable = room - gap * (n - 1);
+    const natural = cms.map(cm => Math.min(n === 1 ? 150 : 122, Math.max(24, cm * 33)));
+    if (n <= 10 && natural.reduce((a, b) => a + b, 0) <= usable) return { gap, hs: natural };
+    const min = Math.min(usable * 0.56 / n, n >= 70 ? 4 : n >= 40 ? 7 : n >= 20 ? 10 : 14), w = cms.map(cm => cm ** 0.62), sum = w.reduce((a, b) => a + b, 0);
+    return { gap, hs: w.map(x => min + x / sum * (usable - min * n)) };
+  }
+  const TORRE_SPINES = [['#2B4C65', '#F5EFE4'], ['#8F3D34', '#F5EFE4'], ['#2F5B48', '#F5EFE4'], ['#D8CFC0', '#1C1815'], ['#493855', '#F5EFE4'], ['#9B622F', '#F8F2E8'], ['#2E323C', '#F5EFE4'], ['#644432', '#F5EFE4'], ['#2E5B6B', '#F5EFE4'], ['#5E303C', '#F5EFE4'], ['#4C5C3D', '#F5EFE4'], ['#C2593B', '#FFF7EC']];
+  const TORRE_DARK = { bg: '#0F0D0B', bg2: '#13100D', ink: '#F4EDE2', muted: '#A6998A', dim: '#8C7E6F', accent: '#D48A5C', rule: 'rgba(244,237,226,0.12)', frame: 'rgba(212,138,92,0.28)', feat: '#171411', prof: '#1C1714', eq1: '#D48A5C', eq2: '#E3A57D', eqInk: '#17120E', eqSub: '#35271D', eqPill: 'rgba(23,18,14,0.14)',
+    author: '#1B1613', thick: '#1A1612', fast: '#171411', avg: '#1D1915', base: '#2A241E', grid: 'rgba(244,237,226,0.04)', badge: 'rgba(212,138,92,0.18)', badgeInk: '#F0BE9A', star: '#E3A57D', starOff: 'rgba(244,237,226,0.18)' };
+  const TORRE_LIGHT = { bg: '#FAF5EE', bg2: '#F5EFE6', ink: '#382E2A', muted: '#73655F', dim: '#857469', accent: '#B8765E', rule: 'rgba(56,46,42,0.13)', frame: 'rgba(207,160,140,0.55)', feat: '#FBECE4', prof: '#F6EDE4', eq1: '#FCF2D9', eq2: '#F9E8C3', eqInk: '#382E2A', eqSub: '#69573F', eqPill: 'rgba(105,87,63,0.12)',
+    author: '#E8EFF5', thick: '#EBF2EC', fast: '#F1ECF7', avg: '#F7EFE8', base: '#D8C8B8', grid: 'rgba(207,160,140,0.10)', badge: 'rgba(184,118,94,0.15)', badgeInk: '#8F4F38', star: '#B8765E', starOff: 'rgba(56,46,42,0.16)' };
+  function drawTorre(c, s, isDark, showStats, showStars) {
+    ensureOursFonts();
+    const T = isDark ? TORRE_DARK : TORRE_LIGHT, L = 64, R = W - L, serif = z => `700 ${z}px "Fraunces", Georgia, serif`, mono = z => `600 ${z}px "JetBrains Mono", monospace`, monoB = oMono, sans = z => `600 ${z}px "Plus Jakarta Sans", sans-serif`;
+    // Livro sem páginas conta com a espessura média dos outros.
+    const avg = s.avgPages || 300, books = s.readBooks.map(b => ({ b, cm: torreCm(b.pages || avg) })).sort((x, y) => y.cm - x.cm), n = books.length, total = books.reduce((a, x) => a + x.cm, 0);
+    const box = (x, y, w, h, r, fill) => roundRect(c, x, y, w, h, r, fill, T.rule, 2), rule = (x0, x1, y) => { c.strokeStyle = T.rule; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); };
+
+    const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, T.bg); bg.addColorStop(1, T.bg2); c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    c.strokeStyle = T.grid; c.lineWidth = 1; c.beginPath();
+    for (let g = 68; g < H; g += 68) { c.moveTo(0, g); c.lineTo(W, g); if (g < W) { c.moveTo(g, 0); c.lineTo(g, H); } } c.stroke();
+    roundRect(c, 28, 28, W - 56, H - 56, 26, null, T.frame, 2);
+
+    oBrand(c, L, 68, T);
+    const dated = s.periodShort !== 'RetroBook'; // livros sem data: não há mês para mostrar
+    oText(c, (dated ? s.periodTitle : 'Minhas leituras').toUpperCase(), R, 84, mono(19), T.muted, 'right', 1);
+    oText(c, dated ? `A TORRE · #${String(Number(s.selectedMonth) + 1).padStart(2, '0')}` : 'A TORRE', R, 112, monoB(19), T.accent, 'right', 1);
+    rule(L, R, 138);
+
+    const big = s.totalPages || n, size = big >= 50000 ? 114 : big >= 10000 ? 132 : 154, numW = oText(c, oNum(big), L, 296, serif(size), T.ink, 'left', -0.03 * size);
+    oText(c, s.totalPages ? (big === 1 ? 'página de altura' : 'páginas de altura') : (n === 1 ? 'livro de altura' : 'livros de altura'), L + numW + 20, 292, 'italic 500 50px "Fraunces", Georgia, serif', T.accent);
+    oText(c, `${oNum(n)} ${n === 1 ? 'VOLUME LIDO' : 'VOLUMES LIDOS'} · ALTURA ESTIMADA DE ${torreAlt(total)}`, L, 344, mono(21), T.muted);
+
+    // Leitura em destaque: a favorita do período (maior nota)
+    const fav = s.favoriteBook, fx = L + 160, fr = R - 26, favDays = getSingleReadingMetrics(fav).days;
+    box(L, 382, R - L, 216, 26, T.feat); oCover(c, fav, L + 80, 490, 108);
+    oText(c, 'LEITURA EM DESTAQUE', fx, 424, monoB(17), T.accent, 'left', 1.5);
+    if (showStars) drawStarRow(c, fav.rating, fr, 426, 24, T.star, T.starOff, 'right');
+    c.font = serif(36); const two = c.measureText(fav.title).width > fr - fx; if (two) c.font = serif(30);
+    c.fillStyle = T.ink; c.textAlign = 'left'; getWrappedLines(c, fav.title, fr - fx, 2).forEach((l, i) => c.fillText(l, fx, (two ? 460 : 466) + i * 32));
+    oLine(c, fav.author, fx, two ? 520 : 500, fr - fx, 22, 16, sans, T.muted);
+    if (showStats) {
+      const cells = [fav.pages && [oNum(fav.pages), fav.pages === 1 ? 'PÁGINA' : 'PÁGINAS'], favDays > 0 && [oNum(favDays), favDays === 1 ? 'DIA LENDO' : 'DIAS LENDO']].filter(Boolean);
+      if (cells.length) rule(fx, fr, 534);
+      cells.forEach(([v, k], i) => { oText(c, v, fx + i * 170, 564, monoB(26), T.ink); oText(c, k, fx + i * 170, 585, mono(15), T.dim); });
+      if (fav.pages) { oText(c, torreAlt(torreCm(fav.pages)), fr, 564, monoB(26), T.accent, 'right'); oText(c, 'LOMBADA', fr, 585, mono(15), T.dim, 'right'); }
+    }
+
+    // A torre
+    const top = 640, bot = 1796, tw = 496, x0 = L + 64, x1 = L + tw - 48, { gap, hs } = torreSpines(books.map(x => x.cm), bot - top - 68), step = n <= 8 ? 1 : n <= 20 ? 3 : n <= 45 ? 5 : Math.ceil(n / 100) * 10;
+    c.save(); c.setLineDash([7, 7]); c.strokeStyle = T.rule; c.lineWidth = 2; c.beginPath(); for (const x of [L, L + tw]) { c.moveTo(x, top); c.lineTo(x, bot); } c.stroke(); c.restore();
+    oText(c, 'ESCALA EM CM', L + 18, top + 28, mono(16), T.dim); oText(c, `${oNum(n)} ${n === 1 ? 'VOL.' : 'VOLS.'}`, L + tw - 18, top + 28, mono(16), T.dim, 'right');
+    let y = bot - 14, acc = 0, lastTick = Infinity;
+    books.forEach(({ b, cm }, i) => {
+      const h = hs[i], x = x0 + (n <= 24 ? ((i * 17) % 9 - 4) * 2 : 0), w = x1 - x0, [fill, ink] = TORRE_SPINES[i % TORRE_SPINES.length], mid = y - h / 2; y -= h; acc += cm;
+      roundRect(c, x, y, w, h, 4, fill); const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(255,255,255,0.2)'); g.addColorStop(0.25, 'rgba(255,255,255,0.04)'); g.addColorStop(0.7, 'rgba(0,0,0,0.04)'); g.addColorStop(1, 'rgba(0,0,0,0.34)'); roundRect(c, x, y, w, h, 4, g);
+      const pg = b.pages && h >= 16 ? `${oNum(b.pages)}p` : '', z = h >= 30 ? 15 : 12, pw = pg ? oText(c, pg, x + w - 12, mid + z * 0.36, mono(z), ink, 'right') + 24 : 12;
+      if (h >= 58) { oLine(c, b.title, x + 16, mid, w - 20 - pw, 22, 18, serif, ink); c.save(); c.globalAlpha = 0.75; oLine(c, b.author.toUpperCase(), x + 16, mid + 22, w - 20 - pw, 14, 12, sans, ink); c.restore(); }
+      else if (h >= 30) oLine(c, b.title, x + 14, mid + 7, w - 18 - pw, 21, 17, serif, ink);
+      else if (h >= 16) oLine(c, b.title, x + 10, mid + 5, w - 14 - pw, 14, 12, sans, ink);
+      if ((i === 0 || i === n - 1 || (i + 1) % step === 0) && lastTick - mid >= 18) {
+        lastTick = mid; oText(c, oNum(acc), L + 50, mid + 5, mono(15), T.dim, 'right'); oText(c, String(i + 1), L + tw - 34, mid + 5, mono(15), T.dim);
+      }
+      y -= gap;
+    });
+    roundRect(c, L, bot - 14, tw, 14, 4, T.base);
+
+    // Coluna da direita, de baixo para cima: cartão sem dado não aparece e os outros descem.
+    const cx = L + tw + 38, cw = R - cx, author = s.topAuthors[0], thick = s.longestBook, fast = s.readBooks.map(b => ({ b, days: getSingleReadingMetrics(b).days })).filter(x => x.b.pages && x.days > 0).sort((a, z) => z.b.pages / z.days - a.b.pages / a.days)[0];
+    let cy = bot; const card = (h, fill, draw) => { cy -= h; box(cx, cy, cw, h, 22, fill); draw(cy); cy -= 14; };
+    const small = (label, b, t) => { oCover(c, b, cx + 56, t + 82, 72); oText(c, label, cx + 110, t + 42, monoB(16), T.accent); };
+    if (showStats && s.avgPages) card(146, T.avg, t => { oText(c, 'LIVRO MÉDIO', cx + 26, t + 44, monoB(16), T.accent); oText(c, `${oNum(s.avgPages)} p`, cx + 26, t + 106, serif(46), T.ink); oText(c, `~${torreAlt(torreCm(s.avgPages))}/lomb.`, cx + cw - 26, t + 104, mono(18), T.muted, 'right'); });
+    if (showStats && fast) card(166, T.fast, t => {
+      small('SUBIDA MAIS RÁPIDA', fast.b, t); oLine(c, fast.b.title, cx + 110, t + 76, cw - 130, 24, 16, serif, T.ink);
+      oText(c, `${oNum(fast.b.pages)} p em ${oNum(fast.days)} ${fast.days === 1 ? 'dia' : 'dias'}`, cx + 110, t + 106, mono(18), T.muted); oPill(c, `${oNum(Math.round(fast.b.pages / fast.days))} p/dia`, cx + 110, t + 118, 16, T.badge, T.badgeInk, 'left', monoB(16));
+    });
+    if (showStats && thick?.pages) card(166, T.thick, t => {
+      small('MAIOR CALHAMAÇO', thick, t); c.font = serif(24); c.fillStyle = T.ink; c.textAlign = 'left'; const ls = getWrappedLines(c, thick.title, cw - 130, 2); ls.forEach((l, i) => c.fillText(l, cx + 110, t + 76 + i * 28));
+      oText(c, `${oNum(thick.pages)} p · ${torreAlt(torreCm(thick.pages))}`, cx + 110, t + 80 + ls.length * 28, mono(18), T.muted);
+    });
+    if (showStats && author) card(142, T.author, t => {
+      c.beginPath(); c.arc(cx + 52, t + 71, 28, 0, Math.PI * 2); c.fillStyle = T.badge; c.fill(); c.strokeStyle = T.accent; c.lineWidth = 2.5; c.stroke();
+      const p = author.name.split(/\s+/).filter(Boolean); oText(c, (p.length > 1 ? p[0][0] + p[p.length - 1][0] : p[0].slice(0, 2)).toUpperCase(), cx + 52, t + 79, serif(22), T.accent, 'center');
+      oText(c, 'AUTOR MAIS LIDO', cx + 96, t + 44, monoB(16), T.accent); oLine(c, author.name, cx + 96, t + 80, cw - 118, 25, 17, serif, T.ink);
+      oText(c, `${oBooks(author.count)}${author.pages ? ` · ${oNum(author.pages)} p` : ''}`, cx + 96, t + 112, mono(18), T.muted);
+    });
+    const ref = torreRef(total), eq = c.createLinearGradient(cx, cy - 212, cx + cw, cy); eq.addColorStop(0, T.eq1); eq.addColorStop(1, T.eq2);
+    card(212, eq, t => {
+      oText(c, torreAlt(total), cx + 26, t + 68, serif(54), T.eqInk); c.font = sans(21); c.fillStyle = T.eqSub; c.textAlign = 'left'; getWrappedLines(c, ref.text, cw - 52, 2).forEach((l, i) => c.fillText(l, cx + 26, t + 108 + i * 27));
+      oPill(c, `${oNum(ref.pct)}% de ${torreAlt(ref.alt)}`, cx + 26, t + 158, 17, T.eqPill, T.eqSub, 'left', monoB(17));
+    });
+    if (s.readerName) { // perfil: a foto e o @ da conta (ou só o nome, sem login)
+      const av = state.signOn ? 54 : 18, font = z => mono(z); c.font = font(22); const w = Math.min(cw, c.measureText(s.readerName).width + av + 34); cy -= 66;
+      box(cx, cy, w, 66, 33, T.prof); if (state.signOn) drawSignAvatar(c, cx + 11, cy + 33, 46); oLine(c, s.readerName, cx + av + 14, cy + 41, w - av - 34, 22, 15, font, T.ink);
+    }
+
+    rule(L, R, 1824); oText(c, '*estimativa: papel comum + capa brochura', L, 1860, mono(16), T.dim); oText(c, 'retrobookapp.pages.dev', R, 1860, monoB(19), T.ink, 'right');
+  }
   function drawTemplateWrappedEditorial(c, s, isDark, showStats, showStars) {
     const bg = isDark ? '#141413' : '#EAEAE4', fg = isDark ? '#F5F5F0' : '#111111', muted = isDark ? '#A3A39E' : '#4B4B48', accent = isDark ? '#E8FF5A' : '#F44322', stripeColor = isDark ? '#2A2A27' : '#111111';
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
@@ -5753,6 +5881,8 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         case 5: drawTemplateTicketHolo(c, s, true, showStats, showStars); break;
         case 6: drawTemplateStreetMenu(c, s, showStats, showStars); break;
         case 7: drawTemplateWrappedEditorial(c, s, false, showStats, showStars); break;
+        case 9: drawTorre(c, s, true, showStats, showStars); break;
+        case 10: drawTorre(c, s, false, showStats, showStars); break;
         default: drawTemplateWrappedEditorial(c, s, true, showStats, showStars); break;
       }
     }
@@ -6306,6 +6436,7 @@ function getActiveFanSpec() {
     if (filter === 'sticker') return stickerItems;
     if (filter === 'all') return [
       ...TEMPLATES_BY_OCCASION.annual.map((t, i) => ({ occ: 'annual', idx: i, occLabel: 'Anual / Mensal', ...t })),
+      ...TORRE_TEMPLATES.map((t, i) => ({ occ: 'monthly', idx: SHARED_RETRO_TEMPLATES.length + i, occLabel: 'Mensal', title: 'Retrospectiva Mensal', ...t })),
       ...TEMPLATES_BY_OCCASION.single.map((t, i) => ({ occ: 'single', idx: i, occLabel: 'Livro Único', ...t })),
       ...stickerItems, ...specialItems
     ];
