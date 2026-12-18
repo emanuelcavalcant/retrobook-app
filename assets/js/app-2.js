@@ -2328,7 +2328,8 @@
     }
     const streakCard = card('Sequência', streak ? `${T('Você', first())} está há <em>${num(streak)} ${streak === 1 ? 'dia' : 'dias'}</em> lendo sem parar` : T('Sua sequência começa hoje', 'Nenhuma sequência ativa agora'),
       `<p class="rbp-sub">${streak ? T('Conta cada dia em que você atualiza a página da sua leitura atual.', 'Conta cada dia em que a página da leitura atual foi atualizada.') : T('Atualize a página em que você está todo dia para manter a sequência.', 'A sequência conta os dias seguidos com a página da leitura atualizada.')}</p>`);
-    const group = { pace: `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages), taste: '', best: '', shelf: '' }; let dropped = '';
+    const isNow = statsYear === 'all' || Number(statsYear) === new Date().getFullYear(); // sequência, semana e dias do mês são de agora: não entram nos anos passados
+    const group = { pace: isNow ? `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages) : pace, taste: '', best: '', shelf: '' }; let dropped = '';
 
     const pages = read.reduce((s, b) => s + b.pages, 0);
     const withPages = read.filter(b => b.pages > 0);
@@ -2354,7 +2355,7 @@
       group.best += card('Maior saga', `${T('Sua', 'A')} maior saga é <em>${esc(sagaPt(name))}</em>, com ${num(n)} livros lidos`,
         `<div class="rbp-authorrow">${read.filter(b => sagaRaw(b) === name).slice(0, 6).map(b => cover(b)).join('')}</div>`);
     }
-    if (statsYear === 'all' || Number(statsYear) === new Date().getFullYear()) group.pace += monthDaysCard(other ? other.days : readingDays);
+    if (isNow) group.pace += monthDaysCard(other ? other.days : readingDays);
     const years = countBy(read, b => b.year);
     if (years.length) {
       const year = statsYear === 'all' ? Math.max(...years.map(([y]) => y)) : Number(statsYear);
