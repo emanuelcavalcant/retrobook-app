@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const src = readFileSync(new URL('../assets/js/app-2.js', import.meta.url), 'utf8');
 const corte = (de, ate) => { const i = src.indexOf(de), f = src.indexOf(ate, i); assert.ok(i >= 0 && f > i, `Trecho não encontrado: ${de}`); return src.slice(i, f); };
-const codigo = corte('  const volOf =', '  // ---------- Saga dos livros de Meus livros') + corte('  const bookKey =', '\n');
+const codigo = corte('  // Mangá e HQ trazem', '  // ---------- Saga dos livros de Meus livros') + corte('  const bookKey =', '\n');
 
 // cat: {id: [títulos]}; edits: o que está em saga_vols; devolve a saga com o volume `pos`.
 function saga({ read = [], owned = [], cat = {}, edits = [] }) {
@@ -68,4 +68,41 @@ test('story da saga: até 12 capas, do volume mais recente ao mais antigo', () =
   assert.deepEqual(nums(vols(42, 3)), [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
   assert.deepEqual(nums(vols(9, 9)), [9, 8, 7, 6, 5, 4, 3, 2, 1]);
   assert.deepEqual(nums(vols(2, 1)), [2, 1]);
+});
+
+test('mangá e HQ sem saga no catálogo: a saga e o número saem do título', () => {
+  const g = saga({ read: ['Naruto Gold, Vol. 17', 'Naruto Gold - Vol. 18', 'Naruto Gold Volume 2', '1984', 'Fahrenheit 451', 'Box Naruto Gold Vol. 1-3'].map(t => livro(t)) });
+  assert.equal(g.length, 1); assert.equal(g[0].name, 'Naruto Gold');
+  assert.deepEqual([...g[0].vols].map(x => x.pos), [2, 17, 18]);
+  assert.equal(saga({ read: [livro('Absolute Batman #6'), livro('Absolute Batman #7')] })[0].name, 'Absolute Batman');
+});
+
+// Servidor: sem ISBN, ou com ISBN que o catálogo não tem, a saga vem pelo título e autor.
+test('saga pelo título quando o ISBN não resolve; erro do catálogo não fica guardado', async () => {
+  const guardado = new Map();
+  globalThis.caches = { default: { match: async k => guardado.get(k.url)?.clone(), put: async (k, v) => { guardado.set(k.url, v); } } };
+  const serie = { book_series: [{ position: 1, series: { id: 6370, name: 'Attack on Titan', primary_books_count: 34 } }] };
+  let pedidos = 0, cai = true; const antes = globalThis.fetch;
+  globalThis.fetch = async (_, { body }) => {
+    pedidos++; const { query, variables } = JSON.parse(body);
+    if (query.includes('title: {_in') && cai) return new Response('', { status: 429 });
+    const todas = [{ title: 'Ataque dos Titãs, Vol. 1', isbn_13: null, book: { contributions: [{ author: { name: 'Hajime Isayama' } }], ...serie } }];
+    return Response.json({ data: { editions: query.includes('title: {_in') ? todas.filter(e => variables.i.includes(e.title)) : [] } });
+  };
+  try {
+    const { seriesOfBooks } = await import('data:text/javascript,' + encodeURIComponent(readFileSync(new URL('../functions/_series.js', import.meta.url), 'utf8')));
+    const env = { HARDCOVER_TOKEN: 'x' }, t = 'Ataque dos Titãs, Vol. 1';
+    const livros = [{ title: t, author: 'Isayama Hajime', isbn: '' }, { title: t, author: 'Outra Pessoa', isbn: '9786555120000' }];
+    assert.equal((await seriesOfBooks(env, livros, 1))(livros[0]), undefined);
+    cai = false;
+    const acha = await seriesOfBooks(env, livros, 1);
+    assert.equal(acha(livros[0]).id, 6370); assert.equal(acha(livros[1]), undefined);
+    const n = pedidos; await seriesOfBooks(env, livros, 1); assert.equal(pedidos, n); // já guardado
+  } finally { globalThis.fetch = antes; delete globalThis.caches; }
+});
+
+test('um livro só de cada saga: a saga existe antes de o catálogo chegar, para ser perguntada, e depois traz os outros volumes', () => {
+  assert.equal(saga({ read: [livro('Alfa', 1, 1)] })[0].id, 1);
+  assert.deepEqual([...saga({ read: [livro('Alfa', 1, 1)], cat })[0].vols].map(x => !!x.lock), [false, true, true]);
+  assert.match(src, /loadSagaVols\(\[\.\.\.new Set\(found\./); // o painel pergunta por todas, não só pelas que já aparecem
 });

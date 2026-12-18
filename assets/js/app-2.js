@@ -423,6 +423,7 @@
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
     landing.set(k, 0);
     myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
+    applySagas(await r.json().catch(() => null));
     if (pages && !prev) { const { book: ed } = await api('/api/books', { bookKey: k, pages, currentPage: 0, baseline: true }); window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed }); }
     await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); // já renderiza de novo
   }
@@ -501,9 +502,12 @@
 
   // ---------- Minhas sagas: todos os volumes de cada saga juntos, na ordem da saga ----------
   // De onde vem a saga: o lugar na saga que o catálogo achou pelo ISBN (b.saga), a série do CSV ou "(Saga, #2)" no título. Nada precisa ser importado de novo.
-  const volOf = t => Number((/#\s*([\d.]+)\)\s*$/.exec(t || '') || [])[1]) || 0;
+  // Mangá e HQ trazem a saga e o número no título: "Naruto Gold, Vol. 17", "Absolute Batman #6", "Berserk - Volume 3".
+  const volTitle = t => { const m = /^(.*?[\p{L}\p{N}!?.)])[\s,:;–—-]*(?:\bvol(?:ume)?\b\.?|\btomo\b|#)\s*(\d{1,3}(?:\.\d)?)(?!\d|[\d.]*\s*[-–]\s*\d)/iu.exec(t || ''); return m && !seriesOf(t) ? { name: m[1].trim(), pos: Number(m[2]) } : null; };
+  const volOf = t => Number((/#\s*([\d.]+)\)\s*$/.exec(t || '') || [])[1]) || volTitle(t)?.pos || 0;
   const cleanTitle = t => String(t || '').replace(/\s*\([^()]*#\s*[\d.]+\)\s*$/, '');
-  const sagaRaw = b => b.saga?.name || b.series || seriesOf(b.title);
+  const sagaKnown = b => b.saga?.name || b.series || seriesOf(b.title);
+  const sagaRaw = b => sagaKnown(b) || volTitle(b.title)?.name || '';
   const sagaPt = n => (window.rbSagaPt ? window.rbSagaPt(n) : n);
   // Nome comparável: sem acento, sem pontuação, sem artigo e sem "saga/série/trilogia" ("O Povo do Ar" = "Povo do Ar").
   const nk = t => ` ${String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' e ').replace(/[^a-z0-9]+/g, ' ')} `
@@ -538,20 +542,20 @@
     // Saga que só tem o nome (veio da série do CSV): procura pelo nome, em inglês primeiro.
     const named = groups.filter(g => !g.id && g.names.length && !sagaByName.has(nk(g.names[0]))).slice(0, 15);
     if ((!todo.length && !named.length) || sagaTries > 6) return;
-    sagaTries++;
     todo.forEach(id => sagaVols.set(id, null));
     named.forEach(g => g.names.forEach(n => sagaByName.set(nk(n), null)));
     const qs = new URLSearchParams({ ids: todo.join(',') });
     const tries = g => [...new Set(g.names.flatMap(n => [window.rbSagaEn?.(n), n, sagaPt(n)]).filter(Boolean))].slice(0, 3).join('|');
     named.forEach(g => qs.append('n', tries(g)));
-    fetch(`/api/sagas?${qs}`).then(r => (r.ok ? r.json() : {})).catch(() => ({})).then(d => {
+    fetch(`/api/sagas?${qs}`).then(r => (r.ok ? r.json() : null)).catch(() => null).then(d => {
+      d = d || { error: 'rede' }; sagaTries = d.error ? sagaTries + 1 : 0; // só desiste depois de erros seguidos, não de muitas sagas
       let got = false;
       Object.entries(d?.sagas || {}).forEach(([id, v]) => { if (v?.vols?.length) { sagaVols.set(Number(id), v); got = true; } });
       todo.forEach(id => { if (!sagaVols.get(id)) sagaVols.set(id, d?.error ? undefined : false); });
       named.forEach(g => { const id = Number(d?.byName?.[tries(g)]) || 0; g.names.forEach(n => (id || !d?.error ? sagaByName.set(nk(n), id) : sagaByName.delete(nk(n)))); got = got || !!id; });
       todo.forEach(id => { if (sagaVols.get(id) === undefined) sagaVols.delete(id); }); // erro do catálogo: tenta de novo na próxima vez que abrir a aba
       const rerender = () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); };
-      if (got) rerender(); else loadGoogle(rerender);
+      if (got || !d.error) rerender(); else loadGoogle(rerender); // sem erro: desenha de novo para pedir o próximo lote
     });
   }
   // Mesma saga com o nome em inglês num livro e em português no outro ("The Chronicles of Narnia" e "As Crônicas de Nárnia"):
@@ -605,7 +609,8 @@
   }
   // ---------- Google Books: livro lido que ficou sem saga, de um autor que tem saga na estante ----------
   const gbInfo = new Map(); // bookKey -> o que o Google diz do livro (null = carregando ou não achou)
-  let gbOff = false, gbAsk = []; // gbOff: Google sem cota agora; gbAsk: livros a perguntar, montado pelo addByGoogle
+  const PAUSE = 6e5; // uma falha (internet, cota) pausa a busca por 10 minutos, não até a página recarregar
+  let gbOff = 0, gbAsk = []; // gbOff: Google sem cota até essa hora; gbAsk: livros a perguntar, montado pelo addByGoogle
   // Compara cada livro sem saga com as sagas do mesmo autor (títulos, ISBNs e nome da saga em inglês ou português) e junta na que bater melhor.
   // Devolve Map(livro -> {num, sure}) com o volume dele na saga, quando dá para saber.
   function addByGoogle(books, find, par, namesOf) {
@@ -635,12 +640,12 @@
     return pos;
   }
   function loadGoogle(rerender) {
-    const ask = gbAsk.slice(0, 10); if (gbOff || !ask.length) return;
+    const ask = gbAsk.slice(0, 10); if (Date.now() < gbOff || !ask.length) return;
     ask.forEach(b => gbInfo.set(bookKey(b), null));
     const part = v => String(v || '').replace(/\|/g, ' ');
     const qs = new URLSearchParams(ask.map(b => ['b', [isbn13(b.isbn), part(cleanTitle(b.title)), part(b.author)].join('|')]));
     fetch(`/api/gbooks?${qs}`).then(r => (r.ok ? r.json() : null)).catch(() => null).then(d => {
-      if (!d || d.error) gbOff = true; // sem cota ou sem internet: tenta de novo na próxima visita
+      if (!d || d.error) gbOff = Date.now() + PAUSE; // sem cota ou sem internet
       ask.forEach((b, k) => gbInfo.set(bookKey(b), d?.books?.[k] || null));
       rerender(); // mostra o que entrou e pergunta os próximos
     });
@@ -667,12 +672,14 @@
     const par = books.map((_, i) => i), find = i => (par[i] === i ? i : (par[i] = find(par[i])));
     const owner = new Map();
     const link = (key, i) => { if (!key || key.endsWith(':')) return; if (owner.has(key)) par[find(i)] = find(owner.get(key)); else owner.set(key, i); };
-    const namesOf = b => b.pin ? [] : [b.saga?.name, b.series, seriesOf(b.title)].filter(Boolean);
+    const namesOf = b => b.pin ? [] : b.saga?.id ? [b.saga.name, b.series, seriesOf(b.title)].filter(Boolean) : [b.series, sagaRaw(b)].filter(Boolean);
     books.forEach((b, i) => {
       if (b.saga?.id) link(`id:${b.saga.id}`, i);
       for (const n of namesOf(b)) { link(`n:${nk(n)}`, i); link(`n:${nk(sagaPt(n))}`, i); }
     });
-    for (const [n, id] of sagaByName) if (id && owner.has(`n:${n}`)) link(`id:${id}`, owner.get(`n:${n}`));
+    // Nome tirado só do título ("Contos, Vol. 2"): a saga achada pelo nome precisa ser do mesmo autor.
+    const byName = (n, bs) => { const id = sagaByName.get(n); return id && (bs.some(sagaKnown) || sagaVols.get(id)?.vols?.some(v => bs.some(b => lastName(b.author) && lastName(b.author) === lastName(v.author)))) ? id : 0; };
+    for (const n of sagaByName.keys()) if (owner.has(`n:${n}`)) { const at = owner.get(`n:${n}`), id = byName(n, books.filter((_, i) => find(i) === find(at))); if (id) link(`id:${id}`, at); }
     for (const [id, s] of sagaVols) if (s && owner.has(`id:${id}`)) for (const v of s.vols) for (const t of [v.title, v.alt]) if (t) { link(`t:${nk(t)}`, owner.get(`id:${id}`)); link(`t:${tk(t)}`, owner.get(`id:${id}`)); }
     books.forEach((b, i) => { if (b.pin && owner.has(b.pin.saga)) link(b.pin.saga, i); });
     books.forEach((b, i) => { if (b.pin) return; link(`t:${nk(cleanTitle(b.title))}`, i); link(`t:${tk(cleanTitle(b.title))}`, i); });
@@ -688,13 +695,13 @@
       const names = [...new Set(bs.flatMap(namesOf))];
       const size = id => sagaVols.get(id)?.vols?.length || Math.max(0, ...bs.filter(b => b.saga?.id === id).map(b => b.saga.total || 0));
       // Empate (um livro em cada idioma): fica o catálogo mais completo, para os volumes que faltam aparecerem.
-      const id = [...count].sort((x, y) => y[1] - x[1] || size(y[0]) - size(x[0]))[0]?.[0] || names.map(n => sagaByName.get(nk(n))).find(Boolean) || 0, base = id ? sagaVols.get(id) : null;
+      const id = [...count].sort((x, y) => y[1] - x[1] || size(y[0]) - size(x[0]))[0]?.[0] || names.map(n => byName(nk(n), bs)).find(Boolean) || 0, base = id ? sagaVols.get(id) : null;
       // Nome em português quando algum dos nomes tem tradução; senão o da série do CSV (que costuma vir em português); senão o do catálogo.
       const asTitle = names.find(n => bs.some(b => tk(cleanTitle(b.title)) === nk(n))); // "Todo Dia", quando o livro lido se chama "Todo dia"
       const name = (customId(id) && base?.name) || names.map(sagaPt).find((p, k) => p && p !== names[k]) || asTitle || bs.map(b => b.series).find(Boolean) || names[0] || base?.name || '';
       const skey = id ? `id:${id}` : `n:${nk(name)}`, cat = withEdits(base, skey), myName = editsOf(skey).find(e => !e.pos && e.title)?.title || '';
       // Título inteiro antes do título sem subtítulo: em "Saga: Parte 1" e "Saga: Parte 2" o começo é igual.
-      const catPos = b => cat ? cat.vols.find(v => [v.title, v.alt].some(t => t && nk(t) === nk(cleanTitle(b.title))))?.pos || cat.vols.find(v => [v.title, v.alt].some(t => tk(t) && tk(t) === tk(cleanTitle(b.title))))?.pos || cat.vols.find(v => isVol(v, b))?.pos || 0 : 0;
+      const catPos = b => cat ? cat.vols.find(v => [v.title, v.alt].some(t => t && nk(t) === nk(cleanTitle(b.title))))?.pos || volTitle(b.title)?.pos || cat.vols.find(v => [v.title, v.alt].some(t => tk(t) && tk(t) === tk(cleanTitle(b.title))))?.pos || cat.vols.find(v => isVol(v, b))?.pos || 0 : 0;
       const posOf = b => b.pin?.pos || (b.saga?.pos && b.saga.id === id ? b.saga.pos : 0) || catPos(b) || volOf(b.title) || b.saga?.pos || 0;
       const seen = new Set(); // releitura: o mesmo volume aparece uma vez só (o lido antes do "lendo", e os dois antes do não lido)
       const rank = b => ({ read: 0, reading: 1 })[b.status] ?? 2;
@@ -713,18 +720,18 @@
       const total = cat ? Math.max(cat.vols.length, ...vols.map(x => Math.floor(x.pos)))
         : Math.max(0, ...bs.filter(b => !id || b.saga?.id === id).map(b => b.saga?.total || 0), ...vols.map(x => Math.floor(x.pos)));
       return { key: `n:${nk(name)}`, skey, id, names, name: myName || name, auto: name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
-    }).filter(g => g.total >= 2 && g.vols.length >= 2).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')); // de A a Z, pelo nome que aparece na tela
+    }).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')); // de A a Z, pelo nome que aparece na tela
   }
   // ---------- Saga dos livros de Meus livros: eles só têm título e autor. Acha a edição (ISBN) pelo nome e pergunta ao catálogo a saga dela. ----------
   // Fica guardado no aparelho: bookKey -> [saga ou 0, quando]. "Não tem saga" é perguntado de novo depois de 7 dias.
   const OWN_KEY = 'rb-owned-saga-v1', OWN_TTL = 7 * 864e5;
   const ownSaga = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(OWN_KEY) || '{}'))); } catch { return new Map(); } })();
-  let ownBusy = false, ownOff = false;
+  let ownBusy = false, ownOff = 0;
   const ownedSagaOf = b => ownSaga.get(bookKey(b))?.[0] || null;
   async function findOwnedSagas(list, rerender) {
-    if (ownBusy || ownOff || !window.rbFindEdition) return;
+    if (ownBusy || Date.now() < ownOff || !window.rbFindEdition) return;
     const now = Date.now(), known = e => e && (e[0] || now - e[1] < OWN_TTL);
-    const todo = list.filter(b => !sagaRaw(b) && !known(ownSaga.get(bookKey(b)))).slice(0, 12);
+    const todo = list.filter(b => !sagaKnown(b) && !known(ownSaga.get(bookKey(b)))).slice(0, 12);
     if (!todo.length) return;
     ownBusy = true; let got = false;
     try {
@@ -732,11 +739,18 @@
       const isbnsOf = e => [...new Set((e?.isbns || []).map(i => String(i).replace(/[^0-9X]/gi, '').toUpperCase()).filter(Boolean))].slice(0, 2);
       const all = [...new Set(eds.flatMap(isbnsOf))];
       const d = all.length ? await fetch(`/api/sagas?${new URLSearchParams({ i: all.join(',') })}`, { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).catch(() => null) : { byIsbn: {} };
-      if (!d || d.error || !d.byIsbn) { ownOff = true; return; } // sem catálogo agora: tenta de novo na próxima visita
+      if (!d || d.error || !d.byIsbn) { ownOff = Date.now() + PAUSE; return; } // sem catálogo agora
       todo.forEach((b, k) => { const s = isbnsOf(eds[k]).map(i => d.byIsbn[i]).find(Boolean) || 0; ownSaga.set(bookKey(b), [s, now]); got = got || !!s; });
       try { localStorage.setItem(OWN_KEY, JSON.stringify(Object.fromEntries([...ownSaga].slice(-3000)))); } catch {}
     } finally { ownBusy = false; }
     if (got) rerender(); else findOwnedSagas(list, rerender);
+  }
+  // Livros lidos e lendo que ainda estão sem saga: o servidor procura na estante já salva, sem enviar a deste aparelho.
+  let readAskAt = 0;
+  async function findReadSagas(list) {
+    if (Date.now() < readAskAt || !list.some(b => !b.saga?.id)) return;
+    readAskAt = Date.now() + PAUSE;
+    if (applySagas(await api('/api/library', {}, 'POST').catch(() => null))) renderProfile();
   }
   const lockedVols = new Map(); // volume bloqueado -> dados do livro, para abrir os detalhes
   const sagaShares = new Map(); // saga do seu perfil -> o que vai no story dela
@@ -847,7 +861,7 @@
   // e quem tiver um dos livros (mesmo ISBN, ou mesmo título e autor) vê a saga também. A saga criada não muda: o que cada um renomeia,
   // põe ou tira fica só no próprio perfil (saga_vols com saga "id:c<id>"). Ficam em sagaVols com o número "c<id>", como uma saga do catálogo.
   const customHit = new Map(); // bookKey -> [id, volume] ou 0 (não está em saga criada)
-  let customBusy = false, customOff = false;
+  let customBusy = false, customOff = 0;
   const customId = id => typeof id === 'string' && id[0] === 'c';
   function withCustom(b) {
     if (b.saga?.id) return b; // saga do catálogo vale primeiro
@@ -855,13 +869,13 @@
     return s ? { ...b, saga: { id: `c${h[0]}`, name: s.name, pos: h[1], total: s.vols.length }, series: s.name } : b;
   }
   async function loadCustomSagas(list, rerender) {
-    if (customBusy || customOff) return;
+    if (customBusy || Date.now() < customOff) return;
     const todo = [...new Map(list.filter(b => !b.saga?.id && !customHit.has(bookKey(b))).map(b => [bookKey(b), b])).values()].slice(0, 600);
     if (!todo.length) return;
     customBusy = true;
     const d = await api('/api/custom-sagas', { action: 'find', books: todo.map(b => ({ isbn: b.isbn || '', title: cleanTitle(b.title), author: b.author || '' })) }, 'POST').catch(() => null);
     customBusy = false;
-    if (!d?.hits) { customOff = true; return; } // sem internet ou sem a tabela: tenta de novo na próxima visita
+    if (!d?.hits) { customOff = Date.now() + PAUSE; return; } // sem internet ou sem a tabela
     Object.entries(d.sagas || {}).forEach(([id, s]) => sagaVols.set(`c${id}`, s));
     todo.forEach((b, k) => customHit.set(bookKey(b), d.hits[k] || 0));
     if (d.hits.some(Boolean)) rerender();
@@ -926,7 +940,7 @@
         const btn = f.querySelector('[data-save]'); btn.disabled = true; err.hidden = true;
         try {
           const r = await api('/api/custom-sagas', { action: 'create', name: f.name.value.trim(), vols }, 'POST');
-          sagaVols.set(`c${r.id}`, r.saga); customHit.clear(); customOff = false; // pergunta de novo: seus livros entram na saga nova
+          sagaVols.set(`c${r.id}`, r.saga); customHit.clear(); customOff = 0; // pergunta de novo: seus livros entram na saga nova
           d.close(); window.rbToast?.(`Saga ${f.name.value.trim()} criada`); renderProfile();
         } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
       });
@@ -944,12 +958,13 @@
     if (!open) [...document.querySelectorAll('.rbp-saga [data-rbp-action="saga-more"]')].find(b => b.dataset.saga === k)?.closest('.rbp-saga')?.scrollIntoView({ block: 'start' });
   }
   function sagasPanel(read, reading) {
-    const all = sagaGroups(read, reading);
+    // Pergunta ao catálogo por todas, também a que só tem um livro seu: os outros volumes vêm de lá. Só depois some a que ficou com um livro só.
+    const found = sagaGroups(read, reading), all = found.filter(g => g.total >= 2 && g.vols.length >= 2);
     const rerender = () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); };
     window.rbSagaPtFill?.([...new Set(all.flatMap(g => g.names))], rerender);
-    loadSagaVols([...new Set(all.map(g => g.id).filter(Boolean))], all);
+    loadSagaVols([...new Set(found.map(g => g.id).filter(Boolean))], found);
     findOwnedSagas(ownedList, rerender); // livros que você tem e não leu: descobre de que saga são
-    if (!other) loadSagaEdits(rerender);
+    if (!other) { loadSagaEdits(rerender); findReadSagas([...read, ...reading]); }
     loadCustomSagas([...read, ...reading, ...ownedList], rerender); // sagas que leitores criaram, pelos ISBNs e títulos dos seus livros
     if (![...sagaVols.values(), ...sagaByName.values()].includes(null)) loadGoogle(rerender); // só depois do catálogo, para perguntar ao Google apenas o que sobrou
     if (!all.length) return card('Minhas sagas', 'Nenhuma saga por aqui ainda', `<p class="rbp-sub">${T('Quando você ler ou tiver livros de uma saga, eles aparecem aqui juntos, na ordem dos volumes.', `Quando ${first()} ler ou tiver livros de uma saga, eles aparecem aqui.`)}</p>`) + sagaNewCard();
@@ -1480,6 +1495,7 @@
     const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'O progresso foi salvo, mas não deu para mover o livro para os lidos. Tente de novo.');
     myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books; landing.set(k, 0);
+    applySagas(await r.json().catch(() => null));
   }
   function openPagesDialog(b) {
     const key = bookKey(b), reading = b.status === 'reading';
@@ -1776,8 +1792,9 @@
   // Muda um livro da sua estante e salva na conta. `edited`: neste aparelho, vale mais que o CSV importado agora.
   async function changeBook(key, patch) {
     const books = myBooks().map(x => bookKey(x) === key ? { ...x, ...patch, edited: true } : x);
-    await api('/api/library', books);
+    const found = await api('/api/library', books);
     myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
+    applySagas(found);
   }
   // Livros excluídos ou com a edição trocada neste aparelho: {chave antiga: chave nova, ou '' se excluído}. Assim o CSV não traz o antigo de volta.
   const ALIAS_KEY = 'rb-book-alias-v1';
@@ -2071,6 +2088,7 @@
           const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
           myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
+          applySagas(await r.json().catch(() => null));
           if (st === 'reading') { // a página informada é o ponto de partida, não leitura de hoje
             const { book: ed } = await api('/api/books', { bookKey: bookKey(book), pages, currentPage: cur, baseline: true });
             window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed });
@@ -2458,6 +2476,15 @@
   window.rbMyBooks = () => notAbandoned(myBooks());
   // Envia sua estante para a conta: é o que os outros veem no seu perfil. Nunca envia o exemplo nem uma estante vazia.
   let syncTimer;
+  // Sagas que o servidor achou ao salvar ({series, sagas}, por ISBN ou "título|autor") entram na estante deste aparelho. Devolve se entrou alguma.
+  function applySagas(j) {
+    const series = j?.series || {}, sagas = j?.sagas || {};
+    if (!myLibrary || (!Object.keys(series).length && !Object.keys(sagas).length)) return false;
+    const fill = list => list.map(b => { const k = b.isbn || `${b.title}|${b.author || ''}`; return { ...b, series: b.series || series[k] || '', saga: b.saga || sagas[k] || null }; });
+    myLibrary = fill(myLibrary); if (mergeBase) mergeBase = fill(mergeBase);
+    window.rbApplySeries?.(series, sagas);
+    return true;
+  }
   window.rbSyncLibrary = () => { clearTimeout(syncTimer); syncTimer = setTimeout(() => window.rbSyncNow(), 600); };
   // quiet: não avisa se falhar (o salvamento do começo da importação; o do fim avisa).
   window.rbSyncNow = async quiet => {
@@ -2468,9 +2495,7 @@
       myLibrary = books;
       await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) })
         .then(r => r.ok ? r.json() : Promise.reject(r)).then(j => {
-          const map = j.series || {}, sagas = j.sagas || {}; if (!Object.keys(map).length && !Object.keys(sagas).length) return;
-          myLibrary = myLibrary.map(b => ({ ...b, series: b.series || map[b.isbn] || '', saga: b.saga || sagas[b.isbn] || null }));
-          window.rbApplySeries?.(map, sagas); renderProfile();
+          if (applySagas(j)) renderProfile();
         }).catch(r => {
           console.error('estante não salva', r); if (quiet) return;
           const out = r?.status === 401; // sem await: quem chamou não espera a resposta da pessoa

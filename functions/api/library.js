@@ -1,5 +1,5 @@
 import { currentUser, json, profileOf, safeCover } from '../_auth.js';
-import { seriesByIsbn } from '../_series.js';
+import { seriesOfBooks } from '../_series.js';
 
 // Cópia da estante de leituras (lidos e lendo) que o aparelho da pessoa envia depois de importar o CSV.
 // É o que outras pessoas veem no perfil dela: estante, resenhas para fazer e estatísticas.
@@ -35,6 +35,30 @@ export function cleanBook(b) {
   };
 }
 
+// Livro sem saga: pergunta ao Hardcover pelo ISBN e, sem resposta, pelo título e autor. Grava só se ninguém salvou uma estante mais nova enquanto procurava.
+// Devolve {series, sagas} por ISBN ou, no livro sem ISBN, por "título|autor".
+async function fillSagas(env, userId, books, at) {
+  const ask = books.filter(b => !b.saga), series = {}, sagas = {};
+  if (ask.length) try {
+    const find = await seriesOfBooks(env, ask, userId);
+    for (const b of ask) {
+      const s = find(b), key = b.isbn || `${b.title}|${b.author}`; if (!s) continue;
+      if (!b.series) series[key] = b.series = str(s.name, 120);
+      if ((b.saga = cleanSaga(s))) sagas[key] = b.saga;
+    }
+    if (Object.keys(series).length || Object.keys(sagas).length) await env.DB.prepare('UPDATE user_library SET data = ? WHERE user_id = ? AND updated_at = ?').bind(JSON.stringify(books), userId, at).run();
+  } catch (e) { console.error('sagas da estante', e); }
+  return { series, sagas };
+}
+
+// POST /api/library -> procura a saga dos livros já salvos que ainda não têm (aba Minhas sagas). Não recebe nem troca a estante.
+export async function onRequestPost({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  const lib = await env.DB.prepare('SELECT data, updated_at FROM user_library WHERE user_id = ?').bind(user.id).first();
+  return json({ ok: true, ...(lib ? await fillSagas(env, user.id, JSON.parse(lib.data), lib.updated_at) : {}) });
+}
+
 // PUT /api/library [books] -> substitui a cópia da própria estante.
 export async function onRequestPut({ request, env }) {
   const user = await currentUser(env, request);
@@ -49,17 +73,5 @@ export async function onRequestPut({ request, env }) {
   const now = Date.now();
   await env.DB.prepare(`INSERT INTO user_library (user_id, data, updated_at) VALUES (?1, ?2, ?3)
     ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, JSON.stringify(books), now).run();
-  // Livro sem série ou sem o lugar dele na saga: pergunta ao Hardcover pelo ISBN.
-  const ask = books.filter(b => !b.saga && b.isbn), series = {}, sagas = {};
-  if (ask.length) try {
-    const found = await seriesByIsbn(env, ask.map(b => b.isbn), user.id);
-    for (const b of ask) {
-      const s = found.get(b.isbn); if (!s?.name) continue;
-      if (!b.series) series[b.isbn] = b.series = str(s.name, 120);
-      if ((b.saga = cleanSaga(s))) sagas[b.isbn] = b.saga;
-    }
-    // Só se ninguém salvou uma estante mais nova enquanto as sagas eram procuradas.
-    if (Object.keys(series).length || Object.keys(sagas).length) await env.DB.prepare('UPDATE user_library SET data = ? WHERE user_id = ? AND updated_at = ?').bind(JSON.stringify(books), user.id, now).run();
-  } catch (e) { console.error('sagas da estante', e); }
-  return json({ ok: true, count: books.length, series, sagas }); // séries achadas, para o aparelho mostrar já
+  return json({ ok: true, count: books.length, ...await fillSagas(env, user.id, books, now) }); // sagas achadas, para o aparelho mostrar já
 }
