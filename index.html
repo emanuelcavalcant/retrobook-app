@@ -427,6 +427,7 @@
     .rbp-week .today > span:last-child { color: var(--text); font-weight: 700; }
     .rbp-reg [hidden] { display: none !important; }
     .rbp-reg .rbp-reg-st { display: grid; grid-template-columns: repeat(3, 1fr); } .rbp-reg .rbp-reg-st label { justify-content: center; text-align: center; }
+    .rbp-reg .rbp-reg-st:has(label:nth-of-type(4)) { grid-template-columns: 1fr 1fr; }
     .rbp-reg .rbp-reg-st:not(:has(label:nth-of-type(3))) { grid-template-columns: 1fr 1fr; }
     .rbp-reg-l { display: flex; flex-direction: column; gap: 6px; }
     .rbp-reg-l input { width: 100%; }
@@ -2153,7 +2154,7 @@
     .rbf-bk-isbn { margin: 10px 0 0; font: 500 12px/1.3 'JetBrains Mono', monospace; color: var(--muted); }
     .rbf-bk .rbf-desc { margin: 0; }
     .rbf-bk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .rbf-bk-acts .rbf-btn { justify-content: center; min-height: 46px; width: 100%; }
+    .rbf-bk-acts .rbf-btn { justify-content: center; min-height: 46px; width: 100%; } .rbf-bk-acts .primary { grid-column: 1 / -1; }
     @media (max-width: 420px) { .rbf-bk-top { grid-template-columns: 92px minmax(0, 1fr); gap: 14px; } .rbf-bk-acts { grid-template-columns: 1fr; } }
     .rbf-desc { font-size: 14px; line-height: 1.6; color: var(--muted); max-height: 9.6em; overflow: auto; }
 

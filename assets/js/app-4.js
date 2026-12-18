@@ -755,7 +755,7 @@
       <div class="rbf-bk-top">${cover(b)}<div class="rbf-bk-info"><h3>${esc(b.title)}</h3>${b.author ? `<p class="rbf-bk-au">${esc(b.author)}</p>` : ''}
         ${meta ? `<div class="rbf-bk-meta">${meta}</div>` : ''}${b.isbn ? `<p class="rbf-bk-isbn">ISBN ${esc(b.isbn)}</p>` : ''}</div></div>
       ${b.desc ? `<p class="rbf-desc">${esc(b.desc.replace(/<[^>]+>/g, ''))}</p>` : ''}
-      <div class="rbf-bk-acts"><button type="button" class="rbf-btn primary" data-act="add">Adicionar à biblioteca</button><button type="button" class="rbf-btn" data-act="story">Gerar story</button></div>
+      <div class="rbf-bk-acts"><button type="button" class="rbf-btn primary" data-act="add">Adicionar à biblioteca</button><button type="button" class="rbf-btn" data-act="want">Quero ler</button><button type="button" class="rbf-btn" data-act="story">Gerar story</button></div>
     </div>`, d => {
       d.addEventListener('click', e => {
         const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
@@ -763,6 +763,7 @@
         if (a === 'add' && !signedIn()) return needLogin();
         const isbn = String(b.isbn || '');
         if (a === 'add') window.rbRegisterReading({ title: b.title, author: b.author || '', coverUrl: b.cover || '', pages: b.pages || '', genre: b.genre || '', isbn13: isbn.length === 13 ? isbn : '', isbn10: isbn.length === 10 ? isbn : '' });
+        if (a === 'want') window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.cover || '' }, 'want');
         if (a === 'story') window.rbBookStory({ title: b.title, author: b.author || '', coverUrl: b.cover || '', pages: b.pages || 0, genre: b.genre || '', isbn13: isbn.length === 13 ? isbn : '', isbn10: isbn.length === 10 ? isbn : '' });
       });
     });

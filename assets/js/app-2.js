@@ -2079,7 +2079,7 @@
 
   // ---------- Registrar leitura à mão (para quem não vem do Maratona/Skoob) ----------
   // shortcut: só aparece com a estante vazia; com CSV importado, a estante do aparelho manda. Liberar depois junto com a edição da estante.
-  // onMine: veio do + da estante. Só pergunta "Já li" ou "Tenho, não li" (já marcado conforme a aba aberta), com datas opcionais, e avisa a busca quando salvar.
+  // onMine: veio do + da estante. Só pergunta "Já li", "Tenho, não li" ou "Quero ler" (já marcado conforme a aba aberta), com datas opcionais, e avisa a busca quando salvar.
   function openRegisterReading(pre, onMine) {
     let picked = null;
     const todayIso = new Date().toLocaleDateString('sv-SE');
@@ -2093,11 +2093,12 @@
       <div data-step="form" hidden>
         <div class="rbp-bked-book" data-book></div>
         <fieldset class="rbp-seg rbp-reg-st"><legend style="position:absolute;left:-9999px">Situação</legend>
-          ${[...(onMine ? [] : [['reading', 'Estou lendo']]), ['read', 'Já li'], ['owned', 'Tenho, não li']].map(([v, l]) => `<label><input type="radio" name="st" value="${v}"${v === (!onMine ? 'reading' : (readView || (myBooks().length ? 'read' : 'mine')) === 'mine' ? 'owned' : 'read') ? ' checked' : ''}>${l}</label>`).join('')}</fieldset>
+          ${[...(onMine ? [] : [['reading', 'Estou lendo']]), ['read', 'Já li'], ['owned', 'Tenho, não li'], ['want', 'Quero ler']].map(([v, l]) => `<label><input type="radio" name="st" value="${v}"${v === (!onMine ? 'reading' : (readView || (myBooks().length ? 'read' : 'mine')) === 'mine' ? 'owned' : 'read') ? ' checked' : ''}>${l}</label>`).join('')}</fieldset>
         <p class="rbp-hint" data-if="owned" style="margin:0" hidden>Fica em Meus livros como não lido e não conta nas suas leituras.</p>
+        <p class="rbp-hint" data-if="want" style="margin:0" hidden>Vai para a sua lista Quero ler e não conta nas suas leituras.</p>
         ${FMT_SEG(false, ' data-if="reading read"')}
         <div class="rbp-bked-fields">
-          <label><span class="rbp-flabel">Páginas da sua edição</span><span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" required></span></label>
+          <label data-if="reading read owned"><span class="rbp-flabel">Páginas da sua edição</span><span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" required></span></label>
           <label data-if="reading read"><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${day}"></span></label>
           <label data-if="reading"><span class="rbp-flabel">Página em que você está</span><span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" value="0"></span></label>
           <label data-if="read" hidden><span class="rbp-flabel">Terminou em</span><span class="rbp-input"><input name="end" type="date" max="${todayIso}" value="${day}"></span></label>
@@ -2139,7 +2140,7 @@
       }
       const showFor = st => {
         d.querySelectorAll('[data-if]').forEach(el => { el.hidden = !el.dataset.if.split(' ').includes(st); });
-        f.elements.pages.required = st !== 'owned';
+        f.elements.pages.required = st === 'reading' || st === 'read';
       };
       showFor(f.elements.st.value);
       f.addEventListener('change', e => { if (e.target.name === 'st') showFor(e.target.value); });
@@ -2151,6 +2152,13 @@
         if (st === 'reading' && cur > pages) { err.textContent = 'A página atual passa do total.'; err.hidden = false; return; }
         if (st === 'read' && start && end && end < start) { err.textContent = 'A data de término é antes do início.'; err.hidden = false; return; }
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        if (st === 'want') {
+          try {
+            await window.rbShelvesCall({ action: 'add', want: true, book: { title: picked.title, author: picked.author || '', cover: picked.coverUrl || '' } });
+            d.close(); onMine?.(); window.rbToast?.(`“${picked.title}” salvo em Quero ler`);
+          } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
+          return;
+        }
         if (st === 'owned') { // tem o livro e ainda não leu: estante Meus livros, fora das leituras
           try {
             if ([...myBooks(), ...abandonedList].some(b => bookKey(b) === bookKey(picked))) throw new Error('Esse livro já está na sua biblioteca.');
