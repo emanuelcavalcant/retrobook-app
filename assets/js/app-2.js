@@ -1228,7 +1228,7 @@
         <fieldset class="rbp-accents"><legend style="position:absolute;left:-9999px">Cor de destaque</legend>
           ${ACCENTS.map(([v, t, c]) => `<label><input type="radio" name="accent" value="${v}" ${accent === v ? 'checked' : ''}><span class="dot" style="--c:${c}"></span>${t}</label>`).join('')}
         </fieldset>
-        <p class="rbp-hint">Troca todos os tons de destaque do app pela cor escolhida. Seus Stories exportados não mudam.</p>
+        <p class="rbp-hint">Troca todos os tons de destaque do app pela cor escolhida. Seus Stories do Estúdio não mudam; a citação compartilhada no modelo Padrão usa essas cores.</p>
       </div>
       ${me ? `<div class="rbp-form-sec"><h4>Privacidade do perfil</h4>
         <fieldset class="rbp-seg is-two"><legend style="position:absolute;left:-9999px">Privacidade do perfil</legend>

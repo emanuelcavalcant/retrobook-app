@@ -1062,12 +1062,12 @@ function getTodayFormatted() {
   const oPlain = t => String(t || '').replace(/\*/g, '');
 
   // O canvas não espera a fonte da página: carrega as do layout uma vez e redesenha.
+  const loadOursFonts = () => Promise.all([oSerif(40), oSerif(40, true), oSans(40), oSans(40, 700), oMono(40), '700 40px "Fraunces"', '600 40px "JetBrains Mono"', '600 40px "Plus Jakarta Sans"', '800 40px "Plus Jakarta Sans"', 'italic 600 40px "Fraunces"', oSans(40, 800)].map(f => document.fonts.load(f, 'Aç9★'))).catch(() => {});
   let oursFontsAsked = false;
   function ensureOursFonts() {
     if (oursFontsAsked || !document.fonts?.load) return;
     oursFontsAsked = true;
-    Promise.all([oSerif(40), oSerif(40, true), oSans(40), oSans(40, 700), oMono(40), '700 40px "Fraunces"', '600 40px "JetBrains Mono"', '600 40px "Plus Jakarta Sans"'].map(f => document.fonts.load(f, 'Aç9★'))).catch(() => {})
-      .then(() => { if (state.stats) { renderAllThumbnails(); renderMainStory(); } renderRealShowcaseCanvases(); });
+    loadOursFonts().then(() => { if (state.stats) { renderAllThumbnails(); renderMainStory(); } renderRealShowcaseCanvases(); });
   }
   // A sombra do canvas ignora a escala: sem isto ela sairia 4x maior nas miniaturas.
   function oShadow(c, blur, dy, color) {
@@ -4088,23 +4088,23 @@ function getTodayFormatted() {
     const all = [...new Set([own, ...found.slice(0, 7)])].filter(g => g && (g !== HQ || isHq)), named = all.filter(g => !/^(Literatura & )?Ficção$/.test(g));
     return (named.length ? named : all).slice(0, 4);
   }
-  const genreTagsOf = new Map(); // título e autor -> etiquetas do catálogo
+  const genreTagsOf = new Map(); // título e autor -> { tags, ready }: etiquetas do catálogo e a promessa de quando chegam
   // Pede as etiquetas uma vez por livro e redesenha quando chegam; sem resposta, fica só o gênero da conta.
   function askGenreTags(b) {
     const key = `${norm(b.title)}::${norm(b.author)}`, by = t => norm(String(t || '').split(',')[0]), name = t => norm(String(t || '').replace(/\s*[:(].*$/, ''));
-    if (!b.title || genreTagsOf.has(key)) return genreTagsOf.get(key) || [];
-    genreTagsOf.set(key, []);
-    fetch(`/api/search?q=${encodeURIComponent(`${b.title.replace(/\s*\(.*$/, '')} ${String(b.author || '').split(',')[0]}`.trim())}`).then(r => r.json()).then(d => {
+    if (genreTagsOf.has(key)) return genreTagsOf.get(key);
+    const got = { tags: [], ready: null }; genreTagsOf.set(key, got);
+    got.ready = fetch(`/api/search?q=${encodeURIComponent(`${b.title.replace(/\s*\(.*$/, '')} ${String(b.author || '').split(',')[0]}`.trim())}`).then(r => r.json()).then(d => {
       const hit = (d.books || []).find(x => x.genres?.length && name(x.title) === name(b.title) && (!b.author || by(x.author) === by(b.author)));
-      if (hit) { genreTagsOf.set(key, hit.genres); window.rbRedrawStudio(); }
+      if (hit) { got.tags = hit.genres; window.rbRedrawStudio(); }
     }).catch(() => {});
-    return [];
+    return got;
   }
   // Opinião no story: o que a pessoa escreveu no Estúdio ou, sem isso, a resenha do Perfil. 1000 caracteres cabem inteiros até na leitura em andamento com duas fileiras de gêneros (letra 22).
   const OPINION_MAX = 1000;
-  function clipOpinion(t) {
-    const s = String(t || '').replace(/\s+/g, ' ').trim(); if (s.length <= OPINION_MAX) return s;
-    const cut = s.slice(0, OPINION_MAX - 1), at = cut.lastIndexOf(' '); return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s,;:.]+$/, '')}…`;
+  function clipOpinion(t, keepLines = false) { // keepLines: a citação mantém as linhas como estão no livro
+    const s = (keepLines ? String(t || '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n') : String(t || '').replace(/\s+/g, ' ')).trim(); if (s.length <= OPINION_MAX) return s;
+    const cut = s.slice(0, OPINION_MAX - 1), at = cut.search(/\s\S*$/); return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s,;:.]+$/, '')}…`;
   }
   const opinionKey = b => `${window.rbMe?.handle || ''}|${norm(b.title)}::${norm(b.author)}`;
   const readOpinions = () => { try { return JSON.parse(localStorage.getItem('rb_opinioes')) || {}; } catch { return {}; } };
@@ -4126,12 +4126,24 @@ function getTodayFormatted() {
     window.rbRedrawStudio();
   });
   window.rbRedrawStudio = () => { if (state.stats && state.occasion === 'single') { renderAllThumbnails(); renderMainStory(); } };
+  // Post do feed (citação ou resenha) nos modelos Resenha -> PNG. Os números da leitura só aparecem no seu próprio post: vêm da sua estante.
+  window.rbPostResenha = async (t, isDark) => {
+    const cite = t.kind === 'citation', mine = !cite && t.mine && (window.rbMyBooks?.() || []).find(b => b.status === 'read' && window.rbBookKey(b) === window.rbBookKey(t));
+    const b = { title: t.title, author: t.author || '', isbns: [], bookshelves: '', explicitGenre: t.genre === 'Literatura & Ficção' ? '' : t.genre || '', rating: cite ? 0 : t.rating || 0, readingState: 'finished', pages: mine?.pages || 0, startDateFormatted: mine?.start || '', dateFormatted: mine?.date || '' };
+    const tags = askGenreTags(b);
+    [b.coverImg] = await Promise.all([loadCorsImage(t.cover), loadOursFonts(), Promise.race([tags.ready, new Promise(ok => setTimeout(ok, 4000))])]); // catálogo lento não segura o story
+    const body = clipOpinion(t.body, cite), page = cite && t.extra?.page;
+    const post = { head: cite ? ['Citação', 'do livro'] : ['Leitura', 'concluída'], by: t.handle ? `@${t.handle}` : t.name || '', label: t.mine ? 'minha opinião' : 'opinião', cite, page: page ? `página ${oNum(page)}` : '', text: cite ? body.replace(/^[“"]([^“”"]*)[”"]$/, '$1') : body }; // a citação já leva as aspas grandes do modelo
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; drawResenha(cv.getContext('2d'), { singleBook: b, post }, isDark, true, true);
+    return new Promise((ok, no) => cv.toBlob(x => x ? ok(x) : no(new Error('png')), 'image/png'));
+  };
   function drawResenha(c, s, isDark, showStats, showStars) {
     ensureOursFonts();
     const T = isDark ? TORRE_DARK : TORRE_LIGHT, L = 64, R = W - L, sans = (z, w = 800) => `${w} ${z}px "Plus Jakarta Sans", sans-serif`, mono = z => `600 ${z}px "JetBrains Mono", monospace`;
     const { b, read, pct, nums } = oBookFacts(s, showStats, showStars), days = getSingleReadingMetrics(b).days;
-    const text = s === state.stats ? opinionOf(b) : clipOpinion(b.review), genres = pickGenres(getBookGenre({ isbns: [], ...b }), s === state.stats ? askGenreTags(b) : []);
+    const post = s.post, text = post ? post.text : s === state.stats ? opinionOf(b) : clipOpinion(b.review), genres = pickGenres(getBookGenre({ isbns: [], ...b }), post || s === state.stats ? askGenreTags(b).tags : []);
     torreBg(c, T); oBrand(c, L, 68, T); oBrand(c, L, 1790, T); oText(c, 'retrobookapp.pages.dev', R, 1822, oMono(22), T.ink, 'right');
+    if (post) oLine(c, post.by, R, 98, 560, 26, 18, mono, T.muted, 'right');
 
     // Gêneros em cima do rodapé, de baixo para cima: `bottom` é onde o resto tem de parar.
     const rows = [[]]; let x = 0; c.font = mono(24);
@@ -4139,13 +4151,25 @@ function getTodayFormatted() {
     let bottom = 1740 - (genres.length ? rows.length * 66 : 0);
     rows.forEach((r, i) => r.forEach(([g, gx]) => oPill(c, g, L + gx, bottom + i * 66, 24, T.badge, T.badgeInk, 'left', mono(24)))); bottom -= 44;
 
-    const cw = 380, ch = cw * 1.5, y0 = 176;
+    const y0 = 176, wrap = (z, font) => { c.font = font(z); return text.split('\n').flatMap(p => getWrappedLines(c, p, R - L, 999)); };
+    // Citação: quanto menor o trecho, maiores a capa e a letra (até 76), para não sobrar espaço; os compridos ficam com a capa normal e a letra desce até 22.
+    const quote = z => `italic 500 ${z}px "Fraunces", Georgia, serif`, MARK = 1.25, LH = 1.34; let cw = 380, qz = 76, ql = [];
+    if (post?.cite) {
+      const fits = (w, z) => { ql = wrap(z, quote); return (ql.length * LH + MARK) * z <= bottom - (y0 + w * 1.5 + 44); };
+      cw = [540, 500, 460, 420].find(w => { for (qz = 76; qz >= 56; qz -= 2) if (fits(w, qz)) return true; return false; }) || 380;
+      if (cw === 380) for (qz = 76; qz > 22 && !fits(cw, qz);) qz--;
+    }
+    const ch = cw * 1.5;
     oCover(c, b, L + oHalf(cw, 2), y0 + ch / 2, cw, -2);
     const tx = L + 2 * oHalf(cw, 2) + 44, tw = R - tx, widest = (ws, z) => { c.font = sans(z); return Math.max(...ws.map(w => c.measureText(w).width)); };
-    const [l1, l2] = read ? ['Leitura', 'concluída'] : ['Leitura em', 'andamento']; let z = 86; while (z > 30 && widest([l1, l2], z) > tw) z -= 2;
+    const [l1, l2] = post ? post.head : read ? ['Leitura', 'concluída'] : ['Leitura em', 'andamento']; let z = 86; while (z > 30 && widest([l1, l2], z) > tw) z -= 2;
     oText(c, l1, tx, y0 + z * 0.78, sans(z), T.ink, 'left', -1); oText(c, l2, tx, y0 + z * 1.84, sans(z), T.accent, 'left', -1);
     let y = y0 + ch - 6;
-    if (showStars && b.rating > 0) { drawStarRow(c, b.rating, tx, y, 46, T.star, T.starOff); y -= 66; }
+    if (showStars && b.rating > 0) { // estrelas apagadas e, por cima, a parte da nota: meia estrela corta no meio
+      drawStarRow(c, 5, tx, y, 46, T.starOff, T.starOff); c.font = sans(46, 700); const r = Math.round(b.rating * 2) / 2, full = Math.floor(r);
+      c.save(); c.beginPath(); c.rect(tx, y - 60, full * 46 * 1.15 + (r % 1 ? c.measureText('★').width / 2 : 0), 80); c.clip(); drawStarRow(c, 5, tx, y, 46, T.star, T.star); c.restore(); y -= 66;
+    }
+    if (post?.page) { oLine(c, post.page, tx, y, tw, 25, 18, mono, T.accent); y -= 46; }
     if (b.author) { oLine(c, b.author, tx, y, tw, 27, 19, mono, T.muted); y -= 52; }
     let tz = 52; while (tz > 24 && widest(String(b.title).split(' '), tz) > tw) tz -= 2;
     c.font = sans(tz); c.fillStyle = T.ink; c.textAlign = 'left'; const ls = getWrappedLines(c, b.title, tw, 4); ls.forEach((l, i) => c.fillText(l, tx, y - (ls.length - 1 - i) * tz * 1.14));
@@ -4161,10 +4185,16 @@ function getTodayFormatted() {
       roundRect(c, L, y + 46, R - L, 30, 15, T.badge); if (pct > 0) roundRect(c, L, y + 46, Math.max(30, (R - L) * pct / 100), 30, 15, T.accent); y += 124;
     }
     if (!text) return;
-    oText(c, read ? 'minha opinião' : 'o que estou achando', L, y + 18, oMono(25), T.accent); y += 40;
+    const cut = (ls, room) => { const max = Math.max(1, Math.floor(room)); if (ls.length > max) { ls.length = max; ls[max - 1] = `${ls[max - 1].slice(0, -2).trimEnd()}…`; } return ls; };
+    if (post?.cite) { // aspas e trecho no meio do espaço livre
+      cut(ql, (bottom - y) / qz / LH - MARK / LH); y += (bottom - y - (ql.length * LH + MARK) * qz) / 2;
+      c.textAlign = 'left'; c.fillStyle = T.accent; c.font = `600 ${qz * 3}px "Fraunces", Georgia, serif`; const m = c.measureText('“'); c.fillText('“', L + m.actualBoundingBoxLeft, y + m.actualBoundingBoxAscent);
+      c.fillStyle = T.ink; c.font = quote(qz); ql.forEach((l, i) => c.fillText(l, L, y + (MARK + 0.95 + i * LH) * qz)); return;
+    }
+    oText(c, post ? post.label : read ? 'minha opinião' : 'o que estou achando', L, y + 18, oMono(25), T.accent); y += 40;
     // Texto curto fica sempre em 40; a letra só diminui quando ele não cabe mais (perto de 370 caracteres em andamento, 460 concluída), até 22.
-    let rz = 40, lines; for (;; rz--) { c.font = sans(rz, 600); lines = getWrappedLines(c, text, R - L, 999); if (rz <= 22 || lines.length * rz * 1.42 <= bottom - y) break; }
-    c.fillStyle = T.ink; c.textAlign = 'left'; getWrappedLines(c, text, R - L, Math.max(1, Math.floor((bottom - y) / (rz * 1.42)))).forEach((l, i) => c.fillText(l, L, y + rz + i * rz * 1.42));
+    let rz = 40, lines; for (;; rz--) { lines = wrap(rz, z => sans(z, 600)); if (rz <= 22 || lines.length * rz * 1.42 <= bottom - y) break; }
+    c.fillStyle = T.ink; c.textAlign = 'left'; cut(lines, (bottom - y) / (rz * 1.42)).forEach((l, i) => c.fillText(l, L, y + rz + i * rz * 1.42));
   }
   function drawTemplateWrappedEditorial(c, s, isDark, showStats, showStars) {
     const bg = isDark ? '#141413' : '#EAEAE4', fg = isDark ? '#F5F5F0' : '#111111', muted = isDark ? '#A3A39E' : '#4B4B48', accent = isDark ? '#E8FF5A' : '#F44322', stripeColor = isDark ? '#2A2A27' : '#111111';

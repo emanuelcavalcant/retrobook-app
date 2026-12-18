@@ -15,3 +15,7 @@ test('texto maior termina em reticências, sem cortar palavra', () => {
   assert.ok(t.length <= 1000 && t.endsWith('palavra…'));
   assert.equal(clip('a'.repeat(1900)).length, 1000);
 });
+test('citação mantém as linhas, sem espaços nem linhas vazias sobrando', () => {
+  assert.equal(clip(' No meio do caminho \r\n\n  tinha uma  pedra ', true), 'No meio do caminho\ntinha uma pedra');
+  assert.ok(clip('verso\n'.repeat(400), true).length <= 1000);
+});

@@ -11,6 +11,14 @@
     dark: { fg: '#F5EFE8', muted: '#A89C91', body: '#DDD3C9', card: '#211D1A', quote: '#2D2824', track: '#3A332E', ph: '#3A332E', bg1: '#3A2418', bg2: '#14110F', veil: 'rgba(15,12,10,.45)', brand: 'rgba(255,255,255,.92)', book: '#F2A365', foot: 'rgba(255,255,255,.85)', foot2: 'rgba(255,255,255,.6)', shadow: 'rgba(0,0,0,.45)' }
   };
   let T = THEMES.dark;
+  // Citação: as cores que estão valendo no site (claro/escuro, paleta e cor de destaque), já resolvidas pelo navegador.
+  function siteTheme(base) {
+    const el = document.body.appendChild(document.createElement('i'));
+    const get = v => { el.style.color = v; return getComputedStyle(el).color; }, tint = n => get(`color-mix(in srgb, var(--accent) ${n}%, var(--bg))`);
+    const fg = get('var(--text)'), muted = get('var(--muted)'), soft = get('var(--surface-soft)');
+    const out = { ...base, fg, muted, body: fg, card: get('var(--surface)'), quote: soft, track: soft, ph: soft, bg1: tint(22), bg2: tint(5), veil: 'transparent', brand: fg, book: get('var(--accent)'), foot: fg, foot2: muted };
+    el.remove(); return out;
+  }
   const load = url => (url && window.rbLoadImage ? window.rbLoadImage(url) : Promise.resolve(null)).catch(() => null);
 
   function lines(c, text, maxW, max) {
@@ -71,7 +79,7 @@
     if (p.kind === 'citation') {
       if (draw) { c.fillStyle = T.book; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = `600 ${f(190)}px "Fraunces", Georgia, serif`; c.fillText('“', x + c.measureText('“').actualBoundingBoxLeft, y + f(144)); }
       h += f(104);
-      fit(p.body, n => `italic 500 ${n}px "Fraunces", Georgia, serif`, T.fg, small ? [38] : [60, 54, 48, 43, 38, 34, 30], 1.3, small ? 250 : 800);
+      fit(p.body, n => `italic 500 ${n}px "Fraunces", Georgia, serif`, T.fg, small ? [38] : [76, 68, 60, 54, 48, 43, 38, 34, 30], 1.3, small ? 250 : 720);
       h += f(44);
       const cw = f(116), ch = Math.round(cw * 1.5), tx = x + cw + f(28), tw = w - cw - f(28), rows = [];
       c.font = `600 ${f(38)}px "Fraunces", Georgia, serif`; lines(c, p.title, tw, 2).forEach(l => rows.push([l, c.font, T.fg, f(46)]));
@@ -167,6 +175,7 @@
   window.rbPostStory = async (t, quoted, by) => {
     await document.fonts?.ready;
     T = document.documentElement.dataset.theme === 'dark' ? THEMES.dark : THEMES.light;
+    if (t.kind === 'citation') T = siteTheme(T);
     const book = quoted && !t.title ? quoted : t;
     const [avImg, coverImg, stickerImg, qAv, qCover, qSticker, ...retroCovers] = await Promise.all([
       load(t.avatar), load(t.cover), t.kind === 'sticker' ? load(`/api/img?p=${t.id}`) : null,
@@ -175,7 +184,7 @@
     ]);
     const imgs = { cover: coverImg, sticker: stickerImg, covers: retroCovers.filter(Boolean) };
     const qImgs = { cover: qCover, sticker: qSticker, covers: imgs.covers };
-    const bgImg = coverImg || qCover;
+    const bgImg = t.kind === 'citation' ? null : coverImg || qCover; // citação: sem a capa no fundo, que atrapalhava a leitura
 
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');

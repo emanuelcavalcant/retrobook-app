@@ -103,14 +103,19 @@
   // ---------- Compartilhar um post como story (9:16) ----------
   async function sharePostStory(t, quoted, by) {
     if (!window.rbPostStory) return;
-    let blob, url;
+    // Citação: o modelo padrão e os dois Resenha. Resenha: só os dois. Os outros posts têm um modelo só.
+    const models = { citation: ['padrao', 'escuro', 'claro'], review: ['escuro', 'claro'] }[t.kind] || ['padrao'], NAMES = { padrao: 'Padrão', escuro: 'Escuro', claro: 'Claro' };
+    let model = t.kind === 'review' && document.documentElement.dataset.theme !== 'dark' ? 'claro' : models[0], blob = null, url = '';
+    const done = new Map(); // modelo -> { blob, url }, para não montar de novo ao trocar
     window.rbOpenDialog('Compartilhar post', `<div class="rbf-share">
       <div class="rbp-dlg-head"><h3>Compartilhar como story</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="rbf-share-pv"><p class="rbp-hint">Montando o story…</p></div>
+      ${models.length > 1 ? `<div class="format-tabs rbf-share-tabs${models.length > 2 ? ' is-3' : ''}" role="group" aria-label="Modelo do story">${models.map(m => `<button type="button" data-model="${m}">${NAMES[m]}</button>`).join('')}</div>` : ''}
+      <div class="rbf-share-pv" aria-live="polite"></div>
       <div class="rbf-share-acts"><button type="button" class="gf-apk-pill" data-dl disabled>Baixar</button><button type="button" class="gf-pill" data-go disabled>Compartilhar</button></div></div>`, async d => {
-      d.addEventListener('close', () => url && URL.revokeObjectURL(url));
-      const name = `retrobook-post-${t.id}.png`;
+      d.addEventListener('close', () => done.forEach(x => URL.revokeObjectURL(x.url)));
+      const name = `retrobook-post-${t.id}.png`, pv = d.querySelector('.rbf-share-pv');
       d.addEventListener('click', async e => {
+        const pick = e.target.closest('[data-model]'); if (pick) { if (pick.dataset.model !== model) { model = pick.dataset.model; show(); } return; }
         if (!blob) return;
         if (e.target.closest('[data-dl]')) { if (await window.rbDownloadFile(blob, name) === 'saved') toast('Imagem pronta! Confira nos seus downloads.'); return; }
         if (e.target.closest('[data-go]')) {
@@ -121,12 +126,22 @@
           } catch (ex) { if (ex.name !== 'AbortError') toast('Não foi possível compartilhar. Use Baixar.'); }
         }
       });
-      try {
-        blob = await window.rbPostStory(t, quoted, by);
-        url = URL.createObjectURL(blob);
-        d.querySelector('.rbf-share-pv').innerHTML = `<img src="${url}" alt="Prévia do story do post">`;
-        d.querySelectorAll('[data-dl], [data-go]').forEach(b => { b.disabled = false; });
-      } catch { d.querySelector('.rbf-share-pv').innerHTML = '<p class="rbp-hint">Não foi possível montar o story. Tente de novo.</p>'; }
+      async function show() {
+        const m = model, ready = on => d.querySelectorAll('[data-dl], [data-go]').forEach(b => { b.disabled = !on; });
+        d.querySelectorAll('[data-model]').forEach(b => { b.classList.toggle('active', b.dataset.model === m); b.setAttribute('aria-pressed', b.dataset.model === m); });
+        blob = null; ready(false);
+        try {
+          if (!done.has(m)) {
+            pv.innerHTML = '<p class="rbp-hint">Montando o story…</p>';
+            const made = await (m === 'padrao' ? window.rbPostStory(t, quoted, by) : window.rbPostResenha(t, m === 'escuro'));
+            if (!d.open) return;
+            if (!done.has(m)) done.set(m, { blob: made, url: URL.createObjectURL(made) });
+          }
+          if (m !== model) return; // trocou de modelo enquanto este era montado
+          ({ blob, url } = done.get(m)); pv.innerHTML = `<img src="${url}" alt="Prévia do story do post">`; ready(true);
+        } catch { if (m === model) pv.innerHTML = '<p class="rbp-hint">Não foi possível montar o story. Tente de novo.</p>'; }
+      }
+      show();
     });
   }
 
