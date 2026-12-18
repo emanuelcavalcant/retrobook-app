@@ -2292,10 +2292,10 @@
     .rbf-user-stats b { display: block; font-family: 'Fraunces', Georgia, serif; font-size: 1.25rem; }
     .rbf-user-stats span { font-size: 12px; color: var(--muted); }
     .rbf-shelves-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 8px; }
-    .rbf-shelf { display: grid; gap: 12px; }
+    .rbf-shelf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; } /* minmax(0): título grande não alarga o cartão */
     .rbf-shelf-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .rbf-shelf-h > div:first-child { flex: 1 1 150px; min-width: 0; }
-    .rbf-shelf-h h4 { font-family: 'Fraunces', Georgia, serif; font-size: 1.12rem; font-weight: 600; }
+    .rbf-shelf-h h4 { font-family: 'Fraunces', Georgia, serif; font-size: 1.12rem; font-weight: 600; overflow-wrap: anywhere; }
     .rbf-shelf-h small { color: var(--muted); font-size: 12.5px; }
     .rbf-shelf-tools { display: flex; gap: 6px; flex-shrink: 0; }
     .rbf-shelf-tools button, .rbf-org button { border: 1px solid var(--border); background: var(--surface-soft); color: var(--text); border-radius: 999px; min-width: 34px; height: 34px; padding: 0 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
@@ -2303,10 +2303,10 @@
     .rbf-shelf-tools button:disabled, .rbf-org button:disabled { opacity: .35; cursor: default; }
     .rbf-shelf-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
     .rbf-shelf-book { flex: 0 0 82px; }
-    .rbf-org { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .rbf-org { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .rbf-org li { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 12px; background: var(--surface-soft); }
     .rbf-org li span { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .rbf-org li small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; }
+    .rbf-org li small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-weight: 500; font-size: 12px; } .rbf-org li button { flex: none; }
     .rbf-org button { background: var(--surface); }
     .rbf-book .rbf-cover { cursor: pointer; }
     .rbf-more, .rbf-end { text-align: center; color: var(--muted); font-size: 13.5px; padding: 18px 12px 8px; }
