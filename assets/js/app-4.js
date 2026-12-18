@@ -646,13 +646,13 @@
             <button type="button" data-sh="org" class="${organizing === s.id ? 'on' : ''}">${organizing === s.id ? 'Concluir' : 'Organizar'}</button>
           </div></div>
         ${organizing === s.id
-          ? `<ol class="rbf-org">${s.books.map((b, j) => `<li>${cover(b, 34)}<span>${esc(b.title)}<small>${esc(b.author || '')}</small></span>
+          ? `<ol class="rbf-org">${s.books.map((b, j) => `<li>${cover({ ...b, cover: window.rbMyCover(b) }, 34)}<span>${esc(b.title)}<small>${esc(b.author || '')}</small></span>
               <button type="button" data-bk="up" data-j="${j}" ${j === 0 ? 'disabled' : ''} aria-label="Subir ${esc(b.title)}">↑</button>
               <button type="button" data-bk="down" data-j="${j}" ${j === s.books.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(b.title)}">↓</button>
               <button type="button" data-bk="del" data-j="${j}" aria-label="Tirar ${esc(b.title)} da estante">✕</button></li>`).join('') || '<li class="rbf-legal">Nenhum livro nesta estante.</li>'}</ol>
 `
           : s.books.length
-            ? `<div class="rbp-shelf rbp-estante">${s.books.map((b, j) => `<button type="button" class="rbp-shelf-btn" data-sh-book="${j}" title="${esc(b.title)}">${shelfCover(b)}</button>`).join('')}</div>`
+            ? `<div class="rbp-shelf rbp-estante">${s.books.map((b, j) => `<button type="button" class="rbp-shelf-btn" data-sh-book="${j}" title="${esc(b.title)}">${shelfCover({ ...b, cover: window.rbMyCover(b) })}</button>`).join('')}</div>`
             : `<p class="rbf-legal">Estante vazia. Salve livros do feed nela.</p>`}
       </section>`).join('')
       + (vis.some(s => s.kind === 'want') ? '' : '<p class="rbf-legal">Viu um livro legal? Toque em “Quero ler” e a estante aparece aqui.</p>');

@@ -80,7 +80,7 @@ export async function onRequestPut({ request, env }) {
 
 // POST /api/books {action: 'rename' | 'delete', ...} -> troca de edição que muda título/autor, ou livro excluído.
 //   rename {from, to, fromTitle, fromAuthor, title, author, cover?}: leva para a chave nova as páginas, o progresso, os dias, o Foco,
-//     a resenha, a capa trocada e o lugar nas estantes. A estante de leituras (user_library) o aparelho salva à parte.
+//     a resenha, a capa trocada, o lugar nas estantes e os posts já publicados. A estante de leituras (user_library) o aparelho salva à parte.
 //   delete {bookKey, title, author}: apaga tudo isso do livro. Os dias de leitura (sequência) e os posts publicados ficam.
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
@@ -111,6 +111,7 @@ export async function onRequestPost({ request, env }) {
   const from = str(d.from, 300), to = str(d.to, 300), title = str(d.title, 300), author = str(d.author, 200);
   const cover = typeof d.cover === 'string' && d.cover.startsWith('https://') ? d.cover.slice(0, 600) : '';
   if (!from || !to || !title) return json({ error: 'Livro inválido.' }, 400);
+  let covers;
   if (from !== to) {
     // OR REPLACE: se a chave nova já tinha algo (raro), fica o que veio do livro antigo.
     await DB.prepare('UPDATE OR REPLACE book_days SET book_key = ? WHERE user_id = ? AND book_key = ?').bind(to, id, from).run().catch(noBookDays);
@@ -126,10 +127,18 @@ export async function onRequestPost({ request, env }) {
       if (o) { await env.IMAGES.put(b.key, await o.arrayBuffer(), { httpMetadata: o.httpMetadata, customMetadata: { bookKey: to } }); await env.IMAGES.delete(a.key); }
     }
     await DB.prepare('UPDATE OR REPLACE book_covers SET hash = ?, book_key = ? WHERE user_id = ? AND hash = ?').bind(b.hash, to, id, a.hash).run();
-  }
+    // O endereço da capa leva o código da chave: posts, resenhas e estantes passam a apontar para o novo.
+    const sql = (table, col, own) => DB.prepare(`UPDATE ${table} SET ${col} = replace(${col}, ?1, ?2) WHERE ${own} AND instr(${col}, ?1) > 0`).bind(a.hash, b.hash, id);
+    await DB.batch([sql('posts', 'book_cover', 'user_id = ?3'), sql('reviews', 'cover_url', 'user_id = ?3'), sql('shelf_books', 'cover', myShelves.replace('?', '?3'))]);
+    covers = [a.hash, b.hash];
+  } else await DB.prepare(`UPDATE reviews SET title = ?1, author = ?2, cover_url = CASE WHEN ?3 <> '' THEN ?3 ELSE cover_url END WHERE user_id = ?4 AND book_key = ?5`).bind(title, author, cover, id, from).run(); // só acento ou maiúscula
   // Estantes (Meus livros, Abandonados, Quero ler e as suas) usam outra chave: título|autor.
   const sFrom = shelfKey(str(d.fromTitle, 300), str(d.fromAuthor, 200)), sTo = shelfKey(title, author);
   await DB.prepare(`UPDATE OR REPLACE shelf_books SET book_key = ?1, title = ?2, author = ?3, cover = CASE WHEN ?4 <> '' THEN ?4 ELSE cover END WHERE book_key = ?5 AND ${myShelves.replace('?', '?6')}`)
     .bind(sTo, title, author, cover, sFrom, id).run();
-  return json({ ok: true });
+  // Posts já publicados sobre o livro: o nome e o autor acompanham (o que está desenhado em adesivo não muda).
+  const named = (await DB.prepare('SELECT DISTINCT book_title AS t, book_author AS a FROM posts WHERE user_id = ? AND book_title IS NOT NULL').bind(id).all()).results.filter(p => shelfKey(p.t, p.a) === sFrom);
+  if (named.length) await DB.batch(named.map(p => DB.prepare(`UPDATE posts SET book_title = ?1, book_author = ?2, book_cover = CASE WHEN ?3 <> '' THEN ?3 ELSE book_cover END WHERE user_id = ?4 AND book_title = ?5 AND book_author IS ?6`)
+    .bind(title, author || null, cover, id, p.t, p.a)));
+  return json({ ok: true, covers });
 }

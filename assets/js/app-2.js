@@ -383,6 +383,13 @@
   }
   window.rbImportExtras = async (list, withReviews) => {
     if (!me || !window.rbShelvesCall) return;
+    if (!window.rbMyShelves()) await window.rbShelvesCall().catch(() => {});
+    // Livro com o nome trocado aqui entra com o nome novo (senão voltaria repetido); o excluído não volta.
+    const known = new Map([...myBooks(), ...(shelvesNow() || []).flatMap(sh => sh.books)].map(b => [bookKey(b), b]));
+    list = list.flatMap(b => {
+      const k = bookKey(b); if (known.has(k) || !aliases.has(k)) return [b];
+      const now = known.get(aliases.get(k)); return now ? [{ ...b, title: now.title, author: now.author || '' }] : [];
+    });
     if (withReviews) await importReviews(list);
     const rows = list.filter(b => ['to-read', 'owned', 'dnf'].includes(b.status) && b.title);
     const have = new Set([...(mergeBase || []), ...(myLibrary || []), ...abandonedList].map(bookKey)); // já lido, lendo ou abandonado na conta: não volta para Quero ler
@@ -450,7 +457,7 @@
     if (other) return openOtherBook(b);
     const owned = !!b.owned, inSaga = takeSagaHere();
     openDialog(b.title, `<div class="rbp-bk">
-      <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div>
+      <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
       <dl class="rbp-bk-facts">${b.pages ? `<div><dt>Páginas</dt><dd>${fmt(b.pages)}</dd></div>` : ''}</dl>
       <p class="rbp-hint" style="text-align:center;margin-top:14px">${owned ? 'Está em Meus livros, ainda não lido.' : 'Você abandonou este livro.'}</p>
@@ -1726,7 +1733,7 @@
     ].filter(f => f[1]);
     const stars = half(b.rating), inSaga = takeSagaHere();
     openDialog(b.title, `<div class="rbp-bk">
-      <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar capa e páginas" title="Editar capa e páginas">${PENCIL}</button>${X_BTN}</div>
+      <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}
         <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
         ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
@@ -1770,14 +1777,15 @@
   }
   window.rbOpenOtherBook = b => openOtherBook(other?.books.find(x => bookKey(x) === bookKey(b)) || b);
   // Estantes suas (Quero ler e as que você criou) usam a mesma capa da estante de madeira.
+  window.rbMyCover = b => window.rbBookEdits.get(bookKey(b))?.cover || b.cover || ''; // a capa que a pessoa trocou vale nas listas dela
   window.rbShelfCover = b => cover({ title: b.title, author: b.author || '', coverUrl: b.cover || '' });
   // Livro de uma lista sua: vai para Meus livros como não lido (e sai do Quero ler), muda de lista ou sai dela.
   window.rbOpenMyShelfBook = (sb, shelf) => {
-    const b = { title: sb.title, author: sb.author || '', coverUrl: sb.cover || '' }, k = bookKey(b), want = shelf.kind === 'want';
+    const b = { title: sb.title, author: sb.author || '', coverUrl: window.rbMyCover(sb), cover0: sb.cover || '' }, k = bookKey(b), want = shelf.kind === 'want';
     const mine = (window.rbMyShelves() || []).filter(s => !s.owned && !s.abandoned);
     const have = myBooks().some(x => bookKey(x) === k) || (shelvesNow()?.find(sh => sh.owned)?.books || []).some(x => bookKey(x) === k);
     openDialog(b.title, `<div class="rbp-bk">
-      <div class="rbp-bk-bar">${X_BTN}</div>
+      <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
       <p class="rbp-hint" style="text-align:center;margin-top:14px">${have ? 'Este livro já está em Meus livros.' : `Já tem este livro? Ele vai para Meus livros como não lido${want ? ' e sai do Quero ler' : ''}.`}</p>
       ${have ? '' : '<button type="button" class="gf-pill rbp-bk-want" data-own>Adicionar aos Meus livros</button>'}
@@ -1786,6 +1794,10 @@
         .map(s => `<button type="button" class="rbf-btn" data-to="${s.id}"><span>${esc(s.name)}${s.private ? ' 🔒' : ''}</span><small>${fmt(s.books.length)}</small></button>`).join('')}<button type="button" class="rbf-btn" data-to="new">+ Nova lista</button></div>
     </div>`, d => {
       d.addEventListener('click', async e => {
+        if (e.target.closest('[data-edit]')) { // se ele também está na estante, edita o de lá (progresso e datas)
+          d.close();
+          return openBookEdit([...abandonedList, ...myBooks(), ...ownedList].find(x => bookKey(x) === k) || { ...b, pages: window.rbBookEdits.get(k)?.pages || 0, listed: true });
+        }
         const btn = e.target.closest('[data-own], [data-drop], [data-to], [data-move]');
         if (!btn) return;
         if (btn.matches('[data-move]')) {
@@ -1793,7 +1805,7 @@
           if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
           return;
         }
-        const call = window.rbShelvesCall, book = { title: b.title, author: b.author, cover: b.coverUrl }, own = btn.matches('[data-own]');
+        const call = window.rbShelvesCall, book = { title: b.title, author: b.author, cover: b.cover0 }, own = btn.matches('[data-own]');
         let to = btn.dataset.to, name = to === undefined ? '' : btn.querySelector('span')?.textContent;
         if (to === 'new') {
           name = await window.rbPopup({ title: 'Nova lista', text: 'Que nome ela vai ter?', ok: 'Criar e mover', cancel: 'Cancelar', value: '' });
@@ -1895,9 +1907,12 @@
     try { localStorage.setItem(ALIAS_KEY, JSON.stringify(Object.fromEntries([...aliases].slice(-2000)))); } catch {}
   }
   // Leva (ou apaga, sem `to`) o que está guardado neste aparelho com a chave do livro.
-  function moveLocal(from, to, info) {
+  // covers: [código antigo, código novo] da capa enviada pela pessoa, que faz parte do endereço dela.
+  function moveLocal(from, to, info, covers) {
     const e = window.rbBookEdits.get(from); window.rbBookEdits.delete(from);
-    if (to && e) window.rbBookEdits.set(to, { ...e, bookKey: to });
+    if (to && e) window.rbBookEdits.set(to, { ...e, bookKey: to, ...(e.cover && covers ? { cover: e.cover.replace(...covers) } : {}) });
+    const run = focusRun(); if (run?.key === from) setFocusRun(to ? { ...run, key: to } : null);
+    if (focusKey === from) focusKey = to || '';
     for (const m of [bookDays, focusData]) if (m && from in m) { if (to) m[to] = m[from]; delete m[from]; }
     const r = reviews?.get(from);
     if (r) { reviews.delete(from); if (to) reviews.set(to, { ...r, ...info, bookKey: to }); }
@@ -1945,12 +1960,15 @@
     openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
       <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
-        <div class="rbp-bked-side"><strong data-t>${esc(b.title)}</strong><span data-a${b.author ? '' : ' hidden'}>${esc(b.author || '')}</span>
-          <div class="rbp-bked-btns"><button type="button" class="rbp-bked-btn" data-find>Buscar capa</button><button type="button" class="rbp-bked-btn" data-pick>Enviar foto</button><button type="button" class="rbp-bked-btn" data-edition>Trocar edição</button></div>
+        <div class="rbp-bked-side"><div class="rbp-bked-btns"><button type="button" class="rbp-bked-btn" data-find>Buscar capa</button><button type="button" class="rbp-bked-btn" data-pick>Enviar foto</button><button type="button" class="rbp-bked-btn" data-edition>Trocar edição</button></div>
           <p class="rbp-hint" data-ed-note hidden></p>
           ${edit.cover ? '<button type="button" class="rbp-bked-link" data-reset>Voltar à capa original</button>' : ''}</div></div>
       <p class="rbp-hint">A capa nova aparece no seu perfil e nos seus posts sobre este livro.</p>
       <div class="rbp-bked-fields">
+        <label><span class="rbp-flabel">Nome do livro</span>
+          <span class="rbp-input"><input name="title" type="text" maxlength="300" autocomplete="off" required value="${esc(b.title)}"></span></label>
+        <label><span class="rbp-flabel">Autor</span>
+          <span class="rbp-input"><input name="author" type="text" maxlength="200" autocomplete="off" placeholder="Nome do autor" value="${esc(b.author || '')}"></span></label>
         <label><span class="rbp-flabel">Páginas da sua edição</span>
           <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
         ${reading ? `<label><span class="rbp-flabel">Página em que você está</span>
@@ -1962,7 +1980,7 @@
       ${read ? '<button type="button" class="rbp-bked-link" data-unfinish>Ainda não terminei este livro</button>' : ''}
       <p class="rbp-err" hidden></p>
       <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
-      <button type="button" class="rbp-bked-link rbp-bked-del" data-delete>Excluir livro</button>
+      ${b.listed ? '' : '<button type="button" class="rbp-bked-link rbp-bked-del" data-delete>Excluir livro</button>'}
     </form>`, d => {
       const f = d.querySelector('form'), err = d.querySelector('.rbp-err'), prev = d.querySelector('[data-prev]');
       d.addEventListener('click', async e => {
@@ -1982,8 +2000,8 @@
             ed = pick;
             if (ed.pages) f.elements.pages.value = ed.pages;
             if (f.elements.cur && ed.pages && Number(f.elements.cur.value) > ed.pages) f.elements.cur.value = ed.pages;
-            const { title, author } = edInfo(ed, b), a = d.querySelector('[data-a]');
-            d.querySelector('[data-t]').textContent = title; a.textContent = author; a.hidden = !author;
+            const { title, author } = edInfo(ed, b);
+            f.elements.title.value = title; f.elements.author.value = author;
             const note = d.querySelector('[data-ed-note]');
             note.textContent = `Nova edição: ${[ed.pages ? `${fmt(ed.pages)} páginas` : '', ed.publisher, ed.year].filter(Boolean).join(' • ') || 'escolhida'}. Toque em Salvar para trocar.`; note.hidden = false;
             const out = ed.coverUrl && await window.rbCoverBlob(ed.coverUrl);
@@ -1993,24 +2011,29 @@
         if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); e.target.closest('[data-reset]').hidden = true; }
       });
       d.querySelector('[data-unfinish]')?.addEventListener('click', () => { d.close(); unfinish(b); });
-      d.querySelector('[data-delete]').addEventListener('click', () => { d.close(); deleteBook(b); });
+      d.querySelector('[data-delete]')?.addEventListener('click', () => { d.close(); deleteBook(b); });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         const start = f.elements.start?.value, end = f.elements.end?.value;
         if (start && end && end < start) { err.textContent = 'A data de término é antes do início.'; err.hidden = false; return; }
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try {
-          // Edição nova: o livro passa a ter o título, o autor, o ISBN e a capa dela; nota, resenha, progresso e estantes vão junto.
+          // Nome, autor ou edição nova (que traz ISBN e capa): nota, resenha, progresso e estantes vão junto.
           let k = key, bk = b;
-          if (ed) {
-            const { title, author } = edInfo(ed, b), isbn = ed.isbn13 || ed.isbn10 || (ed.isbns || [])[0] || '';
-            const url = String(ed.coverUrl || '').startsWith('https://') ? ed.coverUrl : '', to = bookKey({ title, author });
-            if (to !== key && haveKey(to)) throw new Error(`“${title}” já está na sua estante. Exclua este livro em vez de trocar a edição.`);
-            await api('/api/books', { action: 'rename', from: key, to, fromTitle: b.title, fromAuthor: b.author || '', title, author, cover: url }, 'POST');
-            if (to !== key) { setAlias(key, to); moveLocal(key, to, { title, author, ...(url ? { coverUrl: url } : {}) }); }
+          const title = f.elements.title.value.trim(), author = f.elements.author.value.trim();
+          if (!title) throw new Error('Informe o nome do livro.');
+          const renamed = title !== b.title || author !== (b.author || '');
+          if (ed || renamed) {
+            const isbn = ed?.isbn13 || ed?.isbn10 || (ed?.isbns || [])[0] || '';
+            const url = String(ed?.coverUrl || '').startsWith('https://') ? ed.coverUrl : '', to = bookKey({ title, author });
+            if (to !== key && haveKey(to)) throw new Error(`“${title}” já está na sua estante. Exclua este livro em vez de mudar o nome dele.`);
+            const { covers } = await api('/api/books', { action: 'rename', from: key, to, fromTitle: b.title, fromAuthor: b.author || '', title, author, cover: url }, 'POST');
+            const info = { title, author, ...(url ? { coverUrl: url } : {}) };
+            if (to !== key) { setAlias(key, to); moveLocal(key, to, info, covers); }
+            else if (reviews?.get(key)) reviews.set(key, { ...reviews.get(key), ...info });
             const patch = { title, author, ...(isbn ? { isbn } : {}), ...(url ? { coverUrl: url, cover0: url } : {}), ...(isbn && isbn !== b.isbn ? { series: '', saga: null } : {}) };
             if (myBooks().some(x => bookKey(x) === key)) await changeBook(key, patch);
-            if (b.shelfId) await window.rbShelvesCall?.().catch(() => {});
+            await window.rbShelvesCall?.().catch(() => {}); // o mesmo livro pode estar também numa lista
             k = to; bk = { ...b, ...patch };
           }
           const next = { ...(window.rbBookEdits.get(k) || { bookKey: k }) };
@@ -2036,7 +2059,9 @@
           if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(k, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
           window.rbRefreshStats && window.rbRefreshStats();
           d.close(); renderProfile(); window.rbSyncLibrary();
+          if (ed || renamed) window.rbReloadFeed?.(); // os posts sobre o livro também mudaram
           if (ed && k !== key) window.rbToast?.(`Edição trocada: agora é “${bk.title}”`);
+          else if (renamed) window.rbToast?.(`“${bk.title}” foi atualizado`);
           party && party();
         } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
