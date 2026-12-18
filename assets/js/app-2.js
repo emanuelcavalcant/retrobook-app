@@ -1009,6 +1009,7 @@
       reviews = new Map((await r.json()).reviews.map(x => [x.bookKey, x]));
     } catch { reviewsError = true; reviews = null; }
     reviewsLoading = false;
+    window.rbRedrawStudio?.(); // a resenha aparece no story do livro
     renderProfile(); // as notas das estrelas entram na nota média, no top 3 e nas estatísticas
   }
 
@@ -2169,7 +2170,7 @@
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
-        try { await api('/api/clear', { confirm: 'LIMPAR' }, 'POST'); sessionStorage.setItem('rb_after_login', '1'); location.reload(); }
+        try { await api('/api/clear', { confirm: 'LIMPAR' }, 'POST'); localStorage.removeItem('rb_opinioes'); sessionStorage.setItem('rb_after_login', '1'); location.reload(); }
         catch (ex) { err.textContent = ex.message || 'Não foi possível limpar. Tente de novo.'; err.hidden = false; btn.disabled = false; }
       });
     });
@@ -2775,6 +2776,7 @@
   window.rbOpenDialog = openDialog;
   window.rbRegisterReading = b => openRegisterReading(b);
   window.rbOpenPages = b => openPagesDialog(b);
+  window.rbReviewOf = b => { if (me && !reviews && !reviewsError) loadReviews(); return reviews?.get(bookKey(b))?.body || ''; };
   window.rbOpenReview = b => openReviewDialog(b, reviews?.get(bookKey(b)) || null);
 
   $('rbProfile').addEventListener('click', e => {

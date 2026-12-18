@@ -22,7 +22,7 @@ const brFirst = e => (/^97(885|865)/.test(e.isbn_13 || '') ? 0 : 1) + (e.image?.
 const book = (b, e) => {
   const isbn13 = e?.isbn_13 || '', isbn10 = e?.isbn_10 || '';
   return {
-    title: e?.title || b.title || '', author: b.author || 'Autor Desconhecido', pages: Number(e?.pages || b.pages || 0), genre: b.genre || '',
+    title: e?.title || b.title || '', author: b.author || 'Autor Desconhecido', pages: Number(e?.pages || b.pages || 0), genre: b.genre || '', genres: b.genres || [],
     year: (e?.release_date || '').slice(0, 4) || b.year || '', publisher: e?.publisher?.name || '',
     isbn13, isbn10, isbns: [isbn13, isbn10].filter(Boolean), coverUrl: e?.image?.url || b.cover || '', source: 'Hardcover',
   };
@@ -71,7 +71,7 @@ function pick(q, docs, pt, all) {
   const good = docs.filter(x => (x.author_names || []).length || x.image?.url).sort((x, y) => (pt.has(Number(y.id)) ? 1 : 0) - (pt.has(Number(x.id)) ? 1 : 0));
   const seenBook = new Set(); // o catálogo repete livros: mesmo título e autor aparece uma vez só
   return relevant(q, good, pt).flatMap(x => {
-    const base = { title: x.title, author: (x.author_names || [])[0], pages: x.pages, year: x.release_year ? String(x.release_year) : '', genre: (x.genres || [])[0] || '', cover: x.image?.url };
+    const base = { title: x.title, author: (x.author_names || [])[0], pages: x.pages, year: x.release_year ? String(x.release_year) : '', genre: (x.genres || [])[0] || '', genres: (x.genres || []).slice(0, 8), cover: x.image?.url };
     const eds = (pt.get(Number(x.id)) || []).sort((a, b) => brFirst(a) - brFirst(b));
     const first = book(base, eds[0]), id = words(`${first.title} ${first.author}`).join(' ');
     if (seenBook.size > 9 || seenBook.has(id)) return [];
@@ -113,7 +113,7 @@ export async function onRequestGet({ request, env }) {
   const params = new URL(request.url).searchParams, qs = params.getAll('q').map(q => q.trim().slice(0, 120)).slice(0, MAX);
   const all = params.get('ed') === '1'; // ed=1: cada edição em português vira um resultado (para escolher pela quantidade de páginas)
   const token = (env.HARDCOVER_TOKEN || '').trim();
-  const keyOf = q => new Request(`https://retrobook.cache/search-v7${all ? '-ed' : ''}/${encodeURIComponent(q.toLowerCase())}`);
+  const keyOf = q => new Request(`https://retrobook.cache/search-v8${all ? '-ed' : ''}/${encodeURIComponent(q.toLowerCase())}`);
   const lists = await Promise.all(qs.map(async q => q.length < 2 || !token ? [] : (await (await caches.default.match(keyOf(q)))?.json())?.books));
   const todo = qs.map((_, n) => n).filter(n => !lists[n]);
   let failed = false;

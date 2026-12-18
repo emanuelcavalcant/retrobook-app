@@ -2197,6 +2197,11 @@
     @media (max-width: 600px) { .rbs-acc:not(.rb-ours) { padding: 12px; } .rbs-acc:not(.rb-ours) small { display: none; } .rb-ours, .rb-ours:hover { padding: 16px 18px; } }
     @media (prefers-reduced-motion: reduce) { .rbs-acc, .rb-ours-books i { transition: none; } }
     .rbs-step .thumbs-strip { margin: 0; }
+    .rbs-opinion[hidden] { display: none; }
+    .rbs-opinion-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 700; }
+    .rbs-opinion-h span, .rbs-opinion p { font-size: 13px; font-weight: 500; color: var(--muted); margin: 0; }
+    .rbs-opinion textarea { width: 100%; box-sizing: border-box; min-height: 130px; resize: vertical; border: 1px solid var(--border-strong); border-radius: 14px; padding: 12px; font-size: 16px; line-height: 1.5; background: var(--surface-warm); color: var(--text); }
+    .rbs-opinion textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
     .rbs-step .format-tabs, .rbs-step .status-tabs { margin-top: 0; }
     .rbs-preview .visibility-bar { margin: 0; max-width: none; padding: 8px 10px; justify-content: space-around; }
     /* Com uma arte aberta, a prévia vem primeiro: a fonte dos livros desce e a galeria fica recolhida num botão. */
@@ -3088,6 +3093,11 @@
               <span class="stage-counter" id="stageCounter">( 01 / 09 )</span>
             </div></div>
                 <div class="thumbs-strip" id="thumbsStrip"></div>
+              </section>
+              <section class="rbs-step rbs-opinion" id="opinionBox" hidden>
+                <div class="rbs-opinion-h"><label for="opinionInput" id="opinionLabel">Minha opinião</label><span id="opinionCount" aria-live="off">0/1000</span></div>
+                <textarea id="opinionInput" maxlength="1000" rows="5" aria-describedby="opinionHint"></textarea>
+                <p id="opinionHint">Vale só para este story: sua resenha no Perfil não muda. Fica salva neste aparelho.</p>
               </section>
               <section class="rbs-step rbs-custom" aria-labelledby="rbsCustomTitle">
                 <div class="rbs-step-h"><span>4</span><h3 id="rbsCustomTitle">Personalize</h3></div>

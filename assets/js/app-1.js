@@ -52,9 +52,12 @@
       { id: 'editorial-grid-livro', name: '03 Editorial Grid', title: 'Livro Único', sub: 'Diário de leitura editorial cinza com capa 2:3 e ficha' },
       { id: 'bilhete-holo', name: '04 Bilhete Holo', title: 'Livro Único', sub: 'Ingresso holográfico perfurado' },
       { id: 'checkpoint-mint-livro', name: '05 Checkpoint Mint', title: 'Livro Único', sub: 'Cartas ciano-menta inclinadas + capa 2:3 + ficha da leitura' },
-      { id: 'nossa-leitura', name: '06 Nossa Leitura', title: 'Livro Único', sub: 'Papel creme com capa inclinada e o progresso no fio, no estilo da Nossa Retrospectiva' }
+      { id: 'nossa-leitura', name: '06 Nossa Leitura', title: 'Livro Único', sub: 'Papel creme com capa inclinada e o progresso no fio, no estilo da Nossa Retrospectiva' },
+      { id: 'resenha-escura', name: '07 Resenha Escura', title: 'Livro Único', sub: 'Capa, números da leitura, sua resenha e os gêneros, em fundo escuro', story: true },
+      { id: 'resenha-clara', name: '08 Resenha Clara', title: 'Livro Único', sub: 'A mesma ficha com a sua resenha, em papel claro', story: true }
     ]
   };
+  const STICKER_TEMPLATES = TEMPLATES_BY_OCCASION.single.filter(t => !t.story); // story: modelo que só existe em Story
 
   const SPECIAL_BOOKS_CATALOG = [
     {
@@ -1581,13 +1584,13 @@ function getTodayFormatted() {
     const base = TEMPLATES_BY_OCCASION[occasion] || [];
     if (occasion !== 'single') return base;
     const isSticker = state.singleFormat === 'sticker';
-    const mappedBase = isSticker ? base.map(t => ({ ...t, name: `${t.name} (Adesivo)`, sub: `Adesivo 3:1 • ${t.sub}` })) : base;
+    const mappedBase = isSticker ? STICKER_TEMPLATES.map(t => ({ ...t, name: `${t.name} (Adesivo)`, sub: `Adesivo 3:1 • ${t.sub}` })) : base;
     const spec = getSpecialBookForBook(singleBook);
     if (!spec) return mappedBase;
     return [
       ...mappedBase,
       {
-        id: `especial-${spec.id}`, name: `07 ★ ${spec.shortTitle}`, title: 'Livro Único',
+        id: `especial-${spec.id}`, name: `${String(mappedBase.length + 1).padStart(2, '0')} ★ ${spec.shortTitle}`, title: 'Livro Único',
         sub: `${isSticker ? 'Adesivo 3:1 bônus: ' : 'Modelo bônus exclusivo: '}${spec.title}`,
         isBonus: true, specialSpec: spec
       }
@@ -3984,6 +3987,12 @@ function getTodayFormatted() {
     author: '#1B1613', thick: '#1A1612', fast: '#171411', avg: '#1D1915', base: '#2A241E', grid: 'rgba(244,237,226,0.04)', badge: 'rgba(212,138,92,0.18)', badgeInk: '#F0BE9A', star: '#E3A57D', starOff: 'rgba(244,237,226,0.18)' };
   const TORRE_LIGHT = { bg: '#FAF5EE', bg2: '#F5EFE6', ink: '#382E2A', muted: '#73655F', dim: '#857469', accent: '#B8765E', rule: 'rgba(56,46,42,0.13)', frame: 'rgba(207,160,140,0.55)', feat: '#FBECE4', prof: '#F6EDE4', eq1: '#FCF2D9', eq2: '#F9E8C3', eqInk: '#382E2A', eqSub: '#69573F', eqPill: 'rgba(105,87,63,0.12)',
     author: '#E8EFF5', thick: '#EBF2EC', fast: '#F1ECF7', avg: '#F7EFE8', base: '#D8C8B8', grid: 'rgba(207,160,140,0.10)', badge: 'rgba(184,118,94,0.15)', badgeInk: '#8F4F38', star: '#B8765E', starOff: 'rgba(56,46,42,0.16)' };
+  function torreBg(c, T) {
+    const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, T.bg); bg.addColorStop(1, T.bg2); c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    c.strokeStyle = T.grid; c.lineWidth = 1; c.beginPath();
+    for (let g = 68; g < H; g += 68) { c.moveTo(0, g); c.lineTo(W, g); if (g < W) { c.moveTo(g, 0); c.lineTo(g, H); } } c.stroke();
+    roundRect(c, 28, 28, W - 56, H - 56, 26, null, T.frame, 2);
+  }
   function drawTorre(c, s, isDark, showStats, showStars) {
     ensureOursFonts();
     const T = isDark ? TORRE_DARK : TORRE_LIGHT, L = 64, R = W - L, serif = z => `700 ${z}px "Fraunces", Georgia, serif`, mono = z => `600 ${z}px "JetBrains Mono", monospace`, monoB = oMono, sans = z => `600 ${z}px "Plus Jakarta Sans", sans-serif`;
@@ -3991,10 +4000,7 @@ function getTodayFormatted() {
     const avg = s.avgPages || 300, books = s.readBooks.map(b => ({ b, cm: torreCm(b.pages || avg) })).sort((x, y) => y.cm - x.cm), n = books.length, total = books.reduce((a, x) => a + x.cm, 0);
     const box = (x, y, w, h, r, fill) => roundRect(c, x, y, w, h, r, fill, T.rule, 2), rule = (x0, x1, y) => { c.strokeStyle = T.rule; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); };
 
-    const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, T.bg); bg.addColorStop(1, T.bg2); c.fillStyle = bg; c.fillRect(0, 0, W, H);
-    c.strokeStyle = T.grid; c.lineWidth = 1; c.beginPath();
-    for (let g = 68; g < H; g += 68) { c.moveTo(0, g); c.lineTo(W, g); if (g < W) { c.moveTo(g, 0); c.lineTo(g, H); } } c.stroke();
-    roundRect(c, 28, 28, W - 56, H - 56, 26, null, T.frame, 2);
+    torreBg(c, T);
 
     oBrand(c, L, 68, T);
     rule(L, R, 138);
@@ -4071,6 +4077,94 @@ function getTodayFormatted() {
     oLine(c, m1, cx, cy - 82, cw, 72, 48, serif, T.ink); oText(c, m2, cx, cy - 30, 'italic 500 46px "Fraunces", Georgia, serif', T.accent);
 
     rule(L, R, 1824); oText(c, '*estimativa: papel comum + capa brochura', L, 1860, mono(16), T.dim); oText(c, 'retrobookapp.pages.dev', R, 1860, monoB(19), T.ink, 'right');
+  }
+  // ---------- Resenha: um livro só (concluído ou em andamento), com o fundo e as cores da Torre ----------
+  // Etiquetas do catálogo (em inglês) que viram gênero na arte; as outras não aparecem.
+  const GENRE_TAGS = { 'fantasy': 'Fantasia', 'dark fantasy': 'Fantasia Sombria', 'science fiction': 'Ficção Científica', 'romance': 'Romance', 'historical fiction': 'Ficção Histórica', 'contemporary': 'Contemporâneo', 'lgbtq': 'LGBTQIA+', 'lgbtq+': 'LGBTQIA+', 'queer': 'LGBTQIA+', 'young adult': 'Jovem Adulto', 'young adult fiction': 'Jovem Adulto', 'juvenile fiction': 'Infantojuvenil', 'children': 'Infantil',
+    'magical realism': 'Realismo Mágico', 'adventure': 'Aventura', 'horror': 'Terror', 'thriller': 'Suspense', 'suspense': 'Suspense', 'mystery': 'Mistério', 'crime': 'Policial', 'dystopian': 'Distopia', 'dystopia': 'Distopia', 'classics': 'Clássicos', 'poetry': 'Poesia', 'drama': 'Drama', 'humor': 'Humor', 'war': 'Guerra', 'manga': 'HQ & Mangá', 'comics': 'HQ & Mangá', 'graphic novels': 'HQ & Mangá',
+    'biography': 'Biografia', 'memoir': 'Memórias', 'autobiography': 'Autobiografia', 'history': 'História', 'philosophy': 'Filosofia', 'psychology': 'Psicologia', 'self-help': 'Autoajuda', 'self help': 'Autoajuda', 'business': 'Negócios', 'religion': 'Religião', 'nonfiction': 'Não Ficção', 'fiction': 'Ficção' };
+  function pickGenres(own, tags) {
+    const HQ = 'HQ & Mangá', found = tags.map(t => GENRE_TAGS[String(t).trim().toLowerCase()]), isHq = own === HQ || found[0] === HQ;
+    const all = [...new Set([own, ...found.slice(0, 7)])].filter(g => g && (g !== HQ || isHq)), named = all.filter(g => !/^(Literatura & )?Ficção$/.test(g));
+    return (named.length ? named : all).slice(0, 4);
+  }
+  const genreTagsOf = new Map(); // título e autor -> etiquetas do catálogo
+  // Pede as etiquetas uma vez por livro e redesenha quando chegam; sem resposta, fica só o gênero da conta.
+  function askGenreTags(b) {
+    const key = `${norm(b.title)}::${norm(b.author)}`, by = t => norm(String(t || '').split(',')[0]), name = t => norm(String(t || '').replace(/\s*[:(].*$/, ''));
+    if (!b.title || genreTagsOf.has(key)) return genreTagsOf.get(key) || [];
+    genreTagsOf.set(key, []);
+    fetch(`/api/search?q=${encodeURIComponent(`${b.title.replace(/\s*\(.*$/, '')} ${String(b.author || '').split(',')[0]}`.trim())}`).then(r => r.json()).then(d => {
+      const hit = (d.books || []).find(x => x.genres?.length && name(x.title) === name(b.title) && (!b.author || by(x.author) === by(b.author)));
+      if (hit) { genreTagsOf.set(key, hit.genres); window.rbRedrawStudio(); }
+    }).catch(() => {});
+    return [];
+  }
+  // Opinião no story: o que a pessoa escreveu no Estúdio ou, sem isso, a resenha do Perfil. 1000 caracteres cabem inteiros até na leitura em andamento com duas fileiras de gêneros (letra 22).
+  const OPINION_MAX = 1000;
+  function clipOpinion(t) {
+    const s = String(t || '').replace(/\s+/g, ' ').trim(); if (s.length <= OPINION_MAX) return s;
+    const cut = s.slice(0, OPINION_MAX - 1), at = cut.lastIndexOf(' '); return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s,;:.]+$/, '')}…`;
+  }
+  const opinionKey = b => `${window.rbMe?.handle || ''}|${norm(b.title)}::${norm(b.author)}`;
+  const readOpinions = () => { try { return JSON.parse(localStorage.getItem('rb_opinioes')) || {}; } catch { return {}; } };
+  const opinionOf = b => clipOpinion(readOpinions()[opinionKey(b)] || window.rbReviewOf?.(b));
+  const opinionBox = document.getElementById('opinionBox'), opinionInput = document.getElementById('opinionInput');
+  function syncOpinionBox() {
+    const b = state.occasion === 'single' && state.stats?.singleBook, on = Boolean(b) && /^resenha-/.test(getActiveTemplatesList()[state.activeIndex]?.id || '');
+    opinionBox.hidden = !on; if (!on) return;
+    const reading = getSingleReadingMetrics(b).isReading;
+    document.getElementById('opinionLabel').textContent = reading ? 'O que estou achando' : 'Minha opinião';
+    opinionInput.placeholder = reading ? 'Conte o que você está achando até aqui…' : 'Conte o que você achou do livro…';
+    if (document.activeElement !== opinionInput) opinionInput.value = opinionOf(b);
+    document.getElementById('opinionCount').textContent = `${opinionInput.value.length}/${OPINION_MAX}`;
+  }
+  opinionInput.addEventListener('input', () => {
+    const b = state.stats?.singleBook; if (!b) return;
+    const all = readOpinions(), k = opinionKey(b); if (opinionInput.value.trim()) all[k] = opinionInput.value; else delete all[k]; // campo vazio volta para a resenha do Perfil
+    try { localStorage.setItem('rb_opinioes', JSON.stringify(all)); } catch {}
+    window.rbRedrawStudio();
+  });
+  window.rbRedrawStudio = () => { if (state.stats && state.occasion === 'single') { renderAllThumbnails(); renderMainStory(); } };
+  function drawResenha(c, s, isDark, showStats, showStars) {
+    ensureOursFonts();
+    const T = isDark ? TORRE_DARK : TORRE_LIGHT, L = 64, R = W - L, sans = (z, w = 800) => `${w} ${z}px "Plus Jakarta Sans", sans-serif`, mono = z => `600 ${z}px "JetBrains Mono", monospace`;
+    const { b, read, pct, nums } = oBookFacts(s, showStats, showStars), days = getSingleReadingMetrics(b).days;
+    const text = s === state.stats ? opinionOf(b) : clipOpinion(b.review), genres = pickGenres(getBookGenre({ isbns: [], ...b }), s === state.stats ? askGenreTags(b) : []);
+    torreBg(c, T); oBrand(c, L, 68, T); oBrand(c, L, 1790, T); oText(c, 'retrobookapp.pages.dev', R, 1822, oMono(22), T.ink, 'right');
+
+    // Gêneros em cima do rodapé, de baixo para cima: `bottom` é onde o resto tem de parar.
+    const rows = [[]]; let x = 0; c.font = mono(24);
+    for (const g of genres) { const w = c.measureText(g).width + 24 * 1.9; if (x && x + w > R - L) { rows.push([]); x = 0; } rows[rows.length - 1].push([g, x]); x += w + 14; }
+    let bottom = 1740 - (genres.length ? rows.length * 66 : 0);
+    rows.forEach((r, i) => r.forEach(([g, gx]) => oPill(c, g, L + gx, bottom + i * 66, 24, T.badge, T.badgeInk, 'left', mono(24)))); bottom -= 44;
+
+    const cw = 380, ch = cw * 1.5, y0 = 176;
+    oCover(c, b, L + oHalf(cw, 2), y0 + ch / 2, cw, -2);
+    const tx = L + 2 * oHalf(cw, 2) + 44, tw = R - tx, widest = (ws, z) => { c.font = sans(z); return Math.max(...ws.map(w => c.measureText(w).width)); };
+    const [l1, l2] = read ? ['Leitura', 'concluída'] : ['Leitura em', 'andamento']; let z = 86; while (z > 30 && widest([l1, l2], z) > tw) z -= 2;
+    oText(c, l1, tx, y0 + z * 0.78, sans(z), T.ink, 'left', -1); oText(c, l2, tx, y0 + z * 1.84, sans(z), T.accent, 'left', -1);
+    let y = y0 + ch - 6;
+    if (showStars && b.rating > 0) { drawStarRow(c, b.rating, tx, y, 46, T.star, T.starOff); y -= 66; }
+    if (b.author) { oLine(c, b.author, tx, y, tw, 27, 19, mono, T.muted); y -= 52; }
+    let tz = 52; while (tz > 24 && widest(String(b.title).split(' '), tz) > tw) tz -= 2;
+    c.font = sans(tz); c.fillStyle = T.ink; c.textAlign = 'left'; const ls = getWrappedLines(c, b.title, tw, 4); ls.forEach((l, i) => c.fillText(l, tx, y - (ls.length - 1 - i) * tz * 1.14));
+
+    y = y0 + ch + 44;
+    if (nums.length) {
+      const w = (R - L - (nums.length - 1) * 18) / nums.length;
+      nums.forEach(([n, k], i) => { const nx = L + i * (w + 18); roundRect(c, nx, y, w, 138, 26, T.prof, T.rule, 2); oLine(c, n, nx + 30, y + 66, w - 60, 54, 30, sans, T.ink); oLine(c, k, nx + 30, y + 108, w - 48, 22, 15, mono, T.muted); });
+      y += 182;
+    }
+    if (!read) {
+      oText(c, 'progresso', L, y + 18, oMono(25), T.accent); if (days > 0) oText(c, `lendo há ${oNum(days)} ${days === 1 ? 'dia' : 'dias'}`, R, y + 18, mono(24), T.muted, 'right');
+      roundRect(c, L, y + 46, R - L, 30, 15, T.badge); if (pct > 0) roundRect(c, L, y + 46, Math.max(30, (R - L) * pct / 100), 30, 15, T.accent); y += 124;
+    }
+    if (!text) return;
+    oText(c, read ? 'minha opinião' : 'o que estou achando', L, y + 18, oMono(25), T.accent); y += 40;
+    // Texto curto fica sempre em 40; a letra só diminui quando ele não cabe mais (perto de 370 caracteres em andamento, 460 concluída), até 22.
+    let rz = 40, lines; for (;; rz--) { c.font = sans(rz, 600); lines = getWrappedLines(c, text, R - L, 999); if (rz <= 22 || lines.length * rz * 1.42 <= bottom - y) break; }
+    c.fillStyle = T.ink; c.textAlign = 'left'; getWrappedLines(c, text, R - L, Math.max(1, Math.floor((bottom - y) / (rz * 1.42)))).forEach((l, i) => c.fillText(l, L, y + rz + i * rz * 1.42));
   }
   function drawTemplateWrappedEditorial(c, s, isDark, showStats, showStars) {
     const bg = isDark ? '#141413' : '#EAEAE4', fg = isDark ? '#F5F5F0' : '#111111', muted = isDark ? '#A3A39E' : '#4B4B48', accent = isDark ? '#E8FF5A' : '#F44322', stripeColor = isDark ? '#2A2A27' : '#111111';
@@ -5870,6 +5964,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         else if (index === 2) drawEditorialGrid(c, s, 'individual', showStats, showStars);
         else if (index === 3) drawSingleBilheteHolo(c, s, showStats, showStars);
         else if (index === 5) drawSingleOurs(c, s, showStats, showStars);
+        else if (index === 6 || index === 7) drawResenha(c, s, index === 6, showStats, showStars);
         else drawSingleCheckpointMint(c, s, showStats, showStars);
       }
     } else {
@@ -6037,7 +6132,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       refreshContextSelectors(); computeStatsDataOnly(); buildThumbnailsStrip();
       updateSummarySentence(); renderGenreEditorUI(); syncSingleStarsUI(); syncSingleEditInputs();
 
-      if (spec) { apiStatusLine.textContent = `★ Modelo exclusivo "${spec.shortTitle}" liberado + 5 modelos padrão!`; apiStatusLine.classList.remove('hidden'); }
+      if (spec) { apiStatusLine.textContent = `★ Modelo exclusivo "${spec.shortTitle}" liberado + ${activeList.length - 1} modelos padrão!`; apiStatusLine.classList.remove('hidden'); }
       else if (book.coverSource) { apiStatusLine.textContent = `Capa carregada via ${book.coverSource} ✓`; apiStatusLine.classList.remove('hidden'); }
       else apiStatusLine.classList.add('hidden');
 
@@ -6429,8 +6524,8 @@ function getActiveFanSpec() {
   // GALERIA REAL & MODAL DE PREVIEW
   function getShowcaseItems(filter) {
     const specialItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({ occ: 'special', idx: i, name: sp.shortTitle, title: 'Edição Especial', occLabel: 'Especial', specialSpec: sp }));
-    const baseStickerItems = TEMPLATES_BY_OCCASION.single.map((t, i) => ({ occ: 'sticker', idx: i, name: t.name, title: 'Adesivo 3:1', occLabel: 'Adesivo 3:1', isSticker: true, specialSpec: null }));
-    const specialStickerItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({ occ: 'sticker', idx: TEMPLATES_BY_OCCASION.single.length + i, name: `★ ${sp.shortTitle}`, title: 'Adesivo Especial 3:1', occLabel: 'Especial 3:1', isSticker: true, specialSpec: sp }));
+    const baseStickerItems = STICKER_TEMPLATES.map((t, i) => ({ occ: 'sticker', idx: i, name: t.name, title: 'Adesivo 3:1', occLabel: 'Adesivo 3:1', isSticker: true, specialSpec: null }));
+    const specialStickerItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({ occ: 'sticker', idx: STICKER_TEMPLATES.length + i, name: `★ ${sp.shortTitle}`, title: 'Adesivo Especial 3:1', occLabel: 'Especial 3:1', isSticker: true, specialSpec: sp }));
     const stickerItems = [...baseStickerItems, ...specialStickerItems];
 
     if (filter === 'special') return specialItems;
@@ -6488,7 +6583,7 @@ function getActiveFanSpec() {
   function openTemplatePreviewModal(occ, idx) {
     if (occ === 'sticker') {
       modalCanvas.width = SW; modalCanvas.height = SH; modalCanvasWrap.classList.add('is-sticker');
-      const n = TEMPLATES_BY_OCCASION.single.length;
+      const n = STICKER_TEMPLATES.length;
       if (idx >= n) {
         const spec = SPECIAL_BOOKS_CATALOG[idx - n]; if (!spec) return;
         modalContext = { occasion: 'single', index: 5, specialSpec: spec, isSticker: true };
@@ -6496,7 +6591,7 @@ function getActiveFanSpec() {
         preloadSpecialArt(spec, true); renderSingleStickerTemplate(modalCtx, 5, buildSpecialPreviewStats(spec), true, true, spec);
       } else {
         modalContext = { occasion: 'single', index: idx, specialSpec: null, isSticker: true };
-        const item = TEMPLATES_BY_OCCASION.single[idx];
+        const item = STICKER_TEMPLATES[idx];
         previewModalTitle.textContent = `Adesivo 3:1 — ${item.name}`;
         renderTemplateByOccasion(modalCtx, 'single', idx, demoLanding.statsByOccasion.single, true, true, true);
       }
@@ -6571,6 +6666,7 @@ function getActiveFanSpec() {
       demoLanding.statsByOccasion.annual = buildStatsObject(demoLanding.booksAll, 'annual', 2026, 0, demoLanding.demoSingleKey, 'Leitor', true);
       demoLanding.statsByOccasion.monthly = buildStatsObject(demoLanding.booksAll, 'monthly', 2026, demoLanding.demoMonth, demoLanding.demoSingleKey, 'Leitor', true);
       demoLanding.statsByOccasion.single = buildStatsObject(demoLanding.booksAll, 'single', 2026, demoLanding.demoMonth, demoLanding.demoSingleKey, 'Leitor', true);
+      if (demoLanding.statsByOccasion.single?.singleBook) demoLanding.statsByOccasion.single.singleBook.review = 'Aqui entra a sua resenha: o que você achou da história, dos personagens e do final.';
     };
     rebuild();
     startHomeFanMotion();
@@ -6701,7 +6797,7 @@ function getActiveFanSpec() {
     };
     paint(0); introFrame = requestAnimationFrame(tick);
   }
-  function renderMainStory() { syncCanvasFormatUI(); renderTemplateByOccasion(mainCtx, state.occasion, state.activeIndex, state.stats); }
+  function renderMainStory() { syncCanvasFormatUI(); syncOpinionBox(); renderTemplateByOccasion(mainCtx, state.occasion, state.activeIndex, state.stats); }
 
   function refreshContextSelectors() {
     const readBooks = state.booksAll.filter(b => b.status === 'read');
@@ -6770,7 +6866,9 @@ function getActiveFanSpec() {
   }
   function switchSingleFormat(newFmt) {
     if (state.singleFormat === newFmt) return;
-    state.singleFormat = newFmt; buildThumbnailsStrip(); renderAllThumbnails(); renderMainStory();
+    const id = getActiveTemplatesList()[state.activeIndex]?.id; state.singleFormat = newFmt;
+    state.activeIndex = Math.max(0, getActiveTemplatesList().findIndex(t => t.id === id)); // o número do modelo especial muda de um formato para o outro
+    buildThumbnailsStrip(); renderAllThumbnails(); renderMainStory();
   }
   function setInputSourceMode(mode) {
     state.sourceType = mode;
