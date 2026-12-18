@@ -35,19 +35,26 @@ function shape(r, meId) {
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 
+// Livros que cada pessoa mandou para Abandonados: continuam como "lendo" na estante salva, então quem mostra a leitura atual tem de descontar.
+const LEFT = who => `SELECT s.user_id AS uid, b.book_key AS k FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id WHERE s.user_id IN (${who}) AND s.kind = 'custom' AND lower(trim(s.name)) = 'abandonados'`;
+// A leitura atual de cada pessoa (id -> livro): o primeiro "lendo" que não foi abandonado, como no perfil.
+export function currentReads(reading, left) {
+  const gone = new Set(left.map(r => `${r.uid} ${r.k}`)), out = new Map();
+  for (const r of reading) if (!out.has(r.uid) && !gone.has(`${r.uid} ${bookKey(r.title, r.author)}`)) out.set(r.uid, r);
+  return out;
+}
+
 // Quem tem story agora: id -> título do livro "lendo" de cada autor (fora os que foram para Abandonados).
 // shortcut: lê a estante inteira de cada autor da página (até 60); mesma saída das rodinhas se ficar pesado.
 async function storiesOf(env, ids) {
-  const out = new Map(); if (!ids.length) return out;
+  if (!ids.length) return new Map();
   const at = ids.map(() => '?').join(',');
   const [reading, left] = (await env.DB.batch([
     `SELECT l.user_id AS uid, json_extract(j.value, '$.title') AS title, json_extract(j.value, '$.author') AS author FROM user_library l, json_each(l.data) j
       WHERE l.user_id IN (${at}) AND json_extract(j.value, '$.status') = 'reading' ORDER BY l.user_id, j.key`,
-    `SELECT s.user_id AS uid, b.book_key AS k FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id WHERE s.user_id IN (${at}) AND s.kind = 'custom' AND lower(trim(s.name)) = 'abandonados'`
+    LEFT(at)
   ].map(sql => env.DB.prepare(sql).bind(...ids)))).map(r => r.results);
-  const gone = new Set(left.map(r => `${r.uid} ${r.k}`));
-  for (const r of reading) if (!out.has(r.uid) && !gone.has(`${r.uid} ${bookKey(r.title, r.author)}`)) out.set(r.uid, r.title);
-  return out;
+  return new Map([...currentReads(reading, left)].map(([uid, r]) => [uid, r.title]));
 }
 
 // "Para você": nota = gênero que você lê + novidade + curtidas + sorteio (muda a cada atualização).
@@ -107,14 +114,15 @@ export async function onRequestGet({ request, env }) {
         json_extract(j.value, '$.pct') AS pct, json_extract(j.value, '$.currentPage') AS cur, json_extract(j.value, '$.pages') AS pages
       FROM user_library l JOIN users u ON u.id = l.user_id, json_each(l.data) j
       WHERE l.user_id IN (${FOLLOWED}) AND ${NOT_BLOCKED('l.user_id')} AND json_extract(j.value, '$.status') = 'reading'
-      ORDER BY l.updated_at DESC LIMIT 200`).bind(user.id).all()).results;
-    const seen = new Set(), withLib = new Set((await env.DB.prepare(`SELECT user_id FROM user_library WHERE user_id IN (${FOLLOWED})`).bind(user.id).all()).results.map(r => r.user_id));
+      ORDER BY l.updated_at DESC, l.user_id, j.key LIMIT 200`).bind(user.id).all()).results;
+    const left = (await env.DB.prepare(LEFT(FOLLOWED)).bind(user.id).all()).results;
+    const withLib = new Set((await env.DB.prepare(`SELECT user_id FROM user_library WHERE user_id IN (${FOLLOWED})`).bind(user.id).all()).results.map(r => r.user_id));
     // Segundo story: páginas lidas em cada dia desta semana (segunda a domingo, horário de Brasília). Zera toda segunda.
     const t0 = today(), dow = new Date(`${t0}T12:00:00Z`).getUTCDay(), monday = new Date(Date.parse(`${t0}T12:00:00Z`) - ((dow + 6) % 7) * 864e5).toISOString().slice(0, 10);
     const week = new Map();
     for (const r of (await env.DB.prepare(`SELECT user_id AS uid, day, pages FROM reading_days WHERE user_id IN (${FOLLOWED}) AND day >= ?2 AND pages > 0`).bind(user.id, monday).all()).results)
       (week.get(r.uid) || week.set(r.uid, {}).get(r.uid))[r.day] = r.pages;
-    const fromLib = lib.filter(r => !seen.has(r.uid) && seen.add(r.uid)).map(({ uid, cur, pages, ...r }) => ({ ...r, kind: 'reading', pct: r.pct ?? 0, body: pages ? `Página ${cur || 0} de ${pages}` : '', week: week.get(uid) || {}, weekStart: monday }));
+    const fromLib = [...currentReads(lib, left).values()].map(({ uid, cur, pages, ...r }) => ({ ...r, kind: 'reading', pct: r.pct ?? 0, body: pages ? `Página ${cur || 0} de ${pages}` : '', week: week.get(uid) || {}, weekStart: monday }));
     const fromPosts = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) AND ${NB} ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results
       .filter(r => !withLib.has(r.userId)).map(r => ({ ...shape(r, user.id), week: week.get(r.userId) || {}, weekStart: monday }));
     return json({ posts: [...fromLib, ...fromPosts].slice(0, 30), refs: [], more: false });
