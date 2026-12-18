@@ -11,7 +11,7 @@ async function ensureNamed(env, userId, name) {
   const find = async () => (await env.DB.prepare(`SELECT id FROM shelves WHERE user_id = ? AND kind = 'custom' AND lower(trim(name)) = lower(?) ORDER BY id LIMIT 1`).bind(userId, name).first())?.id;
   return (await find()) || (await env.DB.prepare(`INSERT INTO shelves (user_id, name, kind, position, created_at) VALUES (?, ?, 'custom', 0, ?) RETURNING id`).bind(userId, name, Date.now()).first()).id;
 }
-const specialShelf = (env, userId, d) => d.owned ? ensureNamed(env, userId, OWNED) : d.abandoned ? ensureNamed(env, userId, ABANDONED) : null;
+const specialShelf = (env, userId, d) => d.owned ? ensureNamed(env, userId, OWNED) : d.abandoned ? ensureNamed(env, userId, ABANDONED) : d.want ? ensureWant(env, userId) : null;
 export const bookKey = (title, author) => `${title}|${author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9|]+/g, ' ').trim();
 
 async function ensureWant(env, userId) {
@@ -60,7 +60,7 @@ export async function onRequestGet({ request, env }) {
 // POST /api/shelves {action, ...}
 //   create {name} | rename {id, name} | private {id, on} | delete {id} | order {ids:[...]}
 //   add {shelfId?, owned?, abandoned?, book:{title, author, cover}} (sem shelfId = Quero ler; owned = Meus livros; abandoned = Abandonados)
-//   addMany {owned | abandoned, books:[...]} (os não lidos e os abandonados que vêm do CSV) | remove {shelfId, key} | sort {shelfId, keys:[...]}
+//   addMany {owned | abandoned | want, books:[...]} (os não lidos, os abandonados e os Quero ler que vêm do CSV) | remove {shelfId, key} | sort {shelfId, keys:[...]}
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para salvar livros.' }, 401);

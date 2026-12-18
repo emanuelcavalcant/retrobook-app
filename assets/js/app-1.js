@@ -889,7 +889,7 @@ function getTodayFormatted() {
       author: find(['autorretrobook', 'author', 'autor', 'autores', 'escritor']), isbn13: find(['isbn13', 'ean']), isbn: find(['isbn', 'isbn10']),
       pages: find(['numberofpages', 'paginaslidas', 'lidas', 'paginas', 'pages']),
       dateRead, dateAdded, rating: find(['notaretrobook', 'myrating', 'nota', 'avaliacao', 'rating']),
-      series: find(['series', 'serie', 'saga', 'colecao']), exclusiveShelf: find(['exclusiveshelf', 'status', 'situacao', 'estado']), bookshelves: find(['bookshelves', 'estante', 'estantes']),
+      series: find(['series', 'serie', 'saga', 'colecao']), exclusiveShelf: find(['exclusiveshelf', 'status', 'situacao', 'estado']), bookshelves: find(['bookshelves', 'estante', 'estantes']), owned: nh.indexOf('tenho'),
       genre: find(['genero', 'generos', 'categoria', 'categorias', 'genre']), readCount: find(['readcount']),
       curPage: find(['paginaatual', 'currentpage', 'paginaslidas', 'paginalida', 'lidoate', 'progresso', 'progress', 'porcentagem', 'percentual']), review, reviewDate
     };
@@ -937,8 +937,9 @@ function getTodayFormatted() {
     }
     if (ex.includes('currentlyreading') || ex === 'lendo' || ex === 'relendo') return 'currently-reading';
     if (ex.includes('didnotfinish') || ex.includes('dnf') || bs.includes('desist') || ex.includes('abandon')) return 'dnf';
-    if (ex.includes('toread') || ex.includes('queroler') || bs.includes('naolido')) return 'to-read';
-    return dateReadObj ? 'read' : 'to-read';
+    if (bs.includes('naolido') || bs.includes('meuslivros')) return 'owned'; // tem o livro e ainda não leu: Meus livros
+    if (ex.includes('toread') || ex.includes('queroler')) return 'to-read'; // lista Quero ler
+    return dateReadObj ? 'read' : 'owned';
   }
   function inferFallbackGenre(title, bookshelves) {
     const t = norm(title + ' ' + bookshelves);
@@ -984,6 +985,7 @@ function getTodayFormatted() {
         hasExplicitTitle: Boolean(title), author, hasExplicitAuthor: Boolean(get(cm.author)),
         isbn10: isbnPair.isbn10, isbn13: isbnPair.isbn13, isbns: isbnPair.list,
         pages, hasExplicitPages: pages > 0, currentPage: curPage, progressPct, hasCsvProgress: progressPct != null || curPage > 0, days, rating, status,
+        owned: /^(sim|s|x|1|true|yes)$/.test(norm(get(cm.owned ?? -1))), // "Quero ler" que a pessoa já tem entra nas duas listas
         readingState: status === 'currently-reading' ? 'reading' : 'finished',
         bookshelves: get(cm.bookshelves), explicitGenre: get(cm.genre), series: get(cm.series),
         yearFromStart: Boolean(!dateReadObj && eff), // sem data de término, o ano vem da data de início ou cadastro
@@ -2139,7 +2141,7 @@ function getTodayFormatted() {
   }
 
   // ---------- Conferência da importação: quantos livros entraram, quais foram lidos e de que ano ----------
-  const IMPORT_STATUS = [['read', 'Lido', 'Lidos'], ['currently-reading', 'Lendo', 'Lendo'], ['to-read', 'Quero ler', 'Quero ler'], ['dnf', 'Abandonado', 'Abandonados']];
+  const IMPORT_STATUS = [['read', 'Lido', 'Lidos'], ['currently-reading', 'Lendo', 'Lendo'], ['to-read', 'Quero ler', 'Quero ler'], ['owned', 'Não lido', 'Não lidos'], ['dnf', 'Abandonado', 'Abandonados']];
   function setImportStatus(b, status) {
     b.status = status; b.readingState = status === 'currently-reading' ? 'reading' : 'finished';
     if (!b.yearFromStart) return;
@@ -2168,7 +2170,7 @@ function getTodayFormatted() {
           ul.innerHTML = of(show).map(b => `<li><span><b>${escapeHtml(b.title)}</b><small>${escapeHtml([b.hasExplicitAuthor ? b.author : '', b.year || 'sem data'].filter(Boolean).join(' • '))}</small></span>
             <select class="clean-select" data-i="${list.indexOf(b)}" aria-label="Situação de ${escapeHtml(b.title)}">${IMPORT_STATUS.map(([k, one]) => `<option value="${k}"${k === b.status ? ' selected' : ''}>${one}</option>`).join('')}</select></li>`).join('') || '<li class="rbc-empty">Nenhum livro aqui.</li>';
           const notes = [];
-          if (!read.length) notes.push(`Nenhum livro está como lido${toProfile ? '.' : ', e as artes do ano e do mês usam só os lidos.'}${of('to-read').length ? ' <button type="button" data-all>Marcar os “Quero ler” como lidos</button>' : ''}`);
+          if (!read.length) notes.push(`Nenhum livro está como lido${toProfile ? '.' : ', e as artes do ano e do mês usam só os lidos.'}${of('to-read').length || of('owned').length ? ' <button type="button" data-all>Marcar os não lidos como lidos</button>' : ''}`);
           if (guessed) notes.push(`${n(guessed, 'livro lido não tem', 'livros lidos não têm')} data de término. Usamos a data de início para saber o ano.`);
           if (undated) notes.push(`${n(undated, 'livro lido está sem data', 'livros lidos estão sem data')}${toProfile ? '.' : ' e só aparece' + (undated === 1 ? '' : 'm') + ' em “Todos os anos”.'}`);
           $('.rbc-notes').innerHTML = notes.map(t => `<p>${t}</p>`).join('');
@@ -2182,7 +2184,7 @@ function getTodayFormatted() {
         d.addEventListener('click', e => {
           const tab = e.target.closest('[data-st]');
           if (tab) { show = tab.dataset.st; draw(); ul.scrollTop = 0; $(`[data-st="${show}"]`).focus(); }
-          if (e.target.closest('[data-all]')) { list.forEach(b => b.status === 'to-read' && setImportStatus(b, 'read')); show = 'read'; draw(); $('[data-st="read"]').focus(); }
+          if (e.target.closest('[data-all]')) { list.forEach(b => (b.status === 'to-read' || b.status === 'owned') && setImportStatus(b, 'read')); show = 'read'; draw(); $('[data-st="read"]').focus(); }
         });
         ul.addEventListener('change', e => {
           const at = [...ul.querySelectorAll('select')].indexOf(e.target), top = ul.scrollTop;

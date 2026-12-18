@@ -1292,7 +1292,8 @@
     /* Conferência da importação */
     .rbp-dialog .rbc { box-sizing: border-box; width: 100%; max-width: none; max-height: 92vh; max-height: 92dvh; } .rbc > :not(.rbc-list) { flex-shrink: 0; } @media (max-height: 700px) { .rbp-dialog .rbc { max-height: none; } .rbc .rbc-list { max-height: 40vh; } .rbc .actions { position: sticky; bottom: 0; margin-bottom: -22px; padding: 10px 0 14px; background: var(--surface); } }
     .rbc-sum { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); } .rbc-sum b { color: var(--text); }
-    .rbc-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .rbc-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    @media (max-width: 480px) { .rbc-tabs { grid-template-columns: repeat(6, 1fr); } .rbc-tabs button { grid-column: span 2; } .rbc-tabs button:nth-child(n+4) { grid-column: span 3; } }
     .rbc-tabs button { min-height: 56px; padding: 6px 2px; border: 1px solid var(--border-strong); border-radius: 14px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; } .rbc-tabs b { display: block; font-size: 18px; color: var(--text); }
     .rbc-tabs [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
     .rbc-notes { display: grid; gap: 6px; } .rbc-notes:empty { display: none; } .rbc-notes p { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); font-size: 13px; line-height: 1.45; }

@@ -24,6 +24,13 @@ test('data de início e data de leitura não se trocam', () => {
   assert.deepEqual(d(['Livro', 'Data']), [1, -1]);
   assert.deepEqual(d(['Livro', 'Data de cadastro']), [-1, 1]);
 });
+test('Quero ler, não lido e Tenho vão para a lista certa', () => {
+  const classify = vm.runInNewContext(`${src.match(/function norm\(str\).*/)[0]}; ${cutOut('  function classifyShelfStatus', '  function inferFallbackGenre')}; classifyShelfStatus`);
+  const st = (ex, bs = '', d = null) => classify(ex, bs, 0, d);
+  assert.deepEqual(['Quero ler', 'to-read', '', 'Não lido', 'Lido', 'Lendo', 'Abandonei'].map(x => st(x)), ['to-read', 'to-read', 'owned', 'owned', 'read', 'currently-reading', 'dnf']);
+  assert.deepEqual([st('to-read', 'não lido'), st('to-read', 'Meus livros'), st('', '', { year: 2020 })], ['owned', 'owned', 'read']);
+  assert.equal(autoMapColumns(['Título', 'Tenho']).owned, 1); assert.equal(autoMapColumns(['Title', 'Owned Copies']).owned, -1);
+});
 test('limpa o HTML, mantém as linhas e o texto com <3', () => {
   assert.equal(cleanReview('Amei <3<br/><br />Vocês &amp; <b>eu</b>').text, 'Amei <3\n\nVocês & eu');
   const big = cleanReview('palavra '.repeat(400)); assert.ok(big.cut && big.text.length <= 2000 && big.text.endsWith('palavra…'));

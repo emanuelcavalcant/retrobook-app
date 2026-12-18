@@ -384,11 +384,13 @@
   window.rbImportExtras = async (list, withReviews) => {
     if (!me || !window.rbShelvesCall) return;
     if (withReviews) await importReviews(list);
-    const rows = list.filter(b => (b.status === 'to-read' || b.status === 'dnf') && b.title);
-    const pick = st => rows.filter(b => b.status === st).map(b => ({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }));
-    const unread = pick('to-read'), dnf = pick('dnf');
+    const rows = list.filter(b => ['to-read', 'owned', 'dnf'].includes(b.status) && b.title);
+    const have = new Set([...(mergeBase || []), ...(myLibrary || []), ...abandonedList].map(bookKey)); // já lido, lendo ou abandonado na conta: não volta para Quero ler
+    const pick = f => rows.filter(f).map(b => ({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }));
+    const unread = pick(b => b.status === 'owned' || (b.status === 'to-read' && b.owned)), want = pick(b => b.status === 'to-read' && !have.has(bookKey(b))), dnf = pick(b => b.status === 'dnf');
     try {
       if (unread.length) await window.rbShelvesCall({ action: 'addMany', owned: true, books: unread });
+      if (want.length) await window.rbShelvesCall({ action: 'addMany', want: true, books: want });
       if (dnf.length) await window.rbShelvesCall({ action: 'addMany', abandoned: true, books: dnf });
     } catch {}
     // Páginas: as do CSV; sem elas, busca pelo ISBN. Livro que já tem páginas salvas na conta fica como está.
@@ -2164,7 +2166,7 @@
       openDialog('Atualizar leituras', `<form>
         <div class="rbp-dlg-head"><h3>Atualizar suas leituras?</h3>${X_BTN}</div>
         <p class="rbp-hint" style="font-size:14px">${n ? `Sua conta já tem <b>${fmt(n)} ${n === 1 ? 'livro' : 'livros'}</b>.` : 'Sua conta pode já ter leituras salvas.'} O CSV vai <b>se juntar</b> ao que já está na conta: livros novos entram e, em cada livro, fica a informação mais recente (a página mais adiantada; lido ganha de lendo).</p>
-        <p class="rbp-hint">Nada se perde: sequência, páginas por dia, livros registrados à mão, resenhas, estantes, posts, capas trocadas e páginas corrigidas. Os não lidos vão para Meus livros e os abandonados para Abandonados.</p>
+        <p class="rbp-hint">Nada se perde: sequência, páginas por dia, livros registrados à mão, resenhas, estantes, posts, capas trocadas e páginas corrigidas. Os não lidos vão para Meus livros, os “Quero ler” para a lista Quero ler e os abandonados para Abandonados.</p>
         <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Importar</button></div>
       </form>`, d => {
         d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); ok = true; d.close(); });
