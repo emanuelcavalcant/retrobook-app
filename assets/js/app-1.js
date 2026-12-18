@@ -873,22 +873,35 @@ function getTodayFormatted() {
   }
   function norm(str) { return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }
   function autoMapColumns(headers) {
-    const nh = headers.map(norm);
+    const all = headers.map(norm), isReview = h => /resenha|review/.test(h);
+    const review = all.findIndex(h => isReview(h) && !/data|date|nota|rating|titulo|title|link|url|spoiler|total|count|likes|curtidas/.test(h)), reviewDate = all.findIndex(h => isReview(h) && /data|date/.test(h));
+    const nh = all.map((h, i) => i === review || i === reviewDate ? '' : h); // "Data da resenha" não é a data da leitura
     const find = (patterns) => {
       for (const p of patterns) { const idx = nh.findIndex(h => h === p); if (idx !== -1) return idx; }
       for (const p of patterns) { const idx = nh.findIndex(h => h.includes(p)); if (idx !== -1) return idx; }
       return -1;
     };
+    const dateAdded = find(['dateadded', 'datainicio', 'datadeinicio', 'datacadastro', 'datadecadastro', 'iniciodaleitura', 'startdate', 'datestarted']);
+    let dateRead = find(['dateread', 'historicoem', 'dataleitura', 'datadeleitura', 'datadaleitura', 'datatermino', 'datadetermino', 'datafim', 'datadefim', 'dataconclusao', 'datadeconclusao', 'terminodaleitura', 'lidoem', 'enddate', 'datefinished']);
+    if (dateRead < 0) dateRead = nh.findIndex((h, i) => i !== dateAdded && /data|date/.test(h)); // coluna só "Data"; a de início não serve
     return {
       bookId: find(['bookid', 'edicaoid', 'editionid']), title: find(['title', 'titulo', 'livro', 'nomedolivro', 'book', 'obra']),
       author: find(['autorretrobook', 'author', 'autor', 'autores', 'escritor']), isbn13: find(['isbn13', 'ean']), isbn: find(['isbn', 'isbn10']),
       pages: find(['numberofpages', 'paginaslidas', 'lidas', 'paginas', 'pages']),
-      dateRead: find(['dateread', 'historicoem', 'dataleitura', 'datatermino', 'datafim', 'data', 'date']),
-      dateAdded: find(['dateadded', 'datainicio', 'datacadastro']), rating: find(['notaretrobook', 'myrating', 'nota', 'avaliacao', 'rating']),
+      dateRead, dateAdded, rating: find(['notaretrobook', 'myrating', 'nota', 'avaliacao', 'rating']),
       series: find(['series', 'serie', 'saga', 'colecao']), exclusiveShelf: find(['exclusiveshelf', 'status', 'situacao', 'estado']), bookshelves: find(['bookshelves', 'estante', 'estantes']),
       genre: find(['genero', 'generos', 'categoria', 'categorias', 'genre']), readCount: find(['readcount']),
-      curPage: find(['paginaatual', 'currentpage', 'paginaslidas', 'paginalida', 'lidoate', 'progresso', 'progress', 'porcentagem', 'percentual'])
+      curPage: find(['paginaatual', 'currentpage', 'paginaslidas', 'paginalida', 'lidoate', 'progresso', 'progress', 'porcentagem', 'percentual']), review, reviewDate
     };
+  }
+  // Resenha do CSV: o Goodreads e extensões do Skoob mandam HTML. Fica só o texto, com as quebras de linha, até o limite do RetroBook.
+  const REVIEW_MAX = 2000;
+  function cleanReview(raw) {
+    const s = String(raw || '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '')
+      .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+      .replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (s.length <= REVIEW_MAX) return { text: s, cut: false };
+    return { text: `${s.slice(0, REVIEW_MAX - 1).replace(/\s+\S*$/, '')}…`, cut: true };
   }
   function parseDateFlexible(str) {
     if (!str) return null;
@@ -922,7 +935,7 @@ function getTodayFormatted() {
     if (ex === 'read' || ex.includes('lido') || ex.includes('conclu') || readCount > 0) {
       if (!ex.includes('queroler') && !ex.includes('toread') && !ex.includes('naolido')) return 'read';
     }
-    if (ex.includes('currentlyreading') || ex === 'lendo') return 'currently-reading';
+    if (ex.includes('currentlyreading') || ex === 'lendo' || ex === 'relendo') return 'currently-reading';
     if (ex.includes('didnotfinish') || ex.includes('dnf') || bs.includes('desist') || ex.includes('abandon')) return 'dnf';
     if (ex.includes('toread') || ex.includes('queroler') || bs.includes('naolido')) return 'to-read';
     return dateReadObj ? 'read' : 'to-read';
@@ -963,6 +976,7 @@ function getTodayFormatted() {
       if (rating > 5) rating = Math.min(5, rating / 2);
       const startDateFormatted = dateAddedObj ? dateAddedObj.formatted : '';
       const dateFormatted = dateReadObj ? dateReadObj.formatted : (status === 'read' && eff ? eff.formatted : '');
+      const review = cleanReview(get(cm.review ?? -1));
       const days = (startDateFormatted && dateFormatted) ? computeDaysBetweenDates(startDateFormatted, dateFormatted) : 0;
       list.push({
         key: `${norm(title || isbnPair.isbn13 || isbnPair.isbn10)}::${norm(author)}::${idx}`,
@@ -974,7 +988,8 @@ function getTodayFormatted() {
         bookshelves: get(cm.bookshelves), explicitGenre: get(cm.genre), series: get(cm.series),
         yearFromStart: Boolean(!dateReadObj && eff), // sem data de término, o ano vem da data de início ou cadastro
         year: eff ? eff.year : null, month: eff ? eff.month : 0, dayOfWeek: eff ? eff.dayOfWeek : null,
-        startDateFormatted, dateFormatted
+        startDateFormatted, dateFormatted,
+        review: review.text, reviewCut: review.cut, reviewDate: parseDateFlexible(get(cm.reviewDate ?? -1))?.formatted || ''
       });
     }
     return list;
@@ -2135,6 +2150,7 @@ function getTodayFormatted() {
   function reviewImport(list, { skipped, toProfile, occasion }) {
     return new Promise(resolve => {
       let result = null, show = list.some(b => b.status === 'read') ? 'read' : IMPORT_STATUS.find(([k]) => list.some(b => b.status === k))[0], year = state.selectedYear === 'all' ? null : state.selectedYear; // lista nova começa no ano mais recente
+      const cutN = list.filter(b => b.reviewCut).length;
       const n = (v, one, many) => `<b>${v.toLocaleString('pt-BR')}</b> ${v === 1 ? one : many}`;
       window.rbOpenDialog('Confira sua lista', `<form class="rbc">
         <div class="rbp-dlg-head"><h3>Confira sua lista</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -2142,6 +2158,7 @@ function getTodayFormatted() {
         <div class="rbc-tabs" role="group" aria-label="Situação dos livros"></div>
         <div class="rbc-notes" aria-live="polite"></div>
         <ul class="rbc-list"></ul>
+        ${window.rbMe && list.some(b => b.review) ? `<label class="rbc-rev"><input type="checkbox" name="reviews" checked><span>Trazer ${n(list.filter(b => b.review).length, 'resenha', 'resenhas')} e publicar como posts, com a data de quando você leu.${cutN ? ` ${n(cutN, 'passa', 'passam')} de ${REVIEW_MAX.toLocaleString('pt-BR')} caracteres e ${cutN === 1 ? 'será cortada' : 'serão cortadas'} no fim.` : ''}</span></label>` : ''}
         <label class="rbc-year" hidden><span>Ano das artes</span><select class="clean-select"></select></label>
         <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">${toProfile ? 'Importar' : 'Montar minhas artes'}</button></div></form>`, d => {
         const $ = q => d.querySelector(q), ul = $('.rbc-list'), sel = $('.rbc-year select');
@@ -2173,7 +2190,7 @@ function getTodayFormatted() {
           const rest = ul.querySelectorAll('select'); (rest[Math.min(at, rest.length - 1)] || $(`[data-st="${show}"]`)).focus({ preventScroll: true });
         });
         sel.addEventListener('change', () => { year = sel.value === 'all' ? 'all' : Number(sel.value); });
-        $('form').addEventListener('submit', e => { e.preventDefault(); result = { year: $('.rbc-year').hidden ? '' : year }; d.close(); });
+        $('form').addEventListener('submit', e => { e.preventDefault(); result = { year: $('.rbc-year').hidden ? '' : year, reviews: Boolean($('[name="reviews"]')?.checked) }; d.close(); });
         d.addEventListener('close', () => resolve(result));
         draw();
       });
@@ -2218,7 +2235,7 @@ function getTodayFormatted() {
       state.booksAll = parsed; window.rbShelfFromCsv = true;
       window.rbSyncNow?.(true); // já salva na conta: buscar as capas demora, e a pessoa pode fechar o app antes do fim
       await enrichBooksCascade(parsed, 40, 84, fileLabel, startTime, false);
-      window.rbImportExtras && window.rbImportExtras(parsed); // não lidos vão para Meus livros e abandonados para Abandonados
+      window.rbImportExtras && window.rbImportExtras(parsed, review.reviews); // não lidos vão para Meus livros e abandonados para Abandonados
       if (toProfile) {
         state.stats = null; applyBookEdits(); refreshStudioProjectUI(); // Estúdio fica vazio até a pessoa criar um modelo
         window.rbSyncLibrary && window.rbSyncLibrary();

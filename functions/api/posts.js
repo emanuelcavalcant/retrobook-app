@@ -25,6 +25,8 @@ const SELECT = `SELECT p.id, p.kind, p.book_title AS title, p.book_author AS aut
     EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?1 AND f.followee_id = p.user_id) AS following
   FROM posts p JOIN users u ON u.id = p.user_id`;
 
+// Do mais novo para o mais antigo pela data do post: as resenhas importadas têm data antiga e número novo. ?2 = último post já mostrado.
+const OLDER = '(?2 = 0 OR (p.created_at, p.id) < (SELECT created_at, id FROM posts WHERE id = ?2))', NEWEST = 'ORDER BY p.created_at DESC, p.id DESC';
 const FOLLOWED = 'SELECT followee_id FROM follows WHERE follower_id = ?1';
 const NB = `${NOT_BLOCKED('p.user_id')} AND ${CAN_SEE('p.user_id')}`; // sem bloqueio e sem perfil privado que não aceitou você
 
@@ -92,8 +94,8 @@ export async function onRequestGet({ request, env }) {
   let rows, more = false;
 
   if (tab === 'foryou') {
-    // Candidatos: os 300 posts mais recentes de outras pessoas (sem reposts simples, que só repetem o original).
-    const { results } = await env.DB.prepare(`${SELECT} WHERE p.user_id <> ?1 AND p.kind <> 'repost' AND ${NB} ORDER BY p.id DESC LIMIT 300`).bind(user.id).all();
+    // Candidatos: os 300 posts mais recentes de outras pessoas (sem reposts simples, que só repetem o original, nem resenhas antigas importadas).
+    const { results } = await env.DB.prepare(`${SELECT} WHERE p.user_id <> ?1 AND p.kind <> 'repost' AND json_extract(p.extra, '$.imported') IS NULL AND ${NB} ORDER BY p.id DESC LIMIT 300`).bind(user.id).all();
     const genres = (q.get('genres') || '').split(',').slice(0, 10);
     const seen = new Set((q.get('exclude') || '').split(',').slice(0, 600).map(Number));
     const shown = [...seen].slice(-2).map(id => results.find(r => r.id === id)?.userId);
@@ -103,7 +105,7 @@ export async function onRequestGet({ request, env }) {
   } else if (tab === 'reposts' || tab === 'mine') { // mine: os posts da pessoa (sem os reposts), na aba Postagens do perfil
     const who = q.get('handle') ? await userIdByHandle(env, q.get('handle'), request) : user.id;
     if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
-    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind ${tab === 'mine' ? 'NOT ' : ''}IN ('repost', 'quote') AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind ${tab === 'mine' ? 'NOT ' : ''}IN ('repost', 'quote') AND ${NB} AND ${OLDER} ${NEWEST} LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
     more = rows.length === PAGE;
   } else if (tab === 'rings') {
     // Da estante de cada pessoa (o livro marcado como "lendo"), mesmo sem ela ter postado; quem não tem estante salva usa o último post de leitura.
@@ -127,7 +129,7 @@ export async function onRequestGet({ request, env }) {
       .filter(r => !withLib.has(r.userId)).map(r => ({ ...shape(r, user.id), week: week.get(r.userId) || {}, weekStart: monday }));
     return json({ posts: [...fromLib, ...fromPosts].slice(0, 30), refs: [], more: false });
   } else {
-    rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND ${NB} AND (?2 = 0 OR p.id < ?2) ORDER BY p.id DESC LIMIT ${PAGE}`).bind(user.id, before).all()).results;
+    rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND ${NB} AND ${OLDER} ${NEWEST} LIMIT ${PAGE}`).bind(user.id, before).all()).results;
     more = rows.length === PAGE;
   }
 

@@ -366,8 +366,24 @@
   }
   const notAbandoned = list => { const ks = new Set(abandonedList.map(bookKey)); return ks.size ? list.filter(b => !ks.has(bookKey(b))) : list; };
   // Ao importar o CSV: os não lidos vão para Meus livros e os abandonados para Abandonados.
-  window.rbImportExtras = async list => {
+  // Resenhas do CSV, em levas: vão para as avaliações e viram posts com a data da resenha ou, sem ela, a da leitura.
+  async function importReviews(list) {
+    const iso = s => (s || '').split('/').reverse().join('-'), rows = list.filter(b => b.review && b.title).map(b => ({ bookKey: bookKey(b), title: b.title, author: b.author || '',
+      cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '', genre: b.genreResolved || b.explicitGenre || '', rating: half(b.rating), body: b.review, date: iso(b.reviewDate || b.dateFormatted || b.startDateFormatted) }));
+    let added = 0;
+    try {
+      for (let i = 0; i < rows.length; i += 40) {
+        const r = await fetch('/api/reviews', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reviews: rows.slice(i, i + 40) }) });
+        if (!r.ok) throw new Error(r.status);
+        added += (await r.json()).added;
+      }
+      window.rbToast?.(added ? `${added} ${added === 1 ? 'resenha importada' : 'resenhas importadas'}` : 'Suas resenhas já estavam no RetroBook');
+    } catch { window.rbToast?.('Algumas resenhas não entraram. Importe o arquivo de novo: nada se repete.'); }
+    loadReviews();
+  }
+  window.rbImportExtras = async (list, withReviews) => {
     if (!me || !window.rbShelvesCall) return;
+    if (withReviews) await importReviews(list);
     const rows = list.filter(b => (b.status === 'to-read' || b.status === 'dnf') && b.title);
     const pick = st => rows.filter(b => b.status === st).map(b => ({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }));
     const unread = pick('to-read'), dnf = pick('dnf');

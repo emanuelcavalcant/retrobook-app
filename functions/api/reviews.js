@@ -1,4 +1,5 @@
-import { currentUser, json, profileOf, safeCover } from '../_auth.js';
+import { currentUser, json, profileOf, readJson, safeCover } from '../_auth.js';
+import { bookKey as keyOf } from './shelves.js';
 
 const LIMITS = { key: 300, title: 300, author: 200, cover: 600, body: 2000 };
 
@@ -45,6 +46,48 @@ export async function onRequestPut({ request, env }) {
   });
   if (r?.blocked) return json({ error: 'A nota de meia estrela sozinha ainda não está liberada. Escolha 1 estrela ou mais.' }, 400);
   return json({ ok: true, updatedAt: now });
+}
+
+// O que entra de uma leva de resenhas vindas do CSV. `saved`: avaliações que a conta já tem; `posted`: livros com post de resenha.
+// O que a pessoa escreveu aqui vale mais que o arquivo: resenha com texto fica como está; só nota ganha o texto e mantém a nota.
+export function planImport(items, saved, posted, now = Date.now()) {
+  const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
+  const have = new Map(saved.map(r => [r.k, r])), done = new Set(posted.map(p => keyOf(p.title, p.author))), seen = new Set(), reviews = [], posts = [];
+  for (const d of Array.isArray(items) ? items : []) {
+    const key = str(d?.bookKey, LIMITS.key), title = str(d?.title, LIMITS.title), author = str(d?.author, LIMITS.author), body = str(d?.body, LIMITS.body);
+    const old = have.get(key);
+    if (!key || !title || !body || seen.has(key) || old?.body) continue;
+    seen.add(key);
+    const n = Number(old?.rating || d.rating), rating = Number.isInteger(n * 2) && n >= 0.5 && n <= 5 ? n : null;
+    const day = /^(19[5-9]\d|20\d\d)-\d\d-\d\d$/.test(d.date) ? Date.parse(`${d.date}T12:00:00-03:00`) : NaN, at = Number.isNaN(day) ? null : Math.min(day, now);
+    const row = { key, title, author, body, rating, cover: safeCover(d.cover), genre: str(d.genre, 80), at: at ?? now };
+    if (rating) reviews.push(row); // a avaliação do livro exige nota; sem ela, a resenha entra só como post
+    if (at != null && !done.has(keyOf(title, author))) posts.push(row); // sem data nenhuma não vira post: teria de inventar o dia
+  }
+  return { reviews, posts };
+}
+
+// POST /api/reviews {reviews: [{bookKey, title, author, cover, genre, rating, body, date: 'AAAA-MM-DD'}]} (até 40 por vez)
+// -> resenhas do CSV (Skoob, Goodreads): entram nas avaliações e viram posts com a data original. Repetir o arquivo não duplica.
+export async function onRequestPost({ request, env }) {
+  const user = await currentUser(env, request);
+  if (!user) return json({ error: 'login' }, 401);
+  const d = await readJson(request, 300_000);
+  if (!Array.isArray(d?.reviews) || d.reviews.length > 40) return json({ error: 'dados inválidos' }, 400);
+  const [saved, posted] = (await env.DB.batch([
+    env.DB.prepare('SELECT book_key AS k, rating, body FROM reviews WHERE user_id = ?').bind(user.id),
+    env.DB.prepare(`SELECT book_title AS title, book_author AS author FROM posts WHERE user_id = ? AND kind = 'review'`).bind(user.id)
+  ])).map(r => r.results);
+  const { reviews, posts } = planImport(d.reviews, saved, posted), v = k => `json_extract(j.value, '$.${k}')`;
+  if (reviews.length || posts.length) await env.DB.batch([
+    env.DB.prepare(`INSERT INTO reviews (user_id, book_key, title, author, cover_url, rating, body, created_at, updated_at)
+      SELECT ?1, ${v('key')}, ${v('title')}, ${v('author')}, ${v('cover')}, ${v('rating')}, ${v('body')}, ${v('at')}, ${v('at')} FROM json_each(?2) j WHERE true
+      ON CONFLICT(user_id, book_key) DO UPDATE SET body = excluded.body WHERE reviews.body = ''`).bind(user.id, JSON.stringify(reviews)),
+    env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, rating, body, extra, created_at)
+      SELECT ?1, 'review', ${v('title')}, NULLIF(${v('author')}, ''), NULLIF(${v('cover')}, ''), NULLIF(${v('genre')}, ''), ${v('rating')}, ${v('body')}, '{"imported":1}', ${v('at')}
+      FROM json_each(?2) j ORDER BY ${v('at')}`).bind(user.id, JSON.stringify(posts))
+  ]);
+  return json({ ok: true, reviews: reviews.length, posts: posts.length, added: new Set([...reviews, ...posts]).size });
 }
 
 // DELETE /api/reviews?key=... -> removes one of the person's own reviews.

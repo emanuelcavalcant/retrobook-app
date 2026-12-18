@@ -33,7 +33,8 @@
     const s = (Date.now() - ms) / 1000;
     if (s < 60) return 'agora'; if (s < 3600) return `${Math.floor(s / 60)} min`; if (s < 86400) return `${Math.floor(s / 3600)} h`;
     if (s < 604800) return `${Math.floor(s / 86400)} d`;
-    return new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
+    const d = new Date(ms);
+    return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
   }
   const signedIn = () => Boolean(window.rbMe);
   function needLogin() {
