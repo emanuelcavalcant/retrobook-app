@@ -3997,9 +3997,6 @@ function getTodayFormatted() {
     roundRect(c, 28, 28, W - 56, H - 56, 26, null, T.frame, 2);
 
     oBrand(c, L, 68, T);
-    const dated = s.periodShort !== 'RetroBook'; // livros sem data: não há mês para mostrar
-    oText(c, (dated ? s.periodTitle : 'Minhas leituras').toUpperCase(), R, 84, mono(19), T.muted, 'right', 1);
-    oText(c, dated ? `A TORRE · #${String(Number(s.selectedMonth) + 1).padStart(2, '0')}` : 'A TORRE', R, 112, monoB(19), T.accent, 'right', 1);
     rule(L, R, 138);
 
     const big = s.totalPages || n, size = big >= 50000 ? 114 : big >= 10000 ? 132 : 154, numW = oText(c, oNum(big), L, 296, serif(size), T.ink, 'left', -0.03 * size);
@@ -4068,6 +4065,10 @@ function getTodayFormatted() {
       const av = state.signOn ? 54 : 18, font = z => mono(z); c.font = font(22); const w = Math.min(cw, c.measureText(s.readerName).width + av + 34); cy -= 66;
       box(cx, cy, w, 66, 33, T.prof); if (state.signOn) drawSignAvatar(c, cx + 11, cy + 33, 46); oLine(c, s.readerName, cx + av + 14, cy + 41, w - av - 34, 22, 15, font, T.ink);
     }
+
+    // Mês em cima do perfil; livros sem data não têm mês para mostrar.
+    const [m1, m2] = s.periodShort === 'RetroBook' ? ['Minhas', 'leituras'] : [MONTHS_PT[s.selectedMonth], `de ${s.selectedYear}`];
+    oLine(c, m1, cx, cy - 82, cw, 72, 48, serif, T.ink); oText(c, m2, cx, cy - 30, 'italic 500 46px "Fraunces", Georgia, serif', T.accent);
 
     rule(L, R, 1824); oText(c, '*estimativa: papel comum + capa brochura', L, 1860, mono(16), T.dim); oText(c, 'retrobookapp.pages.dev', R, 1860, monoB(19), T.ink, 'right');
   }
