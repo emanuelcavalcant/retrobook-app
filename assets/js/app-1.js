@@ -184,6 +184,7 @@
   const VIEW_META = {
     feed: { title: 'Feed', sub: 'O que os leitores estão lendo' },
     books: { title: 'Livros', sub: 'Busque por nome, autor ou ISBN' },
+    focus: { title: 'Foco', sub: 'Seu tempo de leitura' },
     club: { title: 'Clube do Livro', sub: 'Em breve no RetroBook' },
     home: { title: 'Início', sub: 'Conheça o RetroBook' },
     studio: { title: 'Estúdio', sub: 'Suas leituras em Stories e adesivos' },
@@ -222,6 +223,7 @@
   const viewEls = {
     feed: document.getElementById('viewFeed'),
     books: document.getElementById('viewBooks'),
+    focus: document.getElementById('viewFocus'),
     club: document.getElementById('viewClub'),
     home: document.getElementById('viewHome'),
     studio: document.getElementById('viewStudio'),
@@ -453,8 +455,8 @@
     // A Galeria de modelos agora fica dentro do Estúdio, abaixo da criação.
     const toGallery = viewKey === 'gallery';
     if (toGallery) viewKey = 'studio';
-    // Feed e Livros são da rede social: sem login, volta para a página inicial.
-    if ((viewKey === 'feed' || viewKey === 'books') && !document.body.classList.contains('is-member')) viewKey = 'home';
+    // Feed, Livros e Foco são de quem tem conta: sem login, volta para a página inicial.
+    if (['feed', 'books', 'focus'].includes(viewKey) && !document.body.classList.contains('is-member')) viewKey = 'home';
     if (viewKey === 'club') viewKey = startView(); // fora do menu até o lançamento; o link antigo /clube cai na página inicial
     if (!viewEls[viewKey]) viewKey = 'home';
     state.activeView = viewKey;
@@ -471,6 +473,7 @@
     }
     if (viewKey === 'about' && window.rbRenderProfile) window.rbRenderProfile();
     if (viewKey === 'feed' && window.rbFeedShow) window.rbFeedShow();
+    if (viewKey === 'focus') window.rbShowFocus?.();
     if (mobileTabBar) {
       mobileTabBar.querySelectorAll('.mtb-btn[data-view]').forEach(btn => {
         btn.classList.toggle('is-active', btn.dataset.view === viewKey);
@@ -527,7 +530,7 @@
   const startView = () => document.body.classList.contains('is-member') ? 'feed' : 'home';
   window.rbStartView = () => switchAppView(startView());
   // Cada página tem o seu link. "/" é a tela inicial de cada um: o Feed para quem entrou, o Início para visitantes. Perfis (/@usuario): app-2.
-  const PAGE_PATHS = { feed: '/feed', books: '/livros', club: '/clube', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
+  const PAGE_PATHS = { feed: '/feed', books: '/livros', focus: '/foco', club: '/clube', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
   const viewInUrl = () => { const p = window.location.pathname.toLowerCase().replace(/\/+$/, ''); return Object.keys(PAGE_PATHS).find(k => PAGE_PATHS[k] === p) || startView(); };
   window.rbPagePath = view => view === 'home' && startView() === 'home' ? '/' : PAGE_PATHS[view] || '/';
   window.rbOpenPageInUrl = () => { if (viewInUrl() !== state.activeView) switchAppView(viewInUrl()); };
@@ -932,10 +935,10 @@ function getTodayFormatted() {
   }
   function classifyShelfStatus(exRaw, bsRaw, readCount, dateReadObj) {
     const ex = norm(exRaw), bs = norm(bsRaw);
-    if (ex === 'read' || ex.includes('lido') || ex.includes('conclu') || readCount > 0) {
+    if (ex === 'read' || ex === 'finished' || ex.includes('lido') || ex.includes('conclu') || readCount > 0) {
       if (!ex.includes('queroler') && !ex.includes('toread') && !ex.includes('naolido')) return 'read';
     }
-    if (ex.includes('currentlyreading') || ex === 'lendo' || ex === 'relendo') return 'currently-reading';
+    if (ex.includes('currentlyreading') || ['lendo', 'relendo', 'reading', 'rereading'].includes(ex)) return 'currently-reading';
     if (ex.includes('didnotfinish') || ex.includes('dnf') || bs.includes('desist') || ex.includes('abandon')) return 'dnf';
     if (bs.includes('naolido') || bs.includes('meuslivros')) return 'owned'; // tem o livro e ainda não leu: Meus livros
     if (ex.includes('toread') || ex.includes('queroler')) return 'to-read'; // lista Quero ler

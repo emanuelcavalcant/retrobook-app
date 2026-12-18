@@ -28,6 +28,7 @@ test('Quero ler, não lido e Tenho vão para a lista certa', () => {
   const classify = vm.runInNewContext(`${src.match(/function norm\(str\).*/)[0]}; ${cutOut('  function classifyShelfStatus', '  function inferFallbackGenre')}; classifyShelfStatus`);
   const st = (ex, bs = '', d = null) => classify(ex, bs, 0, d);
   assert.deepEqual(['Quero ler', 'to-read', '', 'Não lido', 'Lido', 'Lendo', 'Abandonei'].map(x => st(x)), ['to-read', 'to-read', 'owned', 'owned', 'read', 'currently-reading', 'dnf']);
+  assert.deepEqual(['finished', 'reading', 'rereading', 'want_to_read', 'abandoned'].map(x => st(x)), ['read', 'currently-reading', 'currently-reading', 'to-read', 'dnf']); // situações como o Skoob manda
   assert.deepEqual([st('to-read', 'não lido'), st('to-read', 'Meus livros'), st('', '', { year: 2020 })], ['owned', 'owned', 'read']);
   assert.equal(autoMapColumns(['Título', 'Tenho']).owned, 1); assert.equal(autoMapColumns(['Title', 'Owned Copies']).owned, -1);
 });

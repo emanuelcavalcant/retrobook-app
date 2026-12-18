@@ -79,7 +79,7 @@
   fetch('/api/me', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : { user: null })
     .then(({ user, theme }) => {
-      if (!user) { document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|books)$/.test(document.body.dataset.view)) window.rbStartView(); else window.rbSyncUrl(); return; } // a sessão venceu: Feed e Livros são só de quem entrou
+      if (!user) { document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|books|focus)$/.test(document.body.dataset.view)) window.rbStartView(); else window.rbSyncUrl(); return; } // a sessão venceu: Feed, Livros e Foco são só de quem entrou
       if (user.avatar) {
         $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
@@ -1566,89 +1566,143 @@
 
   // ---------- Foco: timer de leitura. Play na página em que começa; no pause pergunta a página em que parou, salva o progresso
   // e guarda a sessão (tempo e páginas) para a previsão de término pelo tempo por página. ----------
-  // A sessão em andamento fica neste aparelho (rb-focus-run): fechar o pop-up ou recarregar a página não perde o tempo.
+  // A sessão em andamento fica neste aparelho (rb-focus-run): sair da tela ou recarregar a página não perde o tempo.
   // {key, from, acc: ms já contados, at: quando o play começou (null = pausado)}
   const FOCUS_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>';
   const focusRun = () => { try { return JSON.parse(lsGet('rb-focus-run') || 'null'); } catch { return null; } };
   const setFocusRun = r => lsSet('rb-focus-run', r ? JSON.stringify(r) : '');
   const clock = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`; };
+  // A área Foco (/foco): o livro que está lendo, o timer e o tempo de leitura. O botão do card "Lendo agora" abre esta mesma tela.
+  let focusKey = '', focusTick = 0;
+  const isoDay = t => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   async function openFocus(b) {
-    let run = focusRun();
+    const run = focusRun();
     if (run && run.key !== bookKey(b)) { // outro livro já está no Foco
       const t = myBooks().find(x => bookKey(x) === run.key)?.title || 'outro livro';
       if (!await window.rbPopup({ title: 'Trocar o livro do Foco?', text: `Há uma sessão aberta de ${t}. O tempo dela não vai ser salvo.`, ok: 'Trocar', cancel: 'Cancelar' })) return;
-      setFocusRun(null); run = null;
+      setFocusRun(null);
     }
-    const key = bookKey(b), elapsed = () => run ? run.acc + (run.at ? Date.now() - run.at : 0) : 0;
-    let book = b, party = null, tick = 0;
-    openDialog(`Foco em ${b.title}`, `<form class="rbp-focus" novalidate>
-      <div class="rbp-dlg-head"><h3>Foco</h3>${X_BTN}</div>
-      <div class="rbp-focus-book">${cover(b)}<div><b>${esc(b.title)}</b><p>${esc(b.author || '')}</p><p data-where></p></div></div>
-      <p class="rbp-focus-clock" role="timer" aria-live="off" data-clock>00:00</p>
-      <div data-stage></div>
-      <p class="rbp-err" hidden></p>
-    </form>`, d => {
-      const form = d.querySelector('form'), stage = d.querySelector('[data-stage]'), err = d.querySelector('.rbp-err'), clk = d.querySelector('[data-clock]');
-      const paintClock = () => { clk.textContent = clock(elapsed()); };
-      const where = () => { d.querySelector('[data-where]').textContent = `Página ${fmt(book.currentPage || 0)} de ${fmt(book.pages)}`; };
-      const show = name => {
-        err.hidden = true; clearInterval(tick); paintClock(); where();
-        d.dataset.stage = name;
-        if (name === 'ready') stage.innerHTML = `<label class="rbp-flabel" for="rbfFrom">Começar na página</label>
-          <div class="rbp-input"><input id="rbfFrom" name="from" type="number" inputmode="numeric" min="0" max="${book.pages}" step="1" value="${book.currentPage || 0}"></div>
-          <button type="button" class="gf-pill rbp-focus-go" data-go="play">▶ Começar</button>
-          <p class="rbp-hint">Leia no seu ritmo. Quando pausar, você conta em que página parou e a previsão de término usa o seu tempo por página.</p>`;
-        if (name === 'run') {
-          stage.innerHTML = `<p class="rbp-hint rbp-focus-from">Começou na página ${fmt(run.from)}</p><button type="button" class="gf-pill rbp-focus-go" data-go="pause">❚❚ Pausar</button>`;
-          tick = setInterval(paintClock, 500);
-        }
-        if (name === 'ask') stage.innerHTML = `<label class="rbp-flabel" for="rbfTo">Em que página você parou?</label>
-          <div class="rbp-input"><input id="rbfTo" name="to" type="number" inputmode="numeric" min="0" max="${book.pages}" step="1" value="${run.from}" required></div>
-          <div class="actions"><button type="button" class="gf-apk-pill" data-go="resume">Voltar ao timer</button><button type="submit" class="gf-pill">Salvar</button></div>`;
-        if (name === 'ask') setTimeout(() => { const i = form.to; i.focus(); i.select(); });
-      };
-      const done = (read, secs) => {
-        stage.innerHTML = `<div class="rbp-focus-sum">${read > 0 ? `<p>Você leu <b>${fmt(read)} ${read > 1 ? 'páginas' : 'página'}</b> em <b>${dur(secs)}</b>${secs >= 30 ? ` (${perPageTxt(secs / read)} por página)` : ''}.</p>` : '<p>Nenhuma página nova nesta sessão.</p>'}
-          ${book.currentPage >= book.pages ? '<p><b>Livro concluído!</b></p>' : estimateHtml(book)}
-</div>
-          <div class="actions"><button type="button" class="gf-apk-pill" data-close>Fechar</button>${book.currentPage < book.pages ? '<button type="button" class="gf-pill" data-go="again">Continuar lendo</button>' : ''}</div>`;
-        clk.textContent = clock(secs * 1000); where(); d.dataset.stage = 'done';
-      };
-      d.addEventListener('click', e => {
-        const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
-        if (go === 'play') {
-          const from = Number(form.from.value);
-          if (!Number.isInteger(from) || from < 0 || from > book.pages) { err.textContent = `Informe uma página de 0 a ${fmt(book.pages)}.`; err.hidden = false; return; }
-          if (from >= book.pages) { err.textContent = 'Essa é a última página do livro.'; err.hidden = false; return; }
-          run = { key, from, acc: 0, at: Date.now() }; setFocusRun(run); show('run'); renderProfile();
-        }
-        if (go === 'pause') { run = { ...run, acc: elapsed(), at: null }; setFocusRun(run); show('ask'); }
-        if (go === 'resume') { run = { ...run, at: Date.now() }; setFocusRun(run); show('run'); }
-        if (go === 'again') { run = null; show('ready'); }
-      });
-      form.addEventListener('submit', async e => {
-        e.preventDefault(); if (d.dataset.stage !== 'ask') return;
-        const to = Number(form.to.value), secs = Math.round(elapsed() / 1000), read = to - run.from;
-        if (!Number.isInteger(to) || to < 0 || to > book.pages) { err.textContent = `Informe uma página de 0 a ${fmt(book.pages)}.`; err.hidden = false; return; }
-        const btn = form.querySelector('[type="submit"]'); btn.disabled = true; err.hidden = true;
-        try {
-          if (to !== (book.currentPage || 0)) {
-            const { book: ed, bookDays: bd, counted } = await api('/api/books', { bookKey: key, pages: book.pages, currentPage: to }); bookDays = bd || bookDays;
-            party = celebrateProgress(book, book.pages, to, counted);
-            window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...ed });
-            await finishBook(book, book.pages, to);
-          }
-          if (read > 0 && secs >= 30) focusData = (await api('/api/focus', { bookKey: key, seconds: secs, pages: read }, 'POST')).focus || focusData; // menos de 30 s: clique sem querer, não entra no tempo por página
-          setFocusRun(null); run = null;
-          book = { ...book, currentPage: to, pct: Math.round(to / book.pages * 100) };
-        } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; return; }
-        done(read, secs);
-        renderProfile(); window.rbRefreshStats && window.rbRefreshStats(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
-      });
-      d.addEventListener('close', () => { clearInterval(tick); renderProfile(); party && party(); });
-      show(!run ? 'ready' : run.at ? 'run' : 'ask');
-    });
+    focusKey = bookKey(b); renderFocus(true);
+    document.querySelector('.app-nav-item[data-view="focus"]')?.click();
   }
+  // Tempo de hoje, ritmo, o que falta e os últimos 7 dias. O tempo do dia soma todos os livros.
+  function focusStats(b) {
+    const perDay = d => Object.values(focusData).reduce((s, f) => s + (f.days?.[d] || 0), 0), now = Date.now();
+    const week = Array.from({ length: 7 }, (_, i) => { const t = now - (6 - i) * 864e5; return { t, sec: perDay(isoDay(t)) }; });
+    const f = b && focusEstimate(b, focusData[bookKey(b)]), max = Math.max(...week.map(d => d.sec)), total = week.reduce((s, d) => s + d.sec, 0);
+    const tile = (label, v, sub) => `<div class="rbp-card"><p class="rbp-label">${label}</p><b>${v}</b><small>${sub}</small></div>`;
+    return `<div class="rbp-fa-tiles">
+        ${tile('Hoje', week[6].sec ? dur(week[6].sec) : '0 min', 'de leitura no Foco')}
+        ${tile('Seu ritmo', f ? perPageTxt(f.perPage) : '—', f ? 'por página neste livro' : 'aparece depois da primeira sessão')}
+        ${tile('Para terminar', f ? `~${dur(f.leftSec)}` : '—', f?.date ? whenHtml(f) : 'a previsão usa o seu ritmo')}
+      </div>
+      <section class="rbp-card"><p class="rbp-label">Últimos 7 dias</p><h3 class="rbp-title">${total ? `Você leu <em>${dur(total)}</em> no Foco` : 'Seu tempo de leitura vai aparecer aqui'}</h3>
+        <div class="rbp-cols">${week.map(d => `<div><span>${d.sec ? dur(d.sec) : ''}</span><i style="height:${d.sec ? Math.max(8, d.sec / max * 100) : 3}%;background:${d.sec ? 'var(--accent)' : 'var(--border-strong)'}"></i>${new Date(d.t).toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'America/Sao_Paulo' }).replace('.', '')}</div>`).join('')}</div></section>`;
+  }
+  // force: monta de novo. Sem ele, uma sessão em andamento (ou o campo que a pessoa está preenchendo) fica como está e só os números mudam.
+  function renderFocus(force) {
+    const root = $('focusRoot');
+    if (!me) return;
+    const reading = notAbandoned(myBooks()).filter(b => b.status === 'reading'), by = k => reading.find(b => bookKey(b) === k);
+    let run = focusRun();
+    let book = (run && by(run.key)) || by(focusKey) || reading[0];
+    const stageNow = root.dataset.stage, key = book ? bookKey(book) : '';
+    if (!force && root.firstChild && (stageNow === 'done' || (root.dataset.key === key && (['run', 'ask'].includes(stageNow) || root.contains(document.activeElement))))) {
+      if (book) root.querySelector('[data-stats]').innerHTML = focusStats(book);
+      return;
+    }
+    clearInterval(focusTick); root.dataset.key = key; root.dataset.stage = '';
+    if (!book) {
+      root.innerHTML = `<section class="rbp-card rbp-empty"><p class="rbp-label">Foco</p><h3 class="rbp-title">Nenhum livro em leitura</h3>
+        <p class="rbp-sub">Comece a ler um livro para marcar o seu tempo de leitura aqui.</p>
+        <div class="rbp-empty-actions"><button type="button" class="gf-pill" data-fa="find">Buscar um livro</button></div></section>`;
+      return;
+    }
+    if (run && run.key !== key) run = null;
+    const elapsed = () => run ? run.acc + (run.at ? Date.now() - run.at : 0) : 0, hasPages = book.pages > 0;
+    const others = reading.filter(b => b !== book);
+    root.innerHTML = `<form class="rbp-card rbp-fa" novalidate>
+        ${book.coverUrl ? `<img class="rbp-fa-bg" src="${esc(window.rbThumb(book.coverUrl))}" alt="" aria-hidden="true" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+        <div class="rbp-fa-book">${cover(book)}<div><p class="rbp-label">Lendo agora</p><h3>${esc(book.title)}</h3><p>${esc(book.author || '')}</p><p data-where></p></div></div>
+        <div class="rbp-fa-timer">
+          <div class="rbp-fa-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle cx="60" cy="60" r="55" pathLength="100" data-ring/></svg>
+            <p class="rbp-focus-clock" role="timer" aria-live="off" data-clock>00:00</p><small data-pct></small></div>
+          <div data-stagebox></div><p class="rbp-err" role="alert" hidden></p>
+        </div>
+      </form>
+      ${others.length ? `<section class="rbp-card rbp-fa-more"><p class="rbp-label">Trocar de livro</p><div>${others.map(b => `<button type="button" data-fa="pick" data-key="${esc(bookKey(b))}">${cover(b)}<span>${esc(b.title)}</span></button>`).join('')}</div></section>` : ''}
+      <div data-stats class="rbp-fa-stats">${focusStats(book)}</div>`;
+    const q = x => root.querySelector(x), form = q('form'), stage = q('[data-stagebox]'), err = q('.rbp-err'), clk = q('[data-clock]');
+    const paintClock = () => { clk.textContent = clock(elapsed()); };
+    const fail = t => { err.textContent = t; err.hidden = false; };
+    const where = () => {
+      const pct = hasPages ? Math.min(100, Math.round((book.currentPage || 0) / book.pages * 100)) : 0;
+      q('[data-where]').textContent = hasPages ? `Página ${fmt(book.currentPage || 0)} de ${fmt(book.pages)}` : 'Sem o total de páginas';
+      q('[data-pct]').textContent = hasPages ? `${pct}% do livro` : ''; q('[data-ring]').style.strokeDasharray = `${pct} 100`;
+    };
+    const show = name => {
+      err.hidden = true; clearInterval(focusTick); paintClock(); where(); root.dataset.stage = name;
+      if (name === 'ready') stage.innerHTML = hasPages ? `<label class="rbp-fa-page" for="rbfFrom">Começar na página <input id="rbfFrom" name="from" type="number" inputmode="numeric" min="0" max="${book.pages}" step="1" value="${book.currentPage || 0}"></label>
+        <button type="submit" class="gf-pill rbp-focus-go">▶ Começar a ler</button>`
+        : `<p class="rbp-hint">Informe quantas páginas tem a sua edição para usar o timer.</p><button type="button" class="gf-pill rbp-focus-go" data-fa="pages">Informar páginas</button>`;
+      if (name === 'run') {
+        stage.innerHTML = `<p class="rbp-hint rbp-focus-from">Começou na página ${fmt(run.from)}. Boa leitura!</p><button type="button" class="gf-pill rbp-focus-go" data-go="pause">❚❚ Pausar</button>`;
+        focusTick = setInterval(paintClock, 500);
+      }
+      if (name === 'ask') stage.innerHTML = `<label class="rbp-fa-page" for="rbfTo">Em que página você parou? <input id="rbfTo" name="to" type="number" inputmode="numeric" min="0" max="${book.pages}" step="1" value="${run.from}" required></label>
+        <div class="actions"><button type="button" class="gf-apk-pill" data-go="resume">Voltar ao timer</button><button type="submit" class="gf-pill">Salvar</button></div>`;
+    };
+    const done = (read, secs) => {
+      const end = book.currentPage >= book.pages;
+      stage.innerHTML = `<div class="rbp-focus-sum">${read > 0 ? `<p>Você leu <b>${fmt(read)} ${read > 1 ? 'páginas' : 'página'}</b> em <b>${dur(secs)}</b>.</p>` : '<p>Nenhuma página nova nesta sessão.</p>'}${end ? '<p><b>Livro concluído!</b></p>' : ''}</div>
+        <button type="button" class="gf-pill rbp-focus-go" data-go="again">${end ? 'Ler outro livro' : 'Continuar lendo'}</button>`;
+      where(); clk.textContent = clock(secs * 1000); root.dataset.stage = 'done'; q('[data-stats]').innerHTML = focusStats(book);
+    };
+    const badPage = n => !Number.isInteger(n) || n < 0 || n > book.pages;
+    form.addEventListener('click', e => {
+      const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
+      if (go === 'pause') { run = { ...run, acc: elapsed(), at: null }; setFocusRun(run); show('ask'); form.to.focus(); form.to.select(); }
+      if (go === 'resume') { run = { ...run, at: Date.now() }; setFocusRun(run); show('run'); }
+      if (go === 'again') renderFocus(true);
+    });
+    form.addEventListener('submit', async e => {
+      e.preventDefault(); err.hidden = true;
+      if (root.dataset.stage === 'ready' && form.from) {
+        const from = form.from.value.trim() ? Number(form.from.value) : NaN;
+        if (badPage(from)) return fail(`Informe uma página de 0 a ${fmt(book.pages)}.`);
+        if (from >= book.pages) return fail('Essa é a última página do livro.');
+        run = { key, from, acc: 0, at: Date.now() }; setFocusRun(run); show('run'); return renderProfile();
+      }
+      if (root.dataset.stage !== 'ask') return;
+      const to = form.to.value.trim() ? Number(form.to.value) : NaN, secs = Math.round(elapsed() / 1000), read = to - run.from;
+      if (badPage(to)) return fail(`Informe uma página de 0 a ${fmt(book.pages)}.`);
+      const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
+      let party = null;
+      try {
+        if (to !== (book.currentPage || 0)) {
+          const { book: ed, bookDays: bd, counted } = await api('/api/books', { bookKey: key, pages: book.pages, currentPage: to }); bookDays = bd || bookDays;
+          party = celebrateProgress(book, book.pages, to, counted);
+          window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...ed });
+          await finishBook(book, book.pages, to);
+        }
+        if (read > 0 && secs >= 30) focusData = (await api('/api/focus', { bookKey: key, seconds: secs, pages: read }, 'POST')).focus || focusData; // menos de 30 s: clique sem querer, não entra no tempo por página
+        setFocusRun(null); run = null;
+        book = { ...book, currentPage: to, pct: Math.round(to / book.pages * 100) };
+      } catch (ex) { fail(ex.message); btn.disabled = false; return; }
+      done(read, secs);
+      renderProfile(); window.rbRefreshStats && window.rbRefreshStats(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
+      party && party();
+    });
+    show(!run ? 'ready' : run.at ? 'run' : 'ask');
+  }
+  window.rbShowFocus = () => renderFocus($('focusRoot').dataset.stage === 'done');
+  $('focusRoot').addEventListener('click', e => {
+    const b = e.target.closest('[data-fa]'); if (!b) return;
+    const find = k => myBooks().find(x => bookKey(x) === k);
+    if (b.dataset.fa === 'find') document.querySelector('.app-nav-item[data-view="books"]')?.click();
+    if (b.dataset.fa === 'pick') { const x = find(b.dataset.key); if (x) openFocus(x); }
+    if (b.dataset.fa === 'pages') { const x = find($('focusRoot').dataset.key); if (x) openPagesDialog(x); }
+  });
 
   // ---------- Pop-up do livro: resumo, datas, dias de leitura; lápis para trocar capa e páginas ----------
   const fmtDate = d => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -2540,6 +2594,7 @@
     if (!me && !other) return;
     const P = other || me;
     abandonedOf();
+    renderFocus();
     const guide = guideCard();
     if (!other) $('rbfGuide').innerHTML = guide;
     if (!other && !reviews && !reviewsLoading && !reviewsError) loadReviews();
