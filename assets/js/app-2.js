@@ -85,7 +85,7 @@
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
         $('profileIcon').style.display = $('mtbProfileIcon').style.display = 'none';
       }
-      me = user; window.rbMe = user; useAccountTheme(theme);
+      me = user; window.rbMe = user; useAccountTheme(theme); syncLive();
       document.querySelector('.rb-profile-card').hidden = true;
       $('rbProfile').hidden = false;
       renderProfile(); window.rbSyncUrl();
@@ -227,8 +227,10 @@
     if (shelfView === 'sagas') return seg + sagasPanel(read, reading);
     let html = seg;
     if (reading.length) {
-      html += card('Lendo agora', `${reading.length === 1 ? T('Sua leitura atual', 'Leitura atual') : `${reading.length} leituras em andamento`}`,
-        reading.slice(0, 3).map(b => `<div class="rbp-reading" data-key="${esc(bookKey(b))}">${cover(b)}<div>
+      const live = liveNow(), liveBook = live && reading.find(b => bookKey(b) === live.bookKey); // o livro do Foco vem primeiro
+      html += card(liveBook ? '<span class="rbp-live"><i aria-hidden="true"></i>Ao vivo</span>' : 'Lendo agora',
+        liveBook ? `Lendo neste momento há <em data-live-since="${live.since}">${clock(Math.max(0, Date.now() - live.since))}</em>` : `${reading.length === 1 ? T('Sua leitura atual', 'Leitura atual') : `${reading.length} leituras em andamento`}`,
+        (liveBook ? [liveBook, ...reading.filter(b => b !== liveBook)] : reading).slice(0, 3).map(b => `<div class="rbp-reading" data-key="${esc(bookKey(b))}">${cover(b)}<div>
           <h4>${esc(b.title)}</h4><p>${esc(b.author)}</p>
           ${b.pct !== null
             ? `<div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>
@@ -1577,7 +1579,36 @@
   // {key, from, acc: ms já contados, at: quando o play começou (null = pausado)}
   const FOCUS_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>';
   const focusRun = () => { try { return JSON.parse(lsGet('rb-focus-run') || 'null'); } catch { return null; } };
-  const setFocusRun = r => lsSet('rb-focus-run', r ? JSON.stringify(r) : '');
+  const setFocusRun = r => { lsSet('rb-focus-run', r ? JSON.stringify(r) : ''); syncLive(); };
+  // Ao vivo: enquanto o timer corre, o servidor sabe que a pessoa está lendo e o perfil dela mostra "Ao vivo" no Lendo agora.
+  // since: quando a sessão começou sem contar as pausas (o mesmo tempo do relógio do Foco). Avisa de novo a cada minuto.
+  let liveSent = false, liveBeat = 0;
+  function syncLive(gone) {
+    clearTimeout(liveBeat);
+    const r = me && !gone ? focusRun() : null, opt = { credentials: 'same-origin', keepalive: true };
+    if (!r?.at) { if (liveSent) { liveSent = false; fetch('/api/focus', { ...opt, method: 'DELETE' }).catch(() => {}); } return; }
+    liveSent = true;
+    fetch('/api/focus', { ...opt, method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bookKey: r.key, since: r.at - r.acc, away: document.hidden }) }).catch(() => {});
+    liveBeat = setTimeout(syncLive, 60e3);
+  }
+  addEventListener('pagehide', () => liveSent && syncLive(true)); // fechou o site ou o app: some na hora
+  addEventListener('pageshow', e => e.persisted && syncLive());
+  document.addEventListener('visibilitychange', () => { if (liveSent) syncLive(); if (!document.hidden && other) pollLive(); }); // tela apagada: o aviso vale mais tempo
+  // No perfil de outra pessoa: pergunta a cada 25 s se ela está lendo agora. No seu, vale o timer deste aparelho.
+  let liveOf = null, livePoll = 0;
+  function pollLive() {
+    clearTimeout(livePoll);
+    const h = other?.handle; if (!h) return;
+    if (!document.hidden && document.body.dataset.view === 'about') fetch(`/api/focus?handle=${encodeURIComponent(h)}`, { credentials: 'same-origin' })
+      .then(r => r.ok ? r.json() : null).then(d => {
+        const live = d?.live?.bookKey ? { bookKey: d.live.bookKey, since: Number(d.live.since) } : null;
+        if (other?.handle !== h || JSON.stringify(live) === JSON.stringify(liveOf)) return;
+        liveOf = live; if (activeTab === 'shelf' && shelfView === 'all') renderProfile();
+      }).catch(() => {});
+    livePoll = setTimeout(pollLive, 25e3);
+  }
+  const liveNow = () => { if (other) return liveOf; const r = focusRun(); return r?.at ? { bookKey: r.key, since: r.at - r.acc } : null; };
+  setInterval(() => document.querySelectorAll('[data-live-since]').forEach(el => { el.textContent = clock(Math.max(0, Date.now() - Number(el.dataset.liveSince))); }), 1000);
   const clock = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`; };
   // A área Foco (/foco): o livro que está lendo, o timer e o tempo de leitura. O botão do card "Lendo agora" abre esta mesma tela.
   let focusKey = '', focusTick = 0;
@@ -2730,15 +2761,16 @@
     routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
     if (!other) { ownState = { activeTab, statsYear, statsGroup, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
+    if (other?.handle !== card.user.handle) liveOf = null;
     other = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
     activeTab = 'shelf'; statsYear = 'all'; statsGroup = 'pace'; showAllRead = false;
     document.body.classList.add('rb-viewing-other');
     $('rbProfile').hidden = false;
     opening = true; openProfile(); opening = false;
-    renderProfile(); window.rbSyncTheme(); scrollTo({ top: 0 });
+    renderProfile(); window.rbSyncTheme(); scrollTo({ top: 0 }); pollLive();
   };
   function closeOther(goBack) {
-    other = null; window.rbSyncTheme();
+    other = null; liveOf = null; clearTimeout(livePoll); window.rbSyncTheme();
     if (ownState) ({ activeTab, statsYear, statsGroup, showAllRead } = ownState);
     document.body.classList.remove('rb-viewing-other');
     $('rbProfile').classList.remove('is-other');
