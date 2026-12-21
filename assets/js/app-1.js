@@ -4176,7 +4176,7 @@ function getTodayFormatted() {
   window.rbRedrawStudio = () => { if (state.stats && state.occasion === 'single') { renderAllThumbnails(); renderMainStory(); } };
   // Post do feed (citação ou resenha) nos modelos Resenha -> PNG. Os números da leitura só aparecem no seu próprio post: vêm da sua estante.
   window.rbPostResenha = async (t, isDark) => {
-    const cite = t.kind === 'citation', mine = !cite && t.mine && (window.rbMyBooks?.() || []).find(b => b.status === 'read' && window.rbBookKey(b) === window.rbBookKey(t));
+    const cite = t.kind === 'citation', mine = !cite && t.mine && window.rbReadings(window.rbMyBooks()).filter(b => window.rbBookKey(b) === window.rbBookKey(t)).pop();
     const b = { title: t.title, author: t.author || '', isbns: [], bookshelves: '', explicitGenre: t.genre === 'Literatura & Ficção' ? '' : t.genre || '', rating: cite ? 0 : t.rating || 0, readingState: 'finished', pages: mine?.pages || 0, startDateFormatted: mine?.start || '', dateFormatted: mine?.date || '' };
     const tags = askGenreTags(b);
     [b.coverImg] = await Promise.all([loadCorsImage(t.cover), loadOursFonts(), Promise.race([tags.ready, new Promise(ok => setTimeout(ok, 4000))])]); // catálogo lento não segura o story
@@ -6237,7 +6237,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     if (!mine.length) {
       window.rbPopup({ title: 'Sua conta ainda não tem leituras', text: 'Importe sua estante ou registre uma leitura no Perfil.' }); return;
     }
-    const all = mine.map((b, idx) => {
+    const all = [...window.rbReadings(mine), ...mine.filter(b => b.status === 'reading')].map((b, idx) => { // releitura: cada leitura entra no seu ano
         const reading = b.status === 'reading', d = parseDateFlexible(reading ? b.start : b.date) || parseDateFlexible(b.start);
         const pair = extractIsbnPair('', b.isbn || ''), pages = Number(b.pages) || 0;
         return {

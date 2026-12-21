@@ -128,6 +128,12 @@
     const when = b => dateOf(b.date)?.getTime() ?? 0;
     return [...list].sort((x, y) => when(y) - when(x) || x.title.localeCompare(y.title, 'pt-BR'));
   };
+  // Releitura: o livro é um só e guarda as leituras já terminadas em `past` ([{start, date, year}], da mais antiga à mais nova).
+  // readingsOf: uma cópia por leitura terminada (of = o livro da estante). booksOnce: cada livro uma vez, com a leitura mais nova.
+  const readingsOf = list => list.flatMap(b => [...(b.past || []).map((p, i) => ({ ...b, ...p, of: b, status: 'read', month: dateOf(p.date)?.getMonth() ?? null, currentPage: b.pages, pct: null, past: b.past.slice(0, i) })),
+    ...(b.status === 'read' ? [b] : [])]);
+  const booksOnce = list => [...new Map(list.map(r => [r.of || r, r])).values()];
+  window.rbReadings = readingsOf;
   const countBy = (list, fn) => {
     const m = new Map();
     list.forEach(b => { const k = fn(b); if (k) m.set(k, (m.get(k) || 0) + 1); });
@@ -156,15 +162,17 @@
   }
   window.rbFinishEstimate = finishEstimate;
   // Previsão pelo Foco: tempo por página das sessões cronometradas × páginas que faltam = tempo de leitura que falta.
-  // A data sai do tempo lido no Foco por dia em que você leu (últimos 14 dias, dia sem Foco não conta), com a mesma regra de hoje do finishEstimate.
-  function focusEstimate(b, f, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })) {
-    const left = b.pages - b.currentPage;
+  // A data sai do tempo lido no Foco por dia em que você leu (últimos 14 dias, dia sem Foco não conta), com a mesma regra de hoje do finishEstimate:
+  // o que falta cabe num dia seu de leitura e no tempo até a meia-noite? Termina hoje, mesmo que você já tenha lido a sua média.
+  function focusEstimate(b, f, at = Date.now()) {
+    const today = new Date(at).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), left = b.pages - b.currentPage;
     if (!f || f.pages < 1 || f.sec < 1 || !b.pages || left <= 0) return null;
     const perPage = f.sec / f.pages, leftSec = Math.round(left * perPage), days = Object.keys(f.days || {}).filter(d => f.days[d] > 0);
     if (!days.length) return { perPage, leftSec, date: null };
     const sum = days.reduce((s, d) => s + f.days[d], 0), now = f.days[today] || 0, past = days.length - (now > 0 ? 1 : 0);
-    const perDay = Math.max(60, sum / days.length, past ? (sum - now) / past : 0), room = Math.max(0, perDay - now);
-    const n = leftSec <= room ? 0 : Math.ceil((leftSec - room) / perDay);
+    const perDay = Math.max(60, sum / days.length, past ? (sum - now) / past : 0);
+    const night = (Date.parse(`${today}T00:00:00-03:00`) + 864e5 - at) / 1000, room = Math.min(night, Math.max(0, perDay - now));
+    const n = leftSec <= Math.min(night, perDay) ? 0 : Math.ceil((leftSec - room) / perDay);
     return { perPage, leftSec, perDay, days: n, date: new Date(Date.parse(today) + n * 864e5) };
   }
   window.rbFocusEstimate = focusEstimate;
@@ -236,7 +244,7 @@
           <h4>${esc(b.title)}</h4><p>${esc(b.author)}</p>
           ${b.pct !== null
             ? `<div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>
-               <p class="rbp-pages">${fmt(b.currentPage)} de ${fmt(b.pages)} páginas</p>${estimateHtml(b)}`
+               <p class="rbp-pages">${b.past?.length ? 'Releitura • ' : ''}${fmt(b.currentPage)} de ${fmt(b.pages)} páginas</p>${estimateHtml(b)}`
             : `<p class="rbp-pages">Lendo • informe o total de páginas da sua edição</p>`}
         </div>
           <div class="rbp-upd-row"><button type="button" class="rbp-chipbtn rbp-upd" ${other ? 'aria-haspopup="dialog">Ver livro' : 'data-rbp-action="pages"><span aria-hidden="true">+</span>Atualizar progresso'}</button>${!other && b.pct !== null ? `${((on = focusRun()?.key === bookKey(b)) => `<button type="button" class="rbp-chipbtn rbp-upd rbp-focus-btn${on ? ' is-on' : ''}" data-rbp-action="focus" title="${on ? 'Voltar ao Foco' : 'Foco: timer de leitura'}">${FOCUS_ICON}Modo foco</button>`)()}` : ''}</div></div>`).join('')); // os botões ficam embaixo, da capa até a porcentagem
@@ -250,19 +258,19 @@
     // Card dos lidos com a chave Lidos | Meus livros: Meus livros junta os lidos, o que está lendo e os que a pessoa tem e ainda não leu.
     const mine = minePanel(read, reading), view = readView || (books.length ? 'read' : 'mine'); // só com não lidos, abre direto em Meus livros
     if (read.length || mine.count) {
-      const shelf = view === 'mine' ? mine.shelf : [...reading.map(b => ({ ...b, now: true })), ...byRecent(read)];
+      const shelf = view === 'mine' ? mine.shelf : [...reading.map(b => ({ ...b, now: true })), ...byRecent(read.filter(b => !b.of))]; // relendo: aparece só entre os que está lendo
       const shown = showAllRead ? shelf : shelf.slice(0, 15); // 15 enche as prateleiras de 3 (celular) e de 5 (computador)
       const add = other ? '' : '<button type="button" class="gf-pill rbp-mine-add" data-rbp-action="mine-add" aria-label="Adicionar livro" title="Adicionar livro"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
       const sw = `<div class="rbp-seg rbp-read-seg"><div role="tablist" aria-label="Livros">${[['read', 'Lidos'], ['mine', 'Meus livros']].map(([v, l]) =>
         `<button type="button" role="tab" data-rbp-action="read-view" data-v="${v}" aria-selected="${view === v}">${l}</button>`).join('')}</div>${add}</div>`;
-      const sub = view === 'mine' ? `<p class="rbp-sub rbp-read-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${reading.length ? `, ${reading.length} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
+      const sub = view === 'mine' ? `<p class="rbp-sub rbp-read-sub">${mine.count} ${mine.count === 1 ? 'livro' : 'livros'}: ${read.length} ${read.length === 1 ? 'lido' : 'lidos'}${mine.fresh ? `, ${mine.fresh} lendo` : ''}, ${mine.unread} ${mine.unread === 1 ? 'não lido' : 'não lidos'}</p>`
         : `<p class="rbp-sub rbp-read-sub">${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}</p>`;
       const pct = view === 'mine' ? donePct(read.length, mine.count) : null;
       const empty = view === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque no + para colocar os livros que você tem e ainda não leu.</p>' : '';
       html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
         <div class="rbp-shelf rbp-estante">${shown.map(b => b.owned
           ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido"><span class="rbp-etq">Não lido</span>${cover(b)}</button>`
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${b.now ? '<span class="rbp-etq is-now">Lendo</span>' : view === 'mine' ? readTag(b) : ''}${cover(b)}</button>`).join('')}</div>
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${b.now ? `<span class="rbp-etq is-now">${b.past?.length ? 'Relendo' : 'Lendo'}</span>` : view === 'mine' ? readTag(b) : ''}${cover(b)}</button>`).join('')}</div>
          ${shelf.length > 15 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}</section>`;
     }
     if (abandonedList.length) {
@@ -300,7 +308,7 @@
     return slots.map(b => b || best.shift()).filter(Boolean);
   }
   function openEditTop() {
-    const seen = new Set(), read = byRecent(window.rbMyBooks().filter(b => b.status === 'read')).filter(b => { const k = bookKey(b); return !seen.has(k) && seen.add(k); });
+    const seen = new Set(), read = byRecent(booksOnce(readingsOf(window.rbMyBooks()))).filter(b => { const k = bookKey(b); return !seen.has(k) && seen.add(k); });
     const byKey = new Map(read.map(b => [bookKey(b), b]));
     const now = topThree(read), slots = [0, 1, 2].map(i => now[i] ? bookKey(now[i]) : ''); // abre com os mesmos três que o perfil mostra
     let at = Math.max(0, slots.indexOf(''));
@@ -338,7 +346,7 @@
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
-        const books = myBooks().map(b => ({ ...b, top: b.status === 'read' ? slots.indexOf(bookKey(b)) + 1 : 0 }));
+        const books = myBooks().map(b => ({ ...b, top: slots.indexOf(bookKey(b)) + 1 }));
         try { await api('/api/library', books); myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books; d.close(); renderProfile(); }
         catch (ex) { err.textContent = ex.message || 'Não foi possível salvar. Tente de novo.'; err.hidden = false; btn.disabled = false; }
       });
@@ -426,8 +434,9 @@
   function minePanel(read, reading) {
     ownedUnread(read, reading);
     // Ordem: lendo, depois os não lidos, depois os lidos do mais recente ao mais antigo.
-    const shelf = [...reading.map(b => ({ ...b, now: true })), ...ownedList, ...byRecent(read)];
-    return { shelf, unread: ownedList.length, count: read.length + reading.length + ownedList.length };
+    const shelf = [...reading.map(b => ({ ...b, now: true })), ...ownedList, ...byRecent(read.filter(b => !b.of))];
+    const fresh = reading.filter(b => !b.past?.length).length; // quem está relendo já conta nos lidos
+    return { shelf, fresh, unread: ownedList.length, count: read.length + fresh + ownedList.length };
   }
   // Progresso da prateleira: lidos ÷ todos de Meus livros (lidos, lendo e não lidos). Arredonda para baixo: 100% só com tudo lido.
   // No perfil de outra pessoa, só quando a estante Meus livros dela está visível; sem ela, pareceria que a pessoa leu tudo.
@@ -446,7 +455,7 @@
     const today = new Date().toLocaleDateString('sv-SE').split('-').reverse().join('/');
     const book = { title: b.title, author: b.author || '', coverUrl: String(b.cover0 || b.coverUrl || '').startsWith('https://') ? (b.cover0 || b.coverUrl) : (prev?.coverUrl || ''), pages,
       isbn: prev?.isbn || '', genre: prev?.genre || '', start: prev?.status === 'reading' && prev.start ? prev.start : today, status: 'reading', rating: 0,
-      date: '', year: null, month: null, series: prev?.series || '', saga: prev?.saga || null, currentPage: cur, pct: pages ? Math.round(cur / pages * 100) : null };
+      date: '', year: null, month: null, series: prev?.series || '', saga: prev?.saga || null, ...(prev?.past?.length ? { past: prev.past } : {}), currentPage: cur, pct: pages ? Math.round(cur / pages * 100) : null };
     const books = [...myBooks().filter(x => bookKey(x) !== k), book];
     const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
@@ -1756,12 +1765,13 @@
       <label><input type="radio" name="fmt" value="paper"${ebook ? '' : ' checked'}>Livro físico</label><label><input type="radio" name="fmt" value="ebook"${ebook ? ' checked' : ''}>E-book</label></fieldset></div>`;
   function openBookInfo(b) {
     const start = dateOf(b.start), end = b.status === 'read' ? dateOf(b.date) : null;
-    const days = start ? Math.max(1, Math.round(((end || new Date()) - start) / 864e5) + 1) : null;
+    const days = start ? Math.max(1, (end ? Math.round((end - start) / 864e5) : Math.floor((new Date() - start) / 864e5)) + 1) : null;
     const genre = b.genre || '';
     const facts = [
       ['Gênero', esc(genre)], ['Páginas', b.pages ? fmt(b.pages) : ''],
       ['Terminou', end ? fmtDate(end) : (b.status === 'reading' ? `Lendo${b.pct != null ? ` • ${b.pct}%` : ''}` : '')],
       [end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : ''],
+      ['Já leu', b.past?.length ? (n => `${n} ${n === 1 ? 'vez' : 'vezes'}`)(b.past.length + (b.status === 'read' ? 1 : 0)) : ''],
       ['Formato', b.format === 'ebook' ? 'E-book' : 'Livro físico']
     ].filter(f => f[1]);
     const stars = half(b.rating), inSaga = takeSagaHere();
@@ -1771,12 +1781,16 @@
         <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
         ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
       ${readingNow(b)}${facts.length ? `<dl class="rbp-bk-facts">${facts.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
-      ${b.status === 'reading' && !other ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-abandon>Abandonar leitura</button>' : ''}
+      ${other ? '' : b.status === 'read' ? '<button type="button" class="gf-pill rbp-bk-want" data-reread>Ler de novo</button>'
+        : b.status !== 'reading' ? '' : b.past?.length ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-unreread>Parar releitura</button>'
+        : '<button type="button" class="gf-apk-pill rbp-bk-want" data-abandon>Abandonar leitura</button>'}
       ${sagaOutBtn(inSaga)}
     </div>`, d => {
       d.addEventListener('click', async e => {
         if (e.target.closest('[data-edit]')) { d.close(); openBookEdit(b); }
         if (e.target.closest('[data-out]')) { d.close(); return sagaDrop(inSaga); }
+        if (e.target.closest('[data-reread]')) { d.close(); return reread(b); }
+        if (e.target.closest('[data-unreread]')) { d.close(); return stopReread(b); }
         if (e.target.closest('[data-abandon]')) {
           d.close();
           try { await window.rbShelvesCall({ action: 'add', abandoned: true, book: { title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' } }); window.rbToast?.(`“${b.title}” foi para Abandonados`); }
@@ -1985,6 +1999,25 @@
       window.rbToast?.(`“${b.title}” voltou para Lendo`);
     } catch (ex) { oops(ex.message); }
   }
+  // Ler de novo: a leitura terminada vai para `past` e o livro volta para Lendo na página 0. Parar releitura faz o caminho de volta.
+  async function setReread(b, page, patch, msg) {
+    const key = bookKey(b);
+    try {
+      if (b.pages) { // baseline: mudar a página aqui não é leitura do dia
+        const { book } = await api('/api/books', { bookKey: key, pages: b.pages, currentPage: page, baseline: true });
+        window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...book });
+      }
+      await changeBook(key, { ...patch, currentPage: page, pct: patch.status === 'reading' && b.pages ? 0 : null, csvProgress: false });
+      landing.set(key, 0); window.rbRefreshStats && window.rbRefreshStats(); renderProfile(); window.rbFeedRefreshRail && window.rbFeedRefreshRail();
+      window.rbToast?.(msg);
+    } catch (ex) { oops(ex.message); }
+  }
+  const asReread = (b, start) => ({ status: 'reading', start, date: '', year: null, month: null, past: [...(b.past || []), { start: b.start || '', date: b.date || '', year: b.year || null }] });
+  const reread = b => setReread(b, 0, asReread(b, br(new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }))), `“${b.title}” está em Lendo como releitura`);
+  const stopReread = b => {
+    const last = b.past[b.past.length - 1];
+    return setReread(b, b.pages, { status: 'read', ...last, month: dateOf(last.date)?.getMonth() ?? null, past: b.past.slice(0, -1) }, `“${b.title}” voltou para os lidos`);
+  };
   function openBookEdit(b) {
     const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading', read = b.status === 'read';
     const inLib = (reading || read) && myBooks().some(x => bookKey(x) === key); // o formato fica nos livros lidos e em leitura
@@ -2239,8 +2272,9 @@
             if (!lib) throw new Error('Não foi possível abrir a sua estante. Tente de novo.');
             mine = lib.books || [];
           }
-          if (onMine && mine.some(b => bookKey(b) === bookKey(book))) throw new Error('Esse livro já está na sua biblioteca.');
-          const books = [...mine, book];
+          const old = mine.find(b => bookKey(b) === bookKey(book)), again = old?.status === 'read' && st === 'reading'; // já lido e "Estou lendo": é releitura
+          if (old && !again) throw new Error('Esse livro já está na sua biblioteca.');
+          const books = again ? mine.map(b => b === old ? { ...old, ...asReread(old, book.start), pages, currentPage: cur, pct: book.pct, format: book.format, csvProgress: false, edited: true } : b) : [...mine, book];
           const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
           myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
@@ -2274,7 +2308,7 @@
       rows.push({ 'Title': b.title, 'Author': author.split(',')[0].trim(), 'Author l-f': lf, 'Additional Authors': author.split(',').slice(1).join(',').trim(),
         'ISBN': isbn.length === 10 ? `="${isbn}"` : '=""', 'ISBN13': isbn.length === 13 ? `="${isbn}"` : '=""',
         'My Rating': Math.round(b.rating || r?.rating || 0), 'Average Rating': '', 'Number of Pages': b.pages || '', 'Date Read': x.read ? grDate(b.date) : '',
-        'Date Added': grDate(b.start), 'Bookshelves': x.shelves || '', 'Exclusive Shelf': x.shelf, 'My Review': r?.body || '', 'Read Count': x.read ? 1 : 0, 'Owned Copies': 0,
+        'Date Added': grDate(b.start), 'Bookshelves': x.shelves || '', 'Exclusive Shelf': x.shelf, 'My Review': r?.body || '', 'Read Count': x.read ? 1 + (b.past?.length || 0) : 0, 'Owned Copies': 0,
         'Autor RetroBook': author, 'Nota RetroBook': b.rating || r?.rating || '' });
     };
     myBooks().forEach(b => add(b, { shelf: b.status === 'read' ? 'read' : 'currently-reading', read: b.status === 'read' }));
@@ -2463,20 +2497,21 @@
   }
   function statsPanel(books, allRead) {
     if (!allRead.length) return other ? card('Estatísticas', 'Ainda sem estatísticas', `<p class="rbp-sub">${first()} ainda não tem livros lidos.</p>`) : guideCard() ? card('Estatísticas', 'Ainda sem estatísticas', '<p class="rbp-sub">Elas aparecem aqui quando você terminar o primeiro livro.</p>') : emptyShelf().replace('Sua estante ainda está vazia', 'Ainda sem estatísticas');
-    const yearList = [...new Set(allRead.map(b => b.year).filter(Boolean))].sort((a, b) => b - a);
+    const readings = readingsOf(books); // releitura: entra no ano em que foi terminada e soma as páginas, mas o livro conta uma vez
+    const yearList = [...new Set(readings.map(b => b.year).filter(Boolean))].sort((a, b) => b - a);
     if (statsYear !== 'all' && !yearList.includes(Number(statsYear))) statsYear = 'all';
-    const read = statsYear === 'all' ? allRead : allRead.filter(b => b.year === Number(statsYear));
+    const done = statsYear === 'all' ? readings : readings.filter(b => b.year === Number(statsYear)), read = booksOnce(done), again = done.filter(b => b.past?.length).length;
     const chips = `<div class="rbp-years" role="group" aria-label="Período">${[['all', 'Geral'], ...yearList.map(y => [String(y), String(y)])]
       .map(([v, l]) => `<button type="button" data-rbp-action="stats-year" data-year="${v}" aria-pressed="${statsYear === v}">${l}</button>`).join('')}</div>`;
 
     const streak = streakOf(other ? other.days : readingDays);
-    const dates = read.map(b => dateOf(b.date)).filter(Boolean).sort((a, b) => a - b);
+    const dates = done.map(b => dateOf(b.date)).filter(Boolean).sort((a, b) => a - b);
     let pace = '';
     if (dates.length >= 2 || statsYear !== 'all') {
       const now = new Date(), y = Number(statsYear);
       const start = statsYear === 'all' ? dates[0] : new Date(y, 0, 1);
       const end = statsYear === 'all' ? now : (y === now.getFullYear() ? now : new Date(y, 11, 31));
-      const span = Math.max(1, Math.round((end - start) / 864e5) + 1), every = span / read.length;
+      const span = Math.max(1, Math.round((end - start) / 864e5) + 1), every = span / done.length;
       const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
       pace = card('Ritmo', `${T('Você', first())} lê um livro a cada <em>${num(every < 10 ? every : Math.round(every), n1(every < 10 ? every : Math.round(every)))} ${every === 1 ? 'dia' : 'dias'}</em>`,
         `<p class="rbp-sub">Isso dá cerca de <b>${n1(30.44 / every)}</b> por mês e <b>${n1(365 / every)}</b> por ano.</p>`);
@@ -2486,10 +2521,10 @@
     const isNow = statsYear === 'all' || Number(statsYear) === new Date().getFullYear(); // sequência, semana e dias do mês são de agora: não entram nos anos passados
     const group = { pace: isNow ? `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages) : pace, taste: '', best: '', shelf: '' }; let dropped = '';
 
-    const pages = read.reduce((s, b) => s + b.pages, 0);
-    const withPages = read.filter(b => b.pages > 0);
+    const pages = done.reduce((s, b) => s + b.pages, 0), now = books.filter(b => b.status === 'reading').length;
+    const withPages = done.filter(b => b.pages > 0);
     const totals = `<div class="rbp-grid2 rbp-totals">
-      ${card('Livros lidos', `<span class="rbp-big">${num(read.length)}</span>`, `<p class="rbp-sub">${statsYear !== 'all' ? `em ${statsYear}` : books.length - allRead.length ? `+ ${books.length - allRead.length} em andamento` : 'Nenhuma leitura em andamento'}</p>`)}
+      ${card('Livros lidos', `<span class="rbp-big">${num(read.length)}</span>`, `<p class="rbp-sub">${statsYear !== 'all' ? `em ${statsYear}` : now ? `+ ${now} em andamento` : 'Nenhuma leitura em andamento'}${again ? ` • ${again} ${again === 1 ? 'releitura' : 'releituras'}` : ''}</p>`)}
       ${card('Páginas lidas', `<span class="rbp-big">${num(pages)}</span>`, `<p class="rbp-sub">${withPages.length ? `média de ${fmt(Math.round(pages / withPages.length))} por livro` : 'sem número de páginas no CSV'}</p>`)}
     </div>`;
     if (statsYear === 'all') group.shelf += shelfProgressCard(allRead, books.filter(b => b.status === 'reading'));
@@ -2511,10 +2546,10 @@
         `<div class="rbp-authorrow">${read.filter(b => sagaRaw(b) === name).slice(0, 6).map(b => cover(b)).join('')}</div>`);
     }
     if (isNow) group.pace += monthDaysCard(other ? other.days : readingDays);
-    const years = countBy(read, b => b.year);
+    const years = countBy(done, b => b.year);
     if (years.length) {
       const year = statsYear === 'all' ? Math.max(...years.map(([y]) => y)) : Number(statsYear);
-      const inYear = read.filter(b => b.year === year);
+      const inYear = done.filter(b => b.year === year);
       // Mês lido: tem livro terminado ou dia de leitura marcado no calendário. 0 = janeiro; pela data, porque a conta guarda janeiro sem o mês.
       const on = new Set(inYear.map(b => (dateOf(b.date) || dateOf(b.start))?.getMonth() ?? b.month).filter(m => m != null));
       (other ? other.days : readingDays).forEach(d => { if (Number(d.slice(0, 4)) === year) on.add(Number(d.slice(5, 7)) - 1); });
@@ -2597,7 +2632,11 @@
       const a = byKey.get(k); seen.add(k);
       if (!a) return c;
       const e = window.rbBookEdits.get(k) || {};
-      if (a.edited) return { ...c, ...a };
+      if (a.edited || a.past?.length) { // mudado aqui ou com releitura (o CSV só conhece uma leitura): vale o da conta
+        const m = { ...c, ...a };
+        if (m.status === 'reading' && e.currentPage != null) { m.currentPage = Math.min(e.currentPage, m.pages || Infinity); m.pct = m.pages ? Math.round(m.currentPage / m.pages * 100) : m.pct; }
+        return m;
+      }
       if (a.status === 'read' && c.status === 'reading') return { ...c, ...a }; // terminou aqui depois do CSV
       const m = { ...c };
       for (const f of ['date', 'start', 'genre', 'isbn', 'series', 'coverUrl', 'cover0']) if (!m[f] && a[f]) m[f] = a[f];
@@ -2684,7 +2723,7 @@
     const books = notAbandoned(other ? withRates(other.books, other.reviews) : myBooks());
     shelfByKey = new Map([...(other ? [...other.reviews.values()].map(r => [bookKey(r), { title: r.title, author: r.author, coverUrl: r.coverUrl }]) : []), ...books.map(b => [bookKey(b), b])]);
     const revs = other ? other.reviews : reviews;
-    const read = books.filter(b => b.status === 'read');
+    const readings = readingsOf(books), read = booksOnce(readings);
     const reading = books.filter(b => b.status === 'reading');
     const now = reading[0];
     const rated = read.filter(b => b.rating > 0);
@@ -2696,7 +2735,7 @@
     const followBtn = !me ? '<a class="rbp-chipbtn on" href="/api/auth/login" data-login>Entrar com Google para seguir</a>'
       : `<button type="button" class="rbp-chipbtn${other && asked(other) ? '' : ' on'}" data-rbp-action="follow"${other?.followed ? ' aria-haspopup="dialog"' : ''}>${other ? followLabel(other) : ''}</button>`;
     const streak = streakOf(other ? other.days : readingDays);
-    const locked = other?.locked, st = locked ? other.stats : { read: read.length, pages: read.reduce((s, b) => s + b.pages, 0) };
+    const locked = other?.locked, st = locked ? other.stats : { read: read.length, pages: readings.reduce((s, b) => s + b.pages, 0) };
     const people = (list, n, label) => `<${locked ? 'span' : `button type="button" data-rbp-action="people" data-list="${list}"`}><b>${fmt(n)}</b> ${label}</${locked ? 'span' : 'button'}>`;
 
     $('rbProfile').classList.toggle('is-other', !!other);
@@ -2729,7 +2768,7 @@
             : '<button type="button" class="rbp-chipbtn on" data-rbp-action="pick-handle">Escolher meu @usuário</button>'}<button type="button" class="rbp-chipbtn rbp-dots" data-rbp-action="menu" aria-haspopup="menu" aria-label="Mais opções" title="Mais opções"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
         </div>
       </section>
-      ${!other && read.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
+      ${!other && readings.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
       ${locked ? `<div class="rbp-private">${LOCK}<h3>Este perfil é privado</h3><p>${!me ? 'Entre com o Google e peça para seguir.' : other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
         ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}">${icon}<span>${label}</span></button>`).join('')}
       </div>
@@ -2742,7 +2781,7 @@
     else if (activeTab === 'shelf' && $('rbpShelves') && !other && window.rbMountShelves) window.rbMountShelves($('rbpShelves'));
     statIO?.disconnect(); statIO = null;
     if (activeTab === 'stats') watchStats($('rbProfile').querySelector('.rbp-panel'));
-    if (activeTab === 'stats') fillCountries(statsYear === 'all' ? read : read.filter(b => b.year === Number(statsYear)));
+    if (activeTab === 'stats') fillCountries(statsYear === 'all' ? read : booksOnce(readings.filter(b => b.year === Number(statsYear))));
   }
   window.rbRenderProfile = () => { statStart.clear(); renderProfile(); }; // ao entrar no Perfil, as estatísticas animam de novo
   async function shareProfile() {

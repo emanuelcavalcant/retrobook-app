@@ -26,12 +26,14 @@ export function cleanBook(b) {
   if (!b || typeof b !== 'object' || !str(b.title, 300) || !['read', 'reading'].includes(b.status)) return null;
   const coverUrl = safeCover(b.coverUrl), cover0 = safeCover(b.cover0);
   const pages = int(b.pages, 20000), currentPage = Math.min(int(b.currentPage, 20000), pages);
+  const past = (Array.isArray(b.past) ? b.past : []).slice(-50).map(p => ({ start: str(p?.start, 10), date: str(p?.date, 10), year: int(p?.year, 3000) || null }));
   return {
     title: str(b.title, 300), author: str(b.author, 200), coverUrl, cover0, pages, isbn: str(b.isbn, 13), start: str(b.start, 10), rating: Math.min(5, Math.max(0, Number(b.rating) || 0)),
     genre: str(b.genre, 80), year: int(b.year, 3000) || null, month: int(b.month, 12) || null, date: str(b.date, 10), series: str(b.series, 120), saga: cleanSaga(b.saga),
     status: b.status, currentPage, pct: b.status === 'reading' && pages ? Math.round(currentPage / pages * 100) : null,
-    ...(b.status === 'read' && [1, 2, 3].includes(b.top) ? { top: b.top } : {}), // lugar no Top 3 escolhido pela pessoa
-    ...(b.format === 'ebook' ? { format: 'ebook' } : {}) // lido em e-book (sem o campo: livro físico)
+    ...((b.status === 'read' || past.length) && [1, 2, 3].includes(b.top) ? { top: b.top } : {}), // lugar no Top 3 escolhido pela pessoa
+    ...(b.format === 'ebook' ? { format: 'ebook' } : {}), // lido em e-book (sem o campo: livro físico)
+    ...(past.length ? { past } : {}) // releitura: as leituras já terminadas antes desta
   };
 }
 

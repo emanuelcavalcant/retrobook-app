@@ -17,9 +17,9 @@ const shape = (u, meId) => ({ handle: u.handle, name: u.name, avatar: u.avatar, 
 const key = (title, author) => `${title}::${author || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
 export function statsOf(books, reviews, abandoned) {
   const left = new Set(abandoned.map(b => key(b.title, b.author))), rates = new Map(reviews.map(r => [r.k, r.rating]));
-  const read = books.filter(b => b.status === 'read' && !left.has(key(b.title, b.author)));
+  const read = books.filter(b => (b.status === 'read' || b.past?.length) && !left.has(key(b.title, b.author)));
   const rated = read.map(b => rates.get(key(b.title, b.author)) || b.rating).filter(n => n > 0);
-  return { read: read.length, pages: read.reduce((s, b) => s + (b.pages || 0), 0), avg: rated.length ? rated.reduce((s, n) => s + n, 0) / rated.length : 0 };
+  return { read: read.length, pages: read.reduce((s, b) => s + (b.pages || 0) * ((b.past?.length || 0) + (b.status === 'read' ? 1 : 0)), 0), avg: rated.length ? rated.reduce((s, n) => s + n, 0) / rated.length : 0 };
 }
 async function lockedStats(env, id) {
   const [lib, reviews, abandoned] = await env.DB.batch([
