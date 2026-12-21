@@ -1116,6 +1116,7 @@
     .lucky-author { font-size: 0.94rem; font-weight: 600; color: var(--muted); }
     .lucky-synopsis { font-size: 0.9rem; color: #4A423C; line-height: 1.62; }
     .lucky-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+    .lucky-actions #luckyWantBtn.is-saved { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 28%, transparent); cursor: default; opacity: 1; }
     @media (max-width: 680px) { .lucky-actions { justify-content: center; width: 100%; } .lucky-actions .btn { width: 100%; } }
 
     /* BUSCA LIVRO ÚNICO & LOADING */
@@ -2806,6 +2807,7 @@
               <p class="lucky-synopsis" id="luckyBookSynopsis"></p>
               <div class="lucky-actions">
                 <button type="button" class="btn btn-primary btn-sm" id="luckyAnotherBtn">Sortear outro livro</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="luckyWantBtn">＋ Quero ler</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="luckyUseInStudioBtn">Gerar Story / Adesivo deste livro</button>
               </div>
             </div>

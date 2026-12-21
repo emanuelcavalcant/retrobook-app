@@ -2046,6 +2046,8 @@ function getTodayFormatted() {
       setLuckyCover(data.coverUrl, chosen.title, chosen.author);
 
       luckyResultCard.classList.remove('hidden', 'is-revealed'); void luckyResultCard.offsetWidth; luckyResultCard.classList.add('is-revealed');
+      paintLuckyWant();
+      if (window.rbMe && !window.rbMyShelves?.() && window.rbShelvesCall) window.rbShelvesCall().then(paintLuckyWant, () => {}); // estantes ainda não carregadas: confere se o livro já está no Quero ler
     } catch (_) {
       luckyStatusMsg.textContent = 'Não foi possível consultar agora. Tente sortear novamente!'; luckyStatusMsg.classList.remove('hidden');
     } finally {
@@ -2056,6 +2058,30 @@ function getTodayFormatted() {
   if (luckyDrawBtn) luckyDrawBtn.addEventListener('click', drawRandomPortugueseBook);
   if (luckyAnotherBtn) luckyAnotherBtn.addEventListener('click', drawRandomPortugueseBook);
   if (luckyUseInStudioBtn) luckyUseInStudioBtn.addEventListener('click', () => { if (currentLuckyBook) openSingleSearchedBook(currentLuckyBook, luckyStatusMsg, 'story'); });
+
+  // Livro sorteado -> lista Quero ler (o mesmo caminho do "Quero ler" da busca). Já na lista ou já nos seus livros: o botão só avisa.
+  const luckyWantBtn = document.getElementById('luckyWantBtn');
+  function luckyWantState(book) {
+    const key = b => (window.rbBookKey ? window.rbBookKey(b) : `${b.title}::${b.author || ''}`.toLowerCase());
+    const k = key(book), shelves = window.rbMyShelves?.() || [];
+    const inShelf = f => shelves.some(s => f(s) && (s.books || []).some(b => key(b) === k));
+    if (inShelf(s => s.kind === 'want')) return 'want';
+    if ((window.rbMyBooks?.() || []).some(b => key(b) === k) || inShelf(s => s.owned)) return 'have';
+    return '';
+  }
+  function paintLuckyWant() {
+    if (!luckyWantBtn || !currentLuckyBook) return;
+    const st = luckyWantState(currentLuckyBook);
+    luckyWantBtn.textContent = st === 'want' ? '✓ Na sua lista Quero ler' : st === 'have' ? '✓ Já está nos seus livros' : '＋ Quero ler';
+    luckyWantBtn.disabled = Boolean(st); luckyWantBtn.classList.toggle('is-saved', Boolean(st));
+  }
+  window.rbLuckyWantState = luckyWantState;
+  if (luckyWantBtn) luckyWantBtn.addEventListener('click', async () => {
+    const b = currentLuckyBook; if (!b || !window.rbSaveBook) return;
+    luckyWantBtn.disabled = true; luckyWantBtn.textContent = 'Salvando...';
+    await window.rbSaveBook({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }, 'want');
+    if (b === currentLuckyBook) paintLuckyWant();
+  });
 
   async function enrichBooksCascade(books, startPct, endPct, fileLabel, startTime, silent = false, onBatchDone = null) {
     if (!silent) { state.apiFoundCovers = 0; state.apiFoundGenres = 0; }
