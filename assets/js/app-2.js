@@ -141,28 +141,29 @@
   const T = (mine, theirs) => other ? theirs : mine;
   const first = () => esc((other?.name || '').split(' ')[0]);
 
-  // Previsão de término: ritmo = páginas avançadas nos últimos 14 dias ÷ dias desde o primeiro registro (dia sem leitura conta).
+  // Previsão de término "no seu ritmo": ritmo = páginas avançadas nos últimos 14 dias ÷ dias em que houve leitura (dia sem leitura não conta).
   // Hoje ainda não acabou: só entra na média se aumentar o ritmo, e o que falta ler hoje já conta para o término.
   function finishEstimate(b, log, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })) {
-    const days = Object.keys(log || {}).sort(), left = b.pages - b.currentPage;
+    const days = Object.keys(log || {}), left = b.pages - b.currentPage;
     const sum = days.reduce((s, d) => s + log[d], 0);
     if (!days.length || sum <= 0 || !b.pages || left <= 0) return null;
-    const before = Math.round((Date.parse(today) - Date.parse(days[0])) / 864e5), now = log[today] || 0; // now < 0: correção de página, não leitura
+    const now = log[today] || 0; // now < 0: correção de página, não leitura
+    const past = days.filter(d => d !== today && log[d] > 0).length, read = past + (now > 0 ? 1 : 0);
     // Arredondado como aparece na tela, para a data sempre bater com o número mostrado.
-    const pace = Math.max(1, Math.round(Math.max(sum / (before + 1), before && now >= 0 ? (sum - now) / before : 0)));
+    const pace = Math.max(1, Math.round(Math.max(sum / read, past && now >= 0 ? (sum - now) / past : 0)));
     const n = left <= pace ? 0 : Math.ceil((left - Math.max(0, pace - Math.max(0, now))) / pace);
     return { pace, days: n, date: new Date(Date.parse(today) + n * 864e5) };
   }
   window.rbFinishEstimate = finishEstimate;
   // Previsão pelo Foco: tempo por página das sessões cronometradas × páginas que faltam = tempo de leitura que falta.
-  // A data sai do tempo lido por dia no Foco (últimos 14 dias, dia sem Foco conta), com a mesma regra de hoje do finishEstimate.
+  // A data sai do tempo lido no Foco por dia em que você leu (últimos 14 dias, dia sem Foco não conta), com a mesma regra de hoje do finishEstimate.
   function focusEstimate(b, f, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })) {
     const left = b.pages - b.currentPage;
     if (!f || f.pages < 1 || f.sec < 1 || !b.pages || left <= 0) return null;
-    const perPage = f.sec / f.pages, leftSec = Math.round(left * perPage), days = Object.keys(f.days || {}).sort();
+    const perPage = f.sec / f.pages, leftSec = Math.round(left * perPage), days = Object.keys(f.days || {}).filter(d => f.days[d] > 0);
     if (!days.length) return { perPage, leftSec, date: null };
-    const sum = days.reduce((s, d) => s + f.days[d], 0), before = Math.round((Date.parse(today) - Date.parse(days[0])) / 864e5), now = f.days[today] || 0;
-    const perDay = Math.max(60, sum / (before + 1), before ? (sum - now) / before : 0), room = Math.max(0, perDay - now);
+    const sum = days.reduce((s, d) => s + f.days[d], 0), now = f.days[today] || 0, past = days.length - (now > 0 ? 1 : 0);
+    const perDay = Math.max(60, sum / days.length, past ? (sum - now) / past : 0), room = Math.max(0, perDay - now);
     const n = leftSec <= room ? 0 : Math.ceil((leftSec - room) / perDay);
     return { perPage, leftSec, perDay, days: n, date: new Date(Date.parse(today) + n * 864e5) };
   }
@@ -175,11 +176,12 @@
     : `Termina por volta de <b>${e.date.toLocaleDateString('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(e.days < 300 ? {} : { year: 'numeric' }) })}</b>`;
   function estimateHtml(b) {
     if (other || b.pct === null || b.pct >= 100) return '';
-    // Curto de propósito: a data e uma linha só. Com o Foco, a linha é o tempo de leitura que falta; sem ele, o ritmo em páginas.
+    // Curto de propósito. Com o Foco, o tempo de leitura que falta vem entre parênteses logo depois da data; sem ele, uma linha com o ritmo em páginas.
     const f = focusEstimate(b, focusData[bookKey(b)]), e = f?.date ? f : finishEstimate(b, bookDays[bookKey(b)]);
-    const sub = f ? `Faltam ~${dur(f.leftSec)} de leitura` : e ? `${fmt(e.pace)} ${e.pace > 1 ? 'páginas' : 'página'} por dia` : '';
     if (!e && !f) return '<p class="rbp-eta">Atualize o progresso para ver quando termina.</p>';
-    return `<p class="rbp-eta">${e ? whenHtml(e) : ''}${e ? `<small>${sub}</small>` : sub}</p>`;
+    if (f && e) return `<p class="rbp-eta">${whenHtml(e)} (~${dur(f.leftSec).replace(/ /g, '\u00a0')})</p>`; // o tempo não quebra no meio
+    const sub = f ? `Faltam ~${dur(f.leftSec)} de leitura` : `${fmt(e.pace)} ${e.pace > 1 ? 'páginas' : 'página'} por dia`;
+    return `<p class="rbp-eta">${e ? `${whenHtml(e)}<small>${sub}</small>` : sub}</p>`;
   }
 
   const emptyShelf = () => `<section class="rbp-card rbp-empty">
@@ -230,14 +232,14 @@
       const live = liveNow(), liveBook = live && reading.find(b => bookKey(b) === live.bookKey); // o livro do Foco vem primeiro
       html += card(liveBook ? '<span class="rbp-live"><i aria-hidden="true"></i>Ao vivo</span>' : 'Lendo agora',
         liveBook ? `Lendo neste momento há <em data-live-since="${live.since}">${clock(Math.max(0, Date.now() - live.since))}</em>` : `${reading.length === 1 ? T('Sua leitura atual', 'Leitura atual') : `${reading.length} leituras em andamento`}`,
-        (liveBook ? [liveBook, ...reading.filter(b => b !== liveBook)] : reading).slice(0, 3).map(b => `<div class="rbp-reading" data-key="${esc(bookKey(b))}">${cover(b)}<div>
+        (liveBook ? [liveBook, ...reading.filter(b => b !== liveBook)] : reading).slice(0, 3).map(b => `<div class="rbp-reading" data-key="${esc(bookKey(b))}">${cover(b)}<div class="rbp-read-info">
           <h4>${esc(b.title)}</h4><p>${esc(b.author)}</p>
           ${b.pct !== null
             ? `<div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>
                <p class="rbp-pages">${fmt(b.currentPage)} de ${fmt(b.pages)} páginas</p>${estimateHtml(b)}`
             : `<p class="rbp-pages">Lendo • informe o total de páginas da sua edição</p>`}
-          <div class="rbp-upd-row"><button type="button" class="rbp-chipbtn rbp-upd" ${other ? 'aria-haspopup="dialog">Ver livro' : 'data-rbp-action="pages">Atualizar progresso'}</button>${!other && b.pct !== null ? `${((on = focusRun()?.key === bookKey(b)) => `<button type="button" class="rbp-chipbtn rbp-upd rbp-focus-btn${on ? ' is-on' : ''}" data-rbp-action="focus" aria-label="${on ? 'Voltar ao Foco' : 'Foco'}" title="${on ? 'Voltar ao Foco' : 'Foco: timer de leitura'}">${FOCUS_ICON}</button>`)()}` : ''}</div>
-        </div></div>`).join(''));
+        </div>
+          <div class="rbp-upd-row"><button type="button" class="rbp-chipbtn rbp-upd" ${other ? 'aria-haspopup="dialog">Ver livro' : 'data-rbp-action="pages"><span aria-hidden="true">+</span>Atualizar progresso'}</button>${!other && b.pct !== null ? `${((on = focusRun()?.key === bookKey(b)) => `<button type="button" class="rbp-chipbtn rbp-upd rbp-focus-btn${on ? ' is-on' : ''}" data-rbp-action="focus" title="${on ? 'Voltar ao Foco' : 'Foco: timer de leitura'}">${FOCUS_ICON}Modo foco</button>`)()}` : ''}</div></div>`).join('')); // os botões ficam embaixo, da capa até a porcentagem
     }
     const top = topThree(read), picked = read.some(b => b.top);
     if (top.length || (read.length && !other)) {

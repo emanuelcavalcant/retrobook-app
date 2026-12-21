@@ -503,9 +503,9 @@
     .rbp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .rbp-cover .ph { position: absolute; inset: 0; padding: 8px; display: flex; flex-direction: column; justify-content: center; text-align: center; gap: 4px; font-size: 11px; line-height: 1.25; color: var(--muted); }
     .rbp-cover .ph b { color: var(--text); font-size: 12px; }
-    .rbp-reading { display: grid; grid-template-columns: 92px 1fr; gap: 18px; align-items: center; }
-    .rbp-reading > div:last-child { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-    .rbp-reading > div:last-child > * { align-self: stretch; } .rbp-reading > div:last-child > .rbp-upd { align-self: flex-start; }
+    .rbp-reading { display: grid; grid-template-columns: 92px 1fr; gap: 14px 18px; align-items: start; }
+    .rbp-read-info { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+    .rbp-read-info > * { align-self: stretch; }
     .rbp-reading { cursor: pointer; transition: transform .2s var(--ease); } .rbp-reading .rbp-cover { transition: transform .2s var(--ease); } .rbp-reading:hover .rbp-cover { transform: scale(1.03); } .rbp-reading:active { transform: scale(.985); }
     .rbp-reading + .rbp-reading { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
     .rbp-reading h4 { margin: 0; font-size: 15.5px; }
@@ -612,8 +612,8 @@
     .rbp-cols i { width: 100%; max-width: 54px; border-radius: 8px 8px 4px 4px; min-height: 4px; }
     .rbp-authorrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 4px; }
     /* Foco: timer de leitura */
-    .rbp-upd-row { display: flex; gap: 8px; align-items: center; }
-    .rbp-upd.rbp-focus-btn { width: 36px; padding: 0; justify-content: center; flex: none; } .rbp-focus-btn svg { flex: none; width: 19px; height: 19px; }
+    .rbp-upd-row { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; } .rbp-upd-row .rbp-upd { flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; } .rbp-upd > span[aria-hidden] { font-size: 16px; font-weight: 700; line-height: 1; } html[data-theme] .rbp-upd-row .rbp-upd, .rbp-upd-row .rbp-upd { padding: 0 10px; }
+    .rbp-focus-btn svg { flex: none; width: 19px; height: 19px; }
     .rbp-focus-btn.is-on { border-color: var(--accent); color: var(--accent); }
     .rbp-fa-root, .rbp-fa-stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; }
     .rbp-fa { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: center; padding: 32px; }
@@ -640,7 +640,7 @@
     .rbp-focus-from { text-align: center; margin: 0; }
     .rbp-fa-root[data-stage="run"] .rbp-focus-clock { color: var(--accent); }
     .rbp-focus-sum p { margin: 0 0 6px; font-size: 15px; } .rbp-focus-sum .rbp-eta { margin: 8px 0 0; }
-    .rbp-eta { margin: -4px 0 12px; font-size: 13px; line-height: 1.4; color: var(--muted); } .rbp-eta b { color: var(--text); } .rbp-eta small { display: block; font-size: 12px; }
+    .rbp-eta { margin: -4px 0 12px; font-size: 13px; line-height: 1.4; color: var(--muted); } .rbp-eta b { color: var(--text); white-space: nowrap; } .rbp-eta small { display: block; font-size: 12px; }
     .rbp-long { display: grid; grid-template-columns: 90px 1fr; gap: 16px; align-items: center; }
     .rbp-long h4 { margin: 0 0 4px; font-size: 16px; }
     /* Primeiros passos (conta nova) e grupos das estatísticas */
