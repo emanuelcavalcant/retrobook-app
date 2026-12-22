@@ -1300,7 +1300,7 @@
         <button type="button" data-act="blocked">Bloqueados</button>
         <button type="button" class="danger" data-act="logout">Sair da conta</button></div></div>
       <div class="rbp-form-sec"><h4>Contas de login</h4><div class="rbp-logins" data-logins><p class="rbp-hint">Carregando…</p></div>
-        <p class="rbp-hint">${document.body.classList.contains('is-app') ? 'Para conectar outra conta, abra o RetroBook no navegador.' : 'Conecte outra conta Google ou o Facebook para entrar no mesmo perfil por qualquer uma delas.'}</p></div>
+        <p class="rbp-hint">${document.body.classList.contains('is-app') ? 'Para conectar outra conta, abra o RetroBook no navegador.' : 'Conecte outra conta Google<span data-fb> ou o Facebook</span> para entrar no mesmo perfil por qualquer uma delas.'}</p></div>
       <div class="rbp-form-sec"><h4>Seus dados</h4><div class="rbp-row-btns">
         <button type="button" data-act="import">Importar leituras (CSV)</button>
         <button type="button" data-act="export">Exportar leituras (CSV)</button>
@@ -1346,9 +1346,10 @@
     if (!logins) { box.innerHTML = '<p class="rbp-hint">Não foi possível carregar suas contas de login.</p>'; return; }
     box.innerHTML = [['google', 'Google', '/api/auth/login?link=1'], ['facebook', 'Facebook', '/api/auth/facebook?link=1']].map(([p, name, href]) => {
       const mine = logins.filter(l => l.provider === p);
-      return `<div class="rbp-login${mine.length ? ' is-on' : ''}"><span class="rbp-login-name">${name}</span>
+      const fb = p === 'facebook' ? ' data-fb' : ''; // escondidos enquanto o Facebook está desligado (index.html), menos um Facebook já conectado
+      return `<div class="rbp-login${mine.length ? ' is-on' : ''}"${mine.length ? '' : fb}><span class="rbp-login-name">${name}</span>
         <span class="rbp-login-who">${mine.length ? mine.map(l => `<span><i aria-hidden="true">✓</i> ${esc(l.email || 'Conectado')}</span>`).join('') : 'Não conectado'}</span>
-        <a class="rbp-chipbtn" href="${href}" data-site-only>${mine.length ? 'Adicionar outra' : 'Conectar'}</a></div>`;
+        <a class="rbp-chipbtn" href="${href}" data-site-only${fb}>${mine.length ? 'Adicionar outra' : 'Conectar'}</a></div>`;
     }).join('');
   }
 
