@@ -108,6 +108,9 @@ export async function signIn(env, info) {
        avatar_url = excluded.avatar_url, last_login_at = excluded.last_login_at
      RETURNING id`
   ).bind(String(info.sub), info.email || null, info.name || null, info.picture || null, now).first();
+  // Pediu para excluir a conta e entrou de novo antes dos 30 dias: a exclusão é cancelada.
+  await env.DB.prepare('UPDATE users SET delete_at = NULL WHERE id = ? AND delete_at IS NOT NULL').bind(user.id).run()
+    .catch(e => { if (!/no such column: delete_at/i.test(String(e?.message))) throw e; }); // banco ainda sem a migrate-015
   const token = randomToken();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(user.id, now),

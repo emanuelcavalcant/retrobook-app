@@ -2,18 +2,37 @@ import { currentUser, json, readJson, cookie, SESSION_COOKIE, FLAG_COOKIE } from
 import { deleteImage } from '../_images.js';
 import { clearReading } from './clear.js';
 
-// POST /api/account {confirm: 'EXCLUIR'} -> exclui a conta para sempre: dados de leitura, todos os posts, comentários,
-// curtidas, seguidores e quem a pessoa segue, pedidos, bloqueios, foto, capa, cores, @ e o login. Depois sai da conta.
+export const GRACE_MS = 30 * 24 * 60 * 60 * 1000;
+
+// POST /api/account {confirm: 'EXCLUIR'} -> pede a exclusão da conta: sai de todos os aparelhos e marca a conta para ser apagada em 30 dias.
+// Se a pessoa entrar de novo antes disso, a exclusão é cancelada (signIn em _auth.js). Depois dos 30 dias, purgeDue apaga tudo.
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
   const d = await readJson(request, 200);
   if (d?.confirm !== 'EXCLUIR') return json({ error: 'Confirmação inválida.' }, 400);
-  await deleteAccount(env, user.id);
+  const at = Date.now() + GRACE_MS;
+  try {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET delete_at = ? WHERE id = ?').bind(at, user.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+    ]);
+  } catch (e) {
+    if (/no such column: delete_at/i.test(String(e?.message))) return json({ error: 'Não foi possível excluir agora. Tente de novo mais tarde.' }, 503); // falta a migrate-015
+    throw e;
+  }
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   headers.append('Set-Cookie', cookie(SESSION_COOKIE, '', 0));
   headers.append('Set-Cookie', cookie(FLAG_COOKIE, '', 0, false));
-  return new Response(JSON.stringify({ ok: true }), { headers });
+  return new Response(JSON.stringify({ ok: true, deleteAt: at }), { headers });
+}
+
+// Apaga de vez as contas cujo prazo de 30 dias passou, poucas por vez. Nunca derruba a requisição que chamou.
+export async function purgeDue(env, max = 3) {
+  try {
+    const { results } = await env.DB.prepare('SELECT id FROM users WHERE delete_at IS NOT NULL AND delete_at < ? LIMIT ?').bind(Date.now(), max).all();
+    for (const { id } of results) await deleteAccount(env, id);
+  } catch (e) { if (!/no such column: delete_at/i.test(String(e?.message))) console.error('purgeDue', e.message); }
 }
 
 // Tabelas que podem ainda não existir num banco sem todas as migrações.

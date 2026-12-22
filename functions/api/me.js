@@ -1,7 +1,9 @@
 import { FLAG_COOKIE, currentUser, cookie, json, publicUser, themeOf } from '../_auth.js';
+import { purgeDue } from './account.js';
 
 // GET /api/me -> who is logged in (or null). Never returns other people's data.
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
+  waitUntil?.(purgeDue(env)); // o Pages não tem tarefa agendada: as contas vencidas são apagadas aos poucos, nas visitas
   const user = await currentUser(env, request);
   if (user) return json({ user: publicUser(user), theme: await themeOf(env, user.id) });
   // Expired/unknown session: drop the flag so the page stops calling /api/me on every visit.

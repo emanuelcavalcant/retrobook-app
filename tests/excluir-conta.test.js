@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { deleteAccount } from '../functions/api/account.js';
+import { deleteAccount, purgeDue, onRequestPost } from '../functions/api/account.js';
+import { signIn, sha256 } from '../functions/_auth.js';
 
 // Banco de verdade (SQLite) com a cara do D1: prepare().bind().run/all/first e batch.
 function d1(fk) {
@@ -73,14 +74,37 @@ for (const fk of [true, false]) test(`apaga tudo da conta, deixa o resto (chaves
   assert.deepEqual(gone.sort(), ['avatar/1', 'banner/1', 'cover/1/h', 'post/11']);
 });
 
-test('sem a palavra de confirmação não apaga nada', async () => {
-  const { onRequestPost } = await import('../functions/api/account.js');
+const post = async (DB, confirm) => {
+  await DB.prepare('UPDATE sessions SET token_hash = ? WHERE user_id = 1').bind(await sha256('tok')).run();
+  const request = new Request('https://x/api/account', { method: 'POST', headers: { Cookie: 'rb_session=tok', 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm }) });
+  return onRequestPost({ request, env: { DB } });
+};
+
+test('sem a palavra de confirmação não marca nada', async () => {
   const { db, DB } = d1(true);
   seed(db);
-  const { sha256 } = await import('../functions/_auth.js');
-  await DB.prepare('UPDATE sessions SET token_hash = ? WHERE user_id = 1').bind(await sha256('tok')).run();
-  const request = new Request('https://x/api/account', { method: 'POST', headers: { Cookie: 'rb_session=tok', 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'sim' }) });
-  const r = await onRequestPost({ request, env: { DB } });
-  assert.equal(r.status, 400);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 2);
+  assert.equal((await post(DB, 'sim')).status, 400);
+  assert.equal(db.prepare('SELECT delete_at FROM users WHERE id = 1').get().delete_at, null);
+});
+
+test('excluir marca para 30 dias e tira de todos os aparelhos; entrar de novo cancela', async () => {
+  const { db, DB } = d1(true);
+  seed(db);
+  const r = await post(DB, 'EXCLUIR');
+  assert.equal(r.status, 200);
+  const at = db.prepare('SELECT delete_at FROM users WHERE id = 1').get().delete_at;
+  assert.ok(Math.abs(at - (Date.now() + 30 * 864e5)) < 60e3);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = 1').get().n, 0);
+  await purgeDue({ DB }); // ainda dentro dos 30 dias: nada some
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = 1').get().n, 3);
+  await signIn({ DB }, { sub: 'g1', email: 'ana@x', name: 'Ana' });
+  assert.equal(db.prepare('SELECT delete_at FROM users WHERE id = 1').get().delete_at, null);
+});
+
+test('depois dos 30 dias sem entrar, a conta é apagada', async () => {
+  const { db, DB } = d1(true);
+  seed(db);
+  db.exec(`UPDATE users SET delete_at = ${Date.now() - 1} WHERE id = 1; UPDATE users SET delete_at = ${Date.now() + 864e5} WHERE id = 2;`);
+  await purgeDue({ DB });
+  assert.deepEqual(db.prepare('SELECT id FROM users').all().map(r => r.id), [2]);
 });

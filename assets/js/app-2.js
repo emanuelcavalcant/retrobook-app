@@ -2374,8 +2374,9 @@
   function openDeleteAccount() {
     openDialog('Excluir minha conta', `<form>
       <div class="rbp-dlg-head"><h3>Excluir sua conta?</h3>${X_BTN}</div>
-      <p class="rbp-hint" style="font-size:14px">Sua conta vai ser apagada <b>para sempre</b>. Não tem como desfazer nem recuperar depois:</p>
+      <p class="rbp-hint" style="font-size:14px">Você sai da conta agora, e ela é apagada <b>para sempre em 30 dias</b>. Depois disso, não tem como desfazer nem recuperar:</p>
       <ul class="rbp-clear-list"><li>perfil, foto, capa e seu @ (que fica livre para outra pessoa)</li><li>livros, estatísticas, resenhas, estantes, sagas e Foco</li><li><b>todos os seus posts</b>, comentários e curtidas</li><li>quem você segue e quem segue você</li></ul>
+      <p class="rbp-hint"><b>Mudou de ideia?</b> É só entrar de novo antes dos 30 dias: a exclusão é cancelada e tudo volta como estava.</p>
       <p class="rbp-hint">Sagas que você criou continuam para os outros leitores, sem o seu nome. Se quiser guardar uma cópia das suas leituras, exporte antes.</p>
       <p class="rbp-err" hidden></p>
       <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill rbp-danger-pill">Sim, excluir minha conta</button></div>
@@ -2386,7 +2387,7 @@
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try {
           await api('/api/account', { confirm: 'EXCLUIR' }, 'POST');
-          try { localStorage.clear(); sessionStorage.clear(); } catch {} // nada da conta fica neste aparelho
+          lsSet('rb_guide', ''); if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // igual a Sair: o resto fica, caso a pessoa volte nos 30 dias
           location.replace('/');
         } catch (ex) { err.textContent = ex.message || 'Não foi possível excluir. Tente de novo.'; err.hidden = false; btn.disabled = false; }
       });
