@@ -98,9 +98,12 @@ export async function profileOf(env, request, handle) {
 }
 
 // Cria ou atualiza a pessoa pelos dados do Google (ou do Facebook, com sub 'fb:<id>') e abre uma sessão. Devolve os cookies de login.
+// Se o login (sub) foi ligado a uma conta em Configurações → Contas de login, entra nessa conta.
 export async function signIn(env, info) {
   const now = Date.now();
-  const user = await env.DB.prepare(
+  const linked = await env.DB.prepare('SELECT user_id FROM user_logins WHERE sub = ?').bind(String(info.sub)).first().catch(noLogins);
+  if (linked) await env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now, linked.user_id).run();
+  const user = linked ? { id: linked.user_id } : await env.DB.prepare(
     `INSERT INTO users (google_sub, email, name, avatar_url, created_at, last_login_at)
      VALUES (?1, ?2, ?3, ?4, ?5, ?5)
      ON CONFLICT(google_sub) DO UPDATE SET
@@ -120,9 +123,34 @@ export async function signIn(env, info) {
   return [cookie(SESSION_COOKIE, token, SESSION_SECONDS), cookie(FLAG_COOKIE, '1', SESSION_SECONDS, false)];
 }
 
-// Volta para o site depois do login (Google ou Facebook), com os cookies da sessão ou o aviso de erro.
+// Banco ainda sem a migrate-017: ninguém tem login extra.
+const noLogins = e => { if (/no such table: user_logins/i.test(String(e?.message))) return null; throw e; };
+
+// Logins da conta: o principal (users.google_sub) e os ligados depois. sub do Google, ou 'fb:<id>' do Facebook.
+export async function loginsOf(env, id) {
+  const main = await env.DB.prepare('SELECT google_sub AS sub, email FROM users WHERE id = ?').bind(id).first();
+  const { results = [] } = await env.DB.prepare('SELECT sub, email FROM user_logins WHERE user_id = ? ORDER BY created_at').bind(id).all().catch(noLogins) || {};
+  return [main, ...results].filter(Boolean).map(l => ({ provider: l.sub.startsWith('fb:') ? 'facebook' : 'google', email: l.email || null }));
+}
+
+// Fim do login do Google ou do Facebook. state 'link.<...>' = a pessoa já entrou e quer ligar este login à conta dela.
+export async function finishLogin(env, request, origin, state, info) {
+  if (!state.startsWith('link.')) return backToSite(origin, await signIn(env, info));
+  const me = await currentUser(env, request);
+  if (!me) return backToSite(origin, [], true);
+  const sub = String(info.sub);
+  const owner = await env.DB.prepare('SELECT id FROM users WHERE google_sub = ?').bind(sub).first()
+    || await env.DB.prepare('SELECT user_id AS id FROM user_logins WHERE sub = ?').bind(sub).first().catch(noLogins);
+  if (owner) return backToSite(origin, [], owner.id === me.id ? 'ligada' : 'usada'); // já é desta conta, ou já entra em outra
+  try {
+    await env.DB.prepare('INSERT INTO user_logins (sub, user_id, email, created_at) VALUES (?, ?, ?, ?)').bind(sub, me.id, info.email || null, Date.now()).run();
+  } catch (e) { noLogins(e); return backToSite(origin, [], true); } // banco ainda sem a migrate-017
+  return backToSite(origin, [], 'ligada');
+}
+
+// Volta para o site depois do login (Google ou Facebook), com os cookies da sessão ou o aviso (?login=erro|ligada|usada).
 export function backToSite(origin, cookies, error) {
-  const headers = new Headers({ Location: `${origin}/${error ? '?login=erro' : ''}#home` });
+  const headers = new Headers({ Location: `${origin}/${error ? `?login=${error === true ? 'erro' : error}` : ''}#home` });
   headers.append('Set-Cookie', cookie(STATE_COOKIE, '', 0));
   for (const c of cookies) headers.append('Set-Cookie', c);
   return new Response(null, { status: 302, headers });

@@ -56,6 +56,7 @@ export async function deleteAccount(env, id) {
     'UPDATE custom_sagas SET user_id = NULL WHERE user_id = ?1', // a saga criada continua para os outros leitores, sem o nome de quem criou
     'DELETE FROM user_theme WHERE user_id = ?1',
     'DELETE FROM handle_history WHERE user_id = ?1',
+    'DELETE FROM user_logins WHERE user_id = ?1',
   ]) await run(sql);
   await deleteImage(env, 'avatar', id);
   await deleteImage(env, 'banner', id);

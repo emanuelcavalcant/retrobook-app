@@ -6,8 +6,8 @@ export async function onRequestGet({ request, env }) {
   if (!env.FACEBOOK_APP_ID || !env.FACEBOOK_APP_SECRET || !env.DB) {
     return new Response('Login com Facebook ainda não configurado no Cloudflare.', { status: 503 });
   }
-  const origin = new URL(request.url).origin;
-  const state = randomToken();
+  const url = new URL(request.url), origin = url.origin;
+  const state = (url.searchParams.get('link') ? 'link.' : '') + randomToken(); // ?link=1: ligar este login à conta já aberta
   const fb = new URL('https://www.facebook.com/dialog/oauth');
   fb.search = new URLSearchParams({
     client_id: env.FACEBOOK_APP_ID,

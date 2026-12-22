@@ -1,4 +1,4 @@
-import { STATE_COOKIE, getCookie, signIn, backToSite } from '../../_auth.js';
+import { STATE_COOKIE, getCookie, finishLogin, backToSite } from '../../_auth.js';
 
 // GET /api/auth/callback -> Google sends the visitor back here with a one-time code.
 export async function onRequestGet({ request, env }) {
@@ -31,5 +31,5 @@ export async function onRequestGet({ request, env }) {
   const info = await infoRes.json();
   if (!info.sub) return backToSite(origin, [], true);
 
-  return backToSite(origin, await signIn(env, info));
+  return finishLogin(env, request, origin, state, info);
 }

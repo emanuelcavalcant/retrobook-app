@@ -101,3 +101,6 @@ CREATE INDEX IF NOT EXISTS custom_saga_vols_isbn ON custom_saga_vols (isbn);
 CREATE INDEX IF NOT EXISTS custom_saga_vols_tkey ON custom_saga_vols (tkey);
 -- Ao vivo: quem está com o timer do Foco correndo agora (migrate-014).
 CREATE TABLE IF NOT EXISTS focus_live (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, book_key TEXT NOT NULL, since INTEGER NOT NULL, until INTEGER NOT NULL);
+-- Logins extras da mesma conta (outra conta Google ou o Facebook), ligados em Configurações (migrate-017).
+CREATE TABLE IF NOT EXISTS user_logins (sub TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, email TEXT, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_user_logins_user ON user_logins(user_id);

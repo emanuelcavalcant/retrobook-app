@@ -1,10 +1,11 @@
-import { STATE_COOKIE, getCookie, signIn, backToSite } from '../../_auth.js';
+import { STATE_COOKIE, getCookie, finishLogin, backToSite } from '../../_auth.js';
 import { putImage } from '../../_images.js';
 
 const GRAPH = 'https://graph.facebook.com';
 
 // GET /api/auth/facebook-callback -> o Facebook devolve a pessoa aqui com um código de uso único.
 // Conta separada da do Google (sub 'fb:<id>'): não juntamos pelo e-mail, que no Facebook pode faltar ou não ser confirmado.
+// Para usar os dois na mesma conta, a pessoa liga o Facebook em Configurações (finishLogin).
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const origin = url.origin, q = url.searchParams;
@@ -28,9 +29,9 @@ export async function onRequestGet({ request, env }) {
   if (!info.id) return backToSite(origin, [], true);
 
   const sub = `fb:${info.id}`;
-  const cookies = await signIn(env, { sub, email: info.email, name: info.name });
-  await copyPhoto(env, sub, info.picture?.data);
-  return backToSite(origin, cookies);
+  const res = await finishLogin(env, request, origin, state, { sub, email: info.email, name: info.name });
+  await copyPhoto(env, sub, info.picture?.data); // só age numa conta criada pelo Facebook e ainda sem foto
+  return res;
 }
 
 // O link da foto do Facebook vence depois de algumas semanas, então guardamos uma cópia como foto do perfil (só se ainda não houver uma).

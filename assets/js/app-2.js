@@ -69,10 +69,13 @@
     document.addEventListener('click', e => { if (e.target.closest('a[href="/api/auth/login"]')) { e.preventDefault(); appLogin(); } }, true);
   }
   for (const b of [loginBtn, $('profileFbBtn')]) b.addEventListener('click', () => sessionStorage.setItem('rb_after_login', '1'));
+  const linkMsg = { ligada: ['Conta conectada', 'Agora você também entra neste perfil com ela. Ela aparece em Configurações, em Contas de login.'],
+    usada: ['Essa conta já tem outro perfil', 'Ela já entra em outro perfil do RetroBook, então não dá para ligar aqui. Entre com ela e exclua aquele perfil antes, se quiser juntar.'] }[new URLSearchParams(location.search).get('login')];
+  if (linkMsg) { history.replaceState(null, '', location.pathname + location.hash); window.rbPopup({ title: linkMsg[0], text: linkMsg[1] }); }
   if (new URLSearchParams(location.search).get('login') === 'erro') {
     history.replaceState(null, '', location.pathname + location.hash);
-    openProfile();
-    $('profileNote').textContent = 'Não foi possível entrar. Tente novamente.';
+    if (/(?:^|;\s*)rb_in=1/.test(document.cookie)) window.rbPopup({ title: 'Não deu certo', text: 'Não foi possível conectar a conta. Tente de novo.' }); // erro ao ligar um login, já dentro da conta
+    else { openProfile(); $('profileNote').textContent = 'Não foi possível entrar. Tente novamente.'; }
   }
   if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return sessionStorage.removeItem('rb_after_follow'); // desistiu do login: não segue ninguém depois
 
@@ -1296,6 +1299,8 @@
         <button type="button" data-act="edit">Editar perfil, @usuário e capa</button>
         <button type="button" data-act="blocked">Bloqueados</button>
         <button type="button" class="danger" data-act="logout">Sair da conta</button></div></div>
+      <div class="rbp-form-sec"><h4>Contas de login</h4><div class="rbp-logins" data-logins><p class="rbp-hint">Carregando…</p></div>
+        <p class="rbp-hint">${document.body.classList.contains('is-app') ? 'Para conectar outra conta, abra o RetroBook no navegador.' : 'Conecte outra conta Google ou o Facebook para entrar no mesmo perfil por qualquer uma delas.'}</p></div>
       <div class="rbp-form-sec"><h4>Seus dados</h4><div class="rbp-row-btns">
         <button type="button" data-act="import">Importar leituras (CSV)</button>
         <button type="button" data-act="export">Exportar leituras (CSV)</button>
@@ -1320,6 +1325,7 @@
         catch (ex) { radios[me.private ? 1 : 0].checked = true; err.textContent = ex.message; err.hidden = false; }
         radios.forEach(r => { r.disabled = false; });
       };
+      if (me) renderLogins(d.querySelector('[data-logins]'));
       d.addEventListener('click', e => {
         const act = e.target.closest('[data-act]')?.dataset.act;
         if (act === 'edit') { d.close(); openEditProfile(); }
@@ -1331,6 +1337,19 @@
         if (act === 'delete-account') { d.close(); openDeleteAccount(); }
       });
     });
+  }
+
+  // Configurações → Contas de login: o que já entra nesta conta tem ✓; o resto tem Conectar (no site; o app não abre o login pela página).
+  async function renderLogins(box) {
+    let logins;
+    try { logins = (await (await fetch('/api/auth/logins', { credentials: 'same-origin' })).json()).logins; } catch {}
+    if (!logins) { box.innerHTML = '<p class="rbp-hint">Não foi possível carregar suas contas de login.</p>'; return; }
+    box.innerHTML = [['google', 'Google', '/api/auth/login?link=1'], ['facebook', 'Facebook', '/api/auth/facebook?link=1']].map(([p, name, href]) => {
+      const mine = logins.filter(l => l.provider === p);
+      return `<div class="rbp-login${mine.length ? ' is-on' : ''}"><span class="rbp-login-name">${name}</span>
+        <span class="rbp-login-who">${mine.length ? mine.map(l => `<span><i aria-hidden="true">✓</i> ${esc(l.email || 'Conectado')}</span>`).join('') : 'Não conectado'}</span>
+        <a class="rbp-chipbtn" href="${href}" data-site-only>${mine.length ? 'Adicionar outra' : 'Conectar'}</a></div>`;
+    }).join('');
   }
 
   function openEditProfile(focus) {
