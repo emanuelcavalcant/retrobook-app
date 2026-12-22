@@ -1270,7 +1270,11 @@
     const theme = lsGet('rb_theme') || 'auto', accent = lsGet('rb_accent') || '', palette = lsGet('rb_palette') || '';
     openDialog('Configurações', `<form method="dialog">
       <div class="rbp-dlg-head"><h3>Configurações</h3>${X_BTN}</div>
-      <div class="rbp-form-sec"><h4>Aparência</h4>
+      ${me ? `<fieldset class="rbp-seg rbp-set-tabs"><legend style="position:absolute;left:-9999px">Parte das configurações</legend>
+        ${[['look', 'Aparência'], ['account', 'Conta'], ['data', 'Seus dados']].map(([v, t], i) => `<label><input type="radio" name="tab" value="${v}" ${i ? '' : 'checked'}>${t}</label>`).join('')}
+      </fieldset>` : ''}
+      <div class="rbp-set-panel" data-panel="look">
+      <div class="rbp-form-sec"><h4>Tema</h4>
         <fieldset class="rbp-seg"><legend class="rbp-flabel" style="position:absolute;left:-9999px">Tema</legend>
           ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, t]) => `<label><input type="radio" name="theme" value="${v}" ${theme === v ? 'checked' : ''}>${t}</label>`).join('')}
         </fieldset>
@@ -1289,28 +1293,35 @@
         </fieldset>
         <p class="rbp-hint">Troca todos os tons de destaque do app pela cor escolhida. Seus Stories do Estúdio não mudam; a citação compartilhada no modelo Padrão usa essas cores.</p>
       </div>
-      ${me ? `<div class="rbp-form-sec"><h4>Privacidade do perfil</h4>
+      <p class="rbp-hint" data-theme-note>${me ? 'Suas cores ficam salvas na conta: valem em qualquer navegador, e quem visita seu perfil vê ele assim.' : 'Tema e cor ficam salvos neste aparelho.'}</p>
+      </div>
+      ${me ? `<div class="rbp-set-panel" data-panel="account" hidden>
+      <div class="rbp-form-sec"><h4>Perfil</h4><div class="rbp-row-btns">
+        <button type="button" data-act="edit">Editar perfil, @usuário e capa</button></div></div>
+      <div class="rbp-form-sec"><h4>Privacidade do perfil</h4>
         <fieldset class="rbp-seg is-two"><legend style="position:absolute;left:-9999px">Privacidade do perfil</legend>
           ${[['0', 'Público'], ['1', 'Privado']].map(([v, t]) => `<label><input type="radio" name="priv" value="${v}" ${me.private === (v === '1') ? 'checked' : ''}>${t}</label>`).join('')}
         </fieldset>
         <p class="rbp-hint">No privado, as pessoas pedem para seguir e você aceita ou recusa nas notificações. Quem não foi aceito vê só seu nome, seguidores, lidos, páginas e nota média. Quem já segue você continua seguindo.</p>
-        <p class="rbp-err" hidden></p></div>
-      <div class="rbp-form-sec"><h4>Conta</h4><div class="rbp-row-btns">
-        <button type="button" data-act="edit">Editar perfil, @usuário e capa</button>
-        <button type="button" data-act="blocked">Bloqueados</button>
-        <button type="button" class="danger" data-act="logout">Sair da conta</button></div></div>
+        <p class="rbp-err" hidden></p>
+        <div class="rbp-row-btns"><button type="button" data-act="blocked">Bloqueados</button></div></div>
       <div class="rbp-form-sec"><h4>Contas de login</h4><div class="rbp-logins" data-logins><p class="rbp-hint">Carregando…</p></div>
         <p class="rbp-hint">${document.body.classList.contains('is-app') ? 'Para conectar outra conta, abra o RetroBook no navegador.' : 'Conecte outra conta Google<span data-fb> ou o Facebook</span> para entrar no mesmo perfil por qualquer uma delas.'}</p></div>
-      <div class="rbp-form-sec"><h4>Seus dados</h4><div class="rbp-row-btns">
+      <div class="rbp-form-sec"><div class="rbp-row-btns"><button type="button" class="danger" data-act="logout">Sair da conta</button></div></div>
+      </div>
+      <div class="rbp-set-panel" data-panel="data" hidden>
+      <div class="rbp-form-sec"><h4>Suas leituras</h4><div class="rbp-row-btns">
         <button type="button" data-act="import">Importar leituras (CSV)</button>
-        <button type="button" data-act="export">Exportar leituras (CSV)</button>
+        <button type="button" data-act="export">Exportar leituras (CSV)</button></div>
+        <p class="rbp-hint">Importe o CSV do Maratona, do Skoob ou um exportado daqui. O CSV exportado sai no formato do Goodreads, que o Skoob, o Maratona e outros apps aceitam importar.</p></div>
+      <div class="rbp-form-sec"><h4>Apagar</h4><div class="rbp-row-btns">
         <button type="button" class="danger" data-act="clear">Limpar dados de leitura</button>
-        <button type="button" class="danger" data-act="delete-account">Excluir minha conta</button></div>
-        <p class="rbp-hint">Importe o CSV do Maratona, do Skoob ou um exportado daqui. O CSV exportado sai no formato do Goodreads, que o Skoob, o Maratona e outros apps aceitam importar.</p></div>` : ''}
-      <p class="rbp-hint" data-theme-note>${me ? 'Suas cores ficam salvas na conta: valem em qualquer navegador, e quem visita seu perfil vê ele assim.' : 'Tema e cor ficam salvos neste aparelho.'}</p>
+        <button type="button" class="danger" data-act="delete-account">Excluir minha conta</button></div></div>
+      </div>` : ''}
       <p class="rbp-legal"><a href="/privacidade">Termos de uso e privacidade</a></p>
     </form>`, d => {
       d.addEventListener('change', e => {
+        if (e.target.name === 'tab') return d.querySelectorAll('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== e.target.value; });
         if (e.target.name === 'theme') lsSet('rb_theme', e.target.value === 'auto' ? '' : e.target.value);
         if (e.target.name === 'accent') lsSet('rb_accent', e.target.value);
         if (e.target.name === 'palette') lsSet('rb_palette', e.target.value);
