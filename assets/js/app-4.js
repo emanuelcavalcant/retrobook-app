@@ -7,7 +7,7 @@
   const PAL = [['#6B3A2A', '#1F1B18'], ['#1F4E79', '#0E1A2B'], ['#3E7356', '#14241B'], ['#7B4BAE', '#211433'], ['#B4552F', '#3A1A0E']];
   const AV = ['#B4552F', '#7B4BAE', '#1F4E79', '#3E7356', '#C2410C', '#DB2777', '#0E8A5F'];
   const ICON = {
-    heart: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    heart: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
     repost: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 1 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 23-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
     trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
     save: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
@@ -92,12 +92,15 @@
       ${p.pct != null ? `<div class="rbf-pct"><div class="rbf-bar" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso"><i style="width:${p.pct}%"></i></div><b>${p.pct}%</b></div>` : ''}
       ${p.body ? textOf(p) : ''}</div></div>`;
   }
+  // Livro já está numa estante sua (Quero ler ou outra lista): o ícone de salvar aparece preenchido. Mesma chave do servidor (shelves.js).
+  const shelfKey = (title, author) => `${title}|${author || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9|]+/g, ' ').trim();
+  const isSaved = t => Boolean(shelves?.some(s => !s.owned && !s.abandoned && s.books.some(b => b.key === shelfKey(t.title, t.author))));
   const foot = t => `<div class="rbf-foot">
       <button type="button" data-like aria-pressed="${t.liked}" aria-label="Curtir">${ICON.heart}<span>${t.likes}</span></button>
       <button type="button" data-comments aria-label="Comentários">${ICON.comment}<span>${t.comments || 0}</span></button>
       <button type="button" data-repost aria-pressed="${t.reposted}" aria-haspopup="menu" aria-label="Repostar">${ICON.repost}<span>${t.reposts}</span></button>
       <button type="button" data-share aria-label="Compartilhar em formato story" title="Compartilhar">${ICON.share}</button>
-      ${t.title ? `<button type="button" data-save aria-label="Salvar ${esc(t.title)} numa estante" title="Salvar em Quero ler">${ICON.save}</button>` : ''}
+      ${t.title ? `<button type="button" data-save aria-pressed="${isSaved(t)}" aria-label="Salvar ${esc(t.title)} numa estante" title="${isSaved(t) ? 'Salvo nas suas estantes' : 'Salvar em Quero ler'}">${ICON.save}</button>` : ''}
       ${t.mine && t.kind !== 'repost' ? `<button type="button" data-del style="margin-left:auto" aria-label="Apagar post">${ICON.trash}</button>` : ''}
     </div>`;
 
@@ -181,6 +184,7 @@
         if (reset) { L.posts = []; L.refs = new Map(); }
         L.posts = L.posts.concat(d.posts); d.refs.forEach(r => L.refs.set(r.id, r)); L.more = d.more;
         L.render();
+        if (!shelves && signedIn()) shelvesCall().catch(() => {}); // para saber quais livros já estão salvos
       } catch (e) {
         el.innerHTML = `<div class="rbf-card rbf-empty">${esc(e.message)}<br><button type="button" class="rbf-btn sm" data-retry style="margin-top:12px">Tentar de novo</button></div>`;
       } finally { L.loading = false; }
@@ -590,7 +594,13 @@
 
   // ---------- Estantes: Quero ler + estantes da pessoa ----------
   let shelves = null, shelvesEl = null, organizing = null;
-  async function shelvesCall(body) { shelves = (await call(body ? 'POST' : 'GET', '/api/shelves', body)).shelves; renderShelves(); window.rbShelvesChanged?.(); return shelves; }
+  let shelvesGet = null;
+  async function shelvesCall(body) {
+    const req = body ? call('POST', '/api/shelves', body) : (shelvesGet ||= call('GET', '/api/shelves').finally(() => { shelvesGet = null; }));
+    shelves = (await req).shelves; renderShelves(); window.rbShelvesChanged?.();
+    lists.forEach(l => l.el.isConnected && l.posts.length && l.render()); // ícone de salvar dos posts
+    return shelves;
+  }
   window.rbMyShelves = () => shelves;
   const shelfCover = b => window.rbShelfCover ? window.rbShelfCover(b) : cover(b); // capa em pé, igual à estante de Lidos e Meus livros
   window.rbShelvesCall = body => shelvesCall(body);
