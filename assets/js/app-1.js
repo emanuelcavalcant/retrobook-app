@@ -2638,15 +2638,14 @@ function getTodayFormatted() {
       loadCorsImage(me.avatar).then(img => { if (img && state.signAvatarUrl === me.avatar) { state.signAvatar = img; if (state.stats) { renderAllThumbnails(); renderMainStory(); } } });
     }
   }
-  function drawSignAvatar(c, x, cy, size) {
+  function drawSignAvatar(c, x, cy, size, img = state.signAvatar, initial = state.signInitial) {
     c.save(); c.beginPath(); c.arc(x + size / 2, cy, size / 2, 0, Math.PI * 2); c.closePath();
-    const img = state.signAvatar;
     if (img) {
       c.clip(); const k = Math.max(size / img.naturalWidth, size / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
       c.drawImage(img, x + (size - w) / 2, cy - h / 2, w, h);
     } else {
       c.fillStyle = '#B4552F'; c.fill(); c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = `700 ${Math.round(size * 0.46)}px "Plus Jakarta Sans", sans-serif`; c.fillText(state.signInitial || '?', x + size / 2, cy + 1);
+      c.font = `700 ${Math.round(size * 0.46)}px "Plus Jakarta Sans", sans-serif`; c.fillText(initial || '?', x + size / 2, cy + 1);
     }
     c.restore();
   }
@@ -7359,6 +7358,35 @@ function getActiveFanSpec() {
   window.rbDownloadFile = (blob, filename) => saveFiles([{ blob, filename }]);
   window.rbLoadImage = loadCorsImage;
   window.rbBookStory = item => openSingleSearchedBook(item, null, 'story');
+  // Compartilhar perfil: foto, nome, números, estante e convite, tudo no centro, no visual da Nossa Retrospectiva. Perfil privado manda `books` vazia.
+  window.rbProfileStory = async ({ name, handle, avatar, mine, read, pages, avg, books }) => {
+    await loadOursFonts();
+    const [face, ...covers] = await Promise.all([avatar && loadCorsImage(avatar.replace(/=s\d+-c$/, '=s560-c')), ...books.map(b => loadCorsImage(b.coverUrl))]); // a foto do Google vem com 96 px
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), x = W / 2, n = books.length, words = name.trim().split(/\s+/), end = words.pop();
+    oPaper(c, W, H, [[900, 230, O_RGB[0]], [120, 920, O_RGB[2]], [960, 1650, O_RGB[1]]]);
+    c.font = 'italic 600 34px "Fraunces", Georgia, serif'; const retro = c.measureText('Retro').width; c.font = oSans(28, 800); oBrand(c, x - (56 + retro + c.measureText('Book').width) / 2, 130);
+    const r = n ? 152 : 200, cy = (n ? 236 : 420) + r; let y = cy + r + 40;
+    oThread(c, oCurve([[-160, cy - 60], [240, cy + 66], [840, cy - 66], [1240, cy + 60]]), W);
+    c.save(); oShadow(c, 44, 22, 'rgba(31,27,24,0.4)'); c.fillStyle = OC.bg; c.beginPath(); c.arc(x, cy, r, 0, Math.PI * 2); c.fill(); c.restore();
+    drawSignAvatar(c, x - r + 11, cy, (r - 11) * 2, face, name.trim()[0].toUpperCase());
+    y = oRich(c, `${words.join(' ')} *${end}*`.trim(), x, y, OIN, 132, { title: true, maxLines: 2, align: 'center' }) + 44;
+    oText(c, `@${handle}`, x, y, oSans(32, 600), OC.muted, 'center');
+    const nums = [read && [oNum(read), read === 1 ? 'livro lido' : 'livros lidos'], pages && [oNum(pages), pages === 1 ? 'página' : 'páginas'], avg && [oNum(avg, 1), 'nota média']].filter(Boolean);
+    if (nums.length) y += 160;
+    let ns = 100; for (c.font = oSerif(ns); nums.some(([v]) => c.measureText(v).width > OIN / nums.length - 40); c.font = oSerif(ns)) ns -= 2;
+    nums.forEach(([v, l], i) => { const nx = OM + OIN * (i + 0.5) / nums.length; oText(c, v, nx, y, oSerif(ns), i ? OC.ink : OC.accent, 'center'); oText(c, l, nx, y + 48, oSans(28), OC.muted, 'center'); });
+    if (n) { // a estante: capas em pé no fio, como no Meu Ano
+      const w = 202, gap = (OIN - w * 4) / 3, floor = y + 156 + w * 1.5; oThread(c, () => floor + 18, W);
+      books.forEach((b, i) => {
+        const bx = x + (i - (n - 1) / 2) * (w + gap); oCover(c, { ...b, coverImg: covers[i] }, bx, floor - w * 0.75, w, 0, i);
+        if (b.now) oPill(c, 'Lendo', bx, floor - w * 1.5 - 38, 24, OC.accent, '#FFFFFF', 'center');
+      });
+      y = floor + 18;
+    }
+    y = oRich(c, n ? (mine ? 'Vem ver a minha *estante*' : 'Vem ver essa *estante*') : mine ? 'Me segue no *RetroBook*' : 'Siga no *RetroBook*', x, y + (n ? 70 : 150), OIN, 84, { title: true, maxLines: 1, align: 'center' }) + 34;
+    roundRect(c, OM, y, OIN, 104, 52, OC.accent); oLine(c, `${location.host}/@${handle}`, x, y + 65, OIN - 90, 38, 24, z => oSans(z, 700), '#FFFFFF', 'center'); // aqui a pessoa cola a figurinha de link
+    return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('png')), 'image/png'));
+  };
   // Compartilhar uma saga (aba Minhas sagas do Perfil). Saga completa: o modelo de saga concluída com todas as capas.
   // Saga em andamento: o modelo Nossa Leitura do volume que está sendo lido (ou do último lido). Devolve o PNG 1080 × 1920.
   window.rbSagaStory = async ({ name, complete, books }) => {

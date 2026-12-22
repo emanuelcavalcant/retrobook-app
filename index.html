@@ -2324,7 +2324,8 @@
     .rbf-share-pv { display: grid; place-items: center; min-height: 200px; }
     .rbf-share-pv img { width: min(100%, 280px); aspect-ratio: 9 / 16; border-radius: 16px; box-shadow: 0 14px 34px rgba(0,0,0,.25); display: block; }
     .rbf-share-acts { display: flex; gap: 10px; justify-content: flex-end; }
-    .rbf-share-acts button[disabled] { opacity: .5; cursor: default; }
+    .rbf-share-acts button[disabled], .rbf-share-to button[disabled] { opacity: .5; cursor: default; }
+    .rbf-share-to { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .rbf-share-to > * { height: 46px; justify-content: center; text-decoration: none; } .rbf-share-to > :last-child:nth-child(odd) { grid-column: 1 / -1; }
     .rbf-st-dlg { width: min(94vw, 400px); background: #14110F; color: #fff; overflow: hidden; }
     .rbf-st { position: relative; min-height: min(78vh, 680px); display: grid; }
     .rbf-st-bg { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--accent-base) 55%, #1F1B18), #14110F); }

@@ -74,7 +74,7 @@
     openProfile();
     $('profileNote').textContent = 'Não foi possível entrar com o Google. Tente novamente.';
   }
-  if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return;
+  if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return sessionStorage.removeItem('rb_after_follow'); // desistiu do login: não segue ninguém depois
 
   fetch('/api/me', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : { user: null })
@@ -96,6 +96,8 @@
       }).catch(() => {});
       window.rbOnLogin && window.rbOnLogin();
       if (sessionStorage.getItem('rb_after_login')) { sessionStorage.removeItem('rb_after_login'); openProfile(); }
+      const toFollow = sessionStorage.getItem('rb_after_follow'); sessionStorage.removeItem('rb_after_follow'); // tocou em Seguir antes de entrar
+      if (toFollow) window.rbOpenProfileOf(toFollow).then(() => { if (other?.handle === toFollow && !asked(other) && !other.blocked) toggleFollow(); });
       // Primeiro acesso: pede o @ uma vez por visita até a pessoa escolher.
       if (!user.handle && !sessionStorage.getItem('rb_handle_asked')) { sessionStorage.setItem('rb_handle_asked', '1'); openPickHandle(); }
     })
@@ -107,7 +109,7 @@
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     lsSet('rb_guide', ''); // os primeiros passos são de quem estava na conta
     if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // as cores estão na conta: não passam para a próxima pessoa que entrar aqui
-    location.reload();
+    location.replace('/'); // o endereço ainda é o do perfil: recarregar abriria o perfil como visitante
   }
   logoutBtn.addEventListener('click', logout);
 
@@ -2733,8 +2735,7 @@
     const preset = (P.banner || '').startsWith('preset:') ? P.banner.slice(7) : '';
     const ownBanner = !preset && /^(https:\/\/|\/api\/img)/.test(P.banner || '');
     const bannerImg = preset ? '' : (ownBanner ? P.banner : (now || read[0] || {}).coverUrl);
-    const followBtn = !me ? '<a class="rbp-chipbtn on" href="/api/auth/login" data-login>Entrar com Google para seguir</a>'
-      : `<button type="button" class="rbp-chipbtn${other && asked(other) ? '' : ' on'}" data-rbp-action="follow"${other?.followed ? ' aria-haspopup="dialog"' : ''}>${other ? followLabel(other) : ''}</button>`;
+    const followBtn = `<button type="button" class="rbp-chipbtn${other && asked(other) ? '' : ' on'}" data-rbp-action="follow"${other?.followed ? ' aria-haspopup="dialog"' : ''}>${other ? followLabel(other) : ''}</button>`;
     const streak = streakOf(other ? other.days : readingDays);
     const locked = other?.locked, st = locked ? other.stats : { read: read.length, pages: readings.reduce((s, b) => s + b.pages, 0) };
     const people = (list, n, label) => `<${locked ? 'span' : `button type="button" data-rbp-action="people" data-list="${list}"`}><b>${fmt(n)}</b> ${label}</${locked ? 'span' : 'button'}>`;
@@ -2770,7 +2771,7 @@
         </div>
       </section>
       ${!other && readings.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
-      ${locked ? `<div class="rbp-private">${LOCK}<h3>Este perfil é privado</h3><p>${!me ? 'Entre com o Google e peça para seguir.' : other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
+      ${locked ? `<div class="rbp-private">${LOCK}<h3>Este perfil é privado</h3><p>${other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
         ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}">${icon}<span>${label}</span></button>`).join('')}
       </div>
       <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + (shelfView === 'all' || !books.length ? '<div id="rbpShelves" class="rbf-list"></div>' : '') : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`}`;
@@ -2785,12 +2786,41 @@
     if (activeTab === 'stats') fillCountries(statsYear === 'all' ? read : booksOnce(readings.filter(b => b.year === Number(statsYear))));
   }
   window.rbRenderProfile = () => { statStart.clear(); renderProfile(); }; // ao entrar no Perfil, as estatísticas animam de novo
-  async function shareProfile() {
-    const P = other || me, url = `${location.origin}/@${P.handle}`;
-    try {
-      if (navigator.share) await navigator.share({ title: `${P.name} no RetroBook`, text: `Veja o que @${P.handle} está lendo no RetroBook`, url });
-      else { await navigator.clipboard.writeText(url); window.rbPopup({ title: 'Link copiado', text: url }); }
-    } catch (e) { if (e.name !== 'AbortError') window.rbPopup({ title: 'Copie o link do perfil', text: url, ok: 'Fechar' }); }
+  // Compartilhar perfil: a arte do story já vem pronta na janela, porque o celular só abre o Compartilhar logo depois do toque.
+  function shareProfile() {
+    const P = other || me, url = `${location.origin}/@${P.handle}`, name = P.name || `@${P.handle}`, hide = Boolean(P.private);
+    const msg = other ? `Olha o perfil de ${name} no RetroBook:` : 'Esse é o meu perfil no RetroBook. Vem ver o que eu já li e o que estou lendo:';
+    const books = other?.locked ? [] : notAbandoned(other ? withRates(other.books, other.reviews) : myBooks()), readings = readingsOf(books), read = booksOnce(readings), rated = read.filter(b => b.rating > 0);
+    const st = other?.locked ? other.stats : { read: read.length, pages: readings.reduce((s, b) => s + b.pages, 0), avg: rated.length ? rated.reduce((s, b) => s + b.rating, 0) / rated.length : 0 };
+    const now = books.find(b => b.status === 'reading'), done = byRecent(read).filter(b => !now || bookKey(b) !== bookKey(now)), shelf = hide ? [] : [now && { ...now, now: true }, ...done].filter(Boolean).slice(0, 4); // perfil privado: os livros não vão na arte
+    const file = `retrobook-perfil-${P.handle}.png`; let blob, src;
+    const copy = () => navigator.clipboard?.writeText(url).then(() => true, () => false) ?? Promise.resolve(false);
+    openDialog('Compartilhar perfil', `<div class="rbf-share">
+      <div class="rbp-dlg-head"><h3>Compartilhar perfil</h3>${X_BTN}</div>
+      <div class="rbf-share-pv" aria-live="polite"><p class="rbp-hint">Montando o story…</p></div>
+      <p class="rbp-hint">No Stories, o link já vai copiado: toque em Figurinhas, escolha Link e cole.</p>
+      <div class="rbf-share-to">
+        <button type="button" class="gf-pill" data-ig disabled>Instagram Stories</button>
+        <a class="gf-pill" href="https://wa.me/?text=${encodeURIComponent(`${msg}\n${url}`)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <button type="button" class="gf-apk-pill" data-copy>Copiar link</button>
+        ${navigator.share ? '<button type="button" class="gf-apk-pill" data-more>Outros apps</button>' : ''}</div></div>`, async d => {
+      d.addEventListener('close', () => src && URL.revokeObjectURL(src));
+      d.addEventListener('click', async e => {
+        if (e.target.closest('[data-copy]')) return await copy() ? window.rbToast?.('Link copiado') : window.rbPopup({ title: 'Copie o link do perfil', text: url, ok: 'Fechar' });
+        try {
+          if (e.target.closest('[data-more]')) return await navigator.share({ title: `${name} no RetroBook`, text: msg, url });
+          if (!blob || !e.target.closest('[data-ig]')) return;
+          const png = new File([blob], file, { type: 'image/png' }), copied = copy(); // sem esperar: a espera gastaria o toque
+          if (navigator.canShare?.({ files: [png] })) await navigator.share({ files: [png] });
+          else if (await window.rbDownloadFile(blob, file) === 'saved') window.rbToast?.(await copied ? 'Imagem salva e link copiado. Abra o Instagram e crie o Story.' : 'Imagem salva. Abra o Instagram e crie o Story.');
+        } catch (ex) { if (ex.name !== 'AbortError') window.rbToast?.('Não foi possível compartilhar. Tente de novo.'); }
+      });
+      try {
+        blob = await window.rbProfileStory({ name, handle: P.handle, avatar: P.avatar, mine: !other, ...st, books: shelf });
+        src = URL.createObjectURL(blob);
+        d.querySelector('.rbf-share-pv').innerHTML = `<img src="${src}" alt="Prévia do story do perfil de ${esc(name)}">`; d.querySelector('[data-ig]').disabled = false;
+      } catch (ex) { console.error('Story do perfil:', ex); d.querySelector('.rbf-share-pv').innerHTML = '<p class="rbp-hint">Não foi possível montar o story. Você ainda pode mandar o link.</p>'; }
+    });
   }
   // ---------- Perfil de outra pessoa: o mesmo perfil, só para ver (e seguir) ----------
   let opening = false, otherFrom = 'feed', ownState = null, openSeq = 0; // openSeq: só o último perfil pedido abre
@@ -2964,7 +2994,17 @@
       d.querySelector('[data-un]').addEventListener('click', () => { d.close(); toggleFollow(); });
     });
   }
+  // Sem conta: o botão é o mesmo, e o toque abre o convite para entrar. Depois do login, volta a este perfil já seguindo (boot).
+  function askLogin() {
+    if (loginBtn.hidden) return window.rbPopup({ title: 'Atualize o aplicativo', text: 'Esta versão ainda não entra com o Google.' });
+    openDialog('Entrar para seguir', `<div class="rbp-ask-un"><h3>Entre para seguir @${esc(other.handle)}</h3>
+      <p class="rbp-hint">Você entra com a sua conta do Google e volta direto para este perfil.</p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Agora não</button><a class="gf-pill" href="/api/auth/login" data-login>Entrar com Google</a></div></div>`, d => {
+      const h = other.handle; d.querySelector('[data-login]').addEventListener('click', () => sessionStorage.setItem('rb_after_follow', h));
+    });
+  }
   async function toggleFollow() {
+    if (!me && !document.body.classList.contains('is-member')) return askLogin();
     const was = other.handle, u = window.rbFollow && await window.rbFollow(was, !asked(other));
     if (!u || other?.handle !== was) return;
     if (u.private && u.followed !== other.followed) return window.rbOpenProfileOf(was); // o que dá para ver mudou
