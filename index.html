@@ -808,6 +808,10 @@
     .rbp-seg label { display: grid; place-items: center; height: 40px; border-radius: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer; color: var(--muted); }
     .rbp-seg input, .rbp-banners input { position: absolute; opacity: 0; pointer-events: none; }
     .rbp-seg label:has(input:checked) { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+    /* Centra pela altura das maiúsculas: no Windows a fonte sobra embaixo e o texto parecia mais para cima. */
+    @supports (text-box: trim-both cap alphabetic) {
+      .rbp-seg label { display: block; box-sizing: border-box; padding-top: calc((40px - 1cap) / 2); text-align: center; line-height: 1; text-box: trim-both cap alphabetic; }
+    }
     .rbp-accents input, .rbp-palettes input { position: absolute; opacity: 0; pointer-events: none; }
     .rbp-accents { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; border: 0; padding: 0; margin: 0; }
     .rbp-accents label { position: relative; display: grid; justify-items: center; gap: 8px; padding: 12px 4px 10px; border-radius: 16px; border: 1.5px solid var(--border); background: var(--surface-soft); cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); transition: border-color .15s, color .15s; }
