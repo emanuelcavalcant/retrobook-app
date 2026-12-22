@@ -2626,10 +2626,10 @@
     #viewHome .hn-side { position: absolute; right: 0; bottom: clamp(90px, 10vw, 140px); margin: 0; padding: 0; list-style: none; text-align: right; font-size: 13px; font-weight: 600; line-height: 2; }
 
     /* faixa inclinada */
-    #viewHome .hn-strips { position: relative; height: 150px; margin: -60px calc(50% - 50vw) 0; overflow: hidden; pointer-events: none; }
+    #viewHome .hn-strips { position: relative; height: max(150px, calc(80px + 4.8vw)); /* cresce com a tela: a inclinação sobe mais nas telas largas */ margin: -60px calc(50% - 50vw) 0; overflow: hidden; pointer-events: none; }
     #viewHome .hn-strip { position: absolute; left: -5%; width: 110%; display: flex; gap: 34px; padding: 16px 0; white-space: nowrap; font-family: 'Fraunces', Georgia, serif; font-size: 28px; font-weight: 600; }
-    #viewHome .hn-strip.is-back { top: 30px; transform: rotate(2.2deg); background: color-mix(in srgb, var(--accent) 14%, var(--surface-soft)); color: var(--muted); }
-    #viewHome .hn-strip.is-front { top: 44px; transform: rotate(-2.4deg); background: var(--text); color: var(--bg); }
+    #viewHome .hn-strip.is-back { top: calc(50% - 38px); transform: rotate(2.2deg); background: color-mix(in srgb, var(--accent) 14%, var(--surface-soft)); color: var(--muted); }
+    #viewHome .hn-strip.is-front { top: calc(50% - 24px); transform: rotate(-2.4deg); background: var(--text); color: var(--bg); }
     #viewHome .hn-strip span::after { content: '✦'; margin-left: 34px; font-size: 20px; color: var(--accent); }
 
     /* sobre + números */
@@ -2710,7 +2710,7 @@
       #viewHome .hn-title { font-size: clamp(2.6rem, 12.5vw, 3.4rem); }
       #viewHome .hn-cta .hn-pill { width: 100%; }
       #viewHome .hn-cta .hn-circle, #viewHome .hn-side { display: none; }
-      #viewHome .hn-strips { height: 110px; margin-top: -50px; }
+      #viewHome .hn-strips { height: 130px; margin-top: -50px; }
       #viewHome .hn-strip { font-size: 20px; gap: 22px; padding: 11px 0; } #viewHome .hn-strip span::after { margin-left: 22px; font-size: 14px; }
       #viewHome .hn-about { grid-template-columns: 1fr; padding-top: 48px; }
       #viewHome .hn-nums { grid-template-columns: 1fr 1fr; }
@@ -3012,8 +3012,8 @@
         </div>
 
         <div class="hn-strips" aria-hidden="true">
-          <div class="hn-strip is-back"><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span></div>
-          <div class="hn-strip is-front"><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span></div>
+          <div class="hn-strip is-back"><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span></div>
+          <div class="hn-strip is-front"><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span></div>
         </div>
 
         <section class="hn-about" id="hnSobre" aria-labelledby="hnSobreT">
