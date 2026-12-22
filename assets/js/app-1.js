@@ -1618,6 +1618,49 @@ function getTodayFormatted() {
       : [[`${rm.pct}%`, 'do livro'], rm.totalPages && [oNum(rm.currentPage), `de ${oNum(rm.totalPages)} páginas`], left > 0 ? [oNum(left), left === 1 ? 'página para o fim' : 'páginas para o fim'] : days]).filter(Boolean);
     return { b, read, pct: rm.pct, nums, stars: showStars && read && b.rating > 0 ? `★ ${oNum(b.rating, 1)}` : '', from: day(rm.startTag) && `Comecei em ${day(rm.startTag)}`, to: read ? day(rm.endTag) && `Terminei em ${day(rm.endTag)}` : '' };
   }
+  // ---------- Livro único: o que contar da leitura ----------
+  // items: {id, k (o que é), v (valor)}, do mais importante para o menos. O que não se sabe fica de fora, em vez de virar "—".
+  // best: uma frase que só existe quando é verdade (releitura, o maior do ano, o lugar dele no ano).
+  const factDay = (d, year) => `${d.day} de ${MONTHS_SHORT[d.month].toLowerCase()}${year ? ` de ${d.year}` : ''}`;
+  function singleFacts(b, showStats, all = state.history?.of === state.booksAll ? state.history.all : state.booksAll || [], log = window.rbReadingLog?.() || {}) {
+    const rm = getSingleReadingMetrics(b), read = !rm.isReading, key = window.rbBookKey?.(b), items = [], add = (id, k, v) => v && items.push({ id, k, v });
+    const when = d => d.year * 416 + d.month * 32 + d.day, date = t => { const d = parseDateFlexible(t); return d?.day ? d : null; };
+    const from = date(rm.startTag), to = read ? date(rm.endTag) : null, year = to?.year || (read && b.year) || null, days = n => `${oNum(n)} ${n === 1 ? 'dia' : 'dias'}`, perDay = n => `${oNum(n)} ${n === 1 ? 'pág' : 'págs'} por dia`;
+    let best = '';
+    if (showStats && read) {
+      add('paginas', 'Páginas', rm.totalPages && oNum(rm.totalPages));
+      if (to && from && when(from) < when(to)) add('quando', 'Quando li', from.year !== to.year ? `${factDay(from, true)} a ${factDay(to, true)}` : from.month !== to.month ? `${factDay(from)} a ${factDay(to)}` : `${from.day} a ${factDay(to)}`);
+      else if (to) add('quando', 'Terminei em', factDay(to));
+      add('dias', 'Duração', rm.days > 0 && days(rm.days));
+      add('ritmo', 'Ritmo', rm.totalPages && rm.days > 1 && perDay(Math.max(1, Math.round(rm.totalPages / rm.days))));
+      // O Foco soma todas as sessões do livro: só vira "tempo de leitura" se cobriu o livro quase todo, uma vez só.
+      const f = log.focus?.[key]; add('tempo', 'Tempo de leitura', f && rm.totalPages && !(b.times > 1) && f.pages >= rm.totalPages * 0.9 && f.pages <= rm.totalPages * 1.1 && window.rbDur?.(f.sec));
+      const same = new Map(); for (const x of all) if (x.readingState !== 'reading' && x.status !== 'currently-reading' && x.year && x.year === year) same.set(norm(x.title) + '::' + norm(x.author), x);
+      const mine = norm(b.title) + '::' + norm(b.author), others = [...same].filter(([k]) => k !== mine).map(([, x]) => x), ends = others.map(x => date(x.dateFormatted));
+      if (b.times > 1) best = `Minha ${b.times}ª leitura deste livro`;
+      else if (others.length > 1 && rm.totalPages && others.every(x => x.pages > 0 && x.pages < rm.totalPages)) best = year === new Date().getFullYear() ? 'O maior livro do meu ano até agora' : `O maior livro do meu ${year}`;
+      else if (to && others.length && ends.every(Boolean)) { const n = ends.filter(d => when(d) < when(to)).length + 1; if (!ends.some(d => when(d) === when(to))) best = n === 1 ? `Meu primeiro livro de ${year}` : `Meu ${n}º livro de ${year}`; }
+    }
+    if (showStats && !read) {
+      const left = rm.totalPages - rm.currentPage, at = { pages: rm.totalPages, currentPage: rm.currentPage };
+      // A mesma conta do Perfil: primeiro o tempo do Foco, depois as páginas por dia.
+      const log14 = window.rbFinishEstimate?.(at, log.bookDays?.[key]), foco = window.rbFocusEstimate?.(at, log.focus?.[key]), e = foco?.date ? foco : log14;
+      add('falta', left === 1 ? 'Falta' : 'Faltam', rm.totalPages && left > 0 && oPages(left));
+      add('pagina', 'Página atual', rm.currentPage > 0 && (rm.totalPages ? `${oNum(rm.currentPage)} de ${oNum(rm.totalPages)}` : oNum(rm.currentPage)));
+      if (e) add('fim', e.days < 2 ? 'Devo terminar' : 'Termino por volta de', e.days < 2 ? (e.days ? 'amanhã' : 'hoje') : factDay({ day: e.date.getUTCDate(), month: e.date.getUTCMonth(), year: e.date.getUTCFullYear() }, e.days >= 300));
+      add('inicio', 'Comecei em', from && factDay(from)); add('ritmo', 'Meu ritmo', log14 && perDay(log14.pace)); add('ha', 'Lendo há', rm.days > 0 && days(rm.days));
+      if (b.times > 1) best = `Minha ${b.times}ª leitura deste livro`;
+    }
+    add('genero', 'Gênero', b.genreResolved);
+    return { b, read, pct: rm.pct, year, from: showStats && from ? factDay(from) : '', best, items };
+  }
+  // Os n primeiros, menos os que o modelo já mostra em outro lugar. Sem nenhum, sobra a situação do livro.
+  const takeFacts = (f, n, ...skip) => { const l = f.items.filter(x => !skip.includes(x.id)).slice(0, n); return l.length ? l : [{ id: 'status', k: 'Situação', v: f.read ? 'Lido' : 'Lendo agora' }]; };
+  // Título inteiro: ocupa até `lines` linhas e só depois diminui a letra. Devolve a altura usada.
+  function fullTitle(c, text, x, y, maxW, size, lines, family, weight, min = size * 0.6) {
+    let sz = size; for (; ; sz--) { c.font = `${weight} ${sz}px ${family}`; if (sz <= min || fitsIn(c, text, maxW, lines)) break; }
+    const ls = cutLines(c, text, maxW, lines); ls.forEach((l, i) => drawCleanText(c, l, x, y + i * sz * 1.15)); return ls.length * sz * 1.15;
+  }
   function drawSingleOurs(c, s, showStats, showStars, compact = false) { // compact: story da saga em andamento, com título menor e capa maior
     ensureOursFonts();
     const { b, read, pct, nums, stars, from, to } = oBookFacts(s, showStats, showStars), genre = getBookGenre(b);
@@ -3406,14 +3449,16 @@ function getTodayFormatted() {
 
   // TEMPLATE INDIVIDUAL 01: CARD HOLOGRÁFICO
   function drawSingleBookWrappedCard(c, s, showStats, showStars) {
-    const book = s.singleBook, rm = getSingleReadingMetrics(book), stampYear = String(book.year || 2026);
+    const book = s.singleBook, rm = getSingleReadingMetrics(book), f = singleFacts(book, showStats);
     drawStylizedAtmosphere(c, 990);
     c.save(); c.textAlign = 'center';
-    const badgeText = rm.isReading ? `EM ANDAMENTO • ${rm.pct}%` : `CONQUISTA LITERÁRIA • ${stampYear}`;
-    c.font = '800 19px "JetBrains Mono", monospace';
-    const badgeW = c.measureText(badgeText).width + 48;
-    roundRect(c, W / 2 - badgeW / 2, 128, badgeW, 38, 19, 'rgba(139, 92, 246, 0.22)', 'rgba(196, 181, 253, 0.35)', 1.5);
-    c.fillStyle = '#DDD6FE'; c.fillText(badgeText, W / 2, 153);
+    const badgeText = (f.best || (f.read ? '' : f.from && `Comecei em ${f.from}`)).toUpperCase();
+    if (badgeText) {
+      c.font = '800 19px "JetBrains Mono", monospace';
+      const badgeW = c.measureText(badgeText).width + 48;
+      roundRect(c, W / 2 - badgeW / 2, 128, badgeW, 38, 19, 'rgba(139, 92, 246, 0.22)', 'rgba(196, 181, 253, 0.35)', 1.5);
+      c.fillStyle = '#DDD6FE'; c.fillText(badgeText, W / 2, 153);
+    }
     c.shadowColor = 'rgba(139, 92, 246, 0.45)'; c.shadowBlur = 24;
     c.fillStyle = '#ECE9FF'; c.font = '900 54px "Plus Jakarta Sans", sans-serif';
     c.fillText(rm.isReading ? 'Leitura em Andamento' : 'Livro Concluído', W / 2, 236);
@@ -3450,57 +3495,35 @@ function getTodayFormatted() {
 
     const spineCenterX = spineX + spineW / 2;
     drawMiniBookBadge(c, spineCenterX, -ch / 2 + 86, 52, '#14131D');
-    c.save(); c.translate(spineCenterX, -ch / 2 + 315); c.rotate(Math.PI / 2); c.textAlign = 'center';
-    c.fillStyle = '#14131D'; c.font = '900 42px "Plus Jakarta Sans", sans-serif'; c.fillText(`${stampYear} RETRO`, 0, 14); c.restore();
-    c.save(); c.translate(spineCenterX, 145); c.rotate(Math.PI / 2); c.textAlign = 'center';
-    c.fillStyle = 'rgba(20,19,29,0.78)'; c.font = '800 22px "JetBrains Mono", monospace';
-    c.fillText(rm.isReading ? `${rm.pct}% LENDO` : '100% CONCLUÍDO', 0, 8); c.restore();
-    c.save(); c.translate(spineCenterX, ch / 2 - 96); c.rotate(Math.PI / 2); c.textAlign = 'center';
-    c.fillStyle = 'rgba(20,19,29,0.78)'; c.font = '800 22px "JetBrains Mono", monospace';
-    c.fillText(`#${rm.isReading ? rm.currentPage : (book.pages || 100)}`, 0, 8); c.restore();
+    c.save(); c.translate(spineCenterX, -ch / 2 + 150); c.rotate(Math.PI / 2); c.textAlign = 'left';
+    c.fillStyle = '#14131D'; c.font = '900 42px "Plus Jakarta Sans", sans-serif'; c.fillText(f.read ? (f.year ? `LIDO EM ${f.year}` : 'LIDO') : 'LENDO AGORA', 0, 14); c.restore();
+    if (book.genreResolved) {
+      c.save(); c.translate(spineCenterX, ch / 2 - 54); c.rotate(Math.PI / 2); c.textAlign = 'right';
+      c.fillStyle = 'rgba(20,19,29,0.78)'; c.font = '800 22px "JetBrains Mono", monospace'; oneLine(c, book.genreResolved.toUpperCase(), 0, 8, 520); c.restore();
+    }
 
     const mainW = cw - spineW, leftPad = -cw / 2 + 54, rightEdge = -cw / 2 + mainW - 44, coverBoxW = rightEdge - leftPad, coverBoxH = 510;
     const coverBoxX = leftPad, coverBoxY = -ch / 2 + 54, coverRTL = Math.max(80, rTL - 54), coverROther = 26;
     drawAsymmetricBookCover(c, coverBoxX, coverBoxY, coverBoxW, coverBoxH, coverRTL, coverROther, book);
 
-    const contentMaxW = coverBoxW, ruleY = rm.isReading ? (ch / 2 - 220) : (ch / 2 - 180), titleStartY = coverBoxY + coverBoxH + 100;
-    c.textAlign = 'left'; c.fillStyle = '#FFFFFF'; c.font = '900 54px "Fraunces", Georgia, serif';
-    const usedTitleH = wrapText(c, book.title, leftPad, titleStartY, contentMaxW, 60, 2);
-    const authorY = titleStartY + usedTitleH + 12;
+    const contentMaxW = coverBoxW, facts = takeFacts(f, 4, 'genero', 'inicio'), two = facts.length > 2, ruleY = ch / 2 - (two ? 276 : 180), titleStartY = coverBoxY + coverBoxH + 90;
+    c.textAlign = 'left'; c.fillStyle = '#FFFFFF';
+    const usedTitleH = fullTitle(c, book.title, leftPad, titleStartY, contentMaxW, 54, 3, '"Fraunces", Georgia, serif', '900', 36);
+    const authorY = titleStartY + usedTitleH - 4;
     c.fillStyle = 'rgba(244,243,255,0.92)'; c.font = '700 28px "Plus Jakarta Sans", sans-serif';
     oneLine(c, book.author, leftPad, authorY, contentMaxW);
-    if (showStars) drawStarRow(c, book.rating, leftPad, authorY + 50, 32, '#FDE047', 'rgba(255,255,255,0.28)');
-
-    if (rm.isReading) {
-      c.fillStyle = 'rgba(255,255,255,0.92)'; c.font = '800 18px "JetBrains Mono", monospace';
-      drawCleanText(c, `PROGRESSO • ${rm.pct}%`, leftPad, ruleY - 34);
+    if (showStars && f.read) drawStarRow(c, book.rating, leftPad, authorY + 46, 32, '#FDE047', 'rgba(255,255,255,0.28)');
+    if (!f.read) {
+      c.fillStyle = 'rgba(255,255,255,0.92)'; c.font = '800 20px "JetBrains Mono", monospace';
+      drawCleanText(c, `${rm.pct}% DO LIVRO`, leftPad, ruleY - 36);
       drawCanvasProgressBar(c, leftPad, ruleY - 22, contentMaxW, 14, rm.pct, 'rgba(255,255,255,0.24)', '#FDE047');
-    }
-
-    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(leftPad, ruleY + 6); c.lineTo(rightEdge, ruleY + 6); c.stroke();
-    const labelY = ruleY + 46, valY = ruleY + 106;
-    if (showStats) {
-      c.fillStyle = 'rgba(255,255,255,0.88)'; c.font = '800 20px "JetBrains Mono", monospace';
-      if (rm.isReading) {
-        c.fillText('PÁGINAS', leftPad, labelY);
-        c.fillText(rm.days > 0 ? 'LENDO HÁ' : (rm.startTag ? 'INÍCIO' : 'STATUS'), leftPad + 275, labelY);
-        c.fillStyle = '#FFFFFF'; c.font = '900 44px "Plus Jakarta Sans", sans-serif';
-        c.fillText(rm.progressText, leftPad, valY);
-        c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso'), leftPad + 275, valY);
-      } else {
-        c.fillText('PÁGINAS', leftPad, labelY);
-        c.fillText(rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', leftPad + 245, labelY);
-        c.fillStyle = '#FFFFFF'; c.font = '900 48px "Plus Jakarta Sans", sans-serif';
-        c.fillText((book.pages ? book.pages.toLocaleString('pt-BR') : '—'), leftPad, valY);
-        c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (book.dateFormatted || stampYear), leftPad + 245, valY);
-      }
-    } else {
-      c.fillStyle = 'rgba(255,255,255,0.88)'; c.font = '800 20px "JetBrains Mono", monospace';
-      c.fillText(genreLabel(book).toUpperCase(), leftPad, labelY); c.fillText('STATUS', leftPad + 320, labelY);
-      c.fillStyle = '#FFFFFF'; c.font = '900 38px "Plus Jakarta Sans", sans-serif';
-      wrapText(c, genreTag(book), leftPad, valY - 4, 295, 42, 1);
-      c.fillText(rm.isReading ? `${rm.pct}% LENDO` : '100% LIDO', leftPad + 320, valY - 4);
-    }
+    } else { c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(leftPad, ruleY + 6); c.lineTo(rightEdge, ruleY + 6); c.stroke(); }
+    const half = (contentMaxW - 24) / 2;
+    facts.forEach((x, i) => {
+      const fx = leftPad + (i % 2) * (half + 24), fy = ruleY + 46 + Math.floor(i / 2) * 112, fw = i === facts.length - 1 && i % 2 === 0 ? contentMaxW : half;
+      c.fillStyle = 'rgba(255,255,255,0.88)'; c.font = '800 20px "JetBrains Mono", monospace'; oneLine(c, x.k.toUpperCase(), fx, fy, fw);
+      c.fillStyle = '#FFFFFF'; fitBox(c, x.v, fx, fy + 50, fw, 42, '"Plus Jakarta Sans", sans-serif', '900', { min: 24 });
+    });
     const glassSheen = c.createLinearGradient(-cw / 2, -ch / 2, cw * 0.4, ch * 0.4);
     glassSheen.addColorStop(0, 'rgba(255,255,255,0.14)'); glassSheen.addColorStop(0.45, 'rgba(255,255,255,0.02)'); glassSheen.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = glassSheen; c.fillRect(-cw / 2, -ch / 2, cw, ch);
@@ -3513,7 +3536,7 @@ function getTodayFormatted() {
     vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(6,5,14,0.52)');
     c.fillStyle = vig; c.fillRect(0, 0, W, H); c.restore();
     c.save(); c.textAlign = 'left'; c.fillStyle = 'rgba(214,209,252,0.78)'; c.font = '700 22px "JetBrains Mono", monospace';
-    const footLeft = s.readerName ? `${s.readerName.toUpperCase()} • ${stampYear}` : `${rm.statusBanner} • ${stampYear}`;
+    const footLeft = s.readerName ? `${s.readerName.toUpperCase()}${f.year ? ` • ${f.year}` : ''}` : 'RETROBOOKAPP.PAGES.DEV';
     if (s.readerName) drawSignFooter(c, footLeft, 72, H - 52, 34, false); else c.fillText(footLeft, 72, H - 52);
     drawRetroBookBrandRight(c, W - 72, H - 50); c.restore();
     c.save(); c.globalAlpha = 0.24; c.fillStyle = c.createPattern(grainCanvas, 'repeat'); c.fillRect(0, 0, W, H); c.restore();
@@ -3788,7 +3811,7 @@ function getTodayFormatted() {
       if (few) drawSparkleBurstOriginalSize(c, W - 78, 135, -0.24); // no alto, para não cobrir os livros
       else drawSparkleBurstOriginalSize(c, rightCard.x + rightCard.w - 92, rightCard.y + rightCard.h - 140, 0.14);
     } else {
-      const bk = s.singleBook, rm = getSingleReadingMetrics(bk);
+      const bk = s.singleBook, rm = getSingleReadingMetrics(bk), f = singleFacts(bk, showStats);
       drawHeroDisplayHeader(c, rm.isReading ? 'Leitura' : 'Diário de', rm.isReading ? 'em curso' : 'leitura', 138, 82);
       const midY = 1142, splitX = 486;
       const coverCard = { x: pad, y: topY, w: splitX - pad - gap / 2, h: midY - topY - gap / 2 };
@@ -3796,42 +3819,32 @@ function getTodayFormatted() {
       const specCard = { x: pad, y: midY + gap / 2, w: W - pad * 2, h: botY - (midY + gap / 2) };
       [coverCard, metaCard, specCard].forEach(box => roundRect(c, box.x, box.y, box.w, box.h, 30, BG_GREY, INK, 3.5));
 
-      const covW = 330, covH = 495, covX = coverCard.x + (coverCard.w - covW) / 2, covY = coverCard.y + 42;
-      drawMiniBookCover2x3(c, bk, covX, covY, covW, covH);
-      if (rm.isReading) drawPill(c, `${rm.pct}% lido`, coverCard.x + (coverCard.w - 170) / 2, covY + covH + 30, 48, PILL_GREY, INK);
-      else if (showStats && bk.pages) drawPill(c, `${bk.pages.toLocaleString('pt-BR')} págs`, coverCard.x + (coverCard.w - 220) / 2, covY + covH + 30, 48, PILL_GREY, INK);
+      const covW = 372, covH = 558;
+      drawMiniBookCover2x3(c, bk, coverCard.x + (coverCard.w - covW) / 2, coverCard.y + (coverCard.h - covH) / 2, covW, covH);
 
-      let cx = metaCard.x + 34, cy = metaCard.y + 72;
-      c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
-      const usedH = wrapText(c, bk.title, cx, cy, metaCard.w - 68, 48, 3), authorY = cy + usedH + 14;
-      c.fillStyle = MUTED; c.font = '500 27px "Inter", sans-serif'; oneLine(c, bk.author, cx, authorY, metaCard.w - 68);
+      const cx = metaCard.x + 34, mw = metaCard.w - 68, mb = metaCard.y + metaCard.h; let cy = metaCard.y + 72;
+      c.fillStyle = INK; const usedH = fullTitle(c, bk.title, cx, cy, mw, 44, 4, '"Plus Jakarta Sans", "Inter", sans-serif', '700', 30), authorY = cy + usedH + 4;
+      c.fillStyle = MUTED; c.font = '500 27px "Inter", sans-serif'; oneLine(c, bk.author, cx, authorY, mw);
+      let py = authorY + 42;
+      if (bk.genreResolved) { drawPill(c, bk.genreResolved.toLowerCase(), cx, py, 48, PILL_GREY, INK); py += 48; }
+      if (showStars && f.read) drawStarRow(c, bk.rating, cx, py + 62, 34, INK, 'rgba(13,13,13,0.2)', 'left');
+      if (!f.read) {
+        c.fillStyle = INK; c.font = '700 104px "Plus Jakarta Sans", "Inter", sans-serif'; const pt = `${rm.pct}%`, pw = c.measureText(pt).width; drawCleanText(c, pt, cx - 4, mb - 86);
+        c.fillStyle = MUTED; c.font = '500 27px "Inter", sans-serif'; drawCleanText(c, 'do livro', cx + pw + 12, mb - 86);
+        drawCanvasProgressBar(c, cx, mb - 54, mw, 18, rm.pct, PILL_GREY, INK, INK, 2);
+      } else if (f.best) {
+        c.strokeStyle = 'rgba(13,13,13,0.16)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, mb - 152); c.lineTo(cx + mw, mb - 152); c.stroke();
+        c.fillStyle = INK; fullTitle(c, f.best, cx, mb - 96, mw, 36, 2, '"Plus Jakarta Sans", "Inter", sans-serif', '700');
+      }
 
-      const py = authorY + 42;
-      const wStatus = drawPill(c, rm.isReading ? 'em andamento' : 'concluído', cx, py, 48, PILL_GREY, INK);
-      const secondTag = rm.isReading ? `${rm.pct}%` : (rm.days > 0 ? `${rm.days} dias` : (bk.dateFormatted ? bk.dateFormatted.slice(0, 5) : String(bk.year || 'LIDO')));
-      drawPill(c, secondTag, cx + wStatus + 14, py, 48, PILL_GREY, INK);
-      drawPill(c, genreTag(bk).toLowerCase(), cx, py + 64, 48, PILL_GREY, INK);
-      if (showStars) drawStarRow(c, bk.rating, cx, py + 178, 34, INK, 'rgba(13,13,13,0.2)', 'left');
-      if (rm.isReading) drawCanvasProgressBar(c, cx, metaCard.y + metaCard.h - 46, metaCard.w - 68, 16, rm.pct, PILL_GREY, INK, INK, 2);
-
-      cx = specCard.x + 36; cy = specCard.y + 72;
-      c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif';
-      drawCleanText(c, 'Ficha da Leitura', cx, cy);
-      drawPill(c, rm.isReading ? 'em andamento' : 'concluído', specCard.x + specCard.w - 252, cy - 34, 48, PILL_GREY, INK);
-
-      const metrics = rm.isReading ? [
-        { label: 'progresso', value: showStats ? `${rm.progressText} (${rm.pct}%)` : `${rm.pct}% lido` },
-        { label: genreLabel(bk).toLowerCase(), value: genreTag(bk) },
-        { label: rm.days > 0 ? 'lendo há' : 'início', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') }
-      ] : (showStats
-        ? [{ label: 'páginas', value: `${bk.pages ? bk.pages.toLocaleString('pt-BR') + ' págs' : '—'}` }, { label: genreLabel(bk).toLowerCase(), value: genreTag(bk) }, { label: rm.days > 0 ? 'duração' : 'conclusão', value: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (bk.dateFormatted || '100% lido') }]
-        : [{ label: 'autor', value: bk.author }, { label: genreLabel(bk).toLowerCase(), value: genreTag(bk) }, { label: 'status', value: '100% concluído' }]);
-      const colW = (specCard.w - 72) / 3;
-      metrics.forEach((m, idx) => {
-        const mx = cx + idx * colW, my = cy + 92;
-        c.fillStyle = MUTED; c.font = '600 22px "JetBrains Mono", monospace'; drawCleanText(c, m.label, mx, my);
-        c.fillStyle = INK; c.font = '700 32px "Plus Jakarta Sans", "Inter", sans-serif'; wrapText(c, m.value, mx, my + 48, colW - 24, 36, 2);
-        if (idx < metrics.length - 1) { c.strokeStyle = 'rgba(13,13,13,0.16)'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx + colW - 14, my - 18); c.lineTo(mx + colW - 14, specCard.y + specCard.h - 44); c.stroke(); }
+      // A ficha: até quatro números grandes, dois por linha, centralizados até a curva preta do rodapé.
+      const facts = takeFacts(f, 4, 'genero'), rows = Math.ceil(facts.length / 2), sx = specCard.x + 36, half = (specCard.w - 72 - 36) / 2, step = 184;
+      c.fillStyle = INK; c.font = '700 42px "Plus Jakarta Sans", "Inter", sans-serif'; drawCleanText(c, 'Ficha da leitura', sx, specCard.y + 72);
+      const y0 = specCard.y + 96 + (1690 - specCard.y - 96 - rows * step) / 2 + 44;
+      facts.forEach((x, i) => {
+        const fx = sx + (i % 2) * (half + 36), fy = y0 + Math.floor(i / 2) * step, fw = i === facts.length - 1 && i % 2 === 0 ? half * 2 + 36 : half;
+        c.fillStyle = MUTED; c.font = '600 24px "JetBrains Mono", monospace'; drawCleanText(c, x.k.toLowerCase(), fx, fy);
+        c.fillStyle = INK; fitBox(c, x.v, fx, fy + (facts.length > 1 ? 72 : 118), fw, facts.length > 1 ? 62 : 120, '"Plus Jakarta Sans", "Inter", sans-serif', '700', { min: 36, multi: 44 });
       });
       drawSparkleBurstOriginalSize(c, W - 78, 135, -0.24);
     }
@@ -3841,7 +3854,7 @@ function getTodayFormatted() {
   // TEMPLATE INDIVIDUAL 02: DIÁRIO LAB
   function drawSingleLabClipboard(c, s, showStats, showStars) {
     const b = s.singleBook, rm = getSingleReadingMetrics(b), INK = '#161616';
-    const recordCode = rm.isReading ? `PROG. ${rm.pct}%` : `NO. ${b.dateFormatted ? b.dateFormatted.replace(/\//g, '_') : (b.year || '2026')}`;
+    const f = singleFacts(b, showStats);
     const rad = c.createRadialGradient(W * 0.48, H * 0.36, 90, W * 0.5, H * 0.45, 1180);
     rad.addColorStop(0, '#FFD88A'); rad.addColorStop(0.32, '#FBB448'); rad.addColorStop(0.68, '#F28E1C'); rad.addColorStop(1, '#DF740C');
     c.fillStyle = rad; c.fillRect(0, 0, W, H);
@@ -3889,8 +3902,7 @@ function getTodayFormatted() {
     c.beginPath(); c.moveTo(-336, -112); c.lineTo(352, -112); c.moveTo(-336, -32); c.lineTo(352, -32); c.stroke();
     c.fillStyle = INK; c.font = '800 36px "Plus Jakarta Sans", sans-serif'; c.textAlign = 'center';
     drawCleanText(c, 'DIÁRIO DE LEITURA', 8, -58);
-    c.font = '700 16px "Silkscreen", "JetBrains Mono", monospace'; c.textAlign = 'right';
-    drawCleanText(c, recordCode, 346, -4); c.restore();
+    c.restore();
 
     c.save(); c.translate(310, 818); c.rotate(-0.048);
     const cardW = 316, cardH = 468, covW = 250, covH = 375, covX = -covW / 2, covY = -cardH / 2 + 24;
@@ -3920,7 +3932,7 @@ function getTodayFormatted() {
     c.restore();
 
     c.fillStyle = INK; c.font = '800 19px "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, rm.isReading ? `${rm.pct}% LIDO` : (showStats && b.pages ? `${b.pages.toLocaleString('pt-BR')} PÁGS` : '100% LIDO'), 0, cardH / 2 - 22);
+    drawCleanText(c, f.read ? (f.year ? `LIDO EM ${f.year}` : 'LIDO') : `${rm.pct}% LIDO`, 26, cardH / 2 - 22);
     c.save(); c.translate(-14, -cardH / 2 - 4); c.rotate(-0.28);
     c.strokeStyle = INK; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 12;
     c.beginPath(); c.moveTo(-20, 48); c.lineTo(-20, -36); c.arc(0, -36, 20, Math.PI, 0, false);
@@ -3930,62 +3942,39 @@ function getTodayFormatted() {
     c.save(); c.translate(548, 818); c.rotate(-0.022);
     roundRect(c, -45, -210, 385, 44, 12, '#98C33E', INK, 3);
     c.fillStyle = INK; c.font = '800 17px "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, rm.isReading ? '◷ LEITURA EM ANDAMENTO' : '✓ LEITURA 100% CONCLUÍDA', 147, -182);
-    c.fillStyle = '#64748B'; c.font = '800 15px "JetBrains Mono", monospace'; c.textAlign = 'left';
-    drawCleanText(c, rm.isReading ? 'STATUS: LENDO' : 'OBRA CONCLUÍDA', -42, -132);
-    c.fillStyle = INK; c.font = '800 36px "Fraunces", Georgia, serif';
-    const usedH = wrapText(c, b.title, -42, -92, 380, 42, 3), authorY = -92 + usedH + 14;
+    drawCleanText(c, f.read ? '✓ LEITURA CONCLUÍDA' : '◷ LEITURA EM ANDAMENTO', 147, -182);
+    c.textAlign = 'left'; c.fillStyle = INK;
+    const usedH = fullTitle(c, b.title, -42, -112, 380, 36, 4, '"Fraunces", Georgia, serif', '800', 25), authorY = -112 + usedH + 8;
     c.fillStyle = '#334155'; c.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    oneLine(c, `por ${b.author}`, -42, authorY, 380);
+    if (b.author) oneLine(c, `por ${b.author}`, -42, authorY, 380);
     const divY = authorY + 28;
     c.strokeStyle = 'rgba(22,22,22,0.18)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-42, divY); c.lineTo(335, divY); c.stroke();
-    if (showStars) {
-      drawStarRow(c, b.rating, -42, divY + 42, 26, '#E63946', 'rgba(22,22,22,0.18)', 'left');
-      c.fillStyle = INK; c.font = '800 18px "JetBrains Mono", monospace';
-      if (b.rating) drawCleanText(c, `${b.rating.toFixed(1)} / 5.0`, 112, divY + 40);
+    const stars = showStars && b.rating > 0; if (stars) drawStarRow(c, b.rating, -42, divY + 42, 26, '#E63946', 'rgba(22,22,22,0.18)', 'left');
+    let nextY = divY + (stars ? 64 : 24);
+    if (b.genreResolved) {
+      const gTxt = `# ${b.genreResolved.toUpperCase()}`; c.font = '800 16px "JetBrains Mono", monospace';
+      const gW = Math.max(180, c.measureText(gTxt).width + 40);
+      roundRect(c, -42, nextY, gW, 38, 19, '#FFFDF7', INK, 2.5);
+      c.fillStyle = INK; c.textAlign = 'center'; drawCleanText(c, gTxt, -42 + gW / 2, nextY + 25); nextY += 38;
     }
-    const pillY = showStars ? divY + 64 : divY + 24, gTxt = `# ${genreTag(b).toUpperCase()}`;
-    c.font = '800 16px "JetBrains Mono", monospace';
-    const gW = Math.max(180, c.measureText(gTxt).width + 40);
-    roundRect(c, -42, pillY, gW, 38, 19, '#FFFDF7', INK, 2.5);
-    c.fillStyle = INK; c.textAlign = 'center'; drawCleanText(c, gTxt, -42 + gW / 2, pillY + 25); c.restore();
+    if (f.best) { c.fillStyle = INK; c.textAlign = 'left'; fullTitle(c, f.best, -42, nextY + 38, 380, 24, 2, '"Plus Jakarta Sans", sans-serif', '800'); }
+    c.restore();
 
     c.save(); c.translate(548, 1280); c.rotate(-0.022); c.translate(8, 12);
-    const boxW = 684, boxH = 264, bx = -boxW / 2, by = -boxH / 2;
+    const facts = takeFacts(f, 6, 'genero'), boxW = 684, boxH = f.read ? 264 : 330, bx = -boxW / 2, by = -132;
     roundRect(c, bx, by, boxW, boxH, 16, '#E0F2FE', INK, 3.5);
     c.fillStyle = '#7DD3FC'; c.fillRect(bx + 3, by + 3, boxW - 6, 48);
     c.strokeStyle = INK; c.lineWidth = 3.5; c.beginPath(); c.moveTo(bx, by + 51); c.lineTo(bx + boxW, by + 51); c.stroke();
     c.fillStyle = INK; c.font = '800 17px "JetBrains Mono", monospace'; c.textAlign = 'left';
     drawCleanText(c, 'DADOS DA LEITURA', bx + 24, by + 33);
-    if (showStars) drawStarRow(c, b.rating, bx + boxW - 24, by + 34, 18, '#E63946', 'rgba(22,22,22,0.18)', 'right');
-
-    const cols = rm.isReading ? [
-      { k: 'PROGRESSO', v: showStats ? rm.progressText : `${rm.pct}%` },
-      { k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em curso') },
-      { k: genreLabel(b).toUpperCase(), v: genreTag(b) }
-    ] : (showStats ? [
-      { k: 'PÁGINAS', v: `${b.pages ? b.pages.toLocaleString('pt-BR') + ' págs' : '—'}` },
-      { k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (b.dateFormatted || String(b.year || '—')) },
-      { k: genreLabel(b).toUpperCase(), v: genreTag(b) }
-    ] : [
-      { k: 'AUTOR', v: b.author }, { k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { k: 'CONCLUSÃO', v: '100% Concluída' }
-    ]);
-    const colW = (boxW - 48) / 3, textTopY = rm.isReading ? (by + 92) : (by + 104);
-    cols.forEach((col, i) => {
-      const cx = bx + 24 + i * colW;
-      c.fillStyle = '#475569'; c.font = '700 15px "JetBrains Mono", monospace'; c.textAlign = 'left'; drawCleanText(c, col.k, cx, textTopY);
-      c.fillStyle = INK; c.font = '800 24px "Plus Jakarta Sans", sans-serif'; wrapText(c, col.v, cx, textTopY + 36, colW - 18, 29, 2);
-      if (i < cols.length - 1) { c.strokeStyle = 'rgba(22,22,22,0.14)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + colW - 12, by + 72); c.lineTo(cx + colW - 12, rm.isReading ? (by + boxH - 64) : (by + boxH - 24)); c.stroke(); }
+    const per = Math.min(3, facts.length), colW = (boxW - 48) / per, two = facts.length > 3;
+    facts.forEach((x, i) => {
+      const cx = bx + 24 + (i % 3) * colW, cy = by + (two ? 88 + Math.floor(i / 3) * 92 : 122);
+      c.fillStyle = '#475569'; c.font = '700 15px "JetBrains Mono", monospace'; c.textAlign = 'left'; oneLine(c, x.k.toUpperCase(), cx, cy, colW - 16);
+      c.fillStyle = INK; fitBox(c, x.v, cx, cy + (two ? 34 : 42), colW - 18, two ? 26 : 34, '"Plus Jakarta Sans", sans-serif', '800', { min: 18 });
     });
-    if (rm.isReading) {
-      drawCanvasProgressBar(c, bx + 24, by + boxH - 42, boxW - 148, 20, rm.pct, '#FFFDF7', '#98C33E', INK, 2.5);
-      c.fillStyle = INK; c.font = '800 18px "JetBrains Mono", monospace'; c.textAlign = 'right';
-      drawCleanText(c, `${rm.pct}%`, bx + boxW - 24, by + boxH - 26);
-    }
-    c.save(); c.translate(bx + 112, by); c.rotate(-0.05);
-    roundRect(c, -64, -18, 128, 30, 7, '#FBB448', INK, 2.8);
-    c.fillStyle = INK; c.font = '800 13px "JetBrains Mono", monospace'; c.textAlign = 'center';
-    drawCleanText(c, rm.isReading ? `LENDO ${rm.pct}%` : 'LIVRO LIDO', 0, 2); c.restore(); c.restore();
+    if (!f.read) drawCanvasProgressBar(c, bx + 24, by + boxH - 46, boxW - 48, 20, rm.pct, '#FFFDF7', '#98C33E', INK, 2.5);
+    c.restore();
 
     c.save(); c.translate(W / 2, H / 2 + 28); c.rotate(-0.022);
     c.save(); c.translate(362, -556); c.rotate(0.42);
@@ -4028,7 +4017,7 @@ function getTodayFormatted() {
 
   // CHECKPOINT MINT, TICKET, STREET MENU, WRAPPED EDITORIAL, BILHETE HOLO
   function drawCheckpointMintBase(c, cfg) {
-    const { s, book, starNote, topTag, cardSub, cardRightCode, eyebrowText, headlineWord, gridItems, starRating, showStars, progressPct } = cfg;
+    const { s, book, starNote, topTag, cardSub, cardRightCode, eyebrowText, headlineWord, gridItems, starRating, showStars, progressPct, cardText, title } = cfg;
     c.fillStyle = '#07100E'; c.fillRect(0, 0, W, H);
     c.fillStyle = 'rgba(110, 247, 212, 0.06)';
     for (let y = 40; y < H; y += 36) for (let x = 30; x < W; x += 36) { c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill(); }
@@ -4046,7 +4035,7 @@ function getTodayFormatted() {
     c.save(); c.shadowColor = 'rgba(0, 0, 0, 0.35)'; c.shadowBlur = 14; c.shadowOffsetY = 6;
     drawBookCoverOrArt(c, book, -108, -196, 216, 324, '#0F2922', '#07100E', mint); c.restore();
     c.fillStyle = '#07100E'; c.font = '700 16px "JetBrains Mono", monospace'; c.fillText(cardSub, -175, 168);
-    c.font = '800 32px "Plus Jakarta Sans", sans-serif'; wrapText(c, book ? book.title : s.periodTitle, -175, 208, 350, 36, 1);
+    if (cardText) fitText(c, cardText, -175, 208, 350, 32, '"Plus Jakarta Sans", sans-serif', '800'); else { c.font = '800 32px "Plus Jakarta Sans", sans-serif'; wrapText(c, book ? book.title : s.periodTitle, -175, 208, 350, 36, 1); }
     drawGlobeWireframe(c, -145, 250, 28, 16, '#07100E', 2); drawBarcode(c, -95, 232, 120, 34, '#07100E');
     c.fillStyle = '#07100E'; c.font = '800 20px "JetBrains Mono", monospace'; c.textAlign = 'right'; c.fillText(cardRightCode, 187, 256); c.restore();
 
@@ -4061,11 +4050,16 @@ function getTodayFormatted() {
       c.textAlign = 'left';
     }
 
-    const gridStartY = hasBar ? 1222 : 1200, rowStep = hasBar ? 172 : 185;
+    let gridStartY = hasBar ? 1222 : 1200, rowStep = hasBar ? 172 : 185;
+    if (title) { // livro único: o título inteiro e o autor embaixo da manchete; a grade fica só com os dados
+      const ty = hasBar ? 1228 : 1192; c.fillStyle = '#FFFFFF'; const th = fullTitle(c, title, 85, ty, 910, 46, 2, '"Plus Jakarta Sans", sans-serif', '700', 32);
+      c.fillStyle = '#A7F3D0'; c.font = '600 28px "Plus Jakarta Sans", sans-serif'; oneLine(c, book.author, 85, ty + th - 4, 910);
+      gridStartY = ty + th + 66; rowStep = Math.min(150, (1716 - gridStartY) / Math.ceil(gridItems.length / 2));
+    }
     gridItems.forEach((it, idx) => {
       const col = idx % 2, row = Math.floor(idx / 2), gx = 85 + col * 475, gy = gridStartY + row * rowStep;
       c.fillStyle = mint; c.font = '700 22px "JetBrains Mono", monospace'; c.fillText(`${it.ico}  ${it.k}`, gx, gy);
-      c.fillStyle = '#FFFFFF'; fitBox(c, it.v, gx, gy + 62, 435, 50, '"Plus Jakarta Sans", sans-serif', '700', { min: 30, list: it.list });
+      c.fillStyle = '#FFFFFF'; fitBox(c, it.v, gx, gy + 62, 435, 50, '"Plus Jakarta Sans", sans-serif', '700', title ? { min: 22, lines: 1 } : { min: 30, list: it.list });
     });
     if (showStars && starRating > 0) {
       drawStarRow(c, starRating, 85, 1755, 38, mint, 'rgba(116,247,216,0.2)', 'left');
@@ -4093,32 +4087,14 @@ function getTodayFormatted() {
     drawCheckpointMintBase(c, { s, book: fav, topTag: showStats && s.totalPages ? `${s.totalPages.toLocaleString('pt-BR')} PÁGINAS` : 'MINHAS LEITURAS', cardSub: `CHECKPOINT ${s.heroStamp}`, cardRightCode: showStats ? `${s.totalBooks} ${s.totalBooks === 1 ? 'livro' : 'livros'}` : '', eyebrowText: `⚑  CHECKPOINT • ${s.periodShort.toUpperCase()}`, headlineWord: s.heroStamp === 'BOOK' ? 'LEITURAS' : s.occasion === 'monthly' ? MONTHS_PT[s.selectedMonth].toUpperCase() : s.heroStamp, starNote: fav ? `${favLabel(s)}: ${fav.title}` : '', gridItems, starRating: fav ? fav.rating : 0, showStars, progressPct: null });
   }
   function drawSingleCheckpointMint(c, s, showStats, showStars) {
-    const b = s.singleBook, rm = getSingleReadingMetrics(b);
-    const gridItems = rm.isReading ? (showStats ? [
-      { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
-      { ico: '◈', k: 'PROGRESSO', v: `${rm.progressText} (${rm.pct}%)` },
-      { ico: '★', k: rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento') },
-      { ico: '✦', k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { ico: '⚡', k: 'STATUS', v: 'Em andamento' }
-    ] : [
-      { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
-      { ico: '✦', k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { ico: '⚡', k: 'PROGRESSO', v: `${rm.pct}% lido` }
-    ]) : (showStats ? [
-      { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
-      { ico: '◈', k: 'PÁGINAS', v: b.pages ? `${b.pages.toLocaleString('pt-BR')} págs` : '—' },
-      { ico: '★', k: rm.days > 0 ? 'DURAÇÃO' : 'CONCLUÍDO EM', v: rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (b.dateFormatted || String(b.year || '100% Lido')) },
-      { ico: '✦', k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }
-    ] : [
-      { ico: '◉', k: 'LIVRO', v: b.title || '—' }, { ico: '❖', k: 'AUTOR', v: b.author || '—' },
-      { ico: '✦', k: genreLabel(b).toUpperCase(), v: genreTag(b) }, { ico: '⚡', k: 'STATUS', v: '100% Lido' }
-    ]);
+    const b = s.singleBook, f = singleFacts(b, showStats), left = f.items.find(x => x.id === 'falta');
+    const gridItems = takeFacts(f, 6, 'falta').map((x, i) => ({ ico: '◉❖◈★✦⚡'[i], k: x.k.toUpperCase(), v: x.v }));
     drawCheckpointMintBase(c, {
       s, book: b,
-      topTag: rm.isReading ? (showStats && rm.currentPage ? `PÁGINA ${rm.currentPage.toLocaleString('pt-BR')}` : 'LENDO AGORA') : (showStats && b.pages ? `${b.pages.toLocaleString('pt-BR')} PÁGINAS` : 'LIVRO LIDO'),
-      cardSub: rm.isReading ? `CHECKPOINT ${b.year || 'ATUAL'} • ${rm.pct}%` : `CHECKPOINT ${b.year || 'LIDO'} • 100%`,
-      cardRightCode: `${rm.pct}%`,
-      eyebrowText: rm.isReading ? '⚑  CHECKPOINT • LEITURA EM ANDAMENTO' : `⚑  CHECKPOINT • ${(b.dateFormatted || 'LIVRO CONCLUÍDO').toUpperCase()}`,
-      headlineWord: rm.isReading ? 'LENDO' : 'CONCLUÍDO',
-      gridItems, starRating: b.rating, showStars, progressPct: rm.isReading ? rm.pct : null
+      topTag: f.read ? 'LIVRO LIDO' : 'LENDO AGORA', title: b.title,
+      cardSub: f.read ? (f.year ? 'LIDO EM' : 'NA MINHA ESTANTE') : left ? left.k.toUpperCase() : 'LEITURA', cardText: f.read ? (f.year ? String(f.year) : 'Lido') : left ? left.v : 'Em andamento', cardRightCode: '',
+      eyebrowText: `⚑  ${(f.best || 'Checkpoint').toUpperCase()}`, headlineWord: f.read ? 'CONCLUÍDO' : 'LENDO',
+      gridItems, starRating: f.read ? b.rating : 0, showStars, progressPct: f.read ? null : f.pct
     });
   }
   function drawTemplateTicketHolo(c, s, isDark, showStats, showStars) {
@@ -4429,8 +4405,9 @@ function getTodayFormatted() {
   function drawResenha(c, s, isDark, showStats, showStars) {
     ensureOursFonts();
     const T = isDark ? TORRE_DARK : TORRE_LIGHT, L = 64, R = W - L, sans = (z, w = 800) => `${w} ${z}px "Plus Jakarta Sans", sans-serif`, mono = z => `600 ${z}px "JetBrains Mono", monospace`;
-    const { b, read, pct, nums } = oBookFacts(s, showStats, showStars), days = getSingleReadingMetrics(b).days;
+    const { b, read, pct, nums } = oBookFacts(s, showStats, showStars);
     const post = s.post, text = post ? post.text : s === state.stats ? opinionOf(b) : clipOpinion(b.review), genres = pickGenres(getBookGenre({ isbns: [], ...b }), post || s === state.stats ? askGenreTags(b).tags : []);
+    const f = post ? null : singleFacts(b, showStats), blank = !post && !text, tiles = blank && showStats ? takeFacts(f, 6, 'genero') : []; // sem opinião escrita, a capa e os dados ocupam a página
     torreBg(c, T); oBrand(c, L, 68, T); oBrand(c, L, 1790, T); oText(c, 'retrobookapp.pages.dev', R, 1822, oMono(22), T.ink, 'right');
     if (post) oLine(c, post.by, R, 98, 560, 26, 18, mono, T.muted, 'right');
 
@@ -4442,7 +4419,7 @@ function getTodayFormatted() {
 
     const y0 = 176, wrap = (z, font) => { c.font = font(z); return text.split('\n').flatMap(p => getWrappedLines(c, p, R - L, 999)); };
     // Citação: quanto menor o trecho, maiores a capa e a letra (até 76), para não sobrar espaço; os compridos ficam com a capa normal e a letra desce até 22.
-    const quote = z => `italic 500 ${z}px "Fraunces", Georgia, serif`, MARK = 1.25, LH = 1.34; let cw = 380, qz = 76, ql = [];
+    const quote = z => `italic 500 ${z}px "Fraunces", Georgia, serif`, MARK = 1.25, LH = 1.34; let cw = blank ? (tiles.length > 2 ? 470 : 510) : 380, qz = 76, ql = [];
     if (post?.cite) {
       const fits = (w, z) => { ql = wrap(z, quote); return (ql.length * LH + MARK) * z <= bottom - (y0 + w * 1.5 + 44); };
       cw = [540, 500, 460, 420].find(w => { for (qz = 76; qz >= 56; qz -= 2) if (fits(w, qz)) return true; return false; }) || 380;
@@ -4461,16 +4438,26 @@ function getTodayFormatted() {
     if (post?.page) { oLine(c, post.page, tx, y, tw, 25, 18, mono, T.accent); y -= 46; }
     if (b.author) { oLine(c, b.author, tx, y, tw, 27, 19, mono, T.muted); y -= 52; }
     let tz = 52; while (tz > 24 && widest(String(b.title).split(' '), tz) > tw) tz -= 2;
-    c.font = sans(tz); c.fillStyle = T.ink; c.textAlign = 'left'; const ls = getWrappedLines(c, b.title, tw, 4); ls.forEach((l, i) => c.fillText(l, tx, y - (ls.length - 1 - i) * tz * 1.14));
+    for (c.font = sans(tz); tz > 32 && !fitsIn(c, b.title, tw, 4); c.font = sans(tz -= 1)); // título grande diminui um pouco antes de ser cortado
+    c.fillStyle = T.ink; c.textAlign = 'left'; const ls = getWrappedLines(c, b.title, tw, 4); ls.forEach((l, i) => c.fillText(l, tx, y - (ls.length - 1 - i) * tz * 1.14));
 
     y = y0 + ch + 44;
-    if (nums.length) {
+    if (tiles.length) {
+      const rows = Math.ceil(tiles.length / 2), w = (R - L - 18) / 2, big = tiles.length < 3, h = Math.min(big ? 340 : 230, (bottom - y - (read ? 0 : 124) - (rows - 1) * 18) / rows);
+      tiles.forEach((t, i) => {
+        const nx = L + (i % 2) * (w + 18), ny = y + Math.floor(i / 2) * (h + 18), tw2 = i === tiles.length - 1 && i % 2 === 0 ? R - L : w, my = ny + h / 2;
+        roundRect(c, nx, ny, tw2, h, 26, T.prof, T.rule, 2); oText(c, t.k.toLowerCase(), nx + 34, my - (big ? 56 : 26), mono(big ? 28 : 24), T.muted);
+        c.textAlign = 'left'; c.fillStyle = T.ink; fitBox(c, t.v, nx + 34, my + (big ? 66 : 42), tw2 - 64, big ? 116 : 56, '"Plus Jakarta Sans", sans-serif', '800', { min: 32 });
+      });
+      y += rows * (h + 18) + 26;
+    } else if (nums.length) {
       const w = (R - L - (nums.length - 1) * 18) / nums.length;
       nums.forEach(([n, k], i) => { const nx = L + i * (w + 18); roundRect(c, nx, y, w, 138, 26, T.prof, T.rule, 2); oLine(c, n, nx + 30, y + 66, w - 60, 54, 30, sans, T.ink); oLine(c, k, nx + 30, y + 108, w - 48, 22, 15, mono, T.muted); });
       y += 182;
     }
     if (!read) {
-      oText(c, 'progresso', L, y + 18, oMono(25), T.accent); if (days > 0) oText(c, `lendo há ${oNum(days)} ${days === 1 ? 'dia' : 'dias'}`, R, y + 18, mono(24), T.muted, 'right');
+      const end = !blank && ['fim', 'ha'].map(id => f.items.find(x => x.id === id)).find(Boolean); // a previsão conta mais do que os dias já passados
+      oText(c, blank ? `${pct}% do livro` : 'progresso', L, y + 18, oMono(25), T.accent); if (end) oText(c, `${end.k.toLowerCase()} ${end.v}`, R, y + 18, mono(24), T.muted, 'right');
       roundRect(c, L, y + 46, R - L, 30, 15, T.badge); if (pct > 0) roundRect(c, L, y + 46, Math.max(30, (R - L) * pct / 100), 30, 15, T.accent); y += 124;
     }
     if (!text) return;
@@ -4551,7 +4538,7 @@ function getTodayFormatted() {
 
   // TEMPLATE INDIVIDUAL 04: BILHETE HOLO
   function drawSingleBilheteHolo(c, s, showStats, showStars) {
-    const b = s.singleBook, rm = getSingleReadingMetrics(b);
+    const b = s.singleBook, rm = getSingleReadingMetrics(b), f = singleFacts(b, showStats), lasted = f.items.find(x => x.id === 'dias');
     c.fillStyle = '#0A0A0C'; c.fillRect(0, 0, W, H);
     const tx = 130, tw = 820, topY = 175, topH = 680, botY = topY + topH, botH = 850;
     const holo = c.createLinearGradient(tx, topY, tx + tw, topY + topH);
@@ -4560,51 +4547,32 @@ function getTodayFormatted() {
     [tx + 56, tx + tw - 56].forEach(hx => { c.fillStyle = '#0A0A0C'; c.beginPath(); c.arc(hx, topY + 52, 13, 0, Math.PI * 2); c.fill(); });
     drawGlobeWireframe(c, W / 2, topY + 76, 56, 20, '#18181B', 2.2);
     c.textAlign = 'center'; c.fillStyle = '#18181B'; c.font = '700 22px "JetBrains Mono", monospace';
-    c.fillText(rm.isReading ? 'RETROBOOK • EM ANDAMENTO' : 'RETROBOOK • TICKET LITERÁRIO', W / 2, topY + 145);
+    c.fillText(!f.read ? 'LEITURA EM ANDAMENTO' : lasted ? 'LEITURA CONCLUÍDA' : 'RETROBOOK', W / 2, topY + 145);
     c.strokeStyle = '#18181B'; c.lineWidth = 4; c.beginPath(); c.ellipse(W / 2, topY + 335, 305, 84, -0.1, 0, Math.PI * 2); c.stroke();
-    c.font = '800 96px "Plus Jakarta Sans", sans-serif';
-    c.fillText(`${rm.pct}% LIDO`, W / 2, topY + 368);
-    c.font = '700 26px "Plus Jakarta Sans", sans-serif'; c.fillText(`+  ${genreTag(b).toUpperCase()}  +`, W / 2, topY + 515);
+    fitText(c, f.read ? (lasted ? `LIDO EM ${lasted.v.toUpperCase()}` : 'LIVRO LIDO') : `${rm.pct}% LIDO`, W / 2, topY + 365, 500, 96, '"Plus Jakarta Sans", sans-serif', '800');
+    [b.genreResolved && `+  ${b.genreResolved.toUpperCase()}  +`, f.best].filter(Boolean).forEach((t, i) => { c.font = '700 28px "Plus Jakarta Sans", sans-serif'; oneLine(c, t, W / 2, topY + 515 + i * 58, 700); });
 
     roundRect(c, tx, botY, tw, botH, 36, '#DCDDE1');
     c.fillStyle = '#0A0A0C'; c.beginPath(); c.arc(tx, botY, 24, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(tx + tw, botY, 24, 0, Math.PI * 2); c.fill();
     c.save(); c.setLineDash([12, 10]); c.strokeStyle = '#9AA0A8'; c.lineWidth = 3; c.beginPath(); c.moveTo(tx + 34, botY); c.lineTo(tx + tw - 34, botY); c.stroke(); c.restore();
     drawBookCoverOrArt(c, b, tx + 52, botY + 60, 260, 380, '#1F1B18', '#4B475C', '#FAF9F6');
 
-    c.textAlign = 'left'; c.fillStyle = '#555A64'; c.font = '700 18px "JetBrains Mono", monospace';
-    c.fillText(rm.isReading ? 'LEITURA EM ANDAMENTO' : 'OBRA CONCLUÍDA', tx + 345, botY + 95);
-    c.fillStyle = '#14161A'; c.font = '800 40px "Fraunces", Georgia, serif';
-    const th = wrapText(c, b.title, tx + 345, botY + 150, 425, 46, 3);
-    c.fillStyle = '#4B5563'; c.font = '600 26px "Plus Jakarta Sans", sans-serif'; c.fillText(b.author, tx + 345, botY + 165 + th + 12);
-    if (showStars) drawStarRow(c, b.rating, tx + 345, botY + 380, 34, '#14161A', '#B4B8C0', 'left');
-
-    if (rm.isReading) {
-      drawCanvasProgressBar(c, tx + 52, botY + 478, tw - 170, 18, rm.pct, '#B7BBC2', '#14161A');
-      c.fillStyle = '#14161A'; c.font = '800 22px "JetBrains Mono", monospace'; c.textAlign = 'right';
-      drawCleanText(c, `${rm.pct}%`, tx + tw - 52, botY + 494); c.textAlign = 'left';
-    }
-
-    if (showStats) {
-      c.fillStyle = '#555A64'; c.font = '700 17px "JetBrains Mono", monospace';
-      if (rm.isReading) {
-        c.fillText('PROGRESSO', tx + 52, botY + 550);
-        c.fillText(rm.days > 0 ? 'LENDO HÁ' : 'INÍCIO', tx + 380, botY + 550);
-        c.fillStyle = '#14161A'; c.font = '800 36px "Plus Jakarta Sans", sans-serif';
-        c.fillText(rm.progressText, tx + 52, botY + 602);
-        c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (rm.startTag || 'Em andamento'), tx + 380, botY + 602);
-      } else {
-        c.fillText('PÁGINAS', tx + 52, botY + 530);
-        c.fillText(rm.days > 0 ? 'DURAÇÃO' : 'DATA DE CONCLUSÃO', tx + 360, botY + 530);
-        c.fillStyle = '#14161A'; c.font = '800 38px "Plus Jakarta Sans", sans-serif';
-        c.fillText(String(b.pages || '—'), tx + 52, botY + 585);
-        c.fillText(rm.days > 0 ? `${rm.days} ${rm.days === 1 ? 'dia' : 'dias'}` : (b.dateFormatted || 'Concluído'), tx + 360, botY + 585);
-      }
-    }
+    c.textAlign = 'left'; c.fillStyle = '#14161A';
+    const th = fullTitle(c, b.title, tx + 345, botY + 98, 425, 44, 4, '"Fraunces", Georgia, serif', '800', 28);
+    c.fillStyle = '#4B5563'; c.font = '600 26px "Plus Jakarta Sans", sans-serif'; oneLine(c, b.author, tx + 345, botY + 102 + th, 425);
+    if (showStars && f.read) drawStarRow(c, b.rating, tx + 345, botY + 420, 34, '#14161A', '#B4B8C0', 'left');
+    if (!f.read) drawCanvasProgressBar(c, tx + 52, botY + 470, tw - 104, 18, rm.pct, '#B7BBC2', '#14161A');
+    const facts = takeFacts(f, 4, 'genero', ...(f.read ? ['dias'] : [])), half = (tw - 104 - 24) / 2, fy = botY + (f.read ? 510 : 532);
+    facts.forEach((x, i) => {
+      const fx = tx + 52 + (i % 2) * (half + 24), y = fy + (facts.length > 2 ? 0 : 40) + Math.floor(i / 2) * 104;
+      c.fillStyle = '#555A64'; c.font = '700 18px "JetBrains Mono", monospace'; oneLine(c, x.k.toUpperCase(), fx, y, half);
+      c.fillStyle = '#14161A'; fitBox(c, x.v, fx, y + 46, half, 38, '"Plus Jakarta Sans", sans-serif', '800', { min: 22 });
+    });
     drawChecker(c, tx + 52, botY + botH - 120, 10, 4, 15, '#14161A', 'transparent'); drawBarcode(c, tx + 235, botY + botH - 120, 320, 58, '#14161A');
     c.save(); c.strokeStyle = '#14161A'; c.lineWidth = 2.5; c.beginPath(); c.arc(tx + tw - 105, botY + botH - 90, 48, 0, Math.PI * 2); c.stroke();
     c.textAlign = 'center'; c.fillStyle = '#14161A'; c.font = '800 18px "JetBrains Mono", monospace';
     c.fillText(rm.isReading ? 'LENDO' : 'LIDO', tx + tw - 105, botY + botH - 94);
-    c.fillText(`${rm.pct}%`, tx + tw - 105, botY + botH - 70); c.restore();
+    c.fillText(f.read ? String(f.year || '✓') : 'AGORA', tx + tw - 105, botY + botH - 70); c.restore();
     drawRetroBookLogoPill(c, W / 2, H - 76, s.readerName, {
       pillBg: '#191B20', pillBorder: 'rgba(228, 216, 255, 0.48)', nameColor: '#D1D5DB', boxTop: '#24262E', boxBot: '#111215', boxBorder: 'rgba(188, 239, 255, 0.5)',
       bookFill: '#F8FAFC', spineColor: '#111215', bmTop: '#BCEFFF', bmBot: '#E4D8FF', retroColor: '#F8FAFC', bookGrad1: '#BCEFFF', bookGrad2: '#E4D8FF'
@@ -6497,7 +6465,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
           title: b.title, hasExplicitTitle: true, author: b.author || '', hasExplicitAuthor: Boolean(b.author),
           isbn10: pair.isbn10, isbn13: pair.isbn13, isbns: pair.list,
           pages, hasExplicitPages: pages > 0, currentPage: reading ? Number(b.currentPage) || 0 : 0, progressPct: null, hasCsvProgress: Boolean(b.csvProgress),
-          days: b.start && b.date ? computeDaysBetweenDates(b.start, b.date) : 0, rating: Number(b.rating) || 0, top: b.top || 0,
+          days: b.start && b.date ? computeDaysBetweenDates(b.start, b.date) : 0, times: (b.past?.length || 0) + 1, rating: Number(b.rating) || 0, top: b.top || 0,
           status: reading ? 'currently-reading' : 'read', readingState: reading ? 'reading' : 'finished',
           bookshelves: '', explicitGenre: b.genre === 'Literatura & Ficção' ? '' : b.genre || '', series: b.series || '', saga: b.saga || null, // rótulo genérico que o app gravava antes
           year: d ? d.year : (b.year || null), month: d ? d.month : 0, dayOfWeek: d ? d.dayOfWeek : null,

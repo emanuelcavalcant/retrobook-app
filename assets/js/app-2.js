@@ -178,6 +178,7 @@
   window.rbFocusEstimate = focusEstimate;
   // 3725 s -> "1 h 2 min"; por página: 90 s -> "1 min 30 s".
   const dur = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+  window.rbDur = dur;
   const perPageTxt = s => { s = Math.max(1, Math.round(s)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`; };
   // Data curta ("1 de jan."); o ano só aparece quando falta quase um ano ou mais.
   const whenHtml = e => e.days < 2 ? `Termina <b>${e.days ? 'amanhã' : 'hoje'}</b>`
@@ -1503,7 +1504,7 @@
       renderProfile();
     }).catch(() => {});
   }
-  window.rbReadingLog = () => ({ days: readingDays, dayPages });
+  window.rbReadingLog = () => ({ days: readingDays, dayPages, bookDays, focus: focusData });
   // Marca hoje como dia de leitura também aqui (o servidor já marcou). Devolve a sequência nova, ou 0 se hoje já contava.
   function markToday(pages = 0) {
     if (!daysLoaded) return 0; // sem saber os dias anteriores, o número sairia errado
