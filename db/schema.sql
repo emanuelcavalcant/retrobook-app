@@ -1,7 +1,7 @@
 -- RetroBook: tabelas do login. Rode uma vez no console do D1 (Cloudflare > D1 > retrobook > Console).
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  google_sub    TEXT NOT NULL UNIQUE,
+  google_sub    TEXT NOT NULL UNIQUE, -- id do login: o 'sub' do Google, ou 'fb:<id>' para quem entra com o Facebook
   email         TEXT,
   name          TEXT,
   avatar_url    TEXT,

@@ -1,11 +1,4 @@
-import { STATE_COOKIE, getCookie, cookie, signIn } from '../../_auth.js';
-
-function backToSite(origin, cookies, error) {
-  const headers = new Headers({ Location: `${origin}/${error ? '?login=erro' : ''}#home` });
-  headers.append('Set-Cookie', cookie(STATE_COOKIE, '', 0));
-  for (const c of cookies) headers.append('Set-Cookie', c);
-  return new Response(null, { status: 302, headers });
-}
+import { STATE_COOKIE, getCookie, signIn, backToSite } from '../../_auth.js';
 
 // GET /api/auth/callback -> Google sends the visitor back here with a one-time code.
 export async function onRequestGet({ request, env }) {

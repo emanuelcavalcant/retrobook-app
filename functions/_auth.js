@@ -97,7 +97,7 @@ export async function profileOf(env, request, handle) {
   return await canSee(env, (await currentUser(env, request))?.id, id) ? { id } : { error: json({ error: 'Este perfil é privado.' }, 403) };
 }
 
-// Cria ou atualiza a pessoa pelos dados do Google e abre uma sessão. Devolve os cookies de login.
+// Cria ou atualiza a pessoa pelos dados do Google (ou do Facebook, com sub 'fb:<id>') e abre uma sessão. Devolve os cookies de login.
 export async function signIn(env, info) {
   const now = Date.now();
   const user = await env.DB.prepare(
@@ -118,6 +118,14 @@ export async function signIn(env, info) {
       .bind(await sha256(token), user.id, now, now + SESSION_SECONDS * 1000)
   ]);
   return [cookie(SESSION_COOKIE, token, SESSION_SECONDS), cookie(FLAG_COOKIE, '1', SESSION_SECONDS, false)];
+}
+
+// Volta para o site depois do login (Google ou Facebook), com os cookies da sessão ou o aviso de erro.
+export function backToSite(origin, cookies, error) {
+  const headers = new Headers({ Location: `${origin}/${error ? '?login=erro' : ''}#home` });
+  headers.append('Set-Cookie', cookie(STATE_COOKIE, '', 0));
+  for (const c of cookies) headers.append('Set-Cookie', c);
+  return new Response(null, { status: 302, headers });
 }
 
 // Capa de livro aceita: link https ou capa enviada pela própria pessoa (/api/img?...).

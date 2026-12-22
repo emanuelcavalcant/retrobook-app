@@ -347,6 +347,7 @@
       text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.06); transition: box-shadow 0.2s, transform 0.2s;
     }
     .rb-google-btn:hover { box-shadow: 0 4px 14px rgba(0,0,0,0.12); transform: translateY(-1px); }
+    .rb-google-btn.rb-fb-btn { margin-top: 0; background: #1877F2; color: #fff; border-color: #1877F2; }
     .rb-logout-btn {
       margin-top: 8px; width: min(100%, 320px); height: 44px; border-radius: 12px; background: transparent; color: var(--text);
       border: 1px solid var(--border-strong); font: inherit; font-weight: 600; cursor: pointer;
@@ -2388,6 +2389,8 @@
     .rbf-google { display: inline-flex; align-items: center; justify-content: center; gap: 12px; height: 54px; padding: 0 26px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 16px; font-weight: 700; text-decoration: none; box-shadow: var(--shadow-md); }
     .rbf-google:hover { transform: translateY(-1px); }
     .rbf-google svg { background: #fff; border-radius: 50%; padding: 3px; width: 28px; height: 28px; }
+    .rbf-google.rbf-fb { background: #1877F2; color: #fff; }
+    .rbf-google.rbf-fb svg { background: none; padding: 0; }
     @media (min-width: 961px) {
       .rbf-join { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); padding: 40px; gap: 40px; }
       .rbf-layout { grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
@@ -3064,7 +3067,11 @@
               <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
               Entrar com Google
             </a>
-            <p class="rbf-legal">Sem conta você ainda pode criar e baixar seus Stories no Estúdio. Para publicar no feed, entre com o Google.</p>
+            <a class="rbf-google rbf-fb" href="/api/auth/facebook" data-site-only>
+              <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07"/></svg>
+              Entrar com Facebook
+            </a>
+            <p class="rbf-legal">Sem conta você ainda pode criar e baixar seus Stories no Estúdio. Para publicar no feed, entre com o Google ou o Facebook.</p>
           </div>
         </section>
 
@@ -3074,7 +3081,7 @@
           <div>
             <details><summary>O RetroBook é gratuito?</summary><p>Sim. O site, o Estúdio e o aplicativo para Android são gratuitos.</p></details>
             <details><summary>Preciso criar uma conta?</summary><p>Só para ter estante, perfil e feed. Para criar e baixar Stories no Estúdio, não precisa.</p></details>
-            <details><summary>O que vocês usam da minha conta Google?</summary><p>Só seu nome, e-mail e foto. Nada é publicado em seu nome.</p></details>
+            <details><summary>O que vocês usam da minha conta Google ou Facebook?</summary><p>Só seu nome, e-mail e foto. Nada é publicado em seu nome.</p></details>
             <details><summary>Quem pode ver meu perfil?</summary><p>No perfil público, qualquer pessoa com o link vê sua estante, suas resenhas e suas estatísticas, mesmo sem ter conta. No perfil privado, só quem você aceitar vê tudo; os outros veem seu nome, seus seguidores, quantos livros e páginas você leu e sua nota média. Você escolhe em Configurações. Seu e-mail não aparece.</p></details>
             <details><summary>Já uso outro aplicativo. Perco minha lista?</summary><p>Não. Exporte a lista em um arquivo CSV (do Maratona.app, do Skoob, do Goodreads ou de uma planilha) e envie para o RetroBook.</p></details>
             <details><summary>Funciona no celular?</summary><p>Sim. Abra o site no navegador do Android ou do iPhone. Para Android também há um aplicativo.</p></details>
@@ -3248,7 +3255,7 @@
               </div>
               <button type="button" class="btn btn-ghost rbs-publish" id="studioPublishBtn">Publicar no feed</button>
               <p class="rbs-publish-note" id="studioStoryNote" hidden>Retrospectivas e stories 9:16 são só para baixar e postar nos seus stories. Para publicar no feed, escolha <b>Livro único</b>: post normal ou adesivo 3:1.</p>
-              <p class="rbs-publish-note" data-guest-only>Sem conta você pode baixar. Para publicar no feed, entre com o Google.</p>
+              <p class="rbs-publish-note" data-guest-only>Sem conta você pode baixar. Para publicar no feed, entre com o Google ou o Facebook.</p>
             </aside>
           </section>
         </div>
@@ -3402,13 +3409,17 @@
             <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
             <span>Continuar com o Google</span>
           </a>
+          <a class="rb-google-btn rb-fb-btn" id="profileFbBtn" href="/api/auth/facebook" data-site-only>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07"/></svg>
+            <span>Continuar com o Facebook</span>
+          </a>
           <ul class="rb-benefits" data-guest-only>
             <li><b>Sua estante</b> com o que leu, está lendo e quer ler</li>
             <li><b>Suas estatísticas</b> de páginas, gêneros e dias de leitura</li>
             <li><b>Seus Stories</b> prontos com os livros da conta</li>
           </ul>
           <button type="button" class="rb-logout-btn" id="profileLogoutBtn" hidden>Sair da conta</button>
-          <p class="rb-profile-note" id="profileNote">Usamos só seu nome, e-mail e foto do Google. Nada é publicado em seu nome.</p>
+          <p class="rb-profile-note" id="profileNote">Usamos só seu nome, e-mail e foto do Google ou do Facebook. Nada é publicado em seu nome.</p>
         </section>
         <div class="rbp" id="rbProfile" hidden></div>
       </section>

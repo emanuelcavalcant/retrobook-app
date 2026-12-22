@@ -68,11 +68,11 @@
     document.body.classList.add('app-login');
     document.addEventListener('click', e => { if (e.target.closest('a[href="/api/auth/login"]')) { e.preventDefault(); appLogin(); } }, true);
   }
-  loginBtn.addEventListener('click', () => sessionStorage.setItem('rb_after_login', '1'));
+  for (const b of [loginBtn, $('profileFbBtn')]) b.addEventListener('click', () => sessionStorage.setItem('rb_after_login', '1'));
   if (new URLSearchParams(location.search).get('login') === 'erro') {
     history.replaceState(null, '', location.pathname + location.hash);
     openProfile();
-    $('profileNote').textContent = 'Não foi possível entrar com o Google. Tente novamente.';
+    $('profileNote').textContent = 'Não foi possível entrar. Tente novamente.';
   }
   if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return sessionStorage.removeItem('rb_after_follow'); // desistiu do login: não segue ninguém depois
 
