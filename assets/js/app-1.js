@@ -525,7 +525,7 @@
       btn.addEventListener('click', () => switchAppView(btn.dataset.view));
     });
   }
-  document.querySelectorAll('.site-footer [data-goto]').forEach(btn => btn.addEventListener('click', () => switchAppView(btn.dataset.goto)));
+  document.querySelectorAll('.site-footer [data-goto], #viewHome [data-goto]').forEach(btn => btn.addEventListener('click', () => switchAppView(btn.dataset.goto)));
   if (mobileTabBar) {
     mobileTabBar.querySelectorAll('.mtb-btn[data-view]').forEach(btn => {
       btn.addEventListener('click', () => switchAppView(btn.dataset.view));
@@ -6748,7 +6748,7 @@ function getActiveFanSpec() {
         const x = curStripW / 2 + slot * stepX;
         const waveY = Math.sin(slot * 0.85 + off * 0.45) * (narrow ? 4 : 7);
         const y = stripH / 2 + waveY;
-        const tilt = (i % 2 === 0 ? -3.0 : 3.0) + slot * 0.65;
+        const tilt = 0; // artes retas na página inicial nova
         const op = 1 - smooth(3.15, 3.85, Math.abs(slot));
         put(el, 'opacity', op.toFixed(3));
         put(el, 'z-index', String(10 + Math.round(4 - Math.abs(slot))));
