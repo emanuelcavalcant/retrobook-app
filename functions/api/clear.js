@@ -12,7 +12,13 @@ export async function onRequestPost({ request, env }) {
   if (!user) return json({ error: 'login' }, 401);
   const d = await readJson(request, 200);
   if (d?.confirm !== 'LIMPAR') return json({ error: 'Confirmação inválida.' }, 400);
-  const DB = env.DB, id = user.id;
+  await clearReading(env, user.id);
+  return json({ ok: true });
+}
+
+// Também usado por Excluir minha conta (account.js).
+export async function clearReading(env, id) {
+  const DB = env.DB;
   const stickers = (await DB.prepare(`SELECT id FROM posts WHERE user_id = ? AND kind = 'sticker'`).bind(id).all()).results;
   await DB.prepare('DELETE FROM book_days WHERE user_id = ?').bind(id).run().catch(noBookDays);
   await DB.prepare('DELETE FROM focus_sessions WHERE user_id = ?').bind(id).run().catch(noFocus);
@@ -23,6 +29,7 @@ export async function onRequestPost({ request, env }) {
     DB.prepare('DELETE FROM book_covers WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM reading_days WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM reviews WHERE user_id = ?').bind(id),
+    DB.prepare('DELETE FROM shelf_books WHERE shelf_id IN (SELECT id FROM shelves WHERE user_id = ?)').bind(id),
     DB.prepare('DELETE FROM shelves WHERE user_id = ?').bind(id),
     DB.prepare(`DELETE FROM posts WHERE user_id = ? AND kind IN ('review', 'reading', 'sticker', 'retro')`).bind(id),
   ]);
@@ -35,5 +42,4 @@ export async function onRequestPost({ request, env }) {
       cursor = page.truncated ? page.cursor : null;
     } while (cursor);
   }
-  return json({ ok: true });
 }

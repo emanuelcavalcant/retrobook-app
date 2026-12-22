@@ -1284,9 +1284,11 @@
       <div class="rbp-form-sec"><h4>Seus dados</h4><div class="rbp-row-btns">
         <button type="button" data-act="import">Importar leituras (CSV)</button>
         <button type="button" data-act="export">Exportar leituras (CSV)</button>
-        <button type="button" class="danger" data-act="clear">Limpar dados de leitura</button></div>
+        <button type="button" class="danger" data-act="clear">Limpar dados de leitura</button>
+        <button type="button" class="danger" data-act="delete-account">Excluir minha conta</button></div>
         <p class="rbp-hint">Importe o CSV do Maratona, do Skoob ou um exportado daqui. O CSV exportado sai no formato do Goodreads, que o Skoob, o Maratona e outros apps aceitam importar.</p></div>` : ''}
       <p class="rbp-hint" data-theme-note>${me ? 'Suas cores ficam salvas na conta: valem em qualquer navegador, e quem visita seu perfil vê ele assim.' : 'Tema e cor ficam salvos neste aparelho.'}</p>
+      <p class="rbp-legal"><a href="/privacidade" target="_blank" rel="noopener">Termos de uso e privacidade</a></p>
     </form>`, d => {
       d.addEventListener('change', e => {
         if (e.target.name === 'theme') lsSet('rb_theme', e.target.value === 'auto' ? '' : e.target.value);
@@ -1311,6 +1313,7 @@
         if (act === 'export') exportCsv();
         if (act === 'blocked') { d.close(); openBlocked(); }
         if (act === 'clear') { d.close(); openClearData(); }
+        if (act === 'delete-account') { d.close(); openDeleteAccount(); }
       });
     });
   }
@@ -2364,6 +2367,28 @@
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try { await api('/api/clear', { confirm: 'LIMPAR' }, 'POST'); localStorage.removeItem('rb_opinioes'); sessionStorage.setItem('rb_after_login', '1'); location.reload(); }
         catch (ex) { err.textContent = ex.message || 'Não foi possível limpar. Tente de novo.'; err.hidden = false; btn.disabled = false; }
+      });
+    });
+  }
+
+  function openDeleteAccount() {
+    openDialog('Excluir minha conta', `<form>
+      <div class="rbp-dlg-head"><h3>Excluir sua conta?</h3>${X_BTN}</div>
+      <p class="rbp-hint" style="font-size:14px">Sua conta vai ser apagada <b>para sempre</b>. Não tem como desfazer nem recuperar depois:</p>
+      <ul class="rbp-clear-list"><li>perfil, foto, capa e seu @ (que fica livre para outra pessoa)</li><li>livros, estatísticas, resenhas, estantes, sagas e Foco</li><li><b>todos os seus posts</b>, comentários e curtidas</li><li>quem você segue e quem segue você</li></ul>
+      <p class="rbp-hint">Sagas que você criou continuam para os outros leitores, sem o seu nome. Se quiser guardar uma cópia das suas leituras, exporte antes.</p>
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill rbp-danger-pill">Sim, excluir minha conta</button></div>
+    </form>`, d => {
+      const f = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      f.addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try {
+          await api('/api/account', { confirm: 'EXCLUIR' }, 'POST');
+          try { localStorage.clear(); sessionStorage.clear(); } catch {} // nada da conta fica neste aparelho
+          location.replace('/');
+        } catch (ex) { err.textContent = ex.message || 'Não foi possível excluir. Tente de novo.'; err.hidden = false; btn.disabled = false; }
       });
     });
   }
