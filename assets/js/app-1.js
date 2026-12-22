@@ -40,11 +40,15 @@
   ];
   const TORRE_TEMPLATES = [ // só na retrospectiva mensal
     { id: 'torre-obsidiana', name: '10 A Torre Escura', sub: 'Seus livros empilhados numa torre, com a altura em cm e uma comparação' },
-    { id: 'torre-pastel', name: '11 A Torre Clara', sub: 'A mesma torre em papel claro, com cartões em tons pastel' }
+    { id: 'torre-pastel', name: '11 A Torre Clara', sub: 'A mesma torre em papel claro, com cartões em tons pastel' },
+    { id: 'diario-mes', name: '12 Diário do Mês', sub: 'Calendário com as capas no dia em que você terminou, a ficha de cada livro e a comparação com o mês anterior' }
+  ];
+  const ANO_TEMPLATES = [ // só na retrospectiva anual
+    { id: 'meu-ano', name: '10 Meu Ano', occLabel: 'Anual', sub: 'O ano mês a mês, os livros que marcaram, seus gêneros e as notas que você deu' }
   ];
 
   const TEMPLATES_BY_OCCASION = {
-    annual: SHARED_RETRO_TEMPLATES.map(t => ({ ...t, title: 'Retrospectiva Anual' })),
+    annual: [...SHARED_RETRO_TEMPLATES, ...ANO_TEMPLATES].map(t => ({ ...t, title: 'Retrospectiva Anual' })),
     monthly: [...SHARED_RETRO_TEMPLATES, ...TORRE_TEMPLATES].map(t => ({ ...t, title: 'Retrospectiva Mensal' })),
     single: [
       { id: 'card-holografico', name: '01 Card Holográfico', title: 'Livro Único', sub: 'Cartão assimétrico holográfico com capa inclinada e selo' },
@@ -1441,6 +1445,159 @@ function getTodayFormatted() {
     if (state.oursFormat === 'carousel') drawOursSlide(c, index, s); else drawOursPoster(c, s);
   }
 
+  // ---------- Diário do Mês e Meu Ano: uma pergunta por arte ("como foi meu mês?" e "que ano eu tive?"), no visual da Nossa Retrospectiva ----------
+  const isoDay = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  // Dias do mês com leitura: os registrados no app; sem registro no mês, os dias entre o começo e o fim de cada livro. `ends`: dia -> livros terminados nele.
+  function monthLog(books, days, year, month) {
+    const size = new Date(year, month + 1, 0).getDate(), ends = {}, own = days.filter(d => d.startsWith(isoDay(year, month, 1).slice(0, 8))).map(d => Number(d.slice(8)));
+    const on = new Set(own), stamp = p => p.year * 372 + p.month * 31 + p.day;
+    for (const b of books) {
+      const e = parseDateFlexible(b.dateFormatted), a = parseDateFlexible(b.startDateFormatted);
+      if (e?.day && e.year === year && e.month === month) (ends[e.day] ||= []).push(b);
+      if (!own.length && a && e) for (let d = 1; d <= size; d++) { const t = stamp({ year, month, day: d }); if (t >= stamp(a) && t <= stamp(e)) on.add(d); }
+    }
+    return { size, first: new Date(year, month, 1).getDay(), on, ends, logged: own.length > 0 };
+  }
+  // Páginas deste mês contra o anterior. Mês em aberto só compara quando já passou o outro.
+  function versusLastMonth(all, year, month, now = new Date()) {
+    const sum = (y, m) => all.filter(b => b.status === 'read' && b.year === y && b.month === m).reduce((a, b) => a + b.pages, 0);
+    const [py, pm] = month ? [year, month - 1] : [year - 1, 11], before = sum(py, pm), diff = sum(year, month) - before;
+    const open = now.getFullYear() === year && now.getMonth() === month;
+    return before && diff && !(open && diff < 0) ? { diff, month: pm } : null;
+  }
+  // Os livros que contam o ano, sem repetir livro: quem é o maior e o mais demorado aparece uma vez, com os dois títulos.
+  function yearRoles(s, open) {
+    const timed = s.readBooks.map(b => ({ b, days: getSingleReadingMetrics(b).days })).filter(x => x.b.pages && x.days > 0), many = timed.length > 1;
+    const fast = many ? [...timed].sort((x, z) => z.b.pages / z.days - x.b.pages / x.days)[0] : null, slow = many ? [...timed].sort((x, z) => z.days - x.days)[0] : null;
+    const dated = s.readBooks.map(b => ({ b, d: parseDateFlexible(b.dateFormatted) })).filter(x => x.d?.day).sort((x, z) => (x.d.year - z.d.year) || (x.d.month - z.d.month) || (x.d.day - z.d.day));
+    const [r1, r2] = s.topBooks, chosen = [...s.readBooks].filter(b => b.top).sort((a, b) => a.top - b.top)[0], fav = chosen || (r1?.rating && r1.rating > (r2 ? r2.rating : 0) ? r1 : null);
+    const sizes = s.longestBook && s.shortestBook && s.longestBook.pages > s.shortestBook.pages, days = n => `${oNum(n)} ${n === 1 ? 'dia' : 'dias'}`;
+    const on = x => `terminado em ${x.d.day} de ${MONTHS_PT[x.d.month].toLowerCase()}`, period = s.selectedYear === 'all' ? '' : ' do ano';
+    const list = [
+      fav && ['O livro do ano', fav, fav.rating ? `★ ${oNum(fav.rating, 1)}` : ''],
+      sizes && (slow?.b === s.longestBook ? ['O maior e mais demorado', slow.b, `${oPages(slow.b.pages)} em ${days(slow.days)}`] : ['O maior', s.longestBook, oPages(s.longestBook.pages)]),
+      fast && [sizes && fast.b === s.shortestBook ? 'O menor e mais rápido' : 'O mais rápido', fast.b, `${oPages(fast.b.pages)} em ${days(fast.days)}`],
+      slow && slow.days > fast.days && ['O mais demorado', slow.b, `${oPages(slow.b.pages)} em ${days(slow.days)}`],
+      sizes && ['O menor', s.shortestBook, oPages(s.shortestBook.pages)],
+      dated.length > 1 && [`O primeiro${period}`, dated[0].b, on(dated[0])],
+      dated.length > 1 && [open ? 'O mais recente' : `O último${period}`, dated[dated.length - 1].b, on(dated[dated.length - 1])]
+    ].filter(Boolean), used = new Set();
+    return list.filter(([, b]) => !used.has(b) && used.add(b)).slice(0, 4);
+  }
+  // Livro com a ficha ao lado: rótulo, título e dados. (x, y) é o canto da capa.
+  function oFicha(c, b, x, y, w, cw, { label, lines, size = 34, color = OC.accent, i = 0 }) {
+    const tx = x + cw + 26, tw = w - cw - 26, h = cw * 1.5; oCover(c, b, x + cw / 2, y + h / 2, cw, 0, i);
+    c.save(); c.font = oSerif(size); while (size > 18 && b.title.split(' ').some(t => c.measureText(t).width > tw)) c.font = oSerif(size -= 1); // a palavra mais longa cabe na coluna
+    const wrap = () => getWrappedLines(c, b.title, tw, tw < 200 ? 3 : 2); let ls = wrap();
+    while (size > 22 && /(…|\.\.\.)$/.test(ls[ls.length - 1]) && !/(…|\.\.\.)$/.test(b.title)) { c.font = oSerif(size -= 1); ls = wrap(); } c.restore();
+    const lh = size * 1.12, bh = (label ? 38 : 0) + ls.length * lh + lines.length * 34; let ty = y + (h - bh) / 2 + (label ? 22 : size * 0.8);
+    if (label) { oLine(c, label, tx, ty, tw, 25, 19, z => oSans(z, 600), color); ty += 16 + size * 0.8; }
+    ls.forEach(l => { oText(c, l, tx, ty, oSerif(size), OC.ink); ty += lh; });
+    lines.forEach((l, k) => oLine(c, l, tx, ty + k * 34, tw, 25, 17, z => oSans(z), OC.muted));
+  }
+  const oFact = (c, [label, main, sub, col], x, y, w) => { oText(c, label, x, y, oSans(25, 600), col); oLine(c, main, x, y + 48, w, 44, 26, z => oSerif(z), OC.ink); if (sub) oLine(c, sub, x, y + 84, w, 25, 19, z => oSans(z), OC.muted); };
+
+  function drawDiarioMes(c, s, showStats, showStars) {
+    if (s.selectedYear === 'all') { drawMeuAno(c, s, showStats, showStars); return; } // sem mês não há calendário
+    ensureOursFonts();
+    const year = Number(s.selectedYear), month = Number(s.selectedMonth), name = MONTHS_PT[month].toLowerCase(), n = s.totalBooks;
+    const log = monthLog(s.readBooks, s.log?.days || [], year, month), rows = Math.ceil((log.first + log.size) / 7);
+    oPaper(c, W, H, [[900, 230, O_RGB[0]], [120, 980, O_RGB[2]], [960, 1650, O_RGB[1]]]);
+    oBrand(c, OM, 110); oSign(c, W - OM, 131, 'right');
+    const ty = oRich(c, `Meu *${name}* em\u00a0livros.`, OM, 206, OIN, 150, { title: true, maxLines: 2 }), vs = showStats && s.versus;
+    oRich(c, `*${oBooks(n)}*${showStats && s.totalPages ? ` e *${oPages(s.totalPages)}*` : ''}.${vs ? ` ${Math.abs(vs.diff) === 1 ? 'É' : 'São'} *${oNum(Math.abs(vs.diff))} a ${vs.diff > 0 ? 'mais' : 'menos'}* que em ${MONTHS_PT[vs.month].toLowerCase()}.` : ''}`, OM, ty + 14, OIN, 36, { maxLines: 1 });
+
+    // Calendário: os dias seguidos de leitura viram uma faixa só; a capa fica no dia em que o livro terminou.
+    const top = 690, rowH = Math.min(136, 650 / rows), ch = rowH - 14, cw = ch / 1.5, r = cw / 2, xOf = k => OM + r + k * (OIN - r * 2) / 6, yOf = k => top + rowH * (k + 0.5);
+    ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach((d, k) => oText(c, d, xOf(k), top - 14, oMono(22), OC.muted, 'center'));
+    for (let row = 0; row < rows; row++) for (let k = 0; k < 7; k++) {
+      const at = q => { const d = row * 7 + q - log.first + 1; return q >= 0 && q < 7 && d >= 1 && d <= log.size && log.on.has(d); };
+      if (!at(k) || at(k - 1)) continue;
+      let e = k; while (at(e + 1)) e++;
+      roundRect(c, xOf(k) - r, yOf(row) - r, xOf(e) - xOf(k) + r * 2, r * 2, r, 'rgba(184,93,59,0.2)');
+    }
+    for (let d = 1; d <= log.size; d++) {
+      const p = log.first + d - 1, x = xOf(p % 7), y = yOf(Math.floor(p / 7)), done = log.ends[d];
+      if (!done) { oText(c, String(d), x, y + 10, oSans(28, log.on.has(d) ? 700 : 500), log.on.has(d) ? OC.accent : OC.muted, 'center'); continue; }
+      done.slice(0, 2).reverse().forEach((b, i, l) => oCover(c, b, x + (l.length > 1 ? (i ? 7 : -7) : 0), y, cw, l.length > 1 ? (i ? 4 : -5) : 0, i));
+      if (done.length > 2) oPill(c, `+${done.length - 2}`, x, y + ch / 2 - 26, 17, OC.ink, OC.bg, 'center');
+    }
+    const ly = top + rowH * rows + 38;
+    if (log.on.size) { roundRect(c, OM, ly - 19, 46, 24, 12, 'rgba(184,93,59,0.3)'); oText(c, log.logged ? 'dias em que eu li' : 'dias com um livro em andamento', OM + 60, ly, oSans(24), OC.muted); }
+    if (Object.keys(log.ends).length) oText(c, 'capa: dia em que terminei', W - OM, ly, oSans(24), OC.muted, 'right');
+
+    // Fichas de até três livros: com mais que isso, os mais bem avaliados.
+    const few = s.topBooks.slice(0, 3), gap = 34, fw = (OIN - gap * (few.length - 1)) / few.length, fy = 1494, big = few.length < 3;
+    if (n > 3 && s.avgRating) oText(c, 'Os que mais gostei', OM, fy - 24, oSans(25, 600), OC.accent);
+    few.forEach((b, i) => {
+      const days = getSingleReadingMetrics(b).days, stars = showStars && b.rating ? `★ ${oNum(b.rating, 1)}` : '', time = showStats && days ? `${days} ${days === 1 ? 'dia' : 'dias'}` : '';
+      oFicha(c, b, OM + i * (fw + gap), fy, fw, big ? 124 : 108, { lines: [stars, time || (showStats && b.pages ? oPages(b.pages) : '')].filter(Boolean), size: few.length === 1 ? 50 : big ? 36 : 28, i });
+    });
+
+    const timed = s.readBooks.map(b => ({ b, days: getSingleReadingMetrics(b).days })).filter(x => x.b.pages && x.days > 0).sort((x, z) => z.b.pages / z.days - x.b.pages / x.days), fast = timed.length > 1 && timed[0];
+    const best = Object.entries(s.log?.dayPages || {}).filter(([d, p]) => d.startsWith(isoDay(year, month, 1).slice(0, 8)) && p > 0).sort((a, b) => b[1] - a[1])[0], now = s.stillReading, g = s.facts.genre, a = s.facts.author, rate = showStars && s.facts.rating;
+    const facts = [
+      showStats && best && ['O dia em que mais li', oPages(best[1]), `${Number(best[0].slice(8))} de ${name}`, OC.accent],
+      showStats && fast && ['O mais rápido', fast.b.title, `${oPages(fast.b.pages)} em ${fast.days} ${fast.days === 1 ? 'dia' : 'dias'}`, OC.accent],
+      now && ['Ainda lendo', now.title, now.pages && now.currentPage ? `página ${oNum(now.currentPage)} de ${oNum(now.pages)}` : now.author, OC.sage],
+      a && ['Quem eu mais li', a.value, oBooks(s.topAuthors[0].count), OC.sage], g && ['Gênero do mês', g.value, oBooks(s.topGenres[0].count), OC.sage],
+      rate && n > 1 && ['Minha nota média', rate.value, '', OC.sage]
+    ].filter(Boolean), pair = now && facts.length > 2 ? [facts[0], facts.find(f => f[0] === 'Ainda lendo')] : facts.slice(0, 2);
+    pair.forEach((f, i) => oFact(c, f, OM + i * (OIN / 2 + 17), 1754, pair.length > 1 ? OIN / 2 - 17 : OIN));
+  }
+
+  function drawMeuAno(c, s, showStats, showStars) {
+    ensureOursFonts();
+    const all = s.selectedYear === 'all', year = Number(s.selectedYear), today = new Date(), open = !all && today.getFullYear() === year, n = s.totalBooks;
+    oPaper(c, W, H, [[900, 230, O_RGB[0]], [120, 920, O_RGB[2]], [960, 1650, O_RGB[1]]]);
+    oBrand(c, OM, 110); oSign(c, W - OM, 131, 'right');
+    const ty = oRich(c, all ? 'Minhas *leituras*, livro\u00a0a\u00a0livro.' : `Meu *${year}*, livro\u00a0a\u00a0livro.`, OM, 206, OIN, 150, { title: true, maxLines: 2 });
+    const every = all || n < 2 ? 0 : Math.max(1, Math.round(((open ? today : new Date(year, 11, 31)) - new Date(year, 0, 0)) / 864e5 / n));
+    oRich(c, `*${oBooks(n)}*${showStats && s.totalPages ? ` e *${oPages(s.totalPages)}*` : ''}${showStats && every ? `, um livro a cada *${every === 1 ? 'dia' : `${every} dias`}*` : ''}.`, OM, ty + 14, OIN, 36, { maxLines: 1 });
+
+    // Estante do ano: cada livro no mês em que terminou, do chão para cima. "Todos os anos" troca os meses por anos; sem datas, as pilhas são só dos livros.
+    const years = [...new Set(s.readBooks.map(b => b.year).filter(Boolean))].sort((a, b) => a - b).slice(-12);
+    const cols = !all ? MONTHS_PT.map((m, i) => ({ tag: m[0], books: s.readBooks.filter(b => b.month === i) }))
+      : years.length ? years.map(y => ({ tag: String(y), books: s.readBooks.filter(b => b.year === y) })) : Array.from({ length: Math.min(12, n) }, (_, i) => ({ tag: '', books: s.readBooks.filter((_, k) => k % 12 === i) }));
+    const most = Math.max(...cols.map(x => x.books.length)), best = cols.filter(x => x.books.length === most).length === 1 && most > 1 ? cols.findIndex(x => x.books.length === most) : -1;
+    const cw = 66, ch = 99, roof = 624, room = 372, step = most > 1 ? Math.min(ch + 5, (room - ch) / (most - 1)) : 0, floor = roof + room - (room - ch - step * (most - 1)) / 2;
+    const xOf = i => cols.length > 1 ? OM + cw / 2 + i * (OIN - cw) / (cols.length - 1) : W / 2;
+    oThread(c, () => floor + 18, W);
+    cols.forEach((col, i) => {
+      const x = xOf(i), list = [...col.books].sort((a, b) => (parseDateFlexible(a.dateFormatted)?.day || 0) - (parseDateFlexible(b.dateFormatted)?.day || 0));
+      for (let k = list.length - 1; k >= 0; k--) oCover(c, list[k], x, floor - ch / 2 - k * step, cw, 0, i + k); // de cima para baixo: o topo de cada capa fica à vista
+      if (!list.length) { c.beginPath(); c.arc(x, floor + 18, 9, 0, Math.PI * 2); c.fillStyle = OC.bg; c.fill(); c.strokeStyle = OC.edge; c.lineWidth = 4; c.stroke(); }
+      if (col.tag) oText(c, col.tag, x, floor + 64, oMono(22), i === best ? OC.sage : OC.muted, 'center');
+    });
+
+    const y1 = 1116, gap = 34, half = (OIN - gap) / 2;
+    const roles = yearRoles(s, open), solo = n === 1 && s.readBooks[0]; // um livro só: a ficha dele ocupa o lugar dos quatro e das barras
+    if (solo) {
+      const d = getSingleReadingMetrics(solo).days, time = showStats && [solo.pages && oPages(solo.pages), d && `${oNum(d)} ${d === 1 ? 'dia' : 'dias'} de leitura`].filter(Boolean).join(' em ');
+      oFicha(c, solo, OM, y1 + 20, OIN, 300, { label: 'O livro do ano', lines: [solo.author, time, showStars && solo.rating && `★ ${oNum(solo.rating, 1)}`].filter(Boolean), size: 56 });
+    } else roles.forEach(([label, b, value], i) => oFicha(c, b, OM + (i % 2) * (half + gap), y1 + Math.floor(i / 2) * 186, half, 108, { label, lines: (label === 'O livro do ano' ? showStars : showStats) && value ? [value] : [], size: 32, color: i % 2 ? OC.sage : OC.accent, i }));
+
+    // Gosto: cada barra diz quantos livros são.
+    const rates = [...new Set(s.readBooks.map(b => b.rating).filter(Boolean))].sort((a, b) => b - a), whole = rates.length > 4;
+    const byRate = (whole ? [...new Set(rates.map(Math.floor))] : rates).slice(0, 5).map(v => [whole && rates.includes(v + 0.5) ? `${v} a ${oNum(v + 0.5, 1)} ★` : `${oNum(v, 1)} ★`, s.readBooks.filter(b => b.rating && (whole ? Math.floor(b.rating) : b.rating) === v).length]);
+    const rest = s.topGenres.slice(4), genres = [...s.topGenres.slice(0, 4).map(g => [g.name, g.count]), ...(rest.length > 1 ? [['Outros', rest.reduce((t, g) => t + g.count, 0)]] : rest.map(g => [g.name, g.count]))];
+    const bars = [s.topGenres.length && ['O que eu li', genres, OC.accent, 196], showStars && byRate.length && ['As notas que eu dei', byRate, OC.sage, whole ? 130 : 70]].filter(b => b && !solo), by = 1534;
+    bars.forEach(([label, list, col, lw], i) => {
+      const w = bars.length > 1 ? half : OIN, x = OM + i * (half + gap), max = Math.max(...list.map(l => l[1])), x0 = x + lw, bw = w - lw - 46;
+      oText(c, label, x, by, oSans(25, 600), col);
+      list.forEach(([t, q], k) => { const y = by + 44 + k * 37, len = Math.max(18, bw * q / max); oLine(c, t, x, y, lw - 14, 25, 18, z => oSans(z, 600), OC.ink); roundRect(c, x0, y - 17, len, 18, 9, col); oText(c, oNum(q), x0 + len + 12, y, oSans(25, 600), OC.muted); });
+    });
+
+    const { streak, best: day } = s.habit || {}, month = !all && !solo && s.facts.month, g = solo && s.topGenres[0], a = s.facts.author;
+    const facts = [
+      showStats && streak && ['Minha maior sequência', `${streak} dias seguidos`, '', OC.accent],
+      showStats && day && ['O dia em que mais li', `${oPages(day.pages)}, ${day.day} de ${MONTHS_PT[day.month].slice(0, 3).toLowerCase()}`, '', OC.sage],
+      a && ['Quem eu mais li', `${a.value}, ${oBooks(s.topAuthors[0].count)}`, '', OC.accent], month && ['Meu melhor mês', `${month.value}, ${oBooks(s.bestMonthCount)}`, '', OC.sage],
+      g && ['Gênero', g.name, '', OC.sage]
+    ].filter(Boolean).slice(0, 2);
+    facts.forEach((f, i) => oFact(c, f, OM + i * (half + gap), 1788, facts.length > 1 ? half : OIN));
+  }
+
   // ---------- Nossa Leitura: um livro só (concluído ou em andamento), no visual da Nossa Retrospectiva ----------
   // As contas no fio são o progresso: cheias até a página atual; com o livro terminado, todas cheias.
   function oBeads(c, yAt, x0, x1, n, r, pct) {
@@ -2443,6 +2600,17 @@ function getTodayFormatted() {
     if (w && state.readerName) { drawSignAvatar(c, x, y - Math.round(size * 0.26), size); x += w; }
     if (useClean) drawCleanText(c, text, x, y); else c.fillText(text, x, y);
   }
+  // O que as artes do mês e do ano usam além dos livros do período: o registro diário, o mês anterior e o livro em andamento.
+  function addRhythm(s) {
+    const { occasion, selectedYear, selectedMonth } = state;
+    if (!s || !['annual', 'monthly'].includes(occasion) || selectedYear === 'all') return;
+    const year = Number(selectedYear), month = Number(selectedMonth), all = state.history?.of === state.booksAll ? state.history.all : state.booksAll;
+    s.log = window.rbReadingLog?.() || {};
+    if (occasion === 'annual') { s.habit = oursHabitOf(s.log, year); return; }
+    s.versus = versusLastMonth(all, year, month);
+    const now = new Date(), ago = (now.getFullYear() - year) * 12 + now.getMonth() - month; // a página atual é a de hoje: só vale para este mês e o anterior
+    s.stillReading = ago === 0 || ago === 1 ? all.filter(b => b.status === 'currently-reading' && (!b.year || b.year * 12 + b.month <= year * 12 + month)).sort((a, b) => b.currentPage - a.currentPage)[0] || null : null;
+  }
   function computeStatsDataOnly() {
     applyMemberSignature();
     applyBookEdits();
@@ -2450,6 +2618,7 @@ function getTodayFormatted() {
     state.stats =buildStatsObject(state.booksAll, state.occasion === 'ours' ? 'annual' : state.occasion, // a nossa usa os dados do ano
       state.occasion === 'ours' ? oursYear() : state.selectedYear, state.selectedMonth, state.selectedBookKey, state.readerName, state.hasAnyDate);
     if (state.stats && state.occasion === 'ours') { state.stats.saga = oursSagaOf(state.booksAll, oursYear()); state.stats.habit = oursHabitOf(window.rbReadingLog?.() || {}, oursYear()); }
+    addRhythm(state.stats);
     refreshStudioProjectUI();
   }
   function computeStatsAndRender() {
@@ -6046,7 +6215,10 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         else drawSingleCheckpointMint(c, s, showStats, showStars);
       }
     } else {
-      switch (index) {
+      const own = TEMPLATES_BY_OCCASION[occasion]?.[index]?.id;
+      if (own === 'meu-ano') drawMeuAno(c, s, showStats, showStars);
+      else if (own === 'diario-mes') drawDiarioMes(c, s, showStats, showStars);
+      else switch (index) {
         case 0: drawAnnualMosaico(c, s, showStats, showStars); break;
         case 1: drawTop5WrappedCards(c, s, occasion, showStats, showStars); break;
         case 2: drawEditorialGrid(c, s, occasion === 'monthly' ? 'mensal' : 'anual', showStats, showStars); break;
@@ -6245,7 +6417,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
           title: b.title, hasExplicitTitle: true, author: b.author || '', hasExplicitAuthor: Boolean(b.author),
           isbn10: pair.isbn10, isbn13: pair.isbn13, isbns: pair.list,
           pages, hasExplicitPages: pages > 0, currentPage: reading ? Number(b.currentPage) || 0 : 0, progressPct: null, hasCsvProgress: Boolean(b.csvProgress),
-          days: b.start && b.date ? computeDaysBetweenDates(b.start, b.date) : 0, rating: Number(b.rating) || 0,
+          days: b.start && b.date ? computeDaysBetweenDates(b.start, b.date) : 0, rating: Number(b.rating) || 0, top: b.top || 0,
           status: reading ? 'currently-reading' : 'read', readingState: reading ? 'reading' : 'finished',
           bookshelves: '', explicitGenre: b.genre === 'Literatura & Ficção' ? '' : b.genre || '', series: b.series || '', saga: b.saga || null, // rótulo genérico que o app gravava antes
           year: d ? d.year : (b.year || null), month: d ? d.month : 0, dayOfWeek: d ? d.dayOfWeek : null,
@@ -6270,6 +6442,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
         await Promise.all(books.slice(i, i + 8).map(async b => { if (b.coverUrl) b.coverImg = await loadCorsImage(b.coverUrl); }));
       }
       state.booksAll = books; window.rbShelfFromCsv = false;
+      state.history = { of: books, all }; // a conta traz só o período; a comparação com o mês anterior precisa do resto
       await enrichBooksCascade(books, 30, 86, fileLabel, startTime, false); // só busca o que faltar (capa ou gênero)
 
       // Com login, ocultar/revelar só aparece no livro único: nas outras retrospectivas tudo volta a aparecer.
