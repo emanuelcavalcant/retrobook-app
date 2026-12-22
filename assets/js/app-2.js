@@ -228,17 +228,32 @@
       <ol>${steps.map(([t, p, b], i) => { const n = i + 1, done = n < step && (n !== 2 || top);
         return `<li class="${done ? 'is-done' : n === step ? 'is-now' : ''}"${n === step ? ' aria-current="step"' : ''}><i${done ? ' role="img" aria-label="Feito"' : ' aria-hidden="true"'}>${done ? '✓' : n}</i><div><b>${t}</b>${done ? '' : `<p>${p}</p>`}${n === step ? `<div class="rbp-guide-go">${b}</div>` : ''}</div></li>`; }).join('')}</ol></section>`;
   }
+  // Minhas estantes: Top 3, Lidos | Meus livros, Abandonados e as estantes da pessoa, na ordem que ela escolheu (Mudar ordem, no app-4.js).
+  // O que não está na ordem salva (estante nova) fica no fim, na ordem de sempre.
+  const sortBlocks = (keys, saved) => { const at = k => { const i = (saved || []).indexOf(k); return i < 0 ? 1e4 + keys.indexOf(k) : i; }; return [...keys].sort((a, b) => at(a) - at(b)); };
+  const BLOCK_NAMES = { top: 'Top 3 livros', read: 'Lidos e Meus livros', ab: 'Abandonados' };
+  function shelvesWrap(blocks = {}) {
+    const vis = shelvesNow().filter(s => !s.owned && !s.abandoned), byId = new Map(vis.map(s => [String(s.id), s])); // Meus livros e Abandonados vêm nos próprios blocos
+    const keys = sortBlocks([...Object.keys(BLOCK_NAMES).filter(k => blocks[k]), ...byId.keys()], other ? other.shelfOrder : window.rbMyShelfOrder?.());
+    if (other && !keys.length) return '';
+    const head = `<div class="rbf-shelves-head"><div><p class="rbp-label">${other ? 'Estantes' : 'Minhas estantes'}</p><h3 class="rbp-title" style="margin:0">${other ? `Estantes de ${first()}` : 'Seus livros e listas'}</h3></div>
+      ${other ? '' : `<div class="rbf-shelves-acts">${keys.length > 1 ? '<button type="button" class="rbf-btn sm" data-sh="order">Mudar ordem</button>' : ''}<button type="button" class="rbf-btn sm primary" data-sh="new">+ Nova estante</button></div>`}</div>`;
+    return `<div id="rbpShelves" class="rbf-list">${head}${keys.map(k => byId.has(k)
+      ? `<div data-block="${k}" data-name="${esc(byId.get(k).name)}" data-shelf-slot="${k}" style="display:contents"></div>` // o app-4.js desenha a estante aqui
+      : `<div data-block="${k}" data-name="${BLOCK_NAMES[k]}" style="display:contents">${blocks[k]}</div>`).join('')}
+      ${other || vis.some(s => s.kind === 'want') ? '' : '<p class="rbf-legal">Viu um livro legal? Toque em “Quero ler” e a estante aparece aqui.</p>'}</div>`;
+  }
   function shelfPanel(books, read, reading) {
     const none = !books.length && !ownedUnread(read, reading).length; // quem só tem livros não lidos também vê a estante
     if (none && other) {
       return `<section class="rbp-card rbp-empty"><p class="rbp-label">Estante</p><h3 class="rbp-title">Estante vazia</h3>
-        <p class="rbp-sub">${first()} ainda não importou as leituras.</p></section>`;
+        <p class="rbp-sub">${first()} ainda não importou as leituras.</p></section>` + shelvesWrap();
     }
-    if (none) return guideCard() ? '' : emptyShelf(); // os primeiros passos, no topo do perfil, já pedem os livros
+    if (none) return (guideCard() ? '' : emptyShelf()) + shelvesWrap(); // os primeiros passos, no topo do perfil, já pedem os livros
     const seg = `<div class="rbp-seg" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Minhas sagas']].map(([v, l]) =>
       `<button type="button" role="tab" data-rbp-action="shelf-view" data-v="${v}" aria-selected="${shelfView === v}">${l}</button>`).join('')}</div>`;
-    if (shelfView === 'sagas') return seg + sagasPanel(read, reading);
-    let html = seg;
+    if (shelfView === 'sagas') return seg + sagasPanel(read, reading) + (books.length ? '' : shelvesWrap());
+    let html = seg; const blocks = {};
     if (reading.length) {
       const live = liveNow(), liveBook = live && reading.find(b => bookKey(b) === live.bookKey); // o livro do Foco vem primeiro
       html += card(liveBook ? '<span class="rbp-live"><i aria-hidden="true"></i>Ao vivo</span>' : 'Lendo agora',
@@ -254,7 +269,7 @@
     }
     const top = topThree(read), picked = read.some(b => b.top);
     if (top.length || (read.length && !other)) {
-      html += `<section class="rbp-card"><div class="rbp-top-head"><div><p class="rbp-label">Top 3 livros</p><h3 class="rbp-title">${!top.length ? 'Escolha seus livros favoritos' : picked ? T('Seus livros favoritos', `Livros favoritos de ${first()}`) : T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas')}</h3></div>
+      blocks.top = `<section class="rbp-card"><div class="rbp-top-head"><div><p class="rbp-label">Top 3 livros</p><h3 class="rbp-title">${!top.length ? 'Escolha seus livros favoritos' : picked ? T('Seus livros favoritos', `Livros favoritos de ${first()}`) : T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas')}</h3></div>
         ${other ? '' : `<button type="button" class="rbp-chipbtn" data-rbp-action="edit-top">${top.length ? 'Editar' : 'Escolher'}</button>`}</div>
         ${top.length ? `<div class="rbp-shelf rbp-estante rbp-top3">${top.map((b, i) => `<button type="button" class="rbp-shelf-btn" data-key="${esc(bookKey(b))}" title="${esc(b.title)}">${b.rating > 0 ? `<span class="rbp-etq is-stars" role="img" aria-label="Nota ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} de 5"><i style="--nota:${Math.min(100, b.rating * 20)}%">★★★★★</i></span>` : ''}${cover(b)}<span class="rbp-plq">${i + 1}º</span></button>`).join('')}</div>` : ''}</section>`;
     }
@@ -270,17 +285,17 @@
         : `<p class="rbp-sub rbp-read-sub">${read.length} ${read.length === 1 ? 'livro lido' : 'livros lidos'}</p>`;
       const pct = view === 'mine' ? donePct(read.length, mine.count) : null;
       const empty = view === 'mine' && !mine.unread && !other ? '<p class="rbp-hint" style="margin:0 0 12px">Toque no + para colocar os livros que você tem e ainda não leu.</p>' : '';
-      html += `<section class="rbp-card"><div class="rbp-mine-head">${sw}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
+      blocks.read = `<section class="rbp-card"><div class="rbp-mine-head">${sw}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
         <div class="rbp-shelf rbp-estante">${shown.map(b => b.owned
           ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido"><span class="rbp-etq">Não lido</span>${cover(b)}</button>`
           : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${b.now ? `<span class="rbp-etq is-now">${b.past?.length ? 'Relendo' : 'Lendo'}</span>` : view === 'mine' ? readTag(b) : ''}${cover(b)}</button>`).join('')}</div>
          ${shelf.length > 15 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}</section>`;
     }
     if (abandonedList.length) {
-      html += card('Abandonados', `${abandonedList.length} ${abandonedList.length === 1 ? 'livro abandonado' : 'livros abandonados'}`,
+      blocks.ab = card('Abandonados', `${abandonedList.length} ${abandonedList.length === 1 ? 'livro abandonado' : 'livros abandonados'}`,
         `<div class="rbp-shelf rbp-estante is-velha">${abandonedList.map(b => `<button type="button" class="rbp-shelf-btn rbp-ab" data-rbp-action="ab-book" data-i="${b.i}" title="${esc(b.title)} • abandonado"><span class="rbp-etq">Abandonado</span>${cover(b)}</button>`).join('')}</div>`);
     }
-    return html;
+    return html + shelvesWrap(blocks);
   }
 
   // ---------- Livro chegando na estante: quem acabou de entrar (ou de ser terminado) desce até a prateleira quando ela aparece na tela ----------
@@ -2800,7 +2815,7 @@
       ${locked ? `<div class="rbp-private">${LOCK}<h3>Este perfil é privado</h3><p>${other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
         ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}">${icon}<span>${label}</span></button>`).join('')}
       </div>
-      <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) + (shelfView === 'all' || !books.length ? '<div id="rbpShelves" class="rbf-list"></div>' : '') : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`}`;
+      <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`}`;
     if (locked) return;
     landBooks();
     if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'), other?.handle);
@@ -2860,7 +2875,7 @@
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
     if (!other) { ownState = { activeTab, statsYear, statsGroup, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
     if (other?.handle !== card.user.handle) liveOf = null;
-    other = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
+    other = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], shelfOrder: sh.order || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
     activeTab = 'shelf'; statsYear = 'all'; statsGroup = 'pace'; showAllRead = false;
     document.body.classList.add('rb-viewing-other');
     $('rbProfile').hidden = false;

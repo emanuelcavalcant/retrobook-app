@@ -42,6 +42,16 @@ async function list(env, userId, onlyPublic = false) {
   return shelves.map(s => ({ ...s, private: !!s.private, owned: isOwned(s), abandoned: isAbandoned(s), books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }))
     .filter(s => s.kind !== 'want' || s.books.length);
 }
+// Ordem dos blocos de Minhas estantes no perfil (users.shelf_order, db/migrate-016.sql): "top" (Top 3), "read" (Lidos | Meus livros), "ab" (Abandonados) e ids de estantes.
+export const cleanOrder = v => [...new Set((Array.isArray(v) ? v : []).map(String).filter(k => /^(top|read|ab|\d{1,12})$/.test(k)))].slice(0, 40);
+async function orderOf(env, userId, shelves) {
+  try {
+    const r = await env.DB.prepare('SELECT shelf_order FROM users WHERE id = ?').bind(userId).first();
+    const ids = new Set(shelves.map(s => String(s.id)));
+    return cleanOrder(JSON.parse(r?.shelf_order || '[]')).filter(k => !/^\d/.test(k) || ids.has(k)); // estante privada não entra na ordem que os outros veem
+  } catch { return []; } // coluna ainda não criada: ordem de sempre
+}
+const reply = async (env, userId, onlyPublic) => { const shelves = await list(env, userId, onlyPublic); return { shelves, order: await orderOf(env, userId, shelves) }; };
 const own = (env, userId, id) => env.DB.prepare('SELECT id, kind FROM shelves WHERE id = ? AND user_id = ?').bind(id, userId).first();
 
 // GET /api/shelves -> as suas. GET /api/shelves?handle=<@> -> as públicas dessa pessoa (todas, se for você).
@@ -51,14 +61,14 @@ export async function onRequestGet({ request, env }) {
   if (handle) {
     const { id, error } = await profileOf(env, request, handle);
     if (error) return error;
-    return json({ shelves: await list(env, id, id !== user?.id) });
+    return json(await reply(env, id, id !== user?.id));
   }
   if (!user) return json({ error: 'login' }, 401);
-  return json({ shelves: await list(env, user.id) });
+  return json(await reply(env, user.id));
 }
 
 // POST /api/shelves {action, ...}
-//   create {name} | rename {id, name} | private {id, on} | delete {id} | order {ids:[...]}
+//   create {name} | rename {id, name} | private {id, on} | delete {id} | order {ids:[...]} | blocks {order:['top', 'read', 'ab', '<id>', ...]}
 //   add {shelfId?, owned?, abandoned?, book:{title, author, cover}} (sem shelfId = Quero ler; owned = Meus livros; abandoned = Abandonados)
 //   addMany {owned | abandoned | want, books:[...]} (os não lidos, os abandonados e os Quero ler que vêm do CSV) | remove {shelfId, key} | sort {shelfId, keys:[...]}
 export async function onRequestPost({ request, env }) {
@@ -91,6 +101,12 @@ export async function onRequestPost({ request, env }) {
   } else if (d.action === 'order') {
     const ids = Array.isArray(d.ids) ? d.ids.map(Number).slice(0, MAX_SHELVES) : [];
     await DB.batch(ids.map((id, i) => DB.prepare('UPDATE shelves SET position = ? WHERE id = ? AND user_id = ?').bind(i, id, user.id)));
+  } else if (d.action === 'blocks') {
+    const order = cleanOrder(d.order), ids = order.filter(k => /^\d/.test(k)).map(Number);
+    try { await DB.prepare('UPDATE users SET shelf_order = ? WHERE id = ?').bind(JSON.stringify(order), user.id).run(); }
+    catch (e) { console.error('ordem das estantes', e); return json({ error: 'Falta criar a coluna da ordem no banco (db/migrate-016.sql).' }, 500); }
+    // As estantes seguem a mesma ordem no "Salvar em qual estante?".
+    if (ids.length) await DB.batch(ids.map((id, i) => DB.prepare('UPDATE shelves SET position = ? WHERE id = ? AND user_id = ?').bind(i, id, user.id)));
   } else if (d.action === 'add') {
     const title = str(d.book?.title, 300), author = str(d.book?.author, 200);
     const cover = safeCover(d.book?.cover);
@@ -129,5 +145,5 @@ export async function onRequestPost({ request, env }) {
     }
   } else return json({ error: 'Ação inválida.' }, 400);
 
-  return json({ ok: true, shelves: await list(env, user.id) });
+  return json({ ok: true, ...(await reply(env, user.id)) });
 }

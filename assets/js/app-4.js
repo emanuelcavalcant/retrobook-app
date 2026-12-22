@@ -593,15 +593,16 @@
 
 
   // ---------- Estantes: Quero ler + estantes da pessoa ----------
-  let shelves = null, shelvesEl = null, organizing = null;
+  let shelves = null, shelvesEl = null, organizing = null, shelfOrder = []; // shelfOrder: ordem dos blocos de Minhas estantes no perfil
   let shelvesGet = null;
   async function shelvesCall(body) {
     const req = body ? call('POST', '/api/shelves', body) : (shelvesGet ||= call('GET', '/api/shelves').finally(() => { shelvesGet = null; }));
-    shelves = (await req).shelves; renderShelves(); window.rbShelvesChanged?.();
+    const res = await req; shelves = res.shelves; shelfOrder = res.order || shelfOrder; renderShelves(); window.rbShelvesChanged?.();
     lists.forEach(l => l.el.isConnected && l.posts.length && l.render()); // ícone de salvar dos posts
     return shelves;
   }
   window.rbMyShelves = () => shelves;
+  window.rbMyShelfOrder = () => shelfOrder;
   const shelfCover = b => window.rbShelfCover ? window.rbShelfCover(b) : cover(b); // capa em pé, igual à estante de Lidos e Meus livros
   window.rbShelvesCall = body => shelvesCall(body);
   window.rbToast = msg => toast(msg);
@@ -625,34 +626,31 @@
     } catch (ex) { toast(ex.message); }
   };
   // Estantes de outra pessoa (a API já tira as privadas): só ver e salvar o livro numa estante sua.
-  window.rbShowShelvesOf = (el, list, name) => {
-    list = list.filter(s => !s.owned && !s.abandoned); // Meus livros e Abandonados aparecem na estante do perfil
-    if (!list.length) { el.innerHTML = ''; return; }
+  // O perfil (app-2.js) já põe os blocos na ordem da pessoa; aqui cada estante entra no seu lugar (data-shelf-slot).
+  window.rbShowShelvesOf = (el, list) => {
     const books = [];
-    el.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Estantes</p><h3 class="rbp-title" style="margin:0">Listas de ${name}</h3></div></div>`
-      + list.map(s => `<section class="rbf-card rbf-pad rbf-shelf">
+    el.querySelectorAll('[data-shelf-slot]').forEach(slot => {
+      const s = list.find(x => String(x.id) === slot.dataset.shelfSlot); if (!s) return;
+      slot.innerHTML = `<section class="rbf-card rbf-pad rbf-shelf">
         <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}</small></div></div>
         ${s.books.length ? `<div class="rbp-shelf rbp-estante">${s.books.map(b => `<button type="button" class="rbp-shelf-btn" data-save-i="${books.push(b) - 1}" title="Ver ${esc(b.title)}">${shelfCover(b)}</button>`).join('')}</div>` : '<p class="rbf-legal">Estante vazia.</p>'}
-      </section>`).join('');
+      </section>`;
+    });
     el.onclick = e => { const b = books[e.target.closest('[data-save-i]')?.dataset.saveI]; if (b) window.rbOpenOtherBook({ title: b.title, author: b.author, coverUrl: b.cover }); };
   };
   window.rbMountShelves = async el => {
     shelvesEl = el;
     if (shelves) return renderShelves();
-    el.innerHTML = '<div class="rbf-card rbf-empty">Carregando suas estantes…</div>';
-    try { await shelvesCall(); } catch (ex) { el.innerHTML = `<div class="rbf-card rbf-empty">${esc(ex.message)}</div>`; }
+    try { await shelvesCall(); } catch (ex) { el.insertAdjacentHTML('beforeend', `<div class="rbf-card rbf-empty">${esc(ex.message)}</div>`); }
   };
   function renderShelves() {
     if (!shelvesEl || !shelvesEl.isConnected || !shelves) return;
-    const vis = shelves.filter(s => !s.owned && !s.abandoned), last = vis.length - 1; // Meus livros e Abandonados aparecem na estante do perfil
-    shelvesEl.innerHTML = `<div class="rbf-shelves-head"><div><p class="rbp-label">Minhas estantes</p><h3 class="rbp-title" style="margin:0">Suas listas de livros</h3></div>
-        <button type="button" class="rbf-btn sm primary" data-sh="new">+ Nova estante</button></div>`
-      + vis.map((s, i) => `<section class="rbf-card rbf-pad rbf-shelf" data-sid="${s.id}">
+    shelvesEl.querySelectorAll('[data-shelf-slot]').forEach(slot => { // o perfil (app-2.js) já pôs os blocos na ordem escolhida
+      const s = shelves.find(x => String(x.id) === slot.dataset.shelfSlot); if (!s) return;
+      slot.innerHTML = `<section class="rbf-card rbf-pad rbf-shelf" data-sid="${s.id}">
         <div class="rbf-shelf-h"><div><h4>${s.kind === 'want' ? '📌 ' : ''}${esc(s.name)}${s.private ? '<span class="rbf-lock" title="Estante privada: só você vê" aria-label="privada">🔒</span>' : ''}</h4><small>${s.books.length} ${s.books.length === 1 ? 'livro' : 'livros'}${s.private ? ' • só você vê' : ''}</small></div>
           <div class="rbf-shelf-tools">
             <button type="button" data-sh="edit" aria-label="Editar estante ${esc(s.name)}" title="Renomear ou deixar privada">Editar</button>
-            <button type="button" data-sh="up" ${i === 0 ? 'disabled' : ''} aria-label="Mover estante para cima" title="Subir">↑</button>
-            <button type="button" data-sh="down" ${i === last ? 'disabled' : ''} aria-label="Mover estante para baixo" title="Descer">↓</button>
             <button type="button" data-sh="org" class="${organizing === s.id ? 'on' : ''}">${organizing === s.id ? 'Concluir' : 'Organizar'}</button>
           </div></div>
         ${organizing === s.id
@@ -664,8 +662,8 @@
           : s.books.length
             ? `<div class="rbp-shelf rbp-estante">${s.books.map((b, j) => `<button type="button" class="rbp-shelf-btn" data-sh-book="${j}" title="${esc(b.title)}">${shelfCover({ ...b, cover: window.rbMyCover(b) })}</button>`).join('')}</div>`
             : `<p class="rbf-legal">Estante vazia. Salve livros do feed nela.</p>`}
-      </section>`).join('')
-      + (vis.some(s => s.kind === 'want') ? '' : '<p class="rbf-legal">Viu um livro legal? Toque em “Quero ler” e a estante aparece aqui.</p>');
+      </section>`;
+    });
   }
   document.addEventListener('click', async e => {
     if (!shelvesEl || !shelvesEl.contains(e.target)) return;
@@ -673,13 +671,10 @@
     const sec = e.target.closest('[data-sid]'), s = sec && shelves.find(x => x.id === Number(sec.dataset.sid));
     try {
       if (sh === 'new') { const name = await window.rbPopup({ title: 'Nova estante', text: 'Que nome ela vai ter?', ok: 'Criar', cancel: 'Cancelar', value: '' }); if (name) { await shelvesCall({ action: 'create', name }); toast('Estante criada'); } return; }
+      if (sh === 'order') return editOrder();
       if (!s) return;
       const sb = e.target.closest('[data-sh-book]');
       if (sb) return window.rbOpenMyShelfBook?.(s.books[Number(sb.dataset.shBook)], s);
-      if (sh === 'up' || sh === 'down') {
-        const ids = shelves.filter(x => !x.owned && !x.abandoned).map(x => x.id), i = ids.indexOf(s.id), j = sh === 'up' ? i - 1 : i + 1;
-        [ids[i], ids[j]] = [ids[j], ids[i]]; await shelvesCall({ action: 'order', ids: [...ids, ...shelves.filter(x => x.owned || x.abandoned).map(x => x.id)] });
-      }
       if (sh === 'org') { organizing = organizing === s.id ? null : s.id; renderShelves(); }
       if (sh === 'edit') editShelf(s);
       if (bk) {
@@ -689,6 +684,36 @@
       }
     } catch (ex) { toast(ex.message); }
   });
+
+  // Mudar ordem: os blocos que o perfil mostra (Top 3, Lidos e Meus livros, Abandonados e as estantes), com setas, como o Organizar.
+  function editOrder() {
+    const items = [...shelvesEl.querySelectorAll(':scope > [data-block]')].map(el => ({ k: el.dataset.block, name: el.dataset.name }));
+    window.rbOpenDialog('Mudar ordem', `<form>
+      <div class="rbp-dlg-head"><h3>Ordem das estantes</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <p class="rbp-hint" style="margin:4px 0 14px">Use as setas. Quem visita seu perfil vê nesta ordem.</p>
+      <ol class="rbf-org" data-list></ol>
+      <p class="rbp-err" hidden></p>
+      <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
+    </form>`, d => {
+      const ol = d.querySelector('[data-list]'), err = d.querySelector('.rbp-err');
+      const paint = () => { ol.innerHTML = items.map((it, j) => `<li><span>${esc(it.name)}</span>
+        <button type="button" data-mv="-1" data-j="${j}" ${j === 0 ? 'disabled' : ''} aria-label="Subir ${esc(it.name)}">↑</button>
+        <button type="button" data-mv="1" data-j="${j}" ${j === items.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(it.name)}">↓</button></li>`).join(''); };
+      paint();
+      ol.addEventListener('click', e => {
+        const b = e.target.closest('[data-mv]'); if (!b) return;
+        const j = Number(b.dataset.j), k = j + Number(b.dataset.mv);
+        [items[j], items[k]] = [items[k], items[j]]; paint();
+        ol.querySelector(`[data-j="${k}"][data-mv="${b.dataset.mv}"]:not(:disabled)`)?.focus();
+      });
+      d.querySelector('form').addEventListener('submit', async e => {
+        e.preventDefault(); err.hidden = true;
+        const keys = items.map(it => it.k), kept = [...['top', 'read', 'ab'], ...shelfOrder].filter(k => !keys.includes(k)); // o que não aparece agora guarda o lugar no fim
+        try { await shelvesCall({ action: 'blocks', order: [...keys, ...kept] }); d.close(); toast('Ordem salva'); }
+        catch (ex) { err.textContent = ex.message; err.hidden = false; }
+      });
+    });
+  }
 
   function editShelf(s) {
     window.rbOpenDialog('Editar estante', `<form>
