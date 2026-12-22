@@ -24,7 +24,7 @@
 </head>
 <body>
 <main>
-  <a class="back" href="/">← Voltar ao RetroBook</a>
+  <a class="back" href="/" onclick="if (document.referrer.startsWith(location.origin)) { history.back(); return false; }">← Voltar ao RetroBook</a>
   <h1>Termos de uso e privacidade</h1>
   <p class="muted">Última atualização: 22 de dezembro de 2026</p>
   <nav><a href="#termos">Termos de uso</a><a href="#privacidade">Privacidade</a><a href="#excluir">Excluir seus dados</a></nav>

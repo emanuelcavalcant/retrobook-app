@@ -1288,7 +1288,7 @@
         <button type="button" class="danger" data-act="delete-account">Excluir minha conta</button></div>
         <p class="rbp-hint">Importe o CSV do Maratona, do Skoob ou um exportado daqui. O CSV exportado sai no formato do Goodreads, que o Skoob, o Maratona e outros apps aceitam importar.</p></div>` : ''}
       <p class="rbp-hint" data-theme-note>${me ? 'Suas cores ficam salvas na conta: valem em qualquer navegador, e quem visita seu perfil vê ele assim.' : 'Tema e cor ficam salvos neste aparelho.'}</p>
-      <p class="rbp-legal"><a href="/privacidade" target="_blank" rel="noopener">Termos de uso e privacidade</a></p>
+      <p class="rbp-legal"><a href="/privacidade">Termos de uso e privacidade</a></p>
     </form>`, d => {
       d.addEventListener('change', e => {
         if (e.target.name === 'theme') lsSet('rb_theme', e.target.value === 'auto' ? '' : e.target.value);
