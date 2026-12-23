@@ -61,6 +61,27 @@ async function storiesOf(env, ids) {
   return new Map([...currentReads(reading, left)].map(([uid, r]) => [uid, r.title]));
 }
 
+// Data em que a pessoa terminou o livro (ms, meio-dia em Brasília): a leitura atual, senão a última releitura terminada; só ano e mês vira o dia 1.
+// A estante guarda dd/mm/aaaa; aaaa-mm-dd também vale.
+const GAP = 7 * 864e5; // resenha feita poucos dias depois de terminar fica na data do post
+const dayMs = s => { const t = String(s || '').trim(), a = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), b = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/), [y, m, d] = a ? a.slice(1) : b ? [b[3], b[2], b[1]] : [];
+  return y ? Date.UTC(+y, m - 1, +d, 15) : null; };
+export function readDate(b) {
+  if (b.status === 'read') { const ms = dayMs(b.date) || (b.year ? Date.UTC(b.year, (b.month || 1) - 1, 1, 15) : null); if (ms) return ms; }
+  for (const p of [...(b.past || [])].reverse()) { const ms = dayMs(p.date) || (p.year ? Date.UTC(p.year, 0, 1, 15) : null); if (ms) return ms; }
+  return null;
+}
+// Posts do perfil na ordem de leitura, do mais novo para o mais antigo: cada post vale pela data mais antiga entre a sua e a da leitura do livro.
+// Post sem livro, ou de livro sem data de leitura, fica na data em que foi publicado. Só conta (e vai como readAt) a leitura de mais de uma semana antes do post.
+export function byReading(posts, books) {
+  const read = new Map();
+  for (const b of books) { const ms = b?.title && readDate(b); if (ms) read.set(bookKey(b.title, b.author), ms); }
+  return posts.map(p => {
+    const r = p.title ? read.get(bookKey(p.title, p.author)) : null, readAt = r && r < p.createdAt - GAP ? r : null;
+    return { id: p.id, at: readAt || p.createdAt, ...(readAt && { readAt }) };
+  }).sort((a, b) => b.at - a.at || b.id - a.id);
+}
+
 // "Para você": nota = gênero que você lê + novidade + curtidas + sorteio (muda a cada atualização).
 export function rankForYou(rows, genres, now = Date.now(), rand = Math.random) {
   const liked = new Set(genres.map(norm).filter(Boolean));
@@ -108,11 +129,26 @@ export async function onRequestGet({ request, env }) {
     const ranked = spreadAuthors(rankForYou(results.filter(r => !seen.has(r.id)), genres), shown);
     rows = ranked.slice(0, PAGE);
     more = ranked.length > PAGE;
-  } else if (tab === 'reposts' || tab === 'mine') { // mine: os posts da pessoa (sem os reposts), na aba Postagens do perfil
+  } else if (tab === 'reposts') {
     const who = q.get('handle') ? await userIdByHandle(env, q.get('handle'), request) : user.id;
     if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
-    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind ${tab === 'mine' ? 'NOT ' : ''}IN ('repost', 'quote') AND ${NB} AND ${OLDER} ${NEWEST} LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.user_id = ?3 AND p.kind IN ('repost', 'quote') AND ${NB} AND ${OLDER} ${NEWEST} LIMIT ${PAGE}`).bind(user.id, before, who).all()).results;
     more = rows.length === PAGE;
+  } else if (tab === 'mine') {
+    // Aba Postagens do perfil (sem os reposts): na ordem de leitura. O post de um livro já lido fica na data em que a pessoa leu, mesmo publicado hoje; no feed ele continua novo.
+    // shortcut: lê todos os posts da pessoa (só id, livro e data) a cada página; guardar a data de leitura no post se alguém passar de alguns milhares.
+    const who = q.get('handle') ? await userIdByHandle(env, q.get('handle'), request) : user.id;
+    if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
+    const [lib, all] = (await env.DB.batch([
+      env.DB.prepare('SELECT data FROM user_library WHERE user_id = ?').bind(who),
+      env.DB.prepare(`SELECT p.id, p.book_title AS title, p.book_author AS author, p.created_at AS createdAt FROM posts p WHERE p.user_id = ?2 AND p.kind NOT IN ('repost', 'quote') AND ${NB} LIMIT 5000`).bind(user.id, who),
+    ])).map(r => r.results);
+    let books = []; try { books = JSON.parse(lib[0]?.data || '[]'); } catch {}
+    const order = byReading(all, books), i = order.findIndex(o => o.id === before), from = !before ? 0 : i < 0 ? order.length : i + 1; // post apagado no meio: para a lista
+    const page = order.slice(from, from + PAGE), at = new Map(page.map(o => [o.id, o]));
+    rows = page.length ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${page.map(() => '?').join(',')})`).bind(user.id, ...page.map(o => o.id)).all()).results : [];
+    rows = rows.sort((a, b) => page.indexOf(at.get(a.id)) - page.indexOf(at.get(b.id))).map(r => at.get(r.id).readAt ? { ...r, readAt: at.get(r.id).readAt } : r);
+    more = from + PAGE < order.length;
   } else if (tab === 'rings') {
     // Da estante de cada pessoa (o livro marcado como "lendo"), mesmo sem ela ter postado; quem não tem estante salva usa o último post de leitura.
     // shortcut: lê a estante inteira de cada pessoa seguida a cada carga do feed; se muita gente seguir estantes grandes, guardar o livro "lendo" à parte no PUT /api/library.

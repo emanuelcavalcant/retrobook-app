@@ -56,7 +56,7 @@
   const photo = p => p.story && (p.handle || p.mine) ? `class="rbf-who has-story" ${who(p)} data-story="${esc(p.story)}" data-name="${esc(p.name)}"${p.mine ? ' data-mine' : ''} aria-label="Ver o story de ${esc(p.name)}"` : `class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}"`;
   const head = (p, sm) => `<div class="rbf-head"><button type="button" ${photo(p)}>${av(p, sm ? 'sm' : '')}</button>
     <div class="rbf-meta"><p class="rbf-line1"><button type="button" class="rbf-who rbf-name" ${who(p)}>${esc(p.name)}</button> <span class="act">${act(p)}</span></p>
-      <small>${p.handle ? `@${esc(p.handle)} · ` : ''}<time datetime="${new Date(p.createdAt).toISOString()}">${ago(p.createdAt)}</time></small></div>
+      <small>${p.handle ? `@${esc(p.handle)} · ` : ''}<time datetime="${new Date(p.createdAt).toISOString()}">${ago(p.createdAt)}</time>${p.readAt ? ` · lido em ${new Date(p.readAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</small></div>
     ${!sm && !p.mine && !p.following && p.handle ? `<button type="button" class="rbf-follow" data-follow="${esc(p.handle)}">Seguir</button>` : ''}</div>`;
   // Texto longo: mostra o começo e o botão "Ver mais". Quem já foi aberto continua aberto quando a lista é redesenhada.
   const LONG = 500, opened = new Set();
