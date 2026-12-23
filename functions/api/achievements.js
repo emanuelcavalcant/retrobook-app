@@ -24,7 +24,7 @@ const shape = d => ({ xp: d.xp, level: d.level, from: d.level > 1 ? xpFor(d.leve
 
 // GET /api/achievements -> as suas: {xp, level, from, to, items, picks, news, up}. Guarda as que você acabou de ganhar.
 //   news: conquistas cuja animação ainda não apareceu. up: nível novo, ou null.
-// GET /api/achievements?handle=<@> -> as de outra pessoa, sem dizer quais são as secretas. Mesmas regras de privacidade do perfil.
+// GET /api/achievements?handle=<@> -> as de outra pessoa, sem dizer quais são as secretas que você não tem. Mesmas regras de privacidade do perfil.
 export async function onRequestGet({ request, env }) {
   const handle = new URL(request.url).searchParams.get('handle');
   const { id, error } = handle ? await profileOf(env, request, handle) : { id: (await currentUser(env, request))?.id };
@@ -33,7 +33,10 @@ export async function onRequestGet({ request, env }) {
   const d = await load(env, id);
   if (!d) return json({ off: true });
   const picks = picksOf(d.state?.picks, d.items);
-  if (handle) return json({ ...shape(d), ...forVisitors(d.items, picks) });
+  if (handle) {
+    const me = (await currentUser(env, request))?.id, seen = me ? (await env.DB.prepare('SELECT kind FROM achievements WHERE user_id = ?').bind(me).all()).results.map(r => r.kind) : [];
+    return json({ ...shape(d), ...forVisitors(d.items, picks, seen) });
+  }
   const first = !d.state, now = Date.now();
   if (d.fresh.length) await env.DB.batch(d.fresh.map(f => env.DB.prepare('INSERT OR IGNORE INTO achievements (user_id, kind, grade, note, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, f.kind, f.grade, f.note, now)));
   if (first) await env.DB.prepare('INSERT OR IGNORE INTO achievement_state (user_id, level) VALUES (?, ?)').bind(id, d.level).run();

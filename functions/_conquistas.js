@@ -67,9 +67,9 @@ export function combine(m, rows = []) {
   return { items, fresh, xp, level: levelOf(xp) };
 }
 
-// Para quem visita: a secreta vira "s0", "s1"... sem dizer qual é. picks acompanha a troca.
-export function forVisitors(items, picks) {
-  const alias = new Map(items.filter(i => SECRETS.includes(i.k)).map((i, n) => [i.k, `s${n}`]));
+// Para quem visita: a secreta vira "s0", "s1"... sem dizer qual é, a não ser que o visitante também a tenha (seen). picks acompanha a troca.
+export function forVisitors(items, picks, seen = []) {
+  const alias = new Map(items.filter(i => SECRETS.includes(i.k) && !seen.includes(i.k)).map((i, n) => [i.k, `s${n}`]));
   return { items: items.filter(i => i.g).map(i => alias.has(i.k) ? { k: alias.get(i.k), g: 1 } : i), picks: picks.map(k => alias.get(k) || k) };
 }
 // Da mais importante para a menos: rara, Diamante, Ouro, secreta, Prata, Bronze. Empate: a que passou mais da meta do grau.

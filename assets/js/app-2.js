@@ -110,7 +110,7 @@
   async function logout() {
     if (!await window.rbPopup({ title: 'Sair da sua conta?', text: 'Seus livros continuam salvos. É só entrar de novo com o Google para ver tudo.', ok: 'Sair', cancel: 'Cancelar' })) return;
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
-    lsSet('rb_guide', ''); // os primeiros passos são de quem estava na conta
+    lsSet('rb_guide', ''); lsSet('rb_awards', ''); // os primeiros passos são de quem estava na conta
     if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // as cores estão na conta: não passam para a próxima pessoa que entrar aqui
     location.replace('/'); // o endereço ainda é o do perfil: recarregar abriria o perfil como visitante
   }
@@ -2434,7 +2434,7 @@
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try {
           await api('/api/account', { confirm: 'EXCLUIR' }, 'POST');
-          lsSet('rb_guide', ''); if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // igual a Sair: o resto fica, caso a pessoa volte nos 30 dias
+          lsSet('rb_guide', ''); lsSet('rb_awards', ''); if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // igual a Sair: o resto fica, caso a pessoa volte nos 30 dias
           location.replace('/');
         } catch (ex) { err.textContent = ex.message || 'Não foi possível excluir. Tente de novo.'; err.hidden = false; btn.disabled = false; }
       });
@@ -2900,14 +2900,15 @@
   let opening = false, otherFrom = 'feed', ownState = null, openSeq = 0; // openSeq: só o último perfil pedido abre
   window.rbOpenProfileOf = async handle => {
     const q = encodeURIComponent(handle), get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(r));
-    let card, lib, sh, rv; const seq = ++openSeq;
-    try { [card, lib, sh, rv] = await Promise.all([get(`/api/follows?handle=${q}`), ...['library', 'shelves', 'reviews'].map(p => get(`/api/${p}?handle=${q}`).catch(r => r.status === 403 ? {} : Promise.reject(r)))]); } // 403: perfil privado
+    let card, lib, sh, rv, aw; const seq = ++openSeq;
+    try { [card, lib, sh, rv, aw] = await Promise.all([get(`/api/follows?handle=${q}`), ...['library', 'shelves', 'reviews'].map(p => get(`/api/${p}?handle=${q}`).catch(r => r.status === 403 ? {} : Promise.reject(r))), window.rbAwards?.load(handle)]); } // 403: perfil privado
     catch { if (seq !== openSeq) return; if (routing) { routing = false; window.rbStartView(); } return oops('Não foi possível abrir este perfil. Tente de novo.'); }
     if (seq !== openSeq) return;
     routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
     if (!other) { ownState = { activeTab, statsYear, statsGroup, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
     if (other?.handle !== card.user.handle) liveOf = null;
+    aw?.();
     other = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], shelfOrder: sh.order || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
     activeTab = 'shelf'; statsYear = 'all'; statsGroup = 'pace'; showAllRead = false;
     document.body.classList.add('rb-viewing-other');

@@ -39,6 +39,10 @@ test('visitante não descobre qual é a secreta', () => {
   const c = combine(measure({ days: ['2026-12-25'] })), v = forVisitors(c.items, ['natal']);
   assert.deepEqual(v.picks, ['s0']); assert.ok(!JSON.stringify(v).includes('natal'));
 });
+test('a secreta aparece só para o visitante que tem a mesma', () => {
+  const v = forVisitors([{ k: 'natal', g: 1 }, { k: 'dose', g: 1 }], ['natal', 'dose'], ['dose', 'beta']);
+  assert.deepEqual(v.picks, ['s0', 'dose']); assert.deepEqual(v.items.map(i => i.k), ['s0', 'dose']);
+});
 test('destaque salvo que a pessoa não tem é ignorado', () => {
   const items = [{ k: 'livros', g: 2 }, { k: 'foco', g: 0 }];
   assert.deepEqual(picksOf('["foco","livros"]', items), ['livros']); assert.deepEqual(picksOf('quebrado', items), ['livros']);

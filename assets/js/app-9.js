@@ -101,13 +101,13 @@ const SEC = { // nome, dica, como ganhou
   implacavel: ['Implacável', 'Sem piedade', 'Deu meia estrela a um livro'], az: ['Do A ao Z', 'Quase o alfabeto inteiro', 'Leu títulos que começam com 20 letras diferentes'], obsessao: ['Obsessão', 'Um só, mas que livro', 'Leu o mesmo livro 3 vezes'],
 };
 const iniciais = nome => { const w = String(nome || '').split(/[,;&]/)[0].match(/[\p{L}]+/gu) || []; return ((w[0]?.[0] || '') + (w.length > 1 ? w.at(-1)[0] : '')).toUpperCase(); };
-// Do que o servidor mandou para as cartas da tela. visita: perfil de outra pessoa, só as que ela tem; a secreta chega como "s0", sem nome.
+// Do que o servidor mandou para as cartas da tela. visita: perfil de outra pessoa, só as que ela tem; a secreta chega como "s0", sem nome, se você não tiver a mesma.
 function lista(d, visita) {
   const tem = new Map(d.items.map(i => [i.k, i])), ia = tem.get('autor'), autor = ia?.v > 1 ? ia.author : ''; // com um livro de cada, ainda não há autor preferido
   const q = Object.entries(Q).map(([k, [nome, m, f]]) => { const i = tem.get(k) || { g: 0, v: 0 };
     return { k, art: k, tipo: 'q', g: i.g, v: i.v, m, tem: i.g > 0, ini: k === 'autor' ? iniciais(autor) : '', nome: k !== 'autor' ? nome : autor ? `Discípulo de ${autor}` : 'Discípulo de um autor', f: f || um(`livro ${autor ? `de ${autor}` : 'do mesmo autor'} lido`, `livros ${autor ? `de ${autor}` : 'do mesmo autor'} lidos`) }; });
   const r = Object.entries(RARAS).map(([k, [nome, como]]) => ({ k, art: k, tipo: 'r', g: 5, nome, como, tem: tem.has(k) }));
-  const s = visita ? d.items.filter(i => /^s\d+$/.test(i.k)).map(i => ({ k: i.k, art: 'segredo', tipo: 's', g: 6, nome: 'Conquista secreta', tem: true }))
+  const s = visita ? d.items.filter(i => SEC[i.k] || /^s\d+$/.test(i.k)).map(({ k }) => ({ k, tipo: 's', g: 6, tem: true, ...(SEC[k] ? { art: k, nome: SEC[k][0], como: SEC[k][2] } : { art: 'segredo', nome: 'Conquista secreta', oculta: true }) }))
     : Object.entries(SEC).map(([k, [nome, dica, como]]) => tem.has(k) ? { k, art: k, tipo: 's', g: 6, nome, como, tem: true } : { k, art: 'verso', tipo: 's', g: 6, nome: '???', dica, tem: false });
   return [...q, ...r, ...s].filter(a => a.tem || (!visita && a.tipo !== 'r'));
 }
@@ -144,8 +144,8 @@ function abrir(a, visita, naFila = false) {
   $('st').innerHTML = cs.map(([art, g, ini], i) => `<div class="rba-cd" style="width:${L.w}px;height:${L.h}px;margin:${cy - L.h / 2}px 0 0 ${-L.w / 2}px;z-index:${9 - i}">${carta(art, g, ini)}${i ? '' : `<div class="vs" style="position:absolute;inset:0">${carta('verso', 0)}</div><div class="sh"><i></i></div><div class="fl"></div>`}</div>`).join('') +
     (n > 1 ? `<svg id="rba-rb" viewBox="0 0 340 84" style="width:${rw}px;height:${rh}px;margin-left:${-rw / 2}px;top:${cy + L.h * .5 - rh * .45}px;z-index:20;overflow:visible"><g fill="#131218" stroke="${FA[a.g]}" stroke-opacity=".55" stroke-width="1.2" stroke-linejoin="round"><path d="M60 24L4 20 18 41 6 64 60 66Z"/><path d="M280 24L336 20 322 41 334 64 280 66Z"/><path d="M34 56L60 66V54Z"/><path d="M306 56L280 66V54Z"/><path d="M34 9Q170 31 306 9V56Q170 80 34 56Z" fill="#1c1a21"/></g><path id="rba-rp" d="M40 39Q170 62 300 39" fill="none"/><text fill="#fbf0dd" font-family="Inter,sans-serif" font-weight="700" font-size="${fs}" text-anchor="middle"><textPath href="#rba-rp" startOffset="50%">${esc(a.nome)}</textPath></text></svg>` : '');
   const prox = a.m && a.m[a.g], falta = prox && `Próximo grau: ${GR[a.g + 1]}, com ${a.f(nf(prox))}`;
-  const como = a.tipo === 's' && visita ? 'O motivo é segredo.' : !a.tem ? (a.tipo === 's' ? a.dica : `Ganhe com ${a.f(nf(a.m[0]))}`) : a.como || a.f(nf(a.v));
-  $('tx').innerHTML = (n > 1 ? '' : `<h2>${esc(a.nome)}</h2>`) + `<div id="rba-gr">${a.tem ? GR[a.g] : a.tipo === 's' ? 'Secreta' : 'Ainda não ganhou'}</div><p>${como}</p>` + (a.tipo === 's' && visita ? '<small>Continue lendo para descobrir como ganhar.</small>' : a.tem && falta && !visita ? `<small>${falta}</small>` : '') + (a.tem && !visita ? '<button id="rba-sh">Compartilhar conquista</button>' : '');
+  const como = a.oculta ? 'O motivo é segredo.' : !a.tem ? (a.tipo === 's' ? a.dica : `Ganhe com ${a.f(nf(a.m[0]))}`) : a.como || a.f(nf(a.v));
+  $('tx').innerHTML = (n > 1 ? '' : `<h2>${esc(a.nome)}</h2>`) + `<div id="rba-gr">${a.tem ? GR[a.g] : a.tipo === 's' ? 'Secreta' : 'Ainda não ganhou'}</div><p>${como}</p>` + (a.oculta ? '<small>Continue lendo para descobrir como ganhar.</small>' : a.tem && falta && !visita ? `<small>${falta}</small>` : '') + (a.tem && !visita ? '<button id="rba-sh">Compartilhar conquista</button>' : '');
   if (naFila) { $('tx').insertAdjacentHTML('beforeend', '<button class="rba-go" id="rba-co">Continuar</button>'); $('co').onclick = () => { S.segue = true; fechar(); }; }
   if ($('sh')) $('sh').onclick = () => compartilhar(() => story(a, como), 'conquista', a.tipo === 's' ? 'Story: Conquista secreta' : `Story: ${a.nome}, ${GR[a.g]}. ${como}`);
   $('tx').style.top = cy + L.h / 2 + (n > 1 ? rh * .55 + 26 : 34) + 'px';
@@ -281,6 +281,7 @@ const proxima = () => fila.shift()?.();
 
 // ---------- Dados ----------
 let minhas = null, delas = { handle: null, d: null }, timer = 0, pedindo = false, redesenho = null, quieto = false;
+const VAZIO = { level: 1, xp: 0, from: 0, to: 320, items: [], picks: [] };
 const pegar = q => fetch(`/api/achievements${q}`, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => d && !d.off ? d : null).catch(() => null);
 const gravar = body => fetch('/api/achievements', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const ocupada = () => document.querySelector('dialog[open]') || document.body.classList.contains('is-splashing');
@@ -292,14 +293,18 @@ const mostrar = d => { clearTimeout(espera); if (ocupada() || pedindo) return es
   gravar({ seen: true, level: d.level }).catch(() => {}); proxima();
 };
 // Depois de cada mudança no perfil, confere se há novidade. Espera fecharem as janelas abertas (livro concluído, sequência...) para nunca cobrir uma com outra.
-const conferir = (ms = 1200) => { clearTimeout(timer); timer = setTimeout(async () => {
-  if (document.querySelector('dialog[open]') || pedindo) return conferir(700);
+const conferir = (ms = 1200) => { clearTimeout(timer); timer = setTimeout(() => document.querySelector('dialog[open]') || pedindo ? conferir(700) : carregar(), ms); };
+async function carregar() {
   pedindo = true; const d = await pegar(''); pedindo = false; if (!d) return;
-  const mudou = JSON.stringify({ ...d, news: 0, up: 0 }) !== JSON.stringify({ ...minhas, news: 0, up: 0 }); minhas = d; if (mudou) redesenha();
+  const mudou = JSON.stringify({ ...d, news: 0, up: 0 }) !== JSON.stringify({ ...minhas, news: 0, up: 0 }); minhas = d; guardar(); if (mudou) redesenha();
   if (!d.news.length && !d.up) return;
   mostrar(d);
-}, ms); };
-const dados = handle => handle ? (delas.handle === handle ? delas.d : null) : minhas;
+}
+// A última versão fica no aparelho, com o @ do dono: ao recarregar, as conquistas aparecem junto com o perfil e a resposta do servidor só atualiza.
+const guardar = () => { try { if (window.rbMe?.handle) localStorage.setItem('rb_awards', JSON.stringify({ de: window.rbMe.handle, d: minhas })); } catch {} };
+const guardada = () => { try { const g = JSON.parse(localStorage.getItem('rb_awards') || 'null'); return g && g.de === window.rbMe?.handle ? g.d : null; } catch { return null; } };
+const dados = handle => handle ? (delas.handle === handle ? delas.d : null) : (minhas ||= guardada());
+if (/(?:^|;\s*)rb_in=1/.test(document.cookie)) carregar(); // já pede ao abrir o site, sem esperar o perfil ser desenhado
 
 function escolher() {
   const d = document.createElement('dialog'), l = lista(minhas, false).filter(a => a.tem); let sel = [...minhas.picks]; d.className = 'rbp-dialog'; d.setAttribute('aria-label', 'Escolher destaques');
@@ -307,12 +312,14 @@ function escolher() {
   const g = d.querySelector('.rba-grid'), ok = d.querySelector('[data-ok]'), err = d.querySelector('[role=alert]');
   g.innerHTML = l.map(a => tile(a, { attr: `aria-pressed="${sel.includes(a.k)}"` })).join('');
   g.onclick = e => { const t = e.target.closest('[data-rba]'); if (!t) return; const k = t.dataset.rba; if (sel.includes(k)) sel = sel.filter(x => x !== k); else if (sel.length < 3) sel.push(k); else return; t.setAttribute('aria-pressed', sel.includes(k)); ok.disabled = !sel.length; };
-  ok.onclick = async () => { ok.disabled = true; const r = await gravar({ picks: sel }).catch(() => null); if (r?.ok) { minhas = { ...minhas, picks: sel }; d.close(); redesenha(); } else { err.textContent = 'Não foi possível salvar. Tente de novo.'; err.hidden = false; ok.disabled = false; } };
+  ok.onclick = async () => { ok.disabled = true; const r = await gravar({ picks: sel }).catch(() => null); if (r?.ok) { minhas = { ...minhas, picks: sel }; guardar(); d.close(); redesenha(); } else { err.textContent = 'Não foi possível salvar. Tente de novo.'; err.hidden = false; ok.disabled = false; } };
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); ajustar(d);
 }
 
 const LAPIS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
 window.rbAwards = {
+  // Perfil de outra pessoa: vem junto com a estante e as resenhas, para o perfil já abrir completo.
+  load: handle => pegar(`?handle=${encodeURIComponent(handle)}`).then(d => () => { delas = { handle, d: d || VAZIO }; }),
   // Selo "Nv 14" no avatar.
   badge: handle => { const d = dados(handle); return d ? `<span class="rba-nv" title="${titulo(d.level)}">Nv ${d.level}</span>` : ''; },
   // Os 3 destaques, no lugar em que ficava a chamada da Nossa Retrospectiva.
@@ -327,7 +334,7 @@ window.rbAwards = {
   // Chamado no fim de cada desenho do perfil. handle: perfil de outra pessoa, ou null no seu.
   mount(box, handle, desenha) {
     redesenho = desenha; defs(); ajustar(box);
-    if (handle) { if (delas.handle !== handle) { delas = { handle, d: null }; pegar(`?handle=${encodeURIComponent(handle)}`).then(d => { if (delas.handle !== handle) return; delas.d = d || { level: 1, xp: 0, from: 0, to: 320, items: [], picks: [] }; if (box.querySelector('.rbp-head') && box.classList.contains('is-other')) redesenha(); }); } }
+    if (handle) { if (delas.handle !== handle) { delas = { handle, d: null }; pegar(`?handle=${encodeURIComponent(handle)}`).then(d => { if (delas.handle !== handle) return; delas.d = d || VAZIO; if (box.querySelector('.rbp-head') && box.classList.contains('is-other')) redesenha(); }); } }
     else { delas = { handle: null, d: null }; if (!quieto) conferir(); }
   },
 };
