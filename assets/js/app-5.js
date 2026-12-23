@@ -75,7 +75,7 @@
       const sz = sizes.find(n => { c.font = fontOf(n); return lines(c, str, w, 999).length * n * lh <= maxH; }) || sizes[sizes.length - 1];
       text(str, fontOf(sz), color, Math.round(sz * lh), Math.floor(maxH / Math.round(sz * lh)));
     };
-    if (p.kind === 'text') { fit(p.body, n => `500 ${n}px "Plus Jakarta Sans", sans-serif`, T.fg, small ? [36] : [44, 40, 36, 33, 30], 1.34, small ? 300 : 980); return h; }
+    if (p.kind === 'text' || p.kind === 'comment') { fit(p.body, n => `500 ${n}px "Plus Jakarta Sans", sans-serif`, T.fg, small ? [36] : [44, 40, 36, 33, 30], 1.34, small ? 300 : 980); return h; }
     if (p.kind === 'citation') {
       if (draw) { c.fillStyle = T.book; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = `600 ${f(190)}px "Fraunces", Georgia, serif`; c.fillText('“', x + c.measureText('“').actualBoundingBoxLeft, y + f(144)); }
       h += f(104);

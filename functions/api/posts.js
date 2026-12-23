@@ -1,5 +1,5 @@
-import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, hasRoom, tooFast, LEAVING } from '../_auth.js';
-import { commentsOf } from './comments.js';
+import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, SEES_COMMENT, hasRoom, tooFast } from '../_auth.js';
+import { commentsOf, commentFor, quotedComments } from './comments.js';
 import { today } from './books.js';
 import { bookKey } from './shelves.js';
 import { putImage, deleteImage } from '../_images.js';
@@ -17,11 +17,11 @@ const STICKER_MAX = 1_500_000;
 const PAGE = 30;
 
 const SELECT = `SELECT p.id, p.kind, p.book_title AS title, p.book_author AS author, p.book_cover AS cover, p.book_genre AS genre, p.rating, p.pct, p.body, p.extra,
-    p.ref_id AS refId, p.created_at AS createdAt, p.user_id AS userId,
+    p.ref_id AS refId, p.comment_id AS commentId, p.created_at AS createdAt, p.user_id AS userId,
     u.handle, COALESCE(u.display_name, u.name) AS name, CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar,
     (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS likes,
     (SELECT COUNT(*) FROM posts r WHERE r.ref_id = p.id) AS reposts,
-    (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND NOT ${LEAVING('c.user_id')}) AS comments,
+    (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND ${SEES_COMMENT('c')}) AS comments,
     EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
     EXISTS (SELECT 1 FROM posts r WHERE r.ref_id = p.id AND r.kind = 'repost' AND r.user_id = ?1) AS reposted,
     EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?1 AND f.followee_id = p.user_id) AS following
@@ -143,15 +143,16 @@ export async function onRequestGet({ request, env }) {
   const refs = refIds.length
     ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${refIds.map(() => '?').join(',')}) AND ${NB}`).bind(user.id, ...refIds).all()).results
     : [];
-  const [stories, notes] = await Promise.all([
+  const [stories, notes, quoted] = await Promise.all([
     storiesOf(env, [...new Set([...rows, ...refs].map(r => r.userId))]),
     q.has('id') ? commentsOf(env, user.id, [...rows, ...refs].filter(r => r.kind !== 'repost').map(r => ({ id: r.id, user_id: r.userId })), 1000) : null,
+    quotedComments(env, user.id, [...new Set([...rows, ...refs].map(r => r.commentId).filter(Boolean))]),
   ]);
-  const full = r => ({ ...shape(r, user.id), story: stories.get(r.userId) || null });
+  const full = r => ({ ...shape(r, user.id), story: stories.get(r.userId) || null, ...(r.commentId && { comment: quoted.get(r.commentId) }) });
   return json({ posts: rows.map(full), refs: refs.map(full), more, ...(notes && { comments: Object.fromEntries(notes) }) });
 }
 
-// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; citação: {kind: 'citation', title, author, cover, genre, body, page}; sequência de leitura: {kind: 'streak'}
+// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; repost de um comentário: {kind: 'quote', commentId, body}; citação: {kind: 'citation', title, author, cover, genre, body, page}; sequência de leitura: {kind: 'streak'}
 // POST /api/posts?title=&author=&cover=&genre=&pct=  (corpo: PNG/WebP do adesivo 3:1 feito no Estúdio).
 async function postSticker(request, env, user, mime) {
   const q = new URL(request.url).searchParams, str = (k, max) => (q.get(k) || '').trim().slice(0, max);
@@ -200,6 +201,13 @@ export async function onRequestPost({ request, env }) {
   if ((cite || kind === 'review' || kind === 'reading') && !title) return json({ error: 'Informe o livro.' }, 400);
   if ((kind === 'text' || kind === 'quote') && !streak && !body) return json({ error: 'Escreva alguma coisa.' }, 400);
 
+  if (kind === 'quote' && d.commentId != null) {
+    const c = await commentFor(env, user.id, Number(d.commentId));
+    if (!c) return json({ error: 'Esse comentário não existe mais.' }, 404);
+    const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, body, comment_id, created_at) SELECT ?, 'quote', ?, ?, ? WHERE ${hasRoom('posts', user.id)} RETURNING id`)
+      .bind(user.id, body, c.id, Date.now()).first();
+    return r ? json({ ok: true, id: r.id }) : tooFast();
+  }
   if (kind === 'repost' || kind === 'quote') {
     if (!Number.isInteger(refId)) return json({ error: 'Post original inválido.' }, 400);
     const orig = await env.DB.prepare('SELECT id, kind, ref_id, user_id FROM posts WHERE id = ?').bind(refId).first();

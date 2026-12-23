@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS book_edits (user_id INTEGER NOT NULL REFERENCES users
 
 -- Rede social: posts do feed (resenha, progresso, retrospectiva, texto, repost e repost com comentário) e curtidas.
 -- repost/quote apontam para o post original em ref_id; um repost simples por pessoa por post.
-CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('review','reading','retro','sticker','text','repost','quote')), book_title TEXT, book_author TEXT, book_cover TEXT, book_genre TEXT, rating INTEGER, pct INTEGER, body TEXT NOT NULL DEFAULT '', extra TEXT, ref_id INTEGER REFERENCES posts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('review','reading','retro','sticker','text','repost','quote')), book_title TEXT, book_author TEXT, book_cover TEXT, book_genre TEXT, rating INTEGER, pct INTEGER, body TEXT NOT NULL DEFAULT '', extra TEXT, ref_id INTEGER REFERENCES posts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, comment_id INTEGER REFERENCES comments(id) ON DELETE SET NULL);
 CREATE INDEX IF NOT EXISTS idx_posts_ref ON posts(ref_id);
 CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id, id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_one_repost ON posts(user_id, ref_id) WHERE kind = 'repost';
@@ -79,8 +79,13 @@ CREATE TABLE IF NOT EXISTS reading_days (user_id INTEGER NOT NULL REFERENCES use
 CREATE TABLE IF NOT EXISTS post_images (post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, mime TEXT NOT NULL, data BLOB NOT NULL);
 -- Cópia da estante de leituras (lidos/lendo) que o aparelho da pessoa envia, para o perfil público.
 CREATE TABLE IF NOT EXISTS user_library (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL, parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE);
 CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id, id);
+CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id);
+CREATE INDEX IF NOT EXISTS idx_posts_comment ON posts(comment_id);
+-- Quem é avisado de cada comentário: a pessoa respondida ou as mencionadas com @ (uma linha, um aviso por pessoa).
+CREATE TABLE IF NOT EXISTS comment_notes (comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('reply','mention')), PRIMARY KEY (comment_id, user_id));
+CREATE INDEX IF NOT EXISTS idx_comment_notes_user ON comment_notes(user_id);
 CREATE TABLE IF NOT EXISTS comment_likes (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, comment_id));
 CREATE TABLE IF NOT EXISTS blocks (blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (blocker_id, blocked_id));
 CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_id);

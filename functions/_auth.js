@@ -101,6 +101,8 @@ export const CAN_SEE = col => `(${col} = ?1 OR NOT EXISTS (SELECT 1 FROM users p
 export async function canSee(env, meId, id) {
   return !!(await env.DB.prepare(`SELECT ${CAN_SEE('?2')} AS ok`).bind(meId || 0, id).first()).ok;
 }
+// Trecho SQL: ?1 vê o comentário (c = apelido da tabela). Comentário de perfil privado só aparece para quem foi aceito e para quem está na conversa: o dono do post, quem foi respondido e quem foi mencionado.
+export const SEES_COMMENT = c => `(${NOT_BLOCKED(`${c}.user_id`)} AND (${CAN_SEE(`${c}.user_id`)} OR EXISTS (SELECT 1 FROM posts op WHERE op.id = ${c}.post_id AND op.user_id = ?1) OR EXISTS (SELECT 1 FROM comment_notes cn WHERE cn.comment_id = ${c}.id AND cn.user_id = ?1)))`;
 // O post de `owner` não aparece para `meId`: bloqueio ou perfil privado.
 export const isHidden = async (env, meId, owner) => await isBlocked(env, meId, owner) || !await canSee(env, meId, owner);
 // Para os GET ?handle=<@> do perfil: {id, me} (me: quem está vendo, 0 = visitante) ou {error: resposta pronta} (não existe, bloqueio ou privado).

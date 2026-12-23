@@ -49,7 +49,7 @@
   }
 
   // ---------- Desenho de um post ----------
-  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', citation: 'citou um livro', streak: 'está em sequência', quote: 'repostou com comentário' };
+  const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', citation: 'citou um livro', streak: 'está em sequência', quote: 'repostou com comentário', comment: 'comentou' };
   const act = p => p.kind === 'reading' && p.pct === 100 ? 'terminou um livro' : p.kind === 'sticker' && p.pct != null ? 'está lendo' : ACT[p.kind] || '';
   const who = p => `data-user="${esc(p.handle || '')}"`;
   // Foto com círculo = a pessoa tem story (está lendo um livro): tocar abre o story; sem story, abre o perfil. O nome sempre abre o perfil.
@@ -76,7 +76,7 @@
     box.animate([{ height: `${from}px` }, { height: `${box.offsetHeight}px` }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => { box.style.overflow = ''; };
   });
   function body(p) {
-    if (p.kind === 'text') return textOf(p);
+    if (p.kind === 'text' || p.kind === 'quote' || p.kind === 'comment') return textOf(p);
     if (p.kind === 'citation') return `<figure class="rbf-cite">${textOf(p, 'blockquote', 'rbf-cite-t')}
       <figcaption class="rbf-book">${cover(p)}<div><h3>${esc(p.title)}</h3>${p.author ? `<div class="au">${esc(p.author)}</div>` : ''}${p.extra?.page ? `<div class="au">Página ${fmt(p.extra.page)}</div>` : ''}</div></figcaption></figure>`;
     if (p.kind === 'streak') return `<div class="rbf-streak">${window.rbFlame.svg}<p><b>${fmt(p.extra.streak)}</b> dias seguidos lendo</p></div>`;
@@ -155,16 +155,23 @@
   const lists = new Set();
   const reloadAll = () => lists.forEach(l => l.el.isConnected && l.load(true));
   window.rbReloadFeed = () => reloadAll();
+  // O que foi repostado com comentário: um post, ou um comentário (tocar nele abre a conversa).
+  const quoted = (p, o) => {
+    const c = p.comment;
+    if (c && !c.hidden) return `<div class="rbf-quoted">${head(c, true)}<button type="button" class="rbf-q-open" data-qpost="${c.postId}" data-qcm="${c.id}" aria-label="Ver o comentário no post">${textOf(c)}</button></div>`;
+    if (o) return `<div class="rbf-quoted">${head(o, true)}${body(o)}${o.kind === 'quote' ? quoted(o, null) : ''}</div>`;
+    return `<div class="rbf-quoted rbf-empty" style="padding:14px">${c?.hidden === 'private' ? 'Este perfil é privado.' : p.refId ? 'Esse post não está mais disponível.' : 'Esse comentário não está mais disponível.'}</div>`;
+  };
   function makeList(el, path, empty) {
     const L = { el, posts: [], refs: new Map(), more: false, loading: false };
     const postHtml = p => {
       const o = p.refId ? L.refs.get(p.refId) : null;
       if (p.kind === 'repost') {
         if (!o) return '';
-        return `<article class="rbf-card rbf-post" data-id="${o.id}" data-by="${esc(p.mine ? 'Você' : p.name)}"><div class="rbf-tag">${ICON.repost.replace(/18/g, '14')}${p.mine ? 'Você repostou' : `${esc(p.name)} repostou`} • ${ago(p.createdAt)}</div>${head(o)}${body(o)}${foot(o)}</article>`;
+        return `<article class="rbf-card rbf-post" data-id="${o.id}" data-by="${esc(p.mine ? 'Você' : p.name)}"><div class="rbf-tag">${ICON.repost.replace(/18/g, '14')}${p.mine ? 'Você repostou' : `${esc(p.name)} repostou`} • ${ago(p.createdAt)}</div>${head(o)}${body(o)}${o.comment ? quoted(o, null) : ''}${foot(o)}</article>`;
       }
       const inner = p.kind === 'quote'
-        ? `${head(p)}${textOf(p)}${o ? `<div class="rbf-quoted">${head(o, true)}${body(o)}</div>` : '<div class="rbf-quoted rbf-empty" style="padding:14px">Esse post não está mais disponível.</div>'}`
+        ? `${head(p)}${textOf(p)}${quoted(p, o)}`
         : `${head(p)}${body(p)}`;
       return `<article class="rbf-card rbf-post" data-id="${p.id}">${inner}${foot(p)}</article>`;
     };
@@ -197,6 +204,7 @@
       if (e.target.closest('[data-retry]')) return L.load(true);
       const art = e.target.closest('article[data-id]'); if (!art) return;
       const t = find(Number(art.dataset.id)); if (!t) return;
+      const qc = e.target.closest('[data-qcm]'); if (qc) return openPost(Number(qc.dataset.qpost), Number(qc.dataset.qcm));
       if (e.target.closest('[data-save], .rbf-book .rbf-cover')) return window.rbSaveBook({ title: t.title, author: t.author, cover: t.cover }, Boolean(e.target.closest('.rbf-cover')));
       if (e.target.closest('[data-like]')) {
         const on = !t.liked; t.liked = on; t.likes += on ? 1 : -1; L.render();
@@ -205,7 +213,7 @@
         return;
       }
       if (e.target.closest('[data-comments]')) return L.onComments ? L.onComments() : openComments(t, n => { t.comments = n; L.render(); });
-      if (e.target.closest('[data-share]')) return sharePostStory(t, t.refId ? L.refs.get(t.refId) : null, art.dataset.by || '');
+      if (e.target.closest('[data-share]')) return sharePostStory(t, t.refId ? L.refs.get(t.refId) : t.comment?.hidden ? null : t.comment || null, art.dataset.by || '');
       if (e.target.closest('[data-del]')) {
         if (!await window.rbPopup({ title: 'Apagar este post?', text: 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' })) return;
         try { await call('DELETE', `/api/posts?id=${t.id}`); toast('Post apagado'); const d = el.closest('dialog'); if (d) { lists.delete(L); d.close(); } reloadAll(); } catch (ex) { toast(ex.message); }
@@ -234,13 +242,14 @@
     return L;
   }
   const closeMenus = () => document.querySelectorAll('.rbf-menu').forEach(m => m.remove());
-  document.addEventListener('click', e => { if (!e.target.closest('.rbf-menu, [data-repost], [data-rbp-action="menu"]')) closeMenus(); });
+  document.addEventListener('click', e => { if (!e.target.closest('.rbf-menu, [data-repost], [data-cdots], [data-rbp-action="menu"]')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
 
-  function openQuote(o) {
+  function openQuote(o, done) { // o: um post, ou um comentário (kind 'comment')
+    const cm = o.kind === 'comment';
     window.rbOpenDialog('Repostar com comentário', `<form>
       <div class="rbp-dlg-head"><h3>Repostar com comentário</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <textarea name="body" maxlength="1000" required placeholder="O que você achou dessa avaliação? Concorda, discorda?" aria-label="Seu comentário" style="width:100%;min-height:110px"></textarea>
+      <textarea name="body" maxlength="1000" required placeholder="${cm ? 'Escreva a sua resposta a esse comentário' : 'O que você achou dessa avaliação? Concorda, discorda?'}" aria-label="Seu comentário" style="width:100%;min-height:110px"></textarea>
       <div class="rbf-quoted" style="margin-top:12px">${head(o, true)}${body(o)}</div>
       <p class="rbp-err" hidden></p>
       <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Repostar</button></div>
@@ -250,7 +259,7 @@
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
-        try { await call('POST', '/api/posts', { kind: 'quote', refId: o.id, body: f.body.value.trim() }); d.close(); toast('Repostado com o seu comentário'); reloadAll(); }
+        try { await call('POST', '/api/posts', { kind: 'quote', [cm ? 'commentId' : 'refId']: o.id, body: f.body.value.trim() }); d.close(); done?.(); toast('Repostado com o seu comentário'); reloadAll(); }
         catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
       });
@@ -267,44 +276,112 @@
       <p class="rbp-err" hidden></p>
       <div class="rbf-cm-form"><textarea name="body" maxlength="500" placeholder="Escreva um comentário…" aria-label="Escrever um comentário" required></textarea>
         <button type="submit" class="gf-pill">Enviar</button></div>
-    </form>`, d => { comments(d, t.id, onCount, false, t.comments); });
+    </form>`, d => { comments(d, t.id, onCount, { count: t.comments }); });
   }
-  // Liga a lista e o campo de comentários que já estão na janela d. Devolve a promessa da primeira carga. target: comentário para mostrar (senão, vai para o fim). count: quantos o post diz ter.
-  function comments(d, postId, onCount, target, count) {
-      let list = cmSeen.get(postId) || (count === 0 ? [] : null);
-      const f = d.querySelector('form'), box = d.querySelector('[data-list]'), err = d.querySelector('.rbp-err');
+  // @ de quem foi mencionado ou respondido vira link para o perfil. "@ana." no fim da frase vale como ana.
+  const withTags = c => esc(c.body).replace(/@([a-z0-9._]{3,20})/gi, (all, h) => {
+    const low = h.toLowerCase(), k = [low, low.replace(/\.+$/, '')].find(x => c.tags.includes(x));
+    return k ? `<button type="button" class="rbf-who rbf-at" data-user="${esc(k)}">@${h.slice(0, k.length)}</button>${h.slice(k.length)}` : all;
+  });
+  const SHUT = { private: 'Este perfil é privado', gone: 'Comentário indisponível' }; // comentário que você não pode ver, mas tem respostas
+  const LOCK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
+  const DOTS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+  // Um comentário ou uma resposta. n: quantas respostas (null na própria resposta).
+  const cmRow = (c, n) => c.hidden ? `<div class="rbf-cm is-shut" data-c="${c.id}"><span class="rbf-av sm">${LOCK}</span><div class="rbf-cm-b"><p>${SHUT[c.hidden]}</p></div></div>` : `<div class="rbf-cm" data-c="${c.id}">
+      <button type="button" class="rbf-who" data-user="${esc(c.handle || '')}" aria-label="Ver perfil de ${esc(c.name)}">${av(c, 'sm')}</button>
+      <div class="rbf-cm-b"><div class="rbf-cm-top"><button type="button" class="rbf-who rbf-name" data-user="${esc(c.handle || '')}"><b>${esc(c.name)}</b></button><small>${ago(c.createdAt)}</small>${c.author ? '<span class="rbf-cm-au">Autor</span>' : ''}
+          ${c.mine ? `<button type="button" class="rbf-cm-dots" data-cdots aria-haspopup="menu" aria-label="Opções do comentário">${DOTS}</button>` : ''}</div>
+        <p>${withTags(c)}</p>
+        <div class="rbf-cm-acts"><button type="button" data-clike aria-pressed="${c.liked}" aria-label="Curtir comentário">${ICON.heart}${c.likes || ''}</button>
+          <button type="button" data-creply aria-label="${n ? `Ver ${n} ${n === 1 ? 'resposta' : 'respostas'} e responder` : 'Responder'}">${ICON.comment}${n || ''}</button>
+          <button type="button" data-cquote aria-label="Repostar com a sua resposta">${ICON.repost}${c.reposts || ''}</button></div></div></div>`;
+  // Liga a lista e o campo de comentários que já estão na janela d. Devolve a promessa da primeira carga. cid: comentário para mostrar (senão, vai para o fim). count: quantos o post diz ter. one: a janela de um post só, que rola inteira.
+  function comments(d, postId, onCount, { cid, count, one } = {}) {
+      let list = cmSeen.get(postId) || (count === 0 ? [] : null), replyTo = null, first = true, asked = 0;
+      const f = d.querySelector('form'), box = d.querySelector('[data-list]'), err = d.querySelector('.rbp-err'), ta = f.body;
+      const flipped = new Set(); // comentários com as respostas abertas; nos que você não pode ver elas já vêm abertas, e aqui ficam os que você fechou
+      const isOpen = c => flipped.has(c.id) !== Boolean(c.hidden), flip = (c, on = !isOpen(c)) => { if (on !== isOpen(c)) flipped.has(c.id) ? flipped.delete(c.id) : flipped.add(c.id); };
+      const find = id => list?.find(x => x.id === Number(id)), rootOf = c => c.parentId ? find(c.parentId) : c;
+      const reveal = id => { const c = find(id), r = c?.parentId && rootOf(c); if (r) flip(r, true); };
+      f.querySelector('.rbf-cm-form').insertAdjacentHTML('afterbegin', '<div class="rbf-cm-to" hidden><span></span><button type="button" data-cto-x aria-label="Cancelar a resposta">✕</button></div><div class="rbf-cm-sug" role="group" aria-label="Mencionar" hidden></div>');
+      const toBox = f.querySelector('.rbf-cm-to'), sug = f.querySelector('.rbf-cm-sug');
       const draw = () => {
         cmSeen.set(postId, list);
-        box.innerHTML = list.length ? list.map(c => `<div class="rbf-cm" data-c="${c.id}">
-          <button type="button" class="rbf-who" data-user="${esc(c.handle || '')}" aria-label="Ver perfil de ${esc(c.name)}">${av(c, 'sm')}</button>
-          <div><div class="rbf-cm-top"><button type="button" class="rbf-who rbf-name" data-user="${esc(c.handle || '')}"><b>${esc(c.name)}</b></button><small>${ago(c.createdAt)}</small></div><p>${esc(c.body)}</p></div>
-          <div class="rbf-cm-acts"><button type="button" data-clike aria-pressed="${c.liked}" aria-label="Curtir comentário">${ICON.heart.replace(/18/g, '16')}${c.likes || ''}</button>
-            ${c.canDelete ? `<button type="button" data-cdel aria-label="Apagar comentário">${ICON.trash.replace(/17/g, '15')}</button>` : ''}</div></div>`).join('')
-          : '<p class="rbp-hint" style="text-align:center;padding:18px 0">Ninguém comentou ainda. Seja a primeira pessoa!</p>';
-        onCount && onCount(list.length);
+        const kids = new Map(); for (const c of list) if (c.parentId) (kids.get(c.parentId) || kids.set(c.parentId, []).get(c.parentId)).push(c);
+        box.innerHTML = list.filter(c => !c.parentId).map(c => {
+          const rs = kids.get(c.id) || [], open = rs.length && isOpen(c);
+          return `<div class="rbf-th${open ? ' is-open' : ''}">${cmRow(c, rs.length)}${open ? `<div class="rbf-cm-rs">${rs.map(r => cmRow(r, null)).join('')}</div>` : ''}
+            ${rs.length ? `<button type="button" class="rbf-cm-more" data-cmore="${c.id}" aria-expanded="${Boolean(open)}">${open ? 'Ocultar respostas' : `Ver ${rs.length} ${rs.length === 1 ? 'resposta' : 'respostas'}`}</button>` : ''}</div>`;
+        }).join('') || '<p class="rbp-hint" style="text-align:center;padding:18px 0">Ninguém comentou ainda. Seja a primeira pessoa!</p>';
+        onCount && onCount(list.filter(c => !c.hidden).length);
       };
-      const load = () => call('GET', `/api/comments?post=${postId}`).then(r => { const same = JSON.stringify(r.comments) === JSON.stringify(list); list = r.comments; if (!same || !box.childElementCount) draw(); if (!target) box.scrollTop = box.scrollHeight; })
-        .catch(ex => { if (!list) box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
-      if (list) draw(); else box.innerHTML = WAIT;
+      const load = () => call('GET', `/api/comments?post=${postId}`).then(r => {
+        const same = JSON.stringify(r.comments) === JSON.stringify(list); list = r.comments; if (first) reveal(cid);
+        if (!same || !box.childElementCount) draw();
+        if (first && !one) box.scrollTop = box.scrollHeight; first = false;
+      }).catch(ex => { if (!list) box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+      if (list) { reveal(cid); draw(); } else box.innerHTML = WAIT;
       const ready = load();
+      const target = c => { // para quem vai a resposta (null: comentário novo). Numa resposta, o @ já entra no texto.
+        const old = replyTo?.parentId ? `@${replyTo.handle} ` : ''; if (old && ta.value.startsWith(old)) ta.value = ta.value.slice(old.length);
+        replyTo = c; toBox.hidden = !c; if (!c) return;
+        toBox.querySelector('span').textContent = `Respondendo a ${c.name}`;
+        if (c.parentId && c.handle && !c.mine) ta.value = `@${c.handle} ${ta.value}`;
+      };
       d.addEventListener('click', async e => {
         if (e.target.closest('.rbf-who[data-user]')) { d.close(); return; } // o clique abre o perfil (atalho geral)
-        const row = e.target.closest('[data-c]'); if (!row || !list) return;
-        const c = list.find(x => x.id === Number(row.dataset.c)); if (!c) return;
+        if (e.target.closest('[data-cto-x]')) return target(null);
+        const pick = e.target.closest('[data-at]'); if (pick) return putAt(pick.dataset.at);
+        if (!list) return;
+        const more = e.target.closest('[data-cmore]');
+        if (more) { const c = find(more.dataset.cmore); flip(c); if (!isOpen(c) && replyTo && rootOf(replyTo) === c) target(null); return draw(); }
+        const row = e.target.closest('[data-c]'), c = row && find(row.dataset.c); if (!c || c.hidden) return;
         if (e.target.closest('[data-clike]')) {
+          if (!signedIn()) return needLogin();
           const on = !c.liked; c.liked = on; c.likes += on ? 1 : -1; draw();
           try { c.likes = (await call('PUT', '/api/comments', { commentId: c.id, on })).likes; draw(); } catch (ex) { c.liked = !on; c.likes += on ? -1 : 1; draw(); toast(ex.message); }
+          return;
         }
-        if (e.target.closest('[data-cdel]') && await window.rbPopup({ title: 'Apagar este comentário?', text: 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' })) {
-          try { await call('DELETE', `/api/comments?id=${c.id}`); list = list.filter(x => x !== c); draw(); } catch (ex) { toast(ex.message); }
+        if (e.target.closest('[data-creply]')) { // o balão mostra as respostas e já deixa pronto para responder; de novo, fecha
+          const has = !c.parentId && list.some(x => x.parentId === c.id);
+          if (has && isOpen(c) && replyTo === c) { flip(c, false); target(null); return draw(); }
+          if (has) { flip(c, true); draw(); }
+          target(c); if (!has) ta.focus(); // com respostas para ler, o teclado não sobe por cima delas
+          return;
+        }
+        if (e.target.closest('[data-cquote]')) return openQuote({ ...c, kind: 'comment' }, () => { c.reposts++; draw(); });
+        if (e.target.closest('[data-cdots]')) {
+          const had = row.querySelector('.rbf-menu'); closeMenus(); if (had) return;
+          row.querySelector('.rbf-cm-top').insertAdjacentHTML('beforeend', `<div class="rbf-menu" role="menu"><button type="button" role="menuitem" data-cdel>Apagar comentário</button></div>`);
+          return row.querySelector('[data-cdel]').focus();
+        }
+        if (e.target.closest('[data-cdel]')) {
+          closeMenus(); const n = list.filter(x => x.parentId === c.id).length;
+          if (!await window.rbPopup({ title: c.parentId ? 'Apagar esta resposta?' : 'Apagar este comentário?', text: n ? 'As respostas a ele também serão apagadas. Não dá para desfazer.' : 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' })) return;
+          try { await call('DELETE', `/api/comments?id=${c.id}`); if (replyTo && (replyTo.id === c.id || replyTo.parentId === c.id)) target(null); list = list.filter(x => x.id !== c.id && x.parentId !== c.id); draw(); load(); } catch (ex) { toast(ex.message); }
         }
       });
+      // Digitou @: sugere na hora quem já está na conversa e completa com a busca de leitores.
+      const atNow = () => /(?:^|[^\w.@])@([a-z0-9._]{0,20})$/i.exec(ta.value.slice(0, ta.selectionStart))?.[1].toLowerCase();
+      const showAt = people => { sug.hidden = !people.length; sug.innerHTML = people.slice(0, 4).map(p => `<button type="button" data-at="${esc(p.handle)}">${av(p, 'sm')}<span><b>${esc(p.name)}</b><small>@${esc(p.handle)}</small></span></button>`).join(''); };
+      const putAt = h => { const at = ta.selectionStart, a = ta.value.slice(0, at).replace(/@[a-z0-9._]*$/i, `@${h} `); ta.value = a + ta.value.slice(at).replace(/^ /, ''); ta.focus(); ta.setSelectionRange(a.length, a.length); showAt([]); };
+      ta.addEventListener('input', () => {
+        const t = atNow(), run = ++asked; if (t === undefined) return showAt([]);
+        const near = [...new Map((list || []).filter(c => c.handle && !c.mine && (c.handle.includes(t) || c.name.toLowerCase().includes(t))).map(c => [c.handle, c])).values()];
+        showAt(near);
+        if (t.length > 1) setTimeout(() => run === asked && call('GET', `/api/social?list=search&q=${encodeURIComponent(t)}`).then(r => { if (run === asked) showAt([...near, ...r.people.filter(p => !p.me && !near.some(n => n.handle === p.handle))]); }).catch(() => {}), 180);
+      });
+      d.addEventListener('keydown', e => { if (e.key === 'Escape' && !sug.hidden) { e.preventDefault(); showAt([]); } });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         if (!signedIn()) return needLogin();
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
-        try { await call('POST', '/api/comments', { postId, body: f.body.value.trim() }); f.body.value = ''; await load(); if (target) box.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-        catch (ex) { err.textContent = ex.message; err.hidden = false; }
+        try {
+          const { id } = await call('POST', '/api/comments', { postId, body: ta.value.trim(), parentId: replyTo?.id });
+          asked++; showAt([]); target(null); ta.value = '';
+          await load(); reveal(id); draw();
+          box.querySelector(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
       });
       return ready;
@@ -332,7 +409,7 @@
         const c = d.querySelector(`[data-c="${cid}"]:not(.is-target)`); if (!c) return;
         c.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); c.classList.add('is-target');
       }, calm ? 0 : 350);
-      const ready = comments(d, t.id, n => { const c = cur(); if (c && c.comments !== n) { c.comments = n; L.render(); } }, true, t.comments);
+      const ready = comments(d, t.id, n => { const c = cur(); if (c && c.comments !== n) { c.comments = n; L.render(); } }, { cid, count: t.comments, one: true });
       show(); ready.then(show); // de novo se o comentário só chegou agora
     });
   }
@@ -361,6 +438,7 @@
     const who = `<b>${esc(n.name)}</b>`, what = n.title ? `<q>${esc(snip(n.title, 50))}</q>` : n.postBody ? `<q>${esc(snip(n.postBody, 50))}</q>` : '';
     return { follow_request: `${who} pediu para seguir você`, follow: `${who} começou a seguir você`, like: `${who} curtiu seu post ${what}`, repost: `${who} repostou seu post ${what}`,
       quote: `${who} repostou com comentário: <q>${esc(snip(n.text))}</q>`, comment: `${who} comentou: <q>${esc(snip(n.text))}</q>`,
+      mention: `${who} mencionou você em um comentário: <q>${esc(snip(n.text, 40))}</q>`, reply: `${who} respondeu seu comentário: <q>${esc(snip(n.text, 40))}</q>`, comment_quote: `${who} repostou seu comentário: <q>${esc(snip(n.text, 40))}</q>`,
       comment_like: `${who} curtiu seu comentário <q>${esc(snip(n.text, 50))}</q>` }[n.type] || who;
   }
   // Hoje, últimas 24 horas (o que é de ontem) e o resto. Pedidos para seguir ficam no topo até serem respondidos.
