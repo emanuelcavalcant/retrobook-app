@@ -116,7 +116,9 @@ const cartas = a => !a.tem ? [['verso', 0]] : a.tipo === 'q' ? Array.from({ leng
 const tile = (a, { barra = false, attr = '' } = {}) => { const prox = a.m?.[a.g];
   const sub = a.tipo === 's' && !a.tem ? a.dica : a.tem ? GR[a.g] : `${nf(a.v)} de ${nf(a.m[0])}`;
   return `<button type="button" class="rba-t${a.tem ? '' : ' is-off'}" data-rba="${a.k}" ${attr}><span class="rba-fan" data-n="${esc(JSON.stringify(cartas(a).slice(0, 2)))}"></span><b>${esc(a.nome)}</b><small>${esc(sub)}</small>${barra && prox ? `<span class="rba-bar" role="img" aria-label="${nf(a.v)} de ${nf(prox)}"><i style="width:${Math.min(100, a.v / prox * 100)}%"></i></span>` : ''}</button>`; };
-const ajustar = r => r.querySelectorAll('.rba-fan[data-n]').forEach(f => { if (f.clientWidth) f.innerHTML = lequeHTML(JSON.parse(f.dataset.n), f.clientWidth, f.clientHeight - 2); });
+// Brilho na carta da frente das que a pessoa tem. Fica por cima, fora da carta: a sombra dela não é refeita a cada quadro.
+const ajustar = r => r.querySelectorAll('.rba-fan[data-n]').forEach(f => { if (!f.clientWidth) return; f.innerHTML = lequeHTML(JSON.parse(f.dataset.n), f.clientWidth, f.clientHeight - 2);
+  if (!f.closest('.is-off')) f.insertAdjacentHTML('beforeend', `<span class="rba-sw" style="${f.firstElementChild.getAttribute('style')}"><i></i></span>`); });
 
 // Janela da animação e os desenhos que as cartas usam: entram na página uma vez só.
 const defs = () => { if ($('df')) return; const s = document.createElement('div'); s.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="rba-df">${DEFS}</defs></svg>`; document.body.append(s.firstChild); };
@@ -314,6 +316,7 @@ function escolher() {
   g.onclick = e => { const t = e.target.closest('[data-rba]'); if (!t) return; const k = t.dataset.rba; if (sel.includes(k)) sel = sel.filter(x => x !== k); else if (sel.length < 3) sel.push(k); else return; t.setAttribute('aria-pressed', sel.includes(k)); ok.disabled = !sel.length; };
   ok.onclick = async () => { ok.disabled = true; const r = await gravar({ picks: sel }).catch(() => null); if (r?.ok) { minhas = { ...minhas, picks: sel }; guardar(); d.close(); redesenha(); } else { err.textContent = 'Não foi possível salvar. Tente de novo.'; err.hidden = false; ok.disabled = false; } };
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); ajustar(d);
+  d.tabIndex = -1; d.focus(); // senão o navegador contorna a primeira carta, e ela parece escolhida
 }
 
 const LAPIS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
