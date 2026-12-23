@@ -1240,6 +1240,28 @@
     });
   });
   const oops = (text, title = 'Algo deu errado') => window.rbPopup({ title, text });
+  // Termos e privacidade numa janela, nas cores da pessoa. O texto vem de privacidade.html, que continua valendo como página: mudou lá, muda aqui.
+  let legalRun = null;
+  const loadLegal = () => legalRun ||= fetch('/privacidade').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => {
+    const m = new DOMParser().parseFromString(t, 'text/html').querySelector('main'), h1 = m.querySelector('h1'), title = h1.textContent;
+    m.querySelector('.back').remove(); h1.remove();
+    m.querySelectorAll('h2, h3').forEach(h => { const n = document.createElement(h.matches('h2') ? 'h4' : 'h5'); if (h.id) n.dataset.sec = h.id; n.textContent = h.textContent; h.replaceWith(n); });
+    m.querySelectorAll('nav a').forEach(l => { const b = document.createElement('button'); b.type = 'button'; b.dataset.to = l.hash.slice(1); b.textContent = l.textContent; l.replaceWith(b); });
+    return { title, html: m.innerHTML };
+  }).catch(e => { legalRun = null; throw e; });
+  setTimeout(() => loadLegal().catch(() => {}), 4000); // já deixa pronto, para abrir na hora
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href="/privacidade"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    loadLegal().then(({ title, html }) => {
+      const d = openDialog(title, `<div class="rba-xp rbp-legal-dlg"><div class="rba-head"><h3>${esc(title)}</h3>${X_BTN}</div>${html}<button type="button" class="gf-pill" data-close>Entendi</button></div>`);
+      d.addEventListener('click', ev => {
+        if (ev.target === d) return d.close();
+        const to = ev.target.closest('[data-to]'); if (to) d.querySelector(`[data-sec="${to.dataset.to}"]`).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      });
+      d.tabIndex = -1; d.focus(); d.scrollTop = 0;
+    }).catch(() => { location.href = a.href; });
+  });
   const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
   // Cores: o aparelho guarda uma cópia (a página abre já com elas) e a conta leva para os outros navegadores.
