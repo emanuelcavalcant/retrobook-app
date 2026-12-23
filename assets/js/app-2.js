@@ -253,9 +253,10 @@
         <p class="rbp-sub">${first()} ainda não importou as leituras.</p></section>` + shelvesWrap();
     }
     if (none) return (guideCard() ? '' : emptyShelf()) + shelvesWrap(); // os primeiros passos, no topo do perfil, já pedem os livros
-    const seg = `<div class="rbp-seg" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Minhas sagas']].map(([v, l]) =>
+    const seg = `<div class="rbp-seg is-tres" role="tablist" aria-label="Estante">${[['all', 'Estante'], ['sagas', 'Minhas sagas'], ['awards', 'Conquistas']].map(([v, l]) =>
       `<button type="button" role="tab" data-rbp-action="shelf-view" data-v="${v}" aria-selected="${shelfView === v}">${l}</button>`).join('')}</div>`;
     if (shelfView === 'sagas') return seg + sagasPanel(read, reading) + (books.length ? '' : shelvesWrap());
+    if (shelfView === 'awards') return seg + (window.rbAwards?.panel(other?.handle, first()) || '');
     let html = seg; const blocks = {};
     if (reading.length) {
       const live = liveNow(), liveBook = live && reading.find(b => bookKey(b) === live.bookKey); // o livro do Foco vem primeiro
@@ -2821,7 +2822,7 @@
           <div class="rbp-id-top">
           <${now ? `button type="button" data-rbp-action="story" aria-label="${other ? `Ver o story de ${esc(P.name || P.handle)}` : 'Ver o seu story'}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
             ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
-            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div></${now ? 'button' : 'div'}>
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div>${locked ? '' : window.rbAwards?.badge(other?.handle) || ''}</${now ? 'button' : 'div'}>
             ${streak ? `<p class="rbp-fire">${window.rbFlame?.svg || ''}<span><b>${fmt(streak)} ${streak === 1 ? 'dia' : 'dias'}</b><small>lendo sem parar</small></span></p>` : ''}
           </div>
           <div class="rbp-who">
@@ -2842,12 +2843,13 @@
             : '<button type="button" class="rbp-chipbtn on" data-rbp-action="pick-handle">Escolher meu @usuário</button>'}<button type="button" class="rbp-chipbtn rbp-dots" data-rbp-action="menu" aria-haspopup="menu" aria-label="Mais opções" title="Mais opções"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
         </div>
       </section>
-      ${!other && readings.some(b => b.year === window.rbOursYear()) ? `<button type="button" class="rb-ours" data-rbp-action="ours"><span class="rb-ours-t"><small>Novo</small><b>Nossa Retrospectiva</b><span>Seu ${window.rbOursYear()} em livros</span></span><span class="rb-ours-books" aria-hidden="true"><i></i><i></i><i></i></span></button>` : ''}
+      ${locked ? '' : window.rbAwards?.highlights(other?.handle) || ''}
       ${locked ? `<div class="rbp-private">${LOCK}<h3>Este perfil é privado</h3><p>${other.requested ? `Seu pedido foi enviado. Quando @${esc(other.handle)} aceitar, as leituras aparecem aqui.` : `Peça para seguir @${esc(other.handle)} e ver a estante, as resenhas e as leituras.`}</p></div>` : `<div class="rbp-tabs" role="tablist">
         ${PROFILE_TABS.map(([k, label, icon]) => `<button type="button" role="tab" aria-selected="${activeTab === k}" aria-label="${label}" title="${label}" data-rbp-tab="${k}">${icon}<span>${label}</span></button>`).join('')}
       </div>
       <div class="rbp-panel" role="tabpanel">${activeTab === 'shelf' ? shelfPanel(books, read, reading) : activeTab === 'reviews' ? reviewsPanel(read) : activeTab === 'reposts' ? '<div class="rbf-list" id="rbpReposts"></div>' : activeTab === 'mine' ? '<div class="rbf-list" id="rbpMine"></div>' : statsPanel(books, read)}</div>`}`;
     if (locked) return;
+    window.rbAwards?.mount($('rbProfile'), other?.handle, renderProfile);
     landBooks();
     if (activeTab === 'reposts' && window.rbMountReposts) window.rbMountReposts($('rbpReposts'), other?.handle);
     if (activeTab === 'mine' && window.rbMountMine) window.rbMountMine($('rbpMine'), other?.handle);
@@ -3129,7 +3131,6 @@
     if (action === 'more') { showAllRead = !showAllRead; renderProfile(); }
     if (GUIDE_DO[action]) GUIDE_DO[action]();
     if (action === 'reload-reviews') { reviewsError = false; renderProfile(); }
-    if (action === 'ours') window.rbOpenOurs();
     if (action === 'menu') toggleProfileMenu(e.target.closest('[data-rbp-action]'));
     if (action === 'settings') openSettings();
     if (action === 'people') openPeople(me.handle, e.target.closest('[data-list]').dataset.list);

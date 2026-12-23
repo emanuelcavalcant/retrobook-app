@@ -1,0 +1,84 @@
+// Conquistas e nível: só as contas, sem banco (as rotas ficam em api/achievements.js). Testes: tests/conquistas.test.js
+export const GOALS = { livros: [5, 25, 100, 300], paginas: [1000, 10000, 50000, 150000], chama: [7, 30, 100, 365], generos: [3, 6, 10, 15], autor: [3, 5, 7, 15], autores: [10, 30, 75, 150], sagas: [1, 3, 10, 25], foco: [5, 25, 100, 500], critica: [1, 10, 50, 150] };
+export const GRANTED = ['beta']; // só entram pelo banco, dadas a uma pessoa
+export const SECRETS = ['anonovo', 'fenix', 'natal', 'dose', 'semculpa', 'coracao', 'implacavel', 'az', 'obsessao'];
+export const isKind = k => k in GOALS || GRANTED.includes(k) || SECRETS.includes(k);
+const GRADE_XP = [25, 75, 200, 500], SECRET_XP = 150;
+
+export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const NO_AUTHOR = /^(varios( autores)?|autor(a)? desconhecid[oa]|desconhecid[oa]|anonimo|n a|)$/;
+export const xpFor = n => 80 * n * n; // XP para chegar ao nível n
+export const levelOf = xp => Math.min(50, Math.max(1, Math.floor(Math.sqrt(xp / 80))));
+
+// Maior sequência de dias seguidos, e se houve volta: 30 dias ou mais sem ler e depois 7 seguidos.
+export function runs(days) {
+  let best = 0, run = 0, prev = null, back = false, phoenix = false;
+  for (const t of [...new Set(days)].map(d => Date.parse(d) / 864e5).filter(Number.isFinite).sort((a, b) => a - b)) {
+    if (prev !== null && t === prev + 1) run++; else { back = prev !== null && t - prev > 30; run = 1; }
+    if (back && run >= 7) phoenix = true;
+    best = Math.max(best, run); prev = t;
+  }
+  return { best, phoenix };
+}
+
+// books: user_library. days: AAAA-MM-DD. seconds: total do Foco. reviews: [{title, author, rating, body}]. abandoned: [{title, author}].
+export function measure({ books = [], days = [], seconds = 0, reviews = [], abandoned = [] }) {
+  const key = b => `${norm(b.title)}|${norm(b.author)}`, left = new Set(abandoned.map(key)), rate = new Map(reviews.map(r => [key(r), r.rating]));
+  const list = books.filter(b => !left.has(key(b))), read = list.filter(b => b.status === 'read' || b.past?.length);
+  // Cada leitura terminada: as antigas (past) e a de agora, se já acabou.
+  const readings = list.flatMap(b => [...(b.past || []).map(p => ({ b, date: p.date })), ...(b.status === 'read' ? [{ b, date: b.date }] : [])]);
+  const authors = new Map(), genres = new Set(), letters = new Set(), onDay = new Map(), sagas = new Map();
+  for (const b of read) {
+    const a = norm(b.author), g = norm(b.genre), l = norm(b.title)[0];
+    if (!NO_AUTHOR.test(a)) { const x = authors.get(a) || authors.set(a, { name: b.author, n: 0 }).get(a); x.n++; }
+    if (g) genres.add(g);
+    if (/[a-z]/.test(l || '')) letters.add(l);
+    // shortcut: usa a saga gravada no livro; volumes corrigidos à mão e sagas criadas por leitores não entram. Passar a conta de Minhas sagas para cá se fizer falta.
+    if (b.saga?.id && b.saga.total > 1 && b.saga.pos >= 1) { const s = sagas.get(b.saga.id) || sagas.set(b.saga.id, { total: 0, pos: new Set() }).get(b.saga.id); s.total = Math.max(s.total, b.saga.total); s.pos.add(b.saga.pos); }
+  }
+  for (const r of readings) if (/^\d{2}\/\d{2}\/\d{4}$/.test(r.date || '')) (onDay.get(r.date) || onDay.set(r.date, new Set()).get(r.date)).add(key(r.b));
+  const top = [...authors.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'pt-BR'))[0], { best, phoenix } = runs(days), rating = b => rate.get(key(b)) || b.rating || 0;
+  const written = reviews.filter(r => String(r.body || '').trim()).length;
+  const values = {
+    livros: read.length, paginas: readings.reduce((s, r) => s + (r.b.pages || 0), 0), chama: best, generos: genres.size, autor: top?.n || 0, autores: authors.size,
+    sagas: [...sagas.values()].filter(s => s.pos.size >= s.total).length, foco: Math.floor(seconds / 3600), critica: written,
+  };
+  const secret = {
+    anonovo: days.some(d => d.endsWith('-01-01')), natal: days.some(d => d.endsWith('-12-25')), fenix: phoenix, dose: [...onDay.values()].some(s => s.size > 1), semculpa: abandoned.length > 0,
+    coracao: read.filter(b => rating(b) === 5).length >= 20, implacavel: reviews.some(r => r.rating === .5) || read.some(b => rating(b) === .5), az: letters.size >= 20,
+    obsessao: list.some(b => (b.past?.length || 0) + (b.status === 'read') >= 3),
+  };
+  return { values, author: top?.name || '', secrets: SECRETS.filter(k => secret[k]), base: values.paginas + readings.length * 50 + new Set(days).size * 5 + written * 20 + values.sagas * 200 };
+}
+
+// Junta o que a pessoa tem agora com o que já estava guardado (rows): conquista ganha não some se um livro for apagado.
+export function combine(m, rows = []) {
+  const had = new Map(rows.filter(r => isKind(r.kind)).map(r => [`${r.kind}:${r.grade}`, r])), fresh = [], items = [];
+  const add = (kind, grade, note = null) => { if (!had.has(`${kind}:${grade}`)) fresh.push({ kind, grade, note }); };
+  for (const [k, goals] of Object.entries(GOALS)) {
+    const now = goals.filter(n => m.values[k] >= n).length;
+    for (let g = 1; g <= now; g++) add(k, g, k === 'autor' ? m.author : null);
+    const g = Math.max(now, ...rows.filter(r => r.kind === k).map(r => r.grade)), kept = g > now && had.get(`${k}:${g}`);
+    items.push({ k, g, v: Math.max(m.values[k], goals[g - 1] || 0), ...(k === 'autor' ? { author: (kept && kept.note) || m.author } : {}) });
+  }
+  for (const k of SECRETS) { if (m.secrets.includes(k)) add(k, 1); if (m.secrets.includes(k) || had.has(`${k}:1`)) items.push({ k, g: 1 }); }
+  for (const k of GRANTED) if (had.has(`${k}:1`)) items.push({ k, g: 1 });
+  const xp = m.base + items.reduce((s, i) => s + (i.k in GOALS ? GRADE_XP.slice(0, i.g).reduce((a, b) => a + b, 0) : SECRETS.includes(i.k) ? SECRET_XP : 0), 0);
+  return { items, fresh, xp, level: levelOf(xp) };
+}
+
+// Para quem visita: a secreta vira "s0", "s1"... sem dizer qual é. picks acompanha a troca.
+export function forVisitors(items, picks) {
+  const alias = new Map(items.filter(i => SECRETS.includes(i.k)).map((i, n) => [i.k, `s${n}`]));
+  return { items: items.filter(i => i.g).map(i => alias.has(i.k) ? { k: alias.get(i.k), g: 1 } : i), picks: picks.map(k => alias.get(k) || k) };
+}
+// Da mais importante para a menos: rara, Diamante, Ouro, secreta, Prata, Bronze. Empate: a que passou mais da meta do grau.
+const weight = i => GRANTED.includes(i.k) ? 6 : SECRETS.includes(i.k) ? 2.5 : i.g;
+const over = i => GOALS[i.k] ? i.v / GOALS[i.k][i.g - 1] : 0;
+export const byWeight = items => items.filter(i => i.g).sort((a, b) => weight(b) - weight(a) || over(b) - over(a));
+// Destaques: os escolhidos que a pessoa ainda tem; sem escolha, os 3 mais importantes (mudam sozinhos conforme ela ganha outros).
+export function picksOf(saved, items) {
+  let list = []; try { list = JSON.parse(saved || '[]'); } catch {}
+  const have = items.filter(i => i.g), ok = (Array.isArray(list) ? list : []).filter(k => have.some(i => i.k === k)).slice(0, 3);
+  return ok.length ? ok : byWeight(items).slice(0, 3).map(i => i.k);
+}

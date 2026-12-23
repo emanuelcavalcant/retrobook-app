@@ -1067,7 +1067,6 @@ function getTodayFormatted() {
   }
   // A edição da Nossa Retrospectiva, com Story, carrossel e feed: a de 2026 vale até novembro de 2027; em dezembro de 2027 entra a de 2027.
   const oursEdition = (now = new Date()) => now.getFullYear() - (now.getMonth() === 11 ? 0 : 1);
-  window.rbOursYear = oursEdition;
   // O ano na tela: o escolhido, se já terminou; senão o da edição. Os anos antes da edição têm só o Story.
   const isOursYear = y => Number(y) > 0 && Number(y) <= oursEdition();
   const oursYear = () => (isOursYear(state.selectedYear) ? Number(state.selectedYear) : oursEdition());
@@ -6446,7 +6445,6 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
 
   // Estúdio com login: a retrospectiva sai das leituras salvas na conta (a mesma estante do Perfil).
   window.rbStudioArt = occasion => { switchAppView('studio'); loadAccountInStudio(occasion); };
-  window.rbOpenOurs = () => { switchAppView('studio'); loadAccountInStudio('ours', null, 'story', oursEdition()); };
   async function loadAccountInStudio(occasion, index = null, format = 'story', oursOf = null) { // oursOf: ano da Nossa Retrospectiva, sem perguntar
     if (occasion === 'ours') { // completa o lugar de cada livro na saga antes de montar; se falhar, segue sem a saga
       showBusyModal('Montando sua retrospectiva...', 'Conferindo as sagas que você leu...', 6);

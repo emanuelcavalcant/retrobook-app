@@ -3,6 +3,7 @@ import { deleteImage } from '../_images.js';
 import { noBookDays } from './books.js';
 import { noFocus } from './focus.js';
 import { noSagaVols } from './saga-vols.js';
+import { noAwards } from './achievements.js';
 
 // POST /api/clear {confirm: 'LIMPAR'} -> apaga os dados de leitura da pessoa:
 // estante salva na conta, páginas corrigidas, capas trocadas, dias de leitura, resenhas, estantes (Quero ler e listas)
@@ -23,6 +24,8 @@ export async function clearReading(env, id) {
   await DB.prepare('DELETE FROM book_days WHERE user_id = ?').bind(id).run().catch(noBookDays);
   await DB.prepare('DELETE FROM focus_sessions WHERE user_id = ?').bind(id).run().catch(noFocus);
   await DB.prepare('DELETE FROM saga_vols WHERE user_id = ?').bind(id).run().catch(noSagaVols);
+  await DB.prepare("DELETE FROM achievements WHERE user_id = ? AND kind <> 'beta'").bind(id).run().catch(noAwards); // a que foi dada à pessoa não depende da leitura
+  await DB.prepare('DELETE FROM achievement_state WHERE user_id = ?').bind(id).run().catch(noAwards);
   await DB.batch([
     DB.prepare('DELETE FROM user_library WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM book_edits WHERE user_id = ?').bind(id),

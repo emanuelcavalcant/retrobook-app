@@ -55,6 +55,7 @@ export async function deleteAccount(env, id) {
     'DELETE FROM focus_live WHERE user_id = ?1',
     'UPDATE custom_sagas SET user_id = NULL WHERE user_id = ?1', // a saga criada continua para os outros leitores, sem o nome de quem criou
     'DELETE FROM user_theme WHERE user_id = ?1',
+    'DELETE FROM achievements WHERE user_id = ?1',
     'DELETE FROM handle_history WHERE user_id = ?1',
     'DELETE FROM user_logins WHERE user_id = ?1',
   ]) await run(sql);

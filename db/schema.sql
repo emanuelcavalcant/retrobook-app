@@ -104,3 +104,9 @@ CREATE TABLE IF NOT EXISTS focus_live (user_id INTEGER PRIMARY KEY REFERENCES us
 -- Logins extras da mesma conta (outra conta Google ou o Facebook), ligados em Configurações (migrate-017).
 CREATE TABLE IF NOT EXISTS user_logins (sub TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, email TEXT, created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_user_logins_user ON user_logins(user_id);
+
+-- Conquistas e nível (functions/_conquistas.js)
+-- kind: qual conquista (lista em functions/_conquistas.js). grade: 1 Bronze, 2 Prata, 3 Ouro, 4 Diamante (raras e secretas: sempre 1). seen 0 = a animação ainda não apareceu.
+CREATE TABLE IF NOT EXISTS achievements (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, grade INTEGER NOT NULL DEFAULT 1, note TEXT, seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, kind, grade));
+-- picks: os 3 destaques do perfil (JSON). level: maior nível já mostrado.
+CREATE TABLE IF NOT EXISTS achievement_state (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, picks TEXT, level INTEGER NOT NULL DEFAULT 1);

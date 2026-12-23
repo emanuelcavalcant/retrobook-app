@@ -1,0 +1,50 @@
+// Conquistas: contas, o que fica guardado e o que o visitante recebe. Roda com: node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { measure, combine, forVisitors, picksOf, runs, levelOf } from '../functions/_conquistas.js';
+
+const book = (title, author, o = {}) => ({ title, author, status: 'read', pages: 100, ...o });
+const seq = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10));
+const item = (c, k) => c.items.find(i => i.k === k);
+
+test('maior sequência e Fênix', () => {
+  assert.deepEqual(runs(seq('2026-01-01', 7)), { best: 7, phoenix: false });
+  assert.deepEqual(runs([...seq('2026-01-01', 2), ...seq('2026-03-01', 7)]), { best: 7, phoenix: true });
+  assert.equal(runs([...seq('2026-01-01', 2), ...seq('2026-01-20', 7)]).phoenix, false);
+});
+test('Discípulo segue o autor mais lido, com 3, 5, 7 e 15 livros', () => {
+  const m = measure({ books: [1, 2, 3, 4, 5].map(n => book(`A${n}`, 'Agatha Christie')).concat(book('X', 'Outro')) }), c = combine(m);
+  assert.deepEqual(item(c, 'autor'), { k: 'autor', g: 2, v: 5, author: 'Agatha Christie' });
+  assert.equal(item(c, 'autores').v, 2);
+});
+test('abandonado não conta como lido e libera Sem Culpa', () => {
+  const m = measure({ books: [book('A', 'B')], abandoned: [{ title: 'A', author: 'B' }] });
+  assert.equal(m.values.livros, 0); assert.deepEqual(m.secrets, ['semculpa']);
+});
+test('releitura: soma as páginas, o livro conta uma vez, e três leituras dão Obsessão', () => {
+  const m = measure({ books: [book('A', 'B', { past: [{ date: '01/02/2025' }, { date: '01/02/2024' }] })] });
+  assert.equal(m.values.livros, 1); assert.equal(m.values.paginas, 300); assert.ok(m.secrets.includes('obsessao'));
+});
+test('saga só conta com todos os volumes', () => {
+  const s = pos => ({ saga: { id: 9, pos, total: 2 } });
+  assert.equal(measure({ books: [book('A', 'B', s(1))] }).values.sagas, 0);
+  assert.equal(measure({ books: [book('A', 'B', s(1)), book('C', 'B', s(2))] }).values.sagas, 1);
+});
+test('conquista guardada não some quando o livro é apagado', () => {
+  const c = combine(measure({}), [{ kind: 'autor', grade: 1, note: 'Agatha Christie' }, { kind: 'autor', grade: 2, note: 'Agatha Christie' }, { kind: 'natal', grade: 1 }, { kind: 'beta', grade: 1 }, { kind: 'inventada', grade: 1 }]);
+  assert.deepEqual(item(c, 'autor'), { k: 'autor', g: 2, v: 5, author: 'Agatha Christie' });
+  assert.ok(item(c, 'natal') && item(c, 'beta')); assert.equal(item(c, 'inventada'), undefined); assert.equal(c.fresh.length, 0);
+});
+test('visitante não descobre qual é a secreta', () => {
+  const c = combine(measure({ days: ['2026-12-25'] })), v = forVisitors(c.items, ['natal']);
+  assert.deepEqual(v.picks, ['s0']); assert.ok(!JSON.stringify(v).includes('natal'));
+});
+test('destaque salvo que a pessoa não tem é ignorado', () => {
+  const items = [{ k: 'livros', g: 2 }, { k: 'foco', g: 0 }];
+  assert.deepEqual(picksOf('["foco","livros"]', items), ['livros']); assert.deepEqual(picksOf('quebrado', items), ['livros']);
+});
+test('sem escolha, destaca as 3 mais importantes; com escolha, respeita', () => {
+  const items = [{ k: 'livros', g: 3, v: 146 }, { k: 'paginas', g: 2, v: 44274 }, { k: 'autor', g: 3, v: 14 }, { k: 'foco', g: 0, v: 0 }, { k: 'dose', g: 1 }, { k: 'beta', g: 1 }];
+  assert.deepEqual(picksOf(null, items), ['beta', 'autor', 'livros']); assert.deepEqual(picksOf('["dose"]', items), ['dose']);
+});
+test('níveis', () => assert.deepEqual([0, 2000, 8000, 32000, 1e7].map(levelOf), [1, 5, 10, 20, 50]));
