@@ -319,6 +319,24 @@ function escolher() {
   d.tabIndex = -1; d.focus(); // senão o navegador contorna a primeira carta, e ela parece escolhida
 }
 
+// Como funciona o XP. Os valores são os de functions/_conquistas.js (base, GRADE_XP e SECRET_XP): mudou lá, muda aqui.
+function explicar() {
+  const d = document.createElement('dialog'), n = minhas.level, atual = TITULOS.find(([m]) => n >= m)[0]; d.className = 'rbp-dialog'; d.setAttribute('aria-labelledby', 'rba-xh');
+  const linhas = x => `<dl>${x.map(([a, b, v]) => `<div><dt>${a}<small>${b}</small></dt><dd>+${v}</dd></div>`).join('')}</dl>`;
+  d.innerHTML = `<div class="rba-xp"><div class="rba-head"><h3 id="rba-xh">Como funciona o XP?</h3><button type="button" class="rbp-x" data-ok aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p>XP são os pontos que você ganha por ler. Quanto mais XP, maior o seu nível. Tudo é somado sozinho, com o que você registra no RetroBook.</p>
+    <h4>O que dá XP</h4>${linhas([['Cada página lida', 'Entra quando você conclui o livro', 1], ['Concluir um livro', 'Releitura também conta', 50], ['Cada dia de leitura', 'Basta registrar que leu naquele dia', 5], ['Escrever uma resenha', 'Só a nota, sem texto, não conta', 20], ['Completar uma saga', 'Todos os volumes lidos. Sagas criadas por leitores não contam', 200]])}
+    <p class="rba-xe"><b>Exemplo:</b> um livro de 300 páginas, lido em 10 dias e com resenha, dá 300 + 50 + 50 + 20 = <b>420 XP</b>.</p>
+    <h4>Conquistas também dão XP</h4>${linhas([['Bronze', '', 25], ['Prata', '', 75], ['Ouro', '', 200], ['Diamante', '', 500], ['Secreta', '', 150]])}
+    <p>Cada grau soma com o anterior: quem chega ao Ouro ganhou 25 + 75 + 200 = 300 XP. As insígnias de edição limitada, como a Beta Tester, não dão XP.</p>
+    <h4>Os níveis</h4><p>São 50 níveis, e cada um pede um pouco mais que o anterior. No caminho, seu título muda:</p>
+    <ol>${[...TITULOS].reverse().map(([m, t]) => `<li${m === atual ? ' aria-current="true"' : ''}><span>${t}${m === atual ? '<small>Você está aqui</small>' : ''}</span><small>${m ? `Nível ${m}, ${nf(xpDe(m))} XP` : 'Nível 1'}</small></li>`).join('')}</ol>
+    <h4>Bom saber</h4><ul><li>O tempo no Foco não vira XP direto, mas conta para a conquista Mestre do Foco.</li><li>Se você apagar um livro ou mandar para Abandonados, o XP dele sai. As conquistas que você já ganhou ficam.</li></ul>
+    <button type="button" class="gf-pill" data-ok>Entendi</button></div>`;
+  d.onclick = e => { if (e.target === d || e.target.closest('[data-ok]')) d.close(); };
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); d.tabIndex = -1; d.focus(); d.scrollTop = 0;
+}
+
 const LAPIS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
 window.rbAwards = {
   // Perfil de outra pessoa: vem junto com a estante e as resenhas, para o perfil já abrir completo.
@@ -331,7 +349,7 @@ window.rbAwards = {
   panel: (handle, nome) => { const d = dados(handle); if (!d) return '<section class="rbp-card"><p class="rbp-sub" role="status">Carregando as conquistas…</p></section>';
     const l = lista(d, !!handle), de = t => l.filter(a => a.tipo === t), q = de('q'), r = de('r'), s = de('s'), n = x => x.filter(a => a.tem).length, op = { barra: !handle };
     const caixa = (h, x) => x.length ? `<section class="rbp-card rba" data-rba-box><h3>${h}</h3><div class="rba-grid">${x.map(a => tile(a, op)).join('')}</div></section>` : '';
-    const nivel = `<section class="rbp-card rba-lv"><h3>Nível ${d.level}, ${titulo(d.level)}</h3>${handle ? '' : d.level < 50 ? `<div class="rbp-bar"><i style="width:${Math.max(0, Math.min(100, (d.xp - d.from) / (d.to - d.from) * 100))}%"></i></div><p class="rbp-sub">${nf(d.xp)} de ${nf(d.to)} XP. Faltam ${nf(d.to - d.xp)} para o nível ${d.level + 1}.</p>` : `<p class="rbp-sub">${nf(d.xp)} XP. Você chegou ao nível mais alto.</p>`}</section>`;
+    const nivel = `<section class="rbp-card rba-lv"><h3>Nível ${d.level}, ${titulo(d.level)}</h3>${handle ? '' : d.level < 50 ? `<div class="rbp-bar"><i style="width:${Math.max(0, Math.min(100, (d.xp - d.from) / (d.to - d.from) * 100))}%"></i></div><p class="rbp-sub">${nf(d.xp)} de ${nf(d.to)} XP. Faltam ${nf(d.to - d.xp)} para o nível ${d.level + 1}.</p>` : `<p class="rbp-sub">${nf(d.xp)} XP. Você chegou ao nível mais alto.</p>`}${handle ? '' : '<button type="button" class="rba-xpq" data-rba-xp>Como funciona o XP?</button>'}</section>`;
     if (handle && !l.length) return nivel + `<section class="rbp-card"><p class="rbp-sub">${nome} ainda não ganhou conquistas.</p></section>`;
     return nivel + caixa(handle ? `${n(q)} ${n(q) === 1 ? 'conquista' : 'conquistas'}` : `${n(q)} de ${q.length} conquistas`, q) + caixa('Edição limitada', r) + caixa(handle ? `${s.length} ${s.length === 1 ? 'secreta' : 'secretas'}` : `${n(s)} de ${s.length} secretas`, s); },
   // Chamado no fim de cada desenho do perfil. handle: perfil de outra pessoa, ou null no seu.
@@ -343,6 +361,7 @@ window.rbAwards = {
 };
 document.addEventListener('click', e => {
   if (e.target.closest('[data-rba-pick]')) return escolher();
+  if (e.target.closest('[data-rba-xp]')) return explicar();
   const t = e.target.closest('[data-rba-box] [data-rba]'); if (!t) return;
   const d = delas.handle ? delas.d : minhas, a = d && lista(d, !!delas.handle).find(x => x.k === t.dataset.rba); if (a) abrir(a, !!delas.handle);
 });
