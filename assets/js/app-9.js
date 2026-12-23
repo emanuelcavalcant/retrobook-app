@@ -116,9 +116,9 @@ const cartas = a => !a.tem ? [['verso', 0]] : a.tipo === 'q' ? Array.from({ leng
 const tile = (a, { barra = false, attr = '' } = {}) => { const prox = a.m?.[a.g];
   const sub = a.tipo === 's' && !a.tem ? a.dica : a.tem ? GR[a.g] : `${nf(a.v)} de ${nf(a.m[0])}`;
   return `<button type="button" class="rba-t${a.tem ? '' : ' is-off'}" data-rba="${a.k}" ${attr}><span class="rba-fan" data-n="${esc(JSON.stringify(cartas(a).slice(0, 2)))}"></span><b>${esc(a.nome)}</b><small>${esc(sub)}</small>${barra && prox ? `<span class="rba-bar" role="img" aria-label="${nf(a.v)} de ${nf(prox)}"><i style="width:${Math.min(100, a.v / prox * 100)}%"></i></span>` : ''}</button>`; };
-// Brilho na carta da frente das que a pessoa tem. Fica por cima, fora da carta: a sombra dela não é refeita a cada quadro.
+// Brilho na carta da frente das que a pessoa tem. Dentro da carta, para balançar junto (CSS em index.html).
 const ajustar = r => r.querySelectorAll('.rba-fan[data-n]').forEach(f => { if (!f.clientWidth) return; f.innerHTML = lequeHTML(JSON.parse(f.dataset.n), f.clientWidth, f.clientHeight - 2);
-  if (!f.closest('.is-off')) f.insertAdjacentHTML('beforeend', `<span class="rba-sw" style="${f.firstElementChild.getAttribute('style')}"><i></i></span>`); });
+  if (!f.closest('.is-off')) f.firstElementChild.insertAdjacentHTML('beforeend', '<span class="rba-sw"><i></i></span>'); });
 
 // Janela da animação e os desenhos que as cartas usam: entram na página uma vez só.
 const defs = () => { if ($('df')) return; const s = document.createElement('div'); s.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="rba-df">${DEFS}</defs></svg>`; document.body.append(s.firstChild); };
