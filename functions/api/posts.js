@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, hasRoom, tooFast } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, hasRoom, tooFast, LEAVING } from '../_auth.js';
 import { today } from './books.js';
 import { bookKey } from './shelves.js';
 import { putImage, deleteImage } from '../_images.js';
@@ -19,7 +19,7 @@ const SELECT = `SELECT p.id, p.kind, p.book_title AS title, p.book_author AS aut
     u.handle, COALESCE(u.display_name, u.name) AS name, CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar,
     (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS likes,
     (SELECT COUNT(*) FROM posts r WHERE r.ref_id = p.id) AS reposts,
-    (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments,
+    (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND NOT ${LEAVING('c.user_id')}) AS comments,
     EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
     EXISTS (SELECT 1 FROM posts r WHERE r.ref_id = p.id AND r.kind = 'repost' AND r.user_id = ?1) AS reposted,
     EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?1 AND f.followee_id = p.user_id) AS following

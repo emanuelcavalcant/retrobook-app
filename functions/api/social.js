@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle, canSee, NOT_BLOCKED } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle, canSee, NOT_BLOCKED, LEAVING } from '../_auth.js';
 
 // GET /api/social?list=followers|following&handle=<@> -> pessoas (sem quem tem bloqueio com você)
 // GET /api/social?list=search&q=<texto>               -> pessoas pelo @ ou pelo nome (até 20)
@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
   const q = new URL(request.url).searchParams, list = q.get('list');
   let rows;
   if (list === 'blocked') {
-    rows = (await env.DB.prepare(`${PEOPLE} JOIN blocks b ON b.blocked_id = u.id WHERE b.blocker_id = ?1 ORDER BY b.created_at DESC LIMIT 500`).bind(user.id).all()).results;
+    rows = (await env.DB.prepare(`${PEOPLE} JOIN blocks b ON b.blocked_id = u.id WHERE b.blocker_id = ?1 AND NOT ${LEAVING('u.id')} ORDER BY b.created_at DESC LIMIT 500`).bind(user.id).all()).results;
   } else if (list === 'followers' || list === 'following') {
     const who = q.get('handle') ? await userIdByHandle(env, q.get('handle'), request) : user.id;
     if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);

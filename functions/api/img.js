@@ -1,4 +1,4 @@
-import { currentUser, json, publicUser, sha256, canSee } from '../_auth.js';
+import { currentUser, json, publicUser, sha256, canSee, LEAVING } from '../_auth.js';
 import { putImage, getImage, deleteImage, moveToR2 } from '../_images.js';
 
 // Foto de perfil e capa enviadas pela pessoa (guardadas pelo _images.js: R2, ou D1 nas antigas).
@@ -14,7 +14,9 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const n = Number(post ? q.get('p') : q.get('u')), kind = post ? 'post' : q.get('k'), b = q.get('b') || '';
   if (!Number.isInteger(n) || !(post || kind in KINDS || (cover && /^[0-9a-f]{32}$/.test(b)))) return new Response('Not found', { status: 404 });
   // Adesivo de perfil privado: só para quem pode ver, e sem cache compartilhado.
-  const owner = post && await env.DB.prepare('SELECT u.id FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ? AND u.private = 1').bind(n).first();
+  const of = await env.DB.prepare(`SELECT u.id, u.private, ${LEAVING('u.id')} AS leaving FROM users u WHERE u.id = ${post ? '(SELECT user_id FROM posts WHERE id = ?)' : '?'}`).bind(n).first();
+  if (of?.leaving) return new Response('Not found', { status: 404 }); // conta em exclusão: a foto some junto com o perfil
+  const owner = post && of?.private ? of : null;
   if (owner && !await canSee(env, (await currentUser(env, request))?.id, owner.id)) return new Response('Not found', { status: 404 });
   const img = await getImage(env, kind, cover ? `${n}/${b}` : n);
   if (!img) return new Response('Not found', { status: 404 });

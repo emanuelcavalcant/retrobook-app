@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
   // Pedidos para seguir vêm antes de tudo. Consulta à parte: o D1 aceita no máximo 5 SELECTs num UNION.
   const asks = (await env.DB.prepare(
     `SELECT 'follow_request' AS type, q.created_at AS at, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar
-     FROM follow_requests q JOIN users u ON u.id = q.follower_id WHERE q.followee_id = ?1 ORDER BY q.created_at DESC LIMIT 100`
+     FROM follow_requests q JOIN users u ON u.id = q.follower_id WHERE q.followee_id = ?1 AND ${NOT_BLOCKED('q.follower_id')} ORDER BY q.created_at DESC LIMIT 100`
   ).bind(user.id).all()).results;
   const { results: events } = await env.DB.prepare(
     `SELECT e.type, e.at, e.post, e.text, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar,

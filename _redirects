@@ -1,0 +1,7 @@
+# Arquivos do projeto que não fazem parte do site
+/db/* / 302
+/tests/* / 302
+/.github/* / 302
+/.gitignore / 302
+/package.json / 302
+/capacitor.config.json / 302

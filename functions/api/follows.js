@@ -1,15 +1,15 @@
-import { currentUser, json, readJson, isBlocked, themeOf, hasRoom, tooFast } from '../_auth.js';
+import { currentUser, json, readJson, isBlocked, themeOf, hasRoom, tooFast, LEAVING } from '../_auth.js';
 
 const card = (env, meId, handle) => env.DB.prepare(
   `SELECT u.id, u.handle, COALESCE(u.display_name, u.name) AS name, CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar, u.banner, u.private,
-     (SELECT COUNT(*) FROM follows WHERE followee_id = u.id) AS followers,
-     (SELECT COUNT(*) FROM follows WHERE follower_id = u.id) AS following,
+     (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id AND NOT ${LEAVING('f.follower_id')}) AS followers,
+     (SELECT COUNT(*) FROM follows f WHERE f.follower_id = u.id AND NOT ${LEAVING('f.followee_id')}) AS following,
      (SELECT COUNT(*) FROM posts WHERE user_id = u.id) AS posts,
      EXISTS (SELECT 1 FROM follows WHERE follower_id = ?1 AND followee_id = u.id) AS followed,
      EXISTS (SELECT 1 FROM follow_requests WHERE follower_id = ?1 AND followee_id = u.id) AS requested,
      EXISTS (SELECT 1 FROM blocks WHERE blocker_id = ?1 AND blocked_id = u.id) AS blocked,
      EXISTS (SELECT 1 FROM blocks WHERE blocker_id = u.id AND blocked_id = ?1) AS blockedMe
-   FROM users u WHERE u.handle = ?2`
+   FROM users u WHERE u.handle = ?2 AND NOT ${LEAVING('u.id')}`
 ).bind(meId, handle).first();
 const shape = (u, meId) => ({ handle: u.handle, name: u.name, avatar: u.avatar, banner: u.banner, followers: u.followers, following: u.following, posts: u.posts, followed: !!u.followed, requested: !!u.requested, private: !!u.private, blocked: !!u.blocked, me: u.id === meId });
 
@@ -49,7 +49,7 @@ export async function onRequestPut({ request, env }) {
   if (!user) return json({ error: 'Entre na sua conta para seguir pessoas.' }, 401);
   const d = await readJson(request, 300);
   const handle = typeof d?.handle === 'string' ? d.handle.toLowerCase().slice(0, 40) : '';
-  const target = handle && await env.DB.prepare('SELECT id, private FROM users WHERE handle = ?').bind(handle).first();
+  const target = handle && await env.DB.prepare(`SELECT id, private FROM users u WHERE handle = ? AND NOT ${LEAVING('u.id')}`).bind(handle).first();
   if (!target) return json({ error: 'Pessoa não encontrada.' }, 404);
   if (target.id === user.id) return json({ error: 'Você não pode seguir a si mesmo.' }, 400);
   if ('accept' in d) {

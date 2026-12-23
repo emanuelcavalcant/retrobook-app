@@ -66,22 +66,26 @@ export function json(data, status = 200) {
   });
 }
 
+// Trecho SQL: a pessoa (coluna informada) pediu para excluir a conta. Nos 30 dias de espera ela some para todo mundo; entrar de novo (signIn) traz tudo de volta.
+// O delete_at de fora (NULL) vale quando o banco ainda não tem a coluna da migrate-015: ninguém está saindo e nada quebra.
+export const LEAVING = col => `EXISTS (SELECT 1 FROM (SELECT NULL AS delete_at) WHERE (SELECT delete_at FROM users lv WHERE lv.id = ${col}) IS NOT NULL)`;
+
 // id de quem tem esse @ (perfil público), ou null.
 // Com request: devolve null também se quem pede e essa pessoa se bloquearam (para quem foi bloqueado, o perfil some).
 export async function userIdByHandle(env, handle, request) {
   const h = String(handle || '').toLowerCase().slice(0, 40);
-  const id = h ? (await env.DB.prepare('SELECT id FROM users WHERE handle = ?').bind(h).first())?.id ?? null : null;
+  const id = h ? (await env.DB.prepare(`SELECT id FROM users u WHERE handle = ? AND NOT ${LEAVING('u.id')}`).bind(h).first())?.id ?? null : null;
   if (!id || !request) return id;
   const me = await currentUser(env, request);
   return me && await isBlocked(env, me.id, id) ? null : id;
 }
 
-// Bloqueio vale nos dois sentidos: nenhum dos dois vê, segue, curte, comenta ou reposta o outro.
+// Bloqueio vale nos dois sentidos: nenhum dos dois vê, segue, curte, comenta ou reposta o outro. Conta em exclusão (b) conta como bloqueada.
 export async function isBlocked(env, a, b) {
-  return !!(await env.DB.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(a, b).first());
+  return !!(await env.DB.prepare(`SELECT 1 WHERE EXISTS (SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)) OR ${LEAVING('?2')}`).bind(a, b).first());
 }
-// Trecho SQL: o autor (coluna informada) não tem bloqueio com ?1 (quem está vendo).
-export const NOT_BLOCKED = col => `NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ?1 AND bk.blocked_id = ${col}) OR (bk.blocker_id = ${col} AND bk.blocked_id = ?1))`;
+// Trecho SQL: o autor (coluna informada) não tem bloqueio com ?1 (quem está vendo) nem está excluindo a conta.
+export const NOT_BLOCKED = col => `NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ?1 AND bk.blocked_id = ${col}) OR (bk.blocker_id = ${col} AND bk.blocked_id = ?1)) AND NOT ${LEAVING(col)}`;
 
 // Limite contra spam, por conta. Vai no WHERE do INSERT, para pedidos ao mesmo tempo não passarem por cima dele.
 // shortcut: comments não tem índice por pessoa (a conta lê a tabela toda); criar idx_comments_user(user_id, created_at) se passar de uns 10 mil comentários.

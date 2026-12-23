@@ -2421,7 +2421,7 @@
   function openDeleteAccount() {
     openDialog('Excluir minha conta', `<form>
       <div class="rbp-dlg-head"><h3>Excluir sua conta?</h3>${X_BTN}</div>
-      <p class="rbp-hint" style="font-size:14px">Você sai da conta agora, e ela é apagada <b>para sempre em 30 dias</b>. Depois disso, não tem como desfazer nem recuperar:</p>
+      <p class="rbp-hint" style="font-size:14px">Você sai da conta agora, seu perfil some para todo mundo, e tudo é apagado <b>para sempre em 30 dias</b>. Depois disso, não tem como desfazer nem recuperar:</p>
       <ul class="rbp-clear-list"><li>perfil, foto, capa e seu @ (que fica livre para outra pessoa)</li><li>livros, estatísticas, resenhas, estantes, sagas e Foco</li><li><b>todos os seus posts</b>, comentários e curtidas</li><li>quem você segue e quem segue você</li></ul>
       <p class="rbp-hint"><b>Mudou de ideia?</b> É só entrar de novo antes dos 30 dias: a exclusão é cancelada e tudo volta como estava.</p>
       <p class="rbp-hint">Sagas que você criou continuam para os outros leitores, sem o seu nome. Se quiser guardar uma cópia das suas leituras, exporte antes.</p>
