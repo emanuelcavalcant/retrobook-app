@@ -68,6 +68,9 @@ test('notificação: cada tipo abre o post certo, e um post só respeita bloquei
   const one = async (id, who = 1) => { const r = await call(posts.onRequestGet, `posts?id=${id}`, who); return r.status === 200 ? (d => [d.posts.map(p => p.id), d.refs.map(p => p.id)])(await r.json()) : r.status; };
   assert.deepEqual(await one(40), [[40], [10]]);
   assert.deepEqual(await one('40,10,999'), [[10, 40], [10]]);
+  const junto = await (await call(posts.onRequestGet, 'posts?id=40,20')).json(), so = async id => (await (await call(comments.onRequestGet, `comments?post=${id}`)).json()).comments;
+  assert.deepEqual(junto.comments, { 10: await so(10), 20: await so(20) }); // os comentários vêm junto, iguais aos da janela de comentários
+  assert.ok(junto.comments[10].length === 2 && junto.comments[20][0].mine);
   assert.deepEqual([await one(999), await one('x'), await one(10, 0)], [404, 404, 401]);
   db.exec('UPDATE users SET private = 1 WHERE id = 3'); assert.equal(await one(40), 404);
   db.exec('INSERT INTO blocks VALUES (2, 1, 1)'); assert.equal(await one(21), 404);

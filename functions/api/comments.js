@@ -12,19 +12,26 @@ async function postOf(env, id) {
   return Number.isInteger(id) && id > 0 ? env.DB.prepare('SELECT id, user_id FROM posts WHERE id = ?').bind(id).first() : null;
 }
 
+// Comentários de vários posts [{id, user_id}] que `meId` já pode ver: Map id do post -> lista. Também vai junto com os posts das notificações (posts.js).
+export async function commentsOf(env, meId, posts, max = 300) {
+  const out = new Map(posts.map(p => [p.id, []])), owner = new Map(posts.map(p => [p.id, p.user_id]));
+  const { results } = posts.length ? await env.DB.prepare(
+    `SELECT c.id, c.post_id AS postId, c.body, c.created_at AS createdAt, c.user_id AS userId, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar,
+       (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id) AS likes,
+       EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?1) AS liked
+     FROM comments c JOIN users u ON u.id = c.user_id
+     WHERE c.post_id IN (${posts.map(() => '?').join(',')}) AND ${NOT_BLOCKED('c.user_id')} ORDER BY c.id LIMIT ${max}`
+  ).bind(meId, ...posts.map(p => p.id)).all() : { results: [] };
+  for (const { postId, userId, ...c } of results) out.get(postId).push({ ...c, liked: !!c.liked, mine: userId === meId, canDelete: userId === meId || owner.get(postId) === meId });
+  return out;
+}
+
 export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para ver os comentários.' }, 401);
   const post = await postOf(env, Number(new URL(request.url).searchParams.get('post')));
   if (!post || await isHidden(env, user.id, post.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
-  const { results } = await env.DB.prepare(
-    `SELECT c.id, c.body, c.created_at AS createdAt, c.user_id AS userId, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar,
-       (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id) AS likes,
-       EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?1) AS liked
-     FROM comments c JOIN users u ON u.id = c.user_id
-     WHERE c.post_id = ?2 AND ${NOT_BLOCKED('c.user_id')} ORDER BY c.id LIMIT 300`
-  ).bind(user.id, post.id).all();
-  return json({ comments: results.map(c => ({ ...c, liked: !!c.liked, mine: c.userId === user.id, canDelete: c.userId === user.id || post.user_id === user.id, userId: undefined })) });
+  return json({ comments: (await commentsOf(env, user.id, [post])).get(post.id) });
 }
 
 export async function onRequestPost({ request, env }) {

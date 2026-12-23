@@ -177,16 +177,19 @@
     };
     L.load = async reset => {
       if (L.loading) return; L.loading = true;
-      if (reset && !L.posts.length) el.innerHTML = '<div class="rbf-card rbf-empty">Carregando…</div>';
+      const swap = reset && L.ready; // já há posts na tela: eles ficam até os novos chegarem
+      if (reset && !swap) el.innerHTML = '<div class="rbp-wait is-tall" role="status" aria-label="Carregando…"><i></i></div>'.repeat(2);
       try {
         const last = !reset && L.posts.length ? L.posts[L.posts.length - 1].id : 0;
         const d = await call('GET', path(last));
         if (reset) { L.posts = []; L.refs = new Map(); }
-        L.posts = L.posts.concat(d.posts); d.refs.forEach(r => L.refs.set(r.id, r)); L.more = d.more;
+        L.posts = L.posts.concat(d.posts); d.refs.forEach(r => L.refs.set(r.id, r)); L.more = d.more; L.ready = true;
         L.render();
+        if (swap && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
         if (!shelves && signedIn()) shelvesCall().catch(() => {}); // para saber quais livros já estão salvos
       } catch (e) {
-        el.innerHTML = `<div class="rbf-card rbf-empty">${esc(e.message)}<br><button type="button" class="rbf-btn sm" data-retry style="margin-top:12px">Tentar de novo</button></div>`;
+        if (swap) toast(e.message); // sem internet: continua o que já estava na tela
+        else el.innerHTML = `<div class="rbf-card rbf-empty">${esc(e.message)}<br><button type="button" class="rbf-btn sm" data-retry style="margin-top:12px">Tentar de novo</button></div>`;
       } finally { L.loading = false; }
     };
     const find = id => L.posts.find(p => p.id === id && p.kind !== 'repost') || L.refs.get(id);
@@ -205,7 +208,7 @@
       if (e.target.closest('[data-share]')) return sharePostStory(t, t.refId ? L.refs.get(t.refId) : null, art.dataset.by || '');
       if (e.target.closest('[data-del]')) {
         if (!await window.rbPopup({ title: 'Apagar este post?', text: 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' })) return;
-        try { await call('DELETE', `/api/posts?id=${t.id}`); toast('Post apagado'); reloadAll(); } catch (ex) { toast(ex.message); }
+        try { await call('DELETE', `/api/posts?id=${t.id}`); toast('Post apagado'); const d = el.closest('dialog'); if (d) { lists.delete(L); d.close(); } reloadAll(); } catch (ex) { toast(ex.message); }
         return;
       }
       const rp = e.target.closest('[data-repost]');
@@ -255,20 +258,23 @@
   }
 
   // ---------- Comentários de um post ----------
+  const WAIT = '<div class="rbp-wait is-rows" role="status" aria-label="Carregando…"><i></i><i></i></div>';
+  const cmSeen = new Map(); // id do post -> comentários já vistos ou que vieram com as notificações: aparecem na hora e se atualizam por trás
   function openComments(t, onCount) {
     window.rbOpenDialog('Comentários', `<form>
       <div class="rbp-dlg-head"><h3>Comentários</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="rbf-cm-list" data-list><p class="rbp-hint">Carregando…</p></div>
+      <div class="rbf-cm-list" data-list></div>
       <p class="rbp-err" hidden></p>
       <div class="rbf-cm-form"><textarea name="body" maxlength="500" placeholder="Escreva um comentário…" aria-label="Escrever um comentário" required></textarea>
         <button type="submit" class="gf-pill">Enviar</button></div>
-    </form>`, d => { comments(d, t.id, onCount); });
+    </form>`, d => { comments(d, t.id, onCount, false, t.comments); });
   }
-  // Liga a lista e o campo de comentários que já estão na janela d. Devolve a promessa da primeira carga. target: comentário para mostrar (senão, vai para o fim).
-  function comments(d, postId, onCount, target) {
-      let list = [];
+  // Liga a lista e o campo de comentários que já estão na janela d. Devolve a promessa da primeira carga. target: comentário para mostrar (senão, vai para o fim). count: quantos o post diz ter.
+  function comments(d, postId, onCount, target, count) {
+      let list = cmSeen.get(postId) || (count === 0 ? [] : null);
       const f = d.querySelector('form'), box = d.querySelector('[data-list]'), err = d.querySelector('.rbp-err');
       const draw = () => {
+        cmSeen.set(postId, list);
         box.innerHTML = list.length ? list.map(c => `<div class="rbf-cm" data-c="${c.id}">
           <button type="button" class="rbf-who" data-user="${esc(c.handle || '')}" aria-label="Ver perfil de ${esc(c.name)}">${av(c, 'sm')}</button>
           <div><div class="rbf-cm-top"><button type="button" class="rbf-who rbf-name" data-user="${esc(c.handle || '')}"><b>${esc(c.name)}</b></button><small>${ago(c.createdAt)}</small></div><p>${esc(c.body)}</p></div>
@@ -277,12 +283,13 @@
           : '<p class="rbp-hint" style="text-align:center;padding:18px 0">Ninguém comentou ainda. Seja a primeira pessoa!</p>';
         onCount && onCount(list.length);
       };
-      const load = () => call('GET', `/api/comments?post=${postId}`).then(r => { list = r.comments; draw(); if (!target) box.scrollTop = box.scrollHeight; })
-        .catch(ex => { box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+      const load = () => call('GET', `/api/comments?post=${postId}`).then(r => { const same = JSON.stringify(r.comments) === JSON.stringify(list); list = r.comments; if (!same || !box.childElementCount) draw(); if (!target) box.scrollTop = box.scrollHeight; })
+        .catch(ex => { if (!list) box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+      if (list) draw(); else box.innerHTML = WAIT;
       const ready = load();
       d.addEventListener('click', async e => {
         if (e.target.closest('.rbf-who[data-user]')) { d.close(); return; } // o clique abre o perfil (atalho geral)
-        const row = e.target.closest('[data-c]'); if (!row) return;
+        const row = e.target.closest('[data-c]'); if (!row || !list) return;
         const c = list.find(x => x.id === Number(row.dataset.c)); if (!c) return;
         if (e.target.closest('[data-clike]')) {
           const on = !c.liked; c.liked = on; c.likes += on ? 1 : -1; draw();
@@ -315,15 +322,18 @@
       L.onComments = () => f.body.focus();
       const cur = () => { const p = L.posts[0]; return p?.kind === 'repost' ? L.refs.get(p.refId) : p; }; // no repost simples, os comentários são os do post original
       const had = notePosts.get(id); // já veio com as notificações: mostra na hora e atualiza por trás
-      if (had) { L.posts = [had.post]; had.refs.forEach(r => L.refs.set(r.id, r)); L.render(); }
+      if (had) { L.posts = [had.post]; had.refs.forEach(r => L.refs.set(r.id, r)); L.ready = true; L.render(); }
       const fresh = L.load(true); if (!had) await fresh;
       d.addEventListener('close', () => L.posts[0] && notePosts.set(id, { post: L.posts[0], refs: [...L.refs.values()] }));
       const t = cur(); if (!t) return L.posts[0] && L.render();
-      f.hidden = false; f.querySelector('[data-list]').innerHTML = '<p class="rbp-hint">Carregando…</p>';
-      await comments(d, t.id, n => { const c = cur(); if (c && c.comments !== n) { c.comments = n; L.render(); } }, true);
-      const c = cid && d.querySelector(`[data-c="${cid}"]`); if (!c) return;
+      f.hidden = false;
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      setTimeout(() => { c.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); c.classList.add('is-target'); }, calm ? 0 : 350); // dá tempo de ver o post antes de descer
+      const show = () => cid && setTimeout(() => { // dá tempo de ver o post antes de descer
+        const c = d.querySelector(`[data-c="${cid}"]:not(.is-target)`); if (!c) return;
+        c.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); c.classList.add('is-target');
+      }, calm ? 0 : 350);
+      const ready = comments(d, t.id, n => { const c = cur(); if (c && c.comments !== n) { c.comments = n; L.render(); } }, true, t.comments);
+      show(); ready.then(show); // de novo se o comentário só chegou agora
     });
   }
 
@@ -332,14 +342,19 @@
   const setBadge = n => { const b = bell?.querySelector('b'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } };
   // A lista carrega junto com o site e se atualiza a cada minuto e ao voltar para o app: tocar no sininho só mostra o que já está aqui.
   let notes = null, notesRun = null; const notePosts = new Map(); // id -> { post, refs } dos posts citados nas notificações
-  const loadNotes = () => notesRun ||= call('GET', '/api/notifications').then(d => { notes = d.items; setBadge(d.unread); return notes; }).finally(() => { notesRun = null; });
+  const loadNotes = () => notesRun ||= call('GET', '/api/notifications').then(d => { notes = d.items; setBadge(d.unread); warmPosts(); return notes; }).finally(() => { notesRun = null; });
   const refreshBell = () => { if (signedIn() && !document.querySelector('[data-notes]')) loadNotes().catch(() => {}); }; // com a janela aberta, quem atualiza é ela
   window.rbLoadNotes = refreshBell; if (signedIn()) refreshBell();
   setInterval(() => document.visibilityState === 'visible' && refreshBell(), 60000);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshBell());
-  function warmPosts() { // os posts das notificações, num pedido só, para abrirem na hora
-    const ids = [...new Set((notes || []).map(n => n.open).filter(id => id && !notePosts.has(id)))].slice(0, 30); if (!ids.length) return;
-    call('GET', `/api/posts?id=${ids.join(',')}`).then(r => r.posts.forEach(post => notePosts.set(post.id, { post, refs: r.refs.filter(x => x.id === post.refId) }))).catch(() => {});
+  const asked = new Set(); // 'post:comentário' já pedidos: um comentário novo num post já guardado busca de novo
+  function warmPosts() { // os posts das notificações com os comentários, num pedido só, para abrirem na hora
+    const want = (notes || []).filter(n => n.open && !asked.has(`${n.open}:${n.cid || ''}`)), ids = [...new Set(want.map(n => n.open))].slice(0, 30); if (!ids.length) return;
+    const keys = want.filter(n => ids.includes(n.open)).map(n => `${n.open}:${n.cid || ''}`); keys.forEach(k => asked.add(k));
+    call('GET', `/api/posts?id=${ids.join(',')}`).then(r => {
+      r.posts.forEach(post => notePosts.set(post.id, { post, refs: r.refs.filter(x => x.id === post.refId) }));
+      Object.entries(r.comments).forEach(([id, list]) => cmSeen.set(Number(id), list));
+    }).catch(() => keys.forEach(k => asked.delete(k)));
   }
   const snip = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   function noteText(n) {
@@ -359,7 +374,7 @@
     let items = [];
     window.rbOpenDialog('Notificações', `<div class="rbf-pad" data-notes style="padding:22px">
       <div class="rbp-dlg-head"><h3>Notificações</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="rbf-notes" data-list><p class="rbp-hint">Carregando…</p></div></div>`, d => {
+      <div class="rbf-notes" data-list>${WAIT}</div></div>`, d => {
       const box = d.querySelector('[data-list]');
       const row = n => { const i = items.push(n) - 1; return n.type === 'follow_request' ? `<div class="rbf-note is-ask${n.unread ? ' unread' : ''}" data-n="${i}"><button type="button" class="rbf-ask-who">${av(n, 'sm')}
           <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>
@@ -371,10 +386,10 @@
           || '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
         box.innerHTML = html;
       };
-      const had = JSON.stringify(notes); if (notes) { draw(); warmPosts(); }
+      const had = JSON.stringify(notes); if (notes) draw();
       loadNotes().then(() => {
         if (!d.isConnected) return;
-        if (JSON.stringify(notes) !== had) { const y = box.scrollTop; draw(); box.scrollTop = y; warmPosts(); } // chegou alguma nova
+        if (JSON.stringify(notes) !== had) { const y = box.scrollTop; draw(); box.scrollTop = y; } // chegou alguma nova
         if (notes.some(n => n.unread)) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
       }).catch(ex => { if (!notes) box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
       d.addEventListener('close', () => { notes = notes?.map(n => ({ ...n, unread: false })) || null; });
@@ -421,23 +436,38 @@
   // ---------- Feed: Para você / Seguindo ----------
   let tab = sessionStorage.getItem('rb_feed_tab') || 'foryou';
   const genres = () => (window.rbTopGenres ? window.rbTopGenres() : []).slice(0, 6).join(',');
-  const feed = makeList($('rbfFeed'),
-    last => tab === 'foryou'
-      ? `/api/posts?tab=foryou&genres=${encodeURIComponent(genres())}${last ? `&exclude=${feed.posts.map(p => p.id).join(',')}` : ''}`
-      : `/api/posts?tab=following${last ? `&before=${last}` : ''}`,
-    () => tab === 'foryou'
-      ? 'Ainda não há posts de outros leitores. Volte mais tarde!'
-      : 'Aqui aparecem os seus posts e os de quem você segue, do mais novo para o mais antigo. Siga leitores na aba Para você.');
+  // Uma lista para cada aba: trocar de aba mostra o que já está carregado. Só recarrega ao tocar na aba aberta ou no ícone do Feed.
+  const feeds = {
+    foryou: makeList($('rbfFeed'), last => `/api/posts?tab=foryou&genres=${encodeURIComponent(genres())}${last ? `&exclude=${feeds.foryou.posts.map(p => p.id).join(',')}` : ''}`,
+      () => 'Ainda não há posts de outros leitores. Volte mais tarde!'),
+    following: makeList($('rbfFollowing'), last => `/api/posts?tab=following${last ? `&before=${last}` : ''}`,
+      () => 'Aqui aparecem os seus posts e os de quem você segue, do mais novo para o mais antigo. Siga leitores na aba Para você.'),
+  };
+  if (!feeds[tab]) tab = 'foryou';
+  // A pessoa pediu para atualizar: os posts descem um pouco, a bolinha gira nesse espaço e, quando os novos entram, tudo volta.
+  const paintBusy = () => $('rbfTabs').classList.toggle('is-busy', Boolean(feeds[tab].busy));
+  async function refreshFeed() {
+    const L = feeds[tab]; if (L.busy) return;
+    L.busy = true; paintBusy();
+    await Promise.all([L.load(true), new Promise(r => setTimeout(r, 700))]); // no mínimo 0,7 s, para não piscar com internet rápida
+    L.busy = false; paintBusy();
+  }
   // Tocar no ícone do Feed quando já está nele: volta ao topo e atualiza (no Para você, embaralha de novo).
   document.addEventListener('click', e => {
     if (!e.target.closest('.mtb-btn[data-view="feed"], .app-nav-item[data-view="feed"]') || document.body.dataset.view !== 'feed') return;
-    scrollTo({ top: 0, behavior: 'smooth' }); feed.load(true); loadRings();
+    scrollTo({ top: 0, behavior: 'smooth' }); refreshFeed(); loadRings();
   }, true);
-  function paintTabs() { document.querySelectorAll('#rbfTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); }
+  function paintTabs() {
+    document.querySelectorAll('#rbfTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+    for (const k in feeds) feeds[k].el.hidden = k !== tab;
+    paintBusy();
+  }
   $('rbfTabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
-    tab = b.dataset.tab; sessionStorage.setItem('rb_feed_tab', tab); paintTabs();
-    feed.posts = []; feed.load(true); // tocar de novo na aba atualiza (no Para você, embaralha)
+    const again = b.dataset.tab === tab; tab = b.dataset.tab; sessionStorage.setItem('rb_feed_tab', tab); paintTabs();
+    const up = (again ? $('rbfCompose') : feeds[tab].el).getBoundingClientRect().top - $('rbfTabs').getBoundingClientRect().bottom - 14;
+    if (up < 0) scrollBy({ top: up, behavior: again ? 'smooth' : 'auto' }); // no meio da lista: volta ao começo dela (ao atualizar, até as abas, onde a bolinha aparece)
+    if (again) refreshFeed(); else if (!feeds[tab].ready) feeds[tab].load(true); // tocar de novo na aba atualiza (no Para você, embaralha)
   });
 
   // Rodinhas: a sua leitura atual e a de quem você segue.
@@ -640,7 +670,7 @@
   window.rbFeedShow = () => { if (Date.now() - ringsAt > 60000) loadRings(); renderRings(); $('rbfComposeAv').innerHTML = window.rbMe ? av({ name: window.rbMe.name, handle: window.rbMe.handle, avatar: window.rbMe.avatar }) : ''; };
   window.rbFeedRefreshRail = window.rbFeedShow;
   setTimeout(() => window.rbOpenFromUrl(), 0); // a página abriu num link de perfil: /@usuario (ou o antigo ?u=usuario)
-  window.rbOnLogin = () => { paintTabs(); window.rbFeedShow(); feed.load(true); loadRings(); };
+  window.rbOnLogin = () => { paintTabs(); window.rbFeedShow(); loadRings(); feeds[tab].load(true).then(() => feeds[tab === 'foryou' ? 'following' : 'foryou'].load(true)); }; // a outra aba vem logo depois, para já estar pronta
   paintTabs();
 
 

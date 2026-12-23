@@ -1,4 +1,5 @@
 import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, hasRoom, tooFast, LEAVING } from '../_auth.js';
+import { commentsOf } from './comments.js';
 import { today } from './books.js';
 import { bookKey } from './shelves.js';
 import { putImage, deleteImage } from '../_images.js';
@@ -8,7 +9,7 @@ import { putImage, deleteImage } from '../_images.js';
 //   following: você + quem você segue, do mais novo para o mais antigo (?before=<id> pagina).
 //   foryou:    posts de todo mundo, embaralhados a cada carga, com peso para os gêneros que você lê (?genres=a,b; ?exclude=ids já mostrados).
 //   reposts:   seus reposts e reposts com comentário (?handle=<@> -> os dessa pessoa).
-// GET /api/posts?id=<id>[,<id>...] -> só esses posts, até 30 (os que abrem ao tocar numa notificação).
+// GET /api/posts?id=<id>[,<id>...] -> só esses posts, até 30 (os que abrem ao tocar numa notificação), com os comentários deles: {posts, refs, comments: {<id>: [...]}}.
 //   rings:     a leitura mais recente de cada pessoa que você segue (as "rodinhas").
 
 const KINDS = ['review', 'reading', 'retro', 'text', 'repost', 'quote']; // 'sticker' só pelo envio de imagem abaixo
@@ -142,9 +143,12 @@ export async function onRequestGet({ request, env }) {
   const refs = refIds.length
     ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${refIds.map(() => '?').join(',')}) AND ${NB}`).bind(user.id, ...refIds).all()).results
     : [];
-  const stories = await storiesOf(env, [...new Set([...rows, ...refs].map(r => r.userId))]);
+  const [stories, notes] = await Promise.all([
+    storiesOf(env, [...new Set([...rows, ...refs].map(r => r.userId))]),
+    q.has('id') ? commentsOf(env, user.id, [...rows, ...refs].filter(r => r.kind !== 'repost').map(r => ({ id: r.id, user_id: r.userId })), 1000) : null,
+  ]);
   const full = r => ({ ...shape(r, user.id), story: stories.get(r.userId) || null });
-  return json({ posts: rows.map(full), refs: refs.map(full), more });
+  return json({ posts: rows.map(full), refs: refs.map(full), more, ...(notes && { comments: Object.fromEntries(notes) }) });
 }
 
 // POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; citação: {kind: 'citation', title, author, cover, genre, body, page}; sequência de leitura: {kind: 'streak'}
