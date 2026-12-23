@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, hasRoom, tooFast } from '../_auth.js';
 import { today } from './books.js';
 import { bookKey } from './shelves.js';
 import { putImage, deleteImage } from '../_images.js';
@@ -153,8 +153,9 @@ async function postSticker(request, env, user, mime) {
   if (!(mime === 'image/png' ? isPng : isWebp)) return json({ error: 'Imagem inválida.' }, 400);
   const cover = safeCover(str('cover', 600));
   const pct = /^\d{1,3}$/.test(str('pct', 3)) ? Math.min(100, Number(str('pct', 3))) : null; // só vem na leitura em andamento
-  const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, pct, created_at) VALUES (?, 'sticker', ?, ?, ?, ?, ?, ?) RETURNING id`)
+  const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, pct, created_at) SELECT ?, 'sticker', ?, ?, ?, ?, ?, ? WHERE ${hasRoom('posts', user.id)} RETURNING id`)
     .bind(user.id, str('title', 300) || null, str('author', 200) || null, cover || null, str('genre', 80) || null, pct, Date.now()).first();
+  if (!r) return tooFast();
   await putImage(env, 'post', r.id, mime, buf);
   return json({ ok: true, id: r.id });
 }
@@ -197,20 +198,22 @@ export async function onRequestPost({ request, env }) {
     // Repostar um repost simples reposta o original.
     const target = orig.kind === 'repost' ? orig.ref_id : orig.id;
     if (kind === 'repost') {
-      const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, ref_id, created_at) VALUES (?, 'repost', ?, ?) ON CONFLICT DO NOTHING RETURNING id`)
+      const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, ref_id, created_at) SELECT ?, 'repost', ?, ? WHERE ${hasRoom('posts', user.id)} ON CONFLICT DO NOTHING RETURNING id`)
         .bind(user.id, target, Date.now()).first();
+      if (!r && !await env.DB.prepare("SELECT id FROM posts WHERE user_id = ? AND ref_id = ? AND kind = 'repost'").bind(user.id, target).first()) return tooFast();
       if (!r) return json({ error: 'Você já repostou esse post.' }, 409);
       return json({ ok: true, id: r.id });
     }
-    const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, body, ref_id, created_at) VALUES (?, 'quote', ?, ?, ?) RETURNING id`)
+    const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, body, ref_id, created_at) SELECT ?, 'quote', ?, ?, ? WHERE ${hasRoom('posts', user.id)} RETURNING id`)
       .bind(user.id, body, target, Date.now()).first();
-    return json({ ok: true, id: r.id });
+    return r ? json({ ok: true, id: r.id }) : tooFast();
   }
 
-  if (kind === 'reading' || kind === 'review') await env.DB.prepare('INSERT INTO reading_days (user_id, day) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user.id, today()).run();
   const r = await env.DB.prepare(
-    `INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, rating, pct, body, extra, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+    `INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, rating, pct, body, extra, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${hasRoom('posts', user.id)} RETURNING id`
   ).bind(user.id, kind, title || null, author || null, cover || null, genre || null, rating, pct, body, extra, Date.now()).first();
+  if (!r) return tooFast();
+  if (kind === 'reading' || kind === 'review') await env.DB.prepare('INSERT INTO reading_days (user_id, day) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user.id, today()).run();
   return json({ ok: true, id: r.id });
 }
 

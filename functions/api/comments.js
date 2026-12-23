@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, isBlocked, isHidden, NOT_BLOCKED } from '../_auth.js';
+import { currentUser, json, readJson, isBlocked, isHidden, NOT_BLOCKED, hasRoom, tooFast } from '../_auth.js';
 
 // Comentários de um post.
 // GET    /api/comments?post=<id>        -> {comments}
@@ -35,7 +35,8 @@ export async function onRequestPost({ request, env }) {
   if (!body) return json({ error: 'Escreva o comentário.' }, 400);
   const post = await postOf(env, Number(d.postId));
   if (!post || await isHidden(env, user.id, post.user_id)) return json({ error: 'Esse post não existe mais.' }, 404);
-  const r = await env.DB.prepare('INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?) RETURNING id').bind(post.id, user.id, body, Date.now()).first();
+  const r = await env.DB.prepare(`INSERT INTO comments (post_id, user_id, body, created_at) SELECT ?, ?, ?, ? WHERE ${hasRoom('comments', user.id)} RETURNING id`).bind(post.id, user.id, body, Date.now()).first();
+  if (!r) return tooFast();
   return json({ ok: true, id: r.id });
 }
 
