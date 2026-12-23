@@ -103,11 +103,13 @@ export async function canSee(env, meId, id) {
 }
 // O post de `owner` não aparece para `meId`: bloqueio ou perfil privado.
 export const isHidden = async (env, meId, owner) => await isBlocked(env, meId, owner) || !await canSee(env, meId, owner);
-// Para os GET ?handle=<@> do perfil: {id} ou {error: resposta pronta} (não existe, bloqueio ou privado).
+// Para os GET ?handle=<@> do perfil: {id, me} (me: quem está vendo, 0 = visitante) ou {error: resposta pronta} (não existe, bloqueio ou privado).
+// Tudo numa consulta só: abrir um perfil chama isto em cinco rotas ao mesmo tempo.
 export async function profileOf(env, request, handle) {
-  const id = await userIdByHandle(env, handle, request);
-  if (!id) return { error: json({ error: 'Pessoa não encontrada.' }, 404) };
-  return await canSee(env, (await currentUser(env, request))?.id, id) ? { id } : { error: json({ error: 'Este perfil é privado.' }, 403) };
+  const me = (await currentUser(env, request))?.id || 0, h = String(handle || '').toLowerCase().slice(0, 40);
+  const u = h && await env.DB.prepare(`SELECT u.id, ${CAN_SEE('u.id')} AS ok FROM users u WHERE u.handle = ?2 AND ${NOT_BLOCKED('u.id')}`).bind(me, h).first();
+  if (!u) return { error: json({ error: 'Pessoa não encontrada.' }, 404) };
+  return u.ok ? { id: u.id, me } : { error: json({ error: 'Este perfil é privado.' }, 403) };
 }
 
 // Cria ou atualiza a pessoa pelos dados do Google (ou do Facebook, com sub 'fb:<id>') e abre uma sessão. Devolve os cookies de login.

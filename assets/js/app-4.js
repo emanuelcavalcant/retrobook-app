@@ -201,7 +201,7 @@
         catch (ex) { t.liked = !on; t.likes += on ? -1 : 1; L.render(); toast(ex.message); }
         return;
       }
-      if (e.target.closest('[data-comments]')) return openComments(t, n => { t.comments = n; L.render(); });
+      if (e.target.closest('[data-comments]')) return L.onComments ? L.onComments() : openComments(t, n => { t.comments = n; L.render(); });
       if (e.target.closest('[data-share]')) return sharePostStory(t, t.refId ? L.refs.get(t.refId) : null, art.dataset.by || '');
       if (e.target.closest('[data-del]')) {
         if (!await window.rbPopup({ title: 'Apagar este post?', text: 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' })) return;
@@ -256,14 +256,17 @@
 
   // ---------- Comentários de um post ----------
   function openComments(t, onCount) {
-    let list = [];
     window.rbOpenDialog('Comentários', `<form>
       <div class="rbp-dlg-head"><h3>Comentários</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="rbf-cm-list" data-list><p class="rbp-hint">Carregando…</p></div>
       <p class="rbp-err" hidden></p>
       <div class="rbf-cm-form"><textarea name="body" maxlength="500" placeholder="Escreva um comentário…" aria-label="Escrever um comentário" required></textarea>
         <button type="submit" class="gf-pill">Enviar</button></div>
-    </form>`, d => {
+    </form>`, d => { comments(d, t.id, onCount); });
+  }
+  // Liga a lista e o campo de comentários que já estão na janela d. Devolve a promessa da primeira carga. target: comentário para mostrar (senão, vai para o fim).
+  function comments(d, postId, onCount, target) {
+      let list = [];
       const f = d.querySelector('form'), box = d.querySelector('[data-list]'), err = d.querySelector('.rbp-err');
       const draw = () => {
         box.innerHTML = list.length ? list.map(c => `<div class="rbf-cm" data-c="${c.id}">
@@ -274,9 +277,9 @@
           : '<p class="rbp-hint" style="text-align:center;padding:18px 0">Ninguém comentou ainda. Seja a primeira pessoa!</p>';
         onCount && onCount(list.length);
       };
-      const load = () => call('GET', `/api/comments?post=${t.id}`).then(r => { list = r.comments; draw(); box.scrollTop = box.scrollHeight; })
+      const load = () => call('GET', `/api/comments?post=${postId}`).then(r => { list = r.comments; draw(); if (!target) box.scrollTop = box.scrollHeight; })
         .catch(ex => { box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
-      load();
+      const ready = load();
       d.addEventListener('click', async e => {
         if (e.target.closest('.rbf-who[data-user]')) { d.close(); return; } // o clique abre o perfil (atalho geral)
         const row = e.target.closest('[data-c]'); if (!row) return;
@@ -293,10 +296,30 @@
         e.preventDefault(); err.hidden = true;
         if (!signedIn()) return needLogin();
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
-        try { await call('POST', '/api/comments', { postId: t.id, body: f.body.value.trim() }); f.body.value = ''; await load(); }
+        try { await call('POST', '/api/comments', { postId, body: f.body.value.trim() }); f.body.value = ''; await load(); if (target) box.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
         catch (ex) { err.textContent = ex.message; err.hidden = false; }
         finally { btn.disabled = false; }
       });
+      return ready;
+  }
+
+  // ---------- Um post só, com os comentários embaixo (ao tocar numa notificação) ----------
+  function openPost(id, cid) {
+    window.rbOpenDialog('Post', `<div class="rbf-one">
+      <div class="rbp-dlg-head"><h3>Post</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div data-post></div>
+      <form class="rbf-one-cm" hidden><h4>Comentários</h4><div class="rbf-cm-list" data-list></div><p class="rbp-err" hidden></p>
+        <div class="rbf-cm-form"><textarea name="body" maxlength="500" placeholder="Escreva um comentário…" aria-label="Escrever um comentário" required></textarea><button type="submit" class="gf-pill">Enviar</button></div></form></div>`, async d => {
+      const f = d.querySelector('form'), L = makeList(d.querySelector('[data-post]'), () => `/api/posts?id=${id}`, () => 'Esse post não existe mais.');
+      d.addEventListener('close', () => lists.delete(L));
+      L.onComments = () => f.body.focus();
+      await L.load(true);
+      const p = L.posts[0], t = p?.kind === 'repost' ? L.refs.get(p.refId) : p; if (!t) return p && L.render(); // no repost simples, os comentários são os do post original
+      f.hidden = false;
+      await comments(d, t.id, n => { if (t.comments !== n) { t.comments = n; L.render(); } }, true);
+      const c = cid && d.querySelector(`[data-c="${cid}"]`); if (!c) return;
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setTimeout(() => { c.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); c.classList.add('is-target'); }, calm ? 0 : 350); // dá tempo de ver o post antes de descer
     });
   }
 
@@ -339,7 +362,7 @@
         }
         if (e.target.closest('.rbf-ask-acts')) return;
         d.close();
-        if (n.type === 'follow' || !n.post) openUser(n.handle); else openComments({ id: n.post });
+        if (n.open) openPost(n.open, n.cid); else openUser(n.handle, n);
       });
     });
   });
@@ -350,10 +373,12 @@
     catch (ex) { toast(ex.message); return null; }
   }
   window.rbFollow = follow;
-  const openUser = handle => window.rbOpenProfileOf(handle);
+  const openUser = (handle, seed) => window.rbOpenProfileOf(handle, seed);
+  // Nome e foto que já estão ao lado do que foi tocado: o perfil abre na hora com eles.
+  const seedOf = w => { const box = w.closest('.rbf-head, .rbf-cm') || w; return { name: box.querySelector('.rbf-name')?.textContent || w.dataset.name, avatar: box.querySelector('.rbf-who img')?.getAttribute('src') }; };
   document.addEventListener('click', e => {
     const f = e.target.closest('[data-follow]'); if (f) { f.disabled = true; follow(f.dataset.follow, true); return; }
-    const w = e.target.closest('.rbf-who[data-user]'); if (w?.dataset.story) openStoryFrom(w); else if (w?.dataset.user) openUser(w.dataset.user);
+    const w = e.target.closest('.rbf-who[data-user]'); if (w?.dataset.story) openStoryFrom(w); else if (w?.dataset.user) openUser(w.dataset.user, seedOf(w));
   });
   async function openStoryFrom(w) {
     if ('mine' in w.dataset && window.rbOpenMyStory()) return;
@@ -361,7 +386,7 @@
     w.disabled = true; // dois toques não abrem dois stories
     try {
       const lib = await call('GET', `/api/library?handle=${encodeURIComponent(handle)}`), b = lib.books.find(x => x.status === 'reading' && x.title === w.dataset.story);
-      if (!b) return openUser(handle); // terminou ou largou o livro depois que o feed carregou
+      if (!b) return openUser(handle, seedOf(w)); // terminou ou largou o livro depois que o feed carregou
       window.rbOpenStoryOf({ name: w.dataset.name, handle, avatar: w.querySelector('img')?.getAttribute('src'), updatedAt: lib.updatedAt }, b, lib.dayPages);
     } catch (ex) { toast(ex.message); } finally { w.disabled = false; }
   }

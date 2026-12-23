@@ -462,6 +462,11 @@
     .rbp-skel i { display: block; height: 10px; width: 70px; border-radius: 99px; background: var(--border-strong); }
     .rbp-skel > i { width: 30px; height: 30px; flex: none; border-radius: 50%; }
     .rbp-skel span { display: grid; gap: 8px; } .rbp-skel span i:first-child { width: 130px; }
+    .rbp-wait { display: flex; gap: 8px; margin-top: 18px; animation: rbpSkel .9s ease-in-out infinite alternate; } .rbp-wait i { flex: 1; height: 52px; border-radius: 18px; background: var(--surface-soft); } .rbp-wait.is-tall i { height: 320px; border-radius: 26px; }
+    .rbf-one { padding: 20px 18px 18px; } .rbf-one .rbf-cm-top small { white-space: nowrap; } .rbf-one .rbp-dlg-head { margin-bottom: 12px; } .rbf-one .rbf-post { padding: 14px 15px; box-shadow: none; } .rbp-dialog .rbf-one-cm { padding: 0; margin-top: 18px; gap: 10px; } .rbf-one-cm h4 { margin: 0; font-size: 16px; } .rbf-one-cm .rbf-cm-list { max-height: none; overflow: visible; margin: 0; }
+    .rbf-one-cm .rbf-cm-form { position: sticky; bottom: 0; margin: 0 -18px -18px; padding: 10px 18px 18px; background: var(--surface); } .rbf-cm.is-target > div:not(.rbf-cm-acts) { animation: rbfTarget 2.4s var(--ease) both; }
+    @keyframes rbfTarget { 0% { box-shadow: 0 0 0 0 transparent; } 18%, 65% { box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface-warm)); } 100% { box-shadow: 0 0 0 2px transparent; } }
+    @media (prefers-reduced-motion: reduce) { .rbp-wait { animation: none; } }
     @keyframes rbpSkel { from { opacity: .35; } to { opacity: 1; } }
     @media (prefers-reduced-motion: reduce) { .rbp-skel { animation: none; } }
     .rbp-ppl-more { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; padding: 6px; } .rbp-ppl-more:hover { color: #C0392B; }

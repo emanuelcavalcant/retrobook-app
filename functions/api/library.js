@@ -11,8 +11,7 @@ export async function onRequestGet({ request, env }) {
   const { id, error } = handle ? await profileOf(env, request, handle) : { id: (await currentUser(env, request))?.id };
   if (error) return error;
   if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
-  const lib = await env.DB.prepare('SELECT data, updated_at FROM user_library WHERE user_id = ?').bind(id).first();
-  const rows = (await env.DB.prepare('SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(id).all()).results;
+  const [{ results: [lib] }, { results: rows }] = await env.DB.batch(['SELECT data, updated_at FROM user_library WHERE user_id = ?', 'SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800'].map(q => env.DB.prepare(q).bind(id)));
   const dayPages = Object.fromEntries(rows.filter(r => r.pages).map(r => [r.day, r.pages]));
   return json({ books: lib ? JSON.parse(lib.data) : [], days: rows.map(r => r.day), dayPages, updatedAt: lib?.updated_at || 0 });
 }

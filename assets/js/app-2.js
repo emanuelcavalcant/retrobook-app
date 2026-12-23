@@ -2788,9 +2788,18 @@
   // Botão de seguir: perfil privado vira pedido.
   const followLabel = p => p.followed ? 'Seguindo' : p.requested ? 'Solicitado' : p.private ? 'Solicitar' : 'Seguir';
   const asked = p => p.followed || p.requested;
+  const NO_PHOTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
   function renderProfile() {
     if (!me && !other) return;
     const P = other || me;
+    if (other?.loading) {
+      $('rbProfile').classList.add('is-other');
+      $('rbProfile').innerHTML = `<button type="button" class="rbp-back" data-rbp-action="back"><span aria-hidden="true">←</span> Voltar</button>
+        <section class="rbp-head"><div class="rbp-banner"></div><div class="rbp-id"><div class="rbp-id-top"><div class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">` : NO_PHOTO}</div></div></div>
+          <div class="rbp-who"><div><h2>${esc(P.name)}</h2><p class="rbp-handle">@${esc(P.handle)}</p></div></div><div class="rbp-wait" role="status" aria-label="Carregando o perfil…"><i></i><i></i><i></i></div></div></section>
+        <div class="rbp-wait is-tall" aria-hidden="true"><i></i></div>`;
+      return;
+    }
     abandonedOf();
     renderFocus();
     const guide = guideCard();
@@ -2822,7 +2831,7 @@
           <div class="rbp-id-top">
           <${now ? `button type="button" data-rbp-action="story" aria-label="${other ? `Ver o story de ${esc(P.name || P.handle)}` : 'Ver o seu story'}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
             ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
-            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`}</div>${locked ? '' : window.rbAwards?.badge(other?.handle) || ''}</${now ? 'button' : 'div'}>
+            : NO_PHOTO}</div>${locked ? '' : window.rbAwards?.badge(other?.handle) || ''}</${now ? 'button' : 'div'}>
             ${streak ? `<p class="rbp-fire">${window.rbFlame?.svg || ''}<span><b>${fmt(streak)} ${streak === 1 ? 'dia' : 'dias'}</b><small>lendo sem parar</small></span></p>` : ''}
           </div>
           <div class="rbp-who">
@@ -2898,26 +2907,36 @@
   }
   // ---------- Perfil de outra pessoa: o mesmo perfil, só para ver (e seguir) ----------
   let opening = false, otherFrom = 'feed', ownState = null, openSeq = 0; // openSeq: só o último perfil pedido abre
-  window.rbOpenProfileOf = async handle => {
+  // seed {name, avatar}: o que a tela já sabe da pessoa. O perfil abre na hora com isso, e o resto entra quando chega.
+  window.rbOpenProfileOf = async (handle, seed = {}) => {
+    handle = String(handle).toLowerCase();
+    if (me?.handle === handle) { openSeq++; routing = false; if (other) closeOther(false); return openProfile(); }
+    const quick = !routing && other?.handle !== handle; // link direto: a abertura do app cobre a espera
+    if (quick) showOther({ handle, name: seed.name || `@${handle}`, avatar: seed.avatar || '', loading: true, books: [], days: [], dayPages: {}, shelves: [], shelfOrder: [], reviews: new Map() });
     const q = encodeURIComponent(handle), get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(r));
     let card, lib, sh, rv, aw; const seq = ++openSeq;
     try { [card, lib, sh, rv, aw] = await Promise.all([get(`/api/follows?handle=${q}`), ...['library', 'shelves', 'reviews'].map(p => get(`/api/${p}?handle=${q}`).catch(r => r.status === 403 ? {} : Promise.reject(r))), window.rbAwards?.load(handle)]); } // 403: perfil privado
-    catch { if (seq !== openSeq) return; if (routing) { routing = false; window.rbStartView(); } return oops('Não foi possível abrir este perfil. Tente de novo.'); }
+    catch { if (seq !== openSeq) return; if (quick) closeOther(true); if (routing) { routing = false; window.rbStartView(); } return oops('Não foi possível abrir este perfil. Tente de novo.'); }
     if (seq !== openSeq) return;
     routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
-    if (!other) { ownState = { activeTab, statsYear, statsGroup, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
-    if (other?.handle !== card.user.handle) liveOf = null;
     aw?.();
-    other = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], shelfOrder: sh.order || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
+    const full = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], shelfOrder: sh.order || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
+    if (quick) { other = full; renderProfile(); window.rbSyncTheme(); } else showOther(full);
+    pollLive();
+  };
+  function showOther(person) {
+    if (!other) { ownState = { activeTab, statsYear, statsGroup, showAllRead }; otherFrom = document.body.dataset.view || 'feed'; }
+    if (other?.handle !== person.handle) liveOf = null;
+    other = person;
     activeTab = 'shelf'; statsYear = 'all'; statsGroup = 'pace'; showAllRead = false;
     document.body.classList.add('rb-viewing-other');
     $('rbProfile').hidden = false;
     opening = true; openProfile(); opening = false;
-    renderProfile(); window.rbSyncTheme(); scrollTo({ top: 0 }); pollLive();
-  };
+    renderProfile(); window.rbSyncTheme(); scrollTo({ top: 0 });
+  }
   function closeOther(goBack) {
-    other = null; liveOf = null; clearTimeout(livePoll); window.rbSyncTheme();
+    openSeq++; other = null; liveOf = null; clearTimeout(livePoll); window.rbSyncTheme();
     if (ownState) ({ activeTab, statsYear, statsGroup, showAllRead } = ownState);
     document.body.classList.remove('rb-viewing-other');
     $('rbProfile').classList.remove('is-other');
@@ -2982,7 +3001,7 @@
       d.addEventListener('click', async e => {
         const row = e.target.closest('[data-i]'); if (!row) return;
         const p = people[+row.dataset.i];
-        if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle); }
+        if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle, p); }
         if (e.target.closest('[data-fol]')) {
           const u = window.rbFollow && await window.rbFollow(p.handle, !asked(p));
           if (u) { Object.assign(p, { followed: u.followed, requested: u.requested }); if (people.includes(p)) draw(); refreshMyCounts(); }
@@ -3015,7 +3034,7 @@
         const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; return load(); }
         const row = e.target.closest('[data-i]'); if (!row) return;
         const p = people[+row.dataset.i];
-        if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle); }
+        if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle, p); }
         if (e.target.closest('[data-fol]')) {
           const u = window.rbFollow && await window.rbFollow(p.handle, !asked(p));
           if (u) { Object.assign(p, { followed: u.followed, requested: u.requested }); draw(); refreshMyCounts(); }

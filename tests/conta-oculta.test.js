@@ -54,3 +54,20 @@ test('banco sem a coluna delete_at: o site continua funcionando', async () => {
   assert.ok(!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'delete_at'));
   assert.ok((await seen(call)).length >= LISTS.length);
 });
+
+test('notificação: cada tipo abre o post certo, e um post só respeita bloqueio e perfil privado', async () => {
+  const { db, call } = await setup();
+  db.exec("INSERT INTO posts (id, user_id, kind, body, ref_id, created_at) VALUES (40, 3, 'repost', '', 10, 1); INSERT INTO comments (id, post_id, user_id, body, created_at) VALUES (7, 20, 1, 'Ana comentou', 1); INSERT INTO comment_likes VALUES (2, 7, 1)");
+  const { items } = await (await call(notes.onRequestGet, 'notifications')).json(), at = (type, handle) => { const n = items.find(x => x.type === type && x.handle === handle); return [n.open, n.cid]; };
+  assert.deepEqual(at('like', 'saindo'), [10, null]);
+  assert.deepEqual(at('comment', 'caio'), [10, 6]);
+  assert.deepEqual(at('comment_like', 'saindo'), [20, 7]);
+  assert.deepEqual(at('repost', 'caio'), [40, null]); // o repost dela, não o original
+  assert.deepEqual(at('quote', 'saindo'), [21, null]);
+  assert.deepEqual(at('follow', 'caio'), [null, null]);
+  const one = async (id, who = 1) => { const r = await call(posts.onRequestGet, `posts?id=${id}`, who); return r.status === 200 ? (d => [d.posts.map(p => p.id), d.refs.map(p => p.id)])(await r.json()) : r.status; };
+  assert.deepEqual(await one(40), [[40], [10]]);
+  assert.deepEqual([await one(999), await one('x'), await one(10, 0)], [404, 404, 401]);
+  db.exec('UPDATE users SET private = 1 WHERE id = 3'); assert.equal(await one(40), 404);
+  db.exec('INSERT INTO blocks VALUES (2, 1, 1)'); assert.equal(await one(21), 404);
+});

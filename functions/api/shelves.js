@@ -56,13 +56,13 @@ const own = (env, userId, id) => env.DB.prepare('SELECT id, kind FROM shelves WH
 
 // GET /api/shelves -> as suas. GET /api/shelves?handle=<@> -> as públicas dessa pessoa (todas, se for você).
 export async function onRequestGet({ request, env }) {
-  const user = await currentUser(env, request);
   const handle = new URL(request.url).searchParams.get('handle');
   if (handle) {
-    const { id, error } = await profileOf(env, request, handle);
+    const { id, me, error } = await profileOf(env, request, handle);
     if (error) return error;
-    return json(await reply(env, id, id !== user?.id));
+    return json(await reply(env, id, id !== me));
   }
+  const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
   return json(await reply(env, user.id));
 }
