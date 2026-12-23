@@ -2463,9 +2463,9 @@
     .rba-fan { position: relative; display: block; width: 100%; height: 112px; } .rba-fan > .rba-cd { position: absolute; left: 50%; top: 50%; perspective: 290px; } .rba-fan svg { border-radius: 6%; box-shadow: 0 2px 4px rgba(20,14,10,.35); } .rba-t .rba-orn { display: none; }
     @media (min-width: 720px) { .rba-fan { height: 150px; } }
     .rba-cd svg { display: block; width: 100%; height: 100%; overflow: visible; }
-    /* O mesmo brilho da animação (a cada 6 s, atravessa em 1 s), com 50% da força. */
-    .rba-sw { position: absolute; inset: 0; border-radius: 6%; overflow: hidden; pointer-events: none; opacity: .5; } .rba-sw i { position: absolute; inset: -20% auto; width: 45%; height: 140%; background: linear-gradient(90deg, transparent, #ffffff80, transparent); transform: translateX(-160%) skewX(-18deg); animation: rba-sw 6s 1.02s infinite; }
-    @keyframes rba-sw { 0%, 65% { transform: translateX(-160%) skewX(-18deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); } 81.67%, 100% { transform: translateX(360%) skewX(-18deg); } }
+    /* O brilho da animação, aqui a cada 3 s (atravessa em 1 s), com 50% da força. Surge e some aos poucos, e o recomeço acontece com ela invisível. */
+    .rba-sw { position: absolute; inset: 0; border-radius: 6%; overflow: hidden; pointer-events: none; opacity: .5; } .rba-sw i { position: absolute; inset: -20% auto; width: 45%; height: 140%; background: linear-gradient(90deg, transparent, #ffffff80, transparent); opacity: 0; animation: rba-sw 3s infinite; }
+    @keyframes rba-sw { 0%, 66.67% { transform: translateX(-215%) skewX(-18deg); opacity: 0; animation-timing-function: cubic-bezier(.45, 0, .55, 1); } 79% { opacity: 1; } 86% { opacity: 1; } 97%, 100% { opacity: 0; } 100% { transform: translateX(360%) skewX(-18deg); } }
     /* O mesmo balanço da animação (quadro() em app-9.js): 7° para os lados em 5,7 s e 0,8° de inclinação em 7,9 s; a de trás só inclina. Cada carta da fileira num ponto do balanço. */
     .rba-t:nth-child(3n+2) { --d: -1.9s; } .rba-t:nth-child(3n) { --d: -3.8s; }
     .rba-t:not(.is-off) .rba-cd > * { animation: rba-lado 2.86s cubic-bezier(.37, 0, .63, 1) calc(var(--d, 0s) - 1.43s) infinite alternate, rba-inclina 3.93s cubic-bezier(.37, 0, .63, 1) calc(var(--d, 0s) - 1.96s) infinite alternate; }
