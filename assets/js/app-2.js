@@ -88,7 +88,7 @@
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
         $('profileIcon').style.display = $('mtbProfileIcon').style.display = 'none';
       }
-      me = user; window.rbMe = user; useAccountTheme(theme); syncLive();
+      me = user; window.rbMe = user; window.rbLoadNotes?.(); useAccountTheme(theme); syncLive();
       document.querySelector('.rb-profile-card').hidden = true;
       $('rbProfile').hidden = false;
       renderProfile(); window.rbSyncUrl();

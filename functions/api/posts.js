@@ -8,7 +8,7 @@ import { putImage, deleteImage } from '../_images.js';
 //   following: você + quem você segue, do mais novo para o mais antigo (?before=<id> pagina).
 //   foryou:    posts de todo mundo, embaralhados a cada carga, com peso para os gêneros que você lê (?genres=a,b; ?exclude=ids já mostrados).
 //   reposts:   seus reposts e reposts com comentário (?handle=<@> -> os dessa pessoa).
-// GET /api/posts?id=<id> -> só esse post (o que abre ao tocar numa notificação).
+// GET /api/posts?id=<id>[,<id>...] -> só esses posts, até 30 (os que abrem ao tocar numa notificação).
 //   rings:     a leitura mais recente de cada pessoa que você segue (as "rodinhas").
 
 const KINDS = ['review', 'reading', 'retro', 'text', 'repost', 'quote']; // 'sticker' só pelo envio de imagem abaixo
@@ -95,7 +95,8 @@ export async function onRequestGet({ request, env }) {
   let rows, more = false;
 
   if (q.has('id')) {
-    rows = (await env.DB.prepare(`${SELECT} WHERE p.id = ?2 AND ${NB}`).bind(user.id, Number(q.get('id')) || 0).all()).results;
+    const ids = q.get('id').split(',').slice(0, 30).map(n => Number(n) || 0);
+    rows = (await env.DB.prepare(`${SELECT} WHERE p.id IN (${ids.map(() => '?').join(',')}) AND ${NB}`).bind(user.id, ...ids).all()).results;
     if (!rows.length) return json({ error: 'Esse post não existe mais.' }, 404);
   } else if (tab === 'foryou') {
     // Candidatos: os 300 posts mais recentes de outras pessoas (sem reposts simples, que só repetem o original, nem resenhas antigas importadas).

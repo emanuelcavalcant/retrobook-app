@@ -67,6 +67,7 @@ test('notificação: cada tipo abre o post certo, e um post só respeita bloquei
   assert.deepEqual(at('follow', 'caio'), [null, null]);
   const one = async (id, who = 1) => { const r = await call(posts.onRequestGet, `posts?id=${id}`, who); return r.status === 200 ? (d => [d.posts.map(p => p.id), d.refs.map(p => p.id)])(await r.json()) : r.status; };
   assert.deepEqual(await one(40), [[40], [10]]);
+  assert.deepEqual(await one('40,10,999'), [[10, 40], [10]]);
   assert.deepEqual([await one(999), await one('x'), await one(10, 0)], [404, 404, 401]);
   db.exec('UPDATE users SET private = 1 WHERE id = 3'); assert.equal(await one(40), 404);
   db.exec('INSERT INTO blocks VALUES (2, 1, 1)'); assert.equal(await one(21), 404);

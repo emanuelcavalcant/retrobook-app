@@ -313,10 +313,14 @@
       const f = d.querySelector('form'), L = makeList(d.querySelector('[data-post]'), () => `/api/posts?id=${id}`, () => 'Esse post não existe mais.');
       d.addEventListener('close', () => lists.delete(L));
       L.onComments = () => f.body.focus();
-      await L.load(true);
-      const p = L.posts[0], t = p?.kind === 'repost' ? L.refs.get(p.refId) : p; if (!t) return p && L.render(); // no repost simples, os comentários são os do post original
-      f.hidden = false;
-      await comments(d, t.id, n => { if (t.comments !== n) { t.comments = n; L.render(); } }, true);
+      const cur = () => { const p = L.posts[0]; return p?.kind === 'repost' ? L.refs.get(p.refId) : p; }; // no repost simples, os comentários são os do post original
+      const had = notePosts.get(id); // já veio com as notificações: mostra na hora e atualiza por trás
+      if (had) { L.posts = [had.post]; had.refs.forEach(r => L.refs.set(r.id, r)); L.render(); }
+      const fresh = L.load(true); if (!had) await fresh;
+      d.addEventListener('close', () => L.posts[0] && notePosts.set(id, { post: L.posts[0], refs: [...L.refs.values()] }));
+      const t = cur(); if (!t) return L.posts[0] && L.render();
+      f.hidden = false; f.querySelector('[data-list]').innerHTML = '<p class="rbp-hint">Carregando…</p>';
+      await comments(d, t.id, n => { const c = cur(); if (c && c.comments !== n) { c.comments = n; L.render(); } }, true);
       const c = cid && d.querySelector(`[data-c="${cid}"]`); if (!c) return;
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       setTimeout(() => { c.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); c.classList.add('is-target'); }, calm ? 0 : 350); // dá tempo de ver o post antes de descer
@@ -326,8 +330,17 @@
   // ---------- Notificações (sininho do feed) ----------
   const bell = document.getElementById('rbfBell');
   const setBadge = n => { const b = bell?.querySelector('b'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } };
-  const refreshBell = () => signedIn() && call('GET', '/api/notifications').then(d => setBadge(d.unread)).catch(() => {});
-  setTimeout(refreshBell, 2500); setInterval(() => document.visibilityState === 'visible' && refreshBell(), 60000);
+  // A lista carrega junto com o site e se atualiza a cada minuto e ao voltar para o app: tocar no sininho só mostra o que já está aqui.
+  let notes = null, notesRun = null; const notePosts = new Map(); // id -> { post, refs } dos posts citados nas notificações
+  const loadNotes = () => notesRun ||= call('GET', '/api/notifications').then(d => { notes = d.items; setBadge(d.unread); return notes; }).finally(() => { notesRun = null; });
+  const refreshBell = () => { if (signedIn() && !document.querySelector('[data-notes]')) loadNotes().catch(() => {}); }; // com a janela aberta, quem atualiza é ela
+  window.rbLoadNotes = refreshBell; if (signedIn()) refreshBell();
+  setInterval(() => document.visibilityState === 'visible' && refreshBell(), 60000);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshBell());
+  function warmPosts() { // os posts das notificações, num pedido só, para abrirem na hora
+    const ids = [...new Set((notes || []).map(n => n.open).filter(id => id && !notePosts.has(id)))].slice(0, 30); if (!ids.length) return;
+    call('GET', `/api/posts?id=${ids.join(',')}`).then(r => r.posts.forEach(post => notePosts.set(post.id, { post, refs: r.refs.filter(x => x.id === post.refId) }))).catch(() => {});
+  }
   const snip = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   function noteText(n) {
     const who = `<b>${esc(n.name)}</b>`, what = n.title ? `<q>${esc(snip(n.title, 50))}</q>` : n.postBody ? `<q>${esc(snip(n.postBody, 50))}</q>` : '';
@@ -335,28 +348,42 @@
       quote: `${who} repostou com comentário: <q>${esc(snip(n.text))}</q>`, comment: `${who} comentou: <q>${esc(snip(n.text))}</q>`,
       comment_like: `${who} curtiu seu comentário <q>${esc(snip(n.text, 50))}</q>` }[n.type] || who;
   }
+  // Hoje, últimas 24 horas (o que é de ontem) e o resto. Pedidos para seguir ficam no topo até serem respondidos.
+  function noteGroups(list, now = new Date()) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), g = [['Pedidos para seguir', []], ['Hoje', []], ['Últimas 24 horas', []], ['Anteriores', []]];
+    for (const n of list) g[n.type === 'follow_request' ? 0 : n.at >= day ? 1 : n.at > now - 864e5 ? 2 : 3][1].push(n);
+    return g.filter(([, l]) => l.length);
+  }
   bell?.addEventListener('click', () => {
     if (!signedIn()) return needLogin();
     let items = [];
-    window.rbOpenDialog('Notificações', `<div class="rbf-pad" style="padding:22px">
+    window.rbOpenDialog('Notificações', `<div class="rbf-pad" data-notes style="padding:22px">
       <div class="rbp-dlg-head"><h3>Notificações</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="rbf-notes" data-list><p class="rbp-hint">Carregando…</p></div></div>`, d => {
       const box = d.querySelector('[data-list]');
-      call('GET', '/api/notifications').then(r => {
-        items = r.items;
-        box.innerHTML = items.length ? items.map((n, i) => n.type === 'follow_request' ? `<div class="rbf-note is-ask${n.unread ? ' unread' : ''}" data-n="${i}"><button type="button" class="rbf-ask-who">${av(n, 'sm')}
+      const row = n => { const i = items.push(n) - 1; return n.type === 'follow_request' ? `<div class="rbf-note is-ask${n.unread ? ' unread' : ''}" data-n="${i}"><button type="button" class="rbf-ask-who">${av(n, 'sm')}
           <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>
           <div class="rbf-ask-acts"><button type="button" class="rbf-btn primary sm" data-accept="1">Aceitar</button><button type="button" class="rbf-btn sm" data-accept="">Recusar</button></div></div>` : `<button type="button" class="rbf-note${n.unread ? ' unread' : ''}" data-n="${i}">${av(n, 'sm')}
-          <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>`).join('')
-          : '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
-        if (r.unread) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
-      }).catch(ex => { box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+          <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>`; };
+      const draw = () => {
+        items = [];
+        const html = noteGroups(notes).map(([h, l]) => `<h4>${h}</h4>${l.map(row).join('')}`).join('')
+          || '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
+        box.innerHTML = html;
+      };
+      const had = JSON.stringify(notes); if (notes) { draw(); warmPosts(); }
+      loadNotes().then(() => {
+        if (!d.isConnected) return;
+        if (JSON.stringify(notes) !== had) { const y = box.scrollTop; draw(); box.scrollTop = y; warmPosts(); } // chegou alguma nova
+        if (notes.some(n => n.unread)) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
+      }).catch(ex => { if (!notes) box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
+      d.addEventListener('close', () => { notes = notes?.map(n => ({ ...n, unread: false })) || null; });
       d.addEventListener('click', async e => {
         const el = e.target.closest('[data-n]'); if (!el) return;
         const n = items[+el.dataset.n], b = e.target.closest('[data-accept]');
         if (b) {
           const acts = b.parentElement, yes = b.dataset.accept === '1'; acts.querySelectorAll('button').forEach(x => { x.disabled = true; });
-          try { await call('PUT', '/api/follows', { handle: n.handle, accept: yes }); acts.innerHTML = `<small>${yes ? 'Pedido aceito' : 'Pedido recusado'}</small>`; window.rbRefreshCounts?.(); }
+          try { await call('PUT', '/api/follows', { handle: n.handle, accept: yes }); acts.innerHTML = `<small>${yes ? 'Pedido aceito' : 'Pedido recusado'}</small>`; notes = notes.filter(x => x !== n && !(x.type === n.type && x.handle === n.handle)); window.rbRefreshCounts?.(); }
           catch (ex) { toast(ex.message); acts.querySelectorAll('button').forEach(x => { x.disabled = false; }); }
           return;
         }
