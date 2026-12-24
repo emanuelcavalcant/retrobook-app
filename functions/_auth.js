@@ -59,6 +59,9 @@ export async function readJson(request, max = 4000) {
   try { const d = JSON.parse(raw); return d && typeof d === 'object' ? d : null; } catch { return null; }
 }
 
+// Leitura feita sem internet e enviada depois: ago = há quantos ms ela foi salva no aparelho (até 30 dias). Sem ago, é agora.
+export const whenOf = d => Date.now() - (Number.isInteger(d?.ago) && d.ago > 0 ? Math.min(d.ago, 30 * 864e5) : 0);
+
 export function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,

@@ -14,6 +14,7 @@
   // Onde o dedo tocou na estrela: até um pouco depois do meio é meia; mais à direita, a estrela inteira.
   const tapRate = (e, btn) => { const n = Number(btn.dataset.n), r = btn.getBoundingClientRect(); return e.detail && e.clientX < r.left + r.width * 0.6 ? n - 0.5 : n; };
   const paintStars = (btns, v) => btns.forEach((x, i) => { x.classList.toggle('on', i + 1 <= v); x.classList.toggle('half', v === i + 0.5); });
+  const openFocusView = () => document.querySelector('.app-nav-item[data-view="focus"]')?.click();
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
   // Cada página (/feed, /livros… em app-1) e cada perfil (/@usuario) tem o seu link, que continua aberto ao recarregar. Chamado pelo switchAppView.
   // Trocar de página cria um passo no histórico (o voltar do navegador funciona); ao abrir o site ou voltar, só acerta o endereço.
@@ -77,12 +78,14 @@
     if (/(?:^|;\s*)rb_in=1/.test(document.cookie)) window.rbPopup({ title: 'Não deu certo', text: 'Não foi possível conectar a conta. Tente de novo.' }); // erro ao ligar um login, já dentro da conta
     else { openProfile(); $('profileNote').textContent = 'Não foi possível entrar. Tente novamente.'; }
   }
-  if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return sessionStorage.removeItem('rb_after_follow'); // desistiu do login: não segue ninguém depois
+  // No aplicativo Android ainda não: a página guardada pode abrir sem o login do celular. shortcut: liberar depois de testar no aparelho.
+  if (!document.body.classList.contains('is-app')) navigator.serviceWorker?.register('/sw.js').catch(() => {});
+  if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return dropCopy(), sessionStorage.removeItem('rb_after_follow'); // desistiu do login: não segue ninguém depois
 
-  fetch('/api/me', { credentials: 'same-origin' })
-    .then(r => r.ok ? r.json() : { user: null })
-    .then(({ user, theme }) => {
-      if (!user) { document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|menu|books|focus|club)$/.test(document.body.dataset.view)) window.rbStartView(); else { window.rbMarkNav(); window.rbSyncUrl(); } return; } // a sessão venceu: Feed, Menu, Livros, Foco e Clube são só de quem entrou
+  getMine('/api/me')
+    .then(r => r.ok ? r.json() : { user: null, down: true })
+    .then(async ({ user, theme, down }) => {
+      if (!user) { if (!down) dropCopy(); document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|menu|books|focus|club)$/.test(document.body.dataset.view)) window.rbStartView(); else { window.rbMarkNav(); window.rbSyncUrl(); } return; } // a sessão venceu: Feed, Menu, Livros, Foco e Clube são só de quem entrou
       if (user.avatar) {
         $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
@@ -92,13 +95,9 @@
       document.querySelector('.rb-profile-card').hidden = true;
       $('rbProfile').hidden = false;
       renderProfile(); window.rbSyncUrl();
-      loadBookEdits();
-      fetch('/api/library', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-        if (d?.books?.length) { myLibrary = d.books; renderProfile(); }
-        else if (d && !lsGet('rb_guide')) { lsSet('rb_guide', 'on'); renderProfile(); } // conta nova: mostra os primeiros passos
-        window.rbMenuFan?.(); // capas da pessoa nas cartas do Menu
-        window.rbClubShelf?.();
-      }).catch(() => {});
+      if (stale && !routing && /^(feed|menu|club|home)$/.test(document.body.dataset.view)) openFocusView(); // sem internet, só o Foco e o Perfil têm o que mostrar
+      if (!stale && pending().length) await flushPend().catch(() => {}); // antes de carregar, para já vir tudo certo
+      loadBookEdits(); loadLibrary(); booted = true; saidSent();
       window.rbOnLogin && window.rbOnLogin();
       if (sessionStorage.getItem('rb_after_login')) { sessionStorage.removeItem('rb_after_login'); openProfile(); }
       const toFollow = sessionStorage.getItem('rb_after_follow'); sessionStorage.removeItem('rb_after_follow'); // tocou em Seguir antes de entrar
@@ -111,7 +110,9 @@
 
   async function logout() {
     if (!await window.rbPopup({ title: 'Sair da sua conta?', text: 'Seus livros continuam salvos. É só entrar de novo com o Google para ver tudo.', ok: 'Sair', cancel: 'Cancelar' })) return;
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    if (pending().length) await flushPend().catch(() => {});
+    try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { return oops(NO_NET, 'Você ainda está na conta'); }
+    await dropCopy();
     lsSet('rb_guide', ''); lsSet('rb_awards', ''); // os primeiros passos são de quem estava na conta
     if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // as cores estão na conta: não passam para a próxima pessoa que entrar aqui
     location.replace('/'); // o endereço ainda é o do perfil: recarregar abriria o perfil como visitante
@@ -482,7 +483,7 @@
       isbn: prev?.isbn || '', genre: prev?.genre || '', start: prev?.status === 'reading' && prev.start ? prev.start : today, status: 'reading', rating: 0,
       date: '', year: null, month: null, series: prev?.series || '', saga: prev?.saga || null, ...(prev?.past?.length ? { past: prev.past } : {}), currentPage: cur, pct: pages ? Math.round(cur / pages * 100) : null };
     const books = [...myBooks().filter(x => bookKey(x) !== k), book];
-    const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
+    const r = await putLibrary(books);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
     landing.set(k, 0);
     myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
@@ -1286,12 +1287,144 @@
   const BANNERS = [['terracota', 'Terracota'], ['por-do-sol', 'Pôr do sol'], ['salvia', 'Sálvia'], ['oceano', 'Oceano'], ['ameixa', 'Ameixa'], ['noite', 'Noite'], ['papel', 'Papel']];
   const dateBR = ms => new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  async function api(path, body, method = 'PUT') {
-    const r = await fetch(path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || 'Não foi possível salvar. Tente de novo.');
+  async function api(path, body, method = 'PUT', wait) {
+    if (stale && !wait) throw new TypeError(NO_NET); // só o envio da fila (que tem wait) grava antes de recarregar; o resto poderia ficar pela metade
+    let r, data;
+    try {
+      r = await fetch(path, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: limit(wait) });
+      data = await r.json().catch(e => { if (isOffline(e)) throw e; return {}; });
+    } catch (e) { throw isOffline(e) ? new TypeError(NO_NET) : e; }
+    if (!r.ok) throw Object.assign(new Error(data.error || 'Não foi possível salvar. Tente de novo.'), { status: r.status });
     return data;
   }
+
+  // ---------- Sem internet ----------
+  // A última resposta da conta (quem é, estante, páginas) fica neste aparelho: sem internet o site abre com ela e vai para o Foco.
+  // As leituras salvas nesse tempo entram numa fila (rb_pend) e vão para a conta quando a conexão volta. O sw.js guarda a página em si.
+  const COPY = 'rb-conta', WAIT = 8e3, limit = ms => ms ? AbortSignal.timeout?.(ms) : undefined;
+  const isOffline = e => e instanceof TypeError || /^(Timeout|Abort)Error$/.test(e?.name);
+  let stale = false; // abriu com a cópia guardada: até conferir com o servidor, a estante daqui pode ser velha e não pode ser salva por cima
+  const patient = sessionStorage.getItem('rb_volta'); sessionStorage.removeItem('rb_volta'); // acabou de recarregar porque a rede voltou: se ela for lenta, espera mais em vez de cair na cópia outra vez
+  const copyBox = async () => { try { return await caches.open(COPY); } catch { return null; } };
+  async function getMine(path) {
+    const box = await copyBox(), old = await box?.match(path);
+    if (stale && old) return old; // a rede já falhou nesta abertura: não espera de novo
+    try {
+      const r = await fetch(path, { credentials: 'same-origin', signal: limit(old && (path === '/api/me' && !patient ? WAIT / 2 : 3 * WAIT)) }), body = await r.text();
+      if (r.ok) await box?.put(path, new Response(body)).catch(() => {});
+      return new Response(body, { status: r.status });
+    } catch (e) { if (!old) throw e; stale = true; return old; }
+  }
+  const dropCopy = async () => { try { await caches.delete(COPY); } catch {} };
+  // Troca a cópia da estante na conta. fresh: a lista acabou de vir do servidor.
+  const putLibrary = async (books, fresh) => {
+    if (stale && !fresh) throw new TypeError(NO_NET);
+    return fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books), signal: limit(fresh && 3 * WAIT) }).catch(() => { throw new TypeError(NO_NET); });
+  };
+  const NO_NET = 'Sem internet agora. Tente de novo quando a conexão voltar.';
+  // {u: e-mail do dono, at: quando salvou, key, pages, to: página em que parou, turn: mudou a página, secs, read: páginas da sessão do Foco}
+  const allPend = () => { try { return JSON.parse(lsGet('rb_pend') || '[]'); } catch { return []; } };
+  const pending = () => allPend().filter(i => i.u === me?.email);
+  const setPend = l => lsSet('rb_pend', l.length ? JSON.stringify(l) : '');
+  const closeBook = (books, k, pages, day) => {
+    const [y, m, d] = day.split('-').map(Number);
+    return books.map(x => bookKey(x) === k && x.status === 'reading' ? { ...x, status: 'read', pages, currentPage: pages, pct: null, date: `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`, year: y, month: m - 1 } : x);
+  };
+  const isEnd = i => i.turn && i.to === i.pages;
+  const withPendEnds = books => pending().filter(isEnd).reduce((l, i) => closeBook(l, i.key, i.pages, isoDay(i.at)), books);
+  // Mostra aqui o que ainda não chegou na conta: página, dia de leitura e tempo no Foco (a mesma conta do servidor).
+  function applyPend(i) {
+    const day = isoDay(i.at), e = window.rbBookEdits.get(i.key) || {};
+    if (i.turn) {
+      const n = e.currentPage == null ? 0 : i.to - e.currentPage;
+      window.rbBookEdits.set(i.key, { ...e, bookKey: i.key, pages: i.pages, currentPage: i.to });
+      bookDays = { ...bookDays, [i.key]: { ...bookDays[i.key], [day]: (bookDays[i.key]?.[day] || 0) + n } };
+      dayPages = { ...dayPages, [day]: Math.max(0, (dayPages[day] || 0) + n) };
+      if (!readingDays.includes(day)) readingDays = [day, ...readingDays].sort().reverse();
+    }
+    if (i.read > 0 && i.secs >= 30) {
+      const f = focusData[i.key] || { sec: 0, pages: 0, days: {} };
+      focusData = { ...focusData, [i.key]: { sec: f.sec + i.secs, pages: f.pages + i.read, days: { ...f.days, [day]: (f.days[day] || 0) + i.secs } } };
+    }
+  }
+  async function sendReading(i, late) {
+    const ago = late ? { ago: Math.max(1, Date.now() - i.at) } : {};
+    const page = i.turn ? await api('/api/books', { bookKey: i.key, pages: i.pages, currentPage: i.to, ...ago }, 'PUT', WAIT) : {};
+    const foco = i.read > 0 && i.secs >= 30 ? await api('/api/focus', { bookKey: i.key, seconds: i.secs, pages: i.read, at: i.at, ...ago }, 'POST', WAIT) : {}; // menos de 30 s: clique sem querer, não entra no tempo por página
+    return { ...page, focus: foco.focus };
+  }
+  // Salva uma leitura. Sem internet (ou com outras na frente), guarda no aparelho e devolve {kept: true}.
+  async function saveReading(i) {
+    i = { u: me.email, at: Date.now(), ...i };
+    if (!stale && pending().length) await flushPend().catch(() => {});
+    if (!stale && !pending().length) {
+      try { return await sendReading(i); } catch (e) { if (!isOffline(e)) throw e; }
+    }
+    setPend([...allPend(), i]);
+    if (!allPend().some(x => x.at === i.at && x.u === i.u)) throw new Error('Sem internet, e não há espaço neste aparelho para guardar a leitura. Tente de novo quando a conexão voltar.');
+    applyPend(i);
+    if (isEnd(i)) { myLibrary = closeBook(myBooks(), i.key, i.pages, isoDay(i.at)); if (window.rbShelfFromCsv) mergeBase = myLibrary; landing.set(i.key, 0); }
+    paintPend();
+    return { kept: true };
+  }
+  const PEND_MSG = 'Salvo no aparelho. Vai para a sua conta quando a internet voltar.';
+  function paintPend() {
+    const el = document.querySelector('#focusRoot [data-off]'), n = pending().length; if (!el) return;
+    el.hidden = !n && !stale;
+    el.textContent = n ? `${n === 1 ? '1 leitura salva' : `${n} leituras salvas`} no aparelho. ${n === 1 ? 'Vai' : 'Vão'} para a sua conta quando a internet voltar.` : 'Você está sem internet. Pode ler e salvar normalmente.';
+  }
+  // Envia a fila, em ordem. Falhou no meio: fica tudo guardado e o envio repetido não conta duas vezes (ver PUT /api/books e POST /api/focus).
+  let flushing = null;
+  const flushPend = () => flushing ||= (navigator.locks ? navigator.locks.request('rb-pend', sendPend) : sendPend()).finally(() => { flushing = null; });
+  const waits = s => s === 401 || s === 429 || s >= 500; // vale tentar de novo depois; outro erro nunca vai passar
+  async function sendPend() {
+    const list = pending(); if (!list.length && !stale) return;
+    const r = await fetch('/api/me', { credentials: 'same-origin', signal: limit(WAIT) }), who = r.ok ? (await r.json()).user : undefined;
+    if (who === undefined) return;
+    if (who?.email === me.email && list.length) {
+      const pages = new Map(); // onde cada livro ficou na conta
+      for (const i of list) {
+        try { const { book } = await sendReading(i, true); if (book) pages.set(i.key, { ...book, end: isEnd(i) && book.currentPage === book.pages ? isoDay(i.at) : pages.get(i.key)?.end }); }
+        catch (e) { if (isOffline(e) || waits(e.status)) throw e; console.error('leitura recusada', e); }
+      }
+      if (pages.size) { // a estante que os outros veem: parte da que está na conta agora, nunca da cópia daqui
+        const l = await fetch('/api/library', { credentials: 'same-origin', signal: limit(3 * WAIT) }); if (!l.ok) throw new Error('estante');
+        let books = (await l.json()).books || [];
+        for (const [k, b] of pages) books = b.end && b.currentPage === b.pages ? closeBook(books, k, b.pages, b.end)
+          : books.map(x => bookKey(x) === k && x.status === 'reading' && b.currentPage != null ? { ...x, pages: b.pages, currentPage: b.currentPage, pct: Math.round(b.currentPage / b.pages * 100) } : x);
+        if (books.length) { const p = await putLibrary(books, true); if (waits(p.status)) throw new Error('estante'); if (window.rbShelfFromCsv) mergeBase = books; }
+      }
+      const sent = new Set(list.map(i => i.at));
+      setPend(allPend().filter(i => i.u !== me.email || !sent.has(i.at)));
+      try { sessionStorage.setItem('rb_sent', String(list.length)); } catch {}
+    }
+    if (stale) return reloadWhenFree();
+    if (booted) { loadBookEdits(); loadLibrary(); saidSent(); }
+    paintPend();
+  }
+  let booted = false;
+  function saidSent() {
+    const n = Number(sessionStorage.getItem('rb_sent')); if (!n) return;
+    sessionStorage.removeItem('rb_sent'); window.rbToast?.(n === 1 ? 'Sua leitura sem internet já está na conta' : `Suas ${n} leituras sem internet já estão na conta`);
+  }
+  // Abriu com a cópia e a internet voltou: recarrega tudo do servidor, mas nunca no meio de algo que a pessoa está fazendo.
+  let freeTimer = 0;
+  function reloadWhenFree() {
+    clearTimeout(freeTimer);
+    if (document.querySelector('dialog[open]') || document.activeElement?.matches('input, textarea, select') || $('focusRoot').dataset.stage === 'ask' || document.body.dataset.view === 'studio' || [...document.querySelectorAll('textarea')].some(t => t.value !== t.defaultValue)) freeTimer = setTimeout(reloadWhenFree, 3000);
+    else { sessionStorage.setItem('rb_volta', '1'); location.reload(); }
+  }
+  const tryFlush = () => { if (me && !document.hidden && (stale || pending().length)) flushPend().catch(() => {}); };
+  addEventListener('online', tryFlush); document.addEventListener('visibilitychange', tryFlush); setInterval(tryFlush, 20e3); // o aviso de "online" do celular nem sempre vem
+  function loadLibrary() {
+    return getMine('/api/library').then(r => r.ok ? r.json() : null).then(d => {
+      if (d?.books?.length) { myLibrary = withPendEnds(d.books); renderProfile(); }
+      else if (d && !lsGet('rb_guide')) { lsSet('rb_guide', 'on'); renderProfile(); } // conta nova: mostra os primeiros passos
+      window.rbMenuFan?.(); // capas da pessoa nas cartas do Menu
+      window.rbClubShelf?.();
+    }).catch(() => {});
+  }
+
 
   function openSettings() {
     const theme = lsGet('rb_theme') || 'auto', accent = lsGet('rb_accent') || '', palette = lsGet('rb_palette') || '';
@@ -1573,11 +1706,13 @@
   window.rbBookEdits = new Map();
   window.rbBookKey = b => bookKey(b);
   function loadBookEdits() {
-    fetch('/api/books', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-      daysLoaded = Boolean(d); readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; focusData = d?.focus || {}; refreshMyCounts();
+    getMine('/api/books').then(r => r.ok ? r.json() : null).then(d => {
+      daysLoaded = Boolean(d); readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; focusData = d?.focus || {}; refreshMyCounts(); paintPend();
       (d?.covers || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), cover: c.cover }));
-      if (!d?.books?.length && !d?.covers?.length) return renderProfile();
+      const wait = d ? pending() : [];
+      if (!d?.books?.length && !d?.covers?.length && !wait.length) return renderProfile();
       (d.books || []).forEach(e => window.rbBookEdits.set(e.bookKey, { ...(window.rbBookEdits.get(e.bookKey) || {}), ...e }));
+      wait.forEach(applyPend);
       window.rbRefreshStats && window.rbRefreshStats();
       renderProfile();
     }).catch(() => {});
@@ -1607,10 +1742,8 @@
     if (!pages || cur !== pages) return;
     const k = bookKey(b), all = myBooks(), prev = all.find(x => bookKey(x) === k);
     if (!prev || prev.status !== 'reading') return;
-    const [y, m, dd] = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).split('-').map(Number);
-    const book = { ...prev, status: 'read', pages, currentPage: pages, pct: null, date: `${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`, year: y, month: m - 1 };
-    const books = all.map(x => bookKey(x) === k ? book : x);
-    const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
+    const books = closeBook(all, k, pages, isoDay(Date.now()));
+    const r = await putLibrary(books);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'O progresso foi salvo, mas não deu para mover o livro para os lidos. Tente de novo.');
     myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books; landing.set(k, 0);
     applySagas(await r.json().catch(() => null));
@@ -1648,7 +1781,12 @@
         const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
         try {
           const body = { bookKey: key, pages: Number(form.pages.value), currentPage: form.cur ? Number(form.cur.value) : null };
-          const { book, bookDays: bd, counted } = await api('/api/books', body); bookDays = bd || bookDays;
+          const { book, bookDays: bd, counted, kept } = reading ? await saveReading({ key, pages: body.pages, to: body.currentPage, turn: true, secs: 0, read: 0 }) : await api('/api/books', body);
+          if (kept) {
+            window.rbRefreshStats?.(); d.close(); renderProfile();
+            return window.rbToast?.(form.share?.checked && body.currentPage !== body.pages ? `${PEND_MSG} O post no feed não foi feito.` : PEND_MSG);
+          }
+          bookDays = bd || bookDays;
           const party = body.currentPage !== null && celebrateProgress(b, body.pages, body.currentPage, counted);
           window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...book });
           if (reading) await finishBook(b, body.pages, body.currentPage);
@@ -1754,7 +1892,7 @@
         <div class="rbp-fa-timer">
           <div class="rbp-fa-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle cx="60" cy="60" r="55" pathLength="100" data-ring/></svg>
             <p class="rbp-focus-clock" role="timer" aria-live="off" data-clock>00:00</p><small data-pct></small></div>
-          <div data-stagebox></div><p class="rbp-err" role="alert" hidden></p>
+          <div data-stagebox></div><p class="rbp-err" role="alert" hidden></p><p class="rbp-hint rbp-focus-off" role="status" data-off hidden></p>
         </div>
       </form>
       ${others.length ? `<section class="rbp-card rbp-fa-more"><p class="rbp-label">Trocar de livro</p><div>${others.map(b => `<button type="button" data-fa="pick" data-key="${esc(bookKey(b))}">${cover(b)}<span>${esc(b.title)}</span></button>`).join('')}</div></section>` : ''}
@@ -1788,7 +1926,7 @@
     const badPage = n => !Number.isInteger(n) || n < 0 || n > book.pages;
     form.addEventListener('click', e => {
       const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
-      if (go === 'pause') { run = { ...run, acc: elapsed(), at: null }; setFocusRun(run); show('ask'); form.to.focus(); form.to.select(); }
+      if (go === 'pause') { run = { ...run, acc: elapsed(), at: null, sid: 0 }; setFocusRun(run); show('ask'); form.to.focus(); form.to.select(); }
       if (go === 'resume') { run = { ...run, at: Date.now() }; setFocusRun(run); show('run'); }
       if (go === 'again') renderFocus(true);
     });
@@ -1806,13 +1944,14 @@
       const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
       let party = null;
       try {
-        if (to !== (book.currentPage || 0)) {
-          const { book: ed, bookDays: bd, counted } = await api('/api/books', { bookKey: key, pages: book.pages, currentPage: to }); bookDays = bd || bookDays;
+        if (!run.sid) { run.sid = Date.now(); setFocusRun(run); }
+        const turn = to !== (book.currentPage || 0), { book: ed, bookDays: bd, counted, focus, kept } = await saveReading({ at: run.sid, key, pages: book.pages, to, turn, secs, read }); // sid: salvar de novo depois de um erro é a mesma sessão
+        focusData = focus || focusData; bookDays = bd || bookDays;
+        if (turn && !kept) {
           party = celebrateProgress(book, book.pages, to, counted);
           window.rbBookEdits.set(key, { ...(window.rbBookEdits.get(key) || {}), ...ed });
           await finishBook(book, book.pages, to);
         }
-        if (read > 0 && secs >= 30) focusData = (await api('/api/focus', { bookKey: key, seconds: secs, pages: read }, 'POST')).focus || focusData; // menos de 30 s: clique sem querer, não entra no tempo por página
         setFocusRun(null); run = null;
         book = { ...book, currentPage: to, pct: Math.round(to / book.pages * 100) };
       } catch (ex) { fail(ex.message); btn.disabled = false; return; }
@@ -1820,7 +1959,7 @@
       renderProfile(); window.rbRefreshStats && window.rbRefreshStats(); window.rbFeedRefreshRail && window.rbFeedRefreshRail(); window.rbSyncLibrary();
       party && party();
     });
-    show(!run ? 'ready' : run.at ? 'run' : 'ask');
+    show(!run ? 'ready' : run.at ? 'run' : 'ask'); paintPend();
   }
   window.rbShowFocus = () => renderFocus($('focusRoot').dataset.stage === 'done');
   $('focusRoot').addEventListener('click', e => {
@@ -2357,7 +2496,7 @@
           const old = mine.find(b => bookKey(b) === bookKey(book)), again = old?.status === 'read' && st === 'reading'; // já lido e "Estou lendo": é releitura
           if (old && !again) throw new Error('Esse livro já está na sua biblioteca.');
           const books = again ? mine.map(b => b === old ? { ...old, ...asReread(old, book.start), pages, currentPage: cur, pct: book.pct, format: book.format, csvProgress: false, edited: true } : b) : [...mine, book];
-          const r = await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) });
+          const r = await putLibrary(books);
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar. Tente de novo.');
           myLibrary = books; if (window.rbShelfFromCsv) mergeBase = books;
           applySagas(await r.json().catch(() => null));
@@ -2441,7 +2580,7 @@
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
-        try { await api('/api/clear', { confirm: 'LIMPAR' }, 'POST'); localStorage.removeItem('rb_opinioes'); sessionStorage.setItem('rb_after_login', '1'); location.reload(); }
+        try { await api('/api/clear', { confirm: 'LIMPAR' }, 'POST'); localStorage.removeItem('rb_opinioes'); sessionStorage.setItem('rb_after_login', '1'); setPend(allPend().filter(i => i.u !== me.email)); await dropCopy(); location.reload(); }
         catch (ex) { err.textContent = ex.message || 'Não foi possível limpar. Tente de novo.'; err.hidden = false; btn.disabled = false; }
       });
     });
@@ -2462,7 +2601,7 @@
         e.preventDefault(); err.hidden = true;
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try {
-          await api('/api/account', { confirm: 'EXCLUIR' }, 'POST');
+          await api('/api/account', { confirm: 'EXCLUIR' }, 'POST'); await dropCopy();
           lsSet('rb_guide', ''); lsSet('rb_awards', ''); if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // igual a Sair: o resto fica, caso a pessoa volte nos 30 dias
           location.replace('/');
         } catch (ex) { err.textContent = ex.message || 'Não foi possível excluir. Tente de novo.'; err.hidden = false; btn.disabled = false; }
@@ -2791,10 +2930,11 @@
   window.rbSyncNow = async quiet => {
       clearTimeout(syncTimer);
       const local = window.rbGetShelf ? window.rbGetShelf() : [];
+      if (stale || pending().length) return; // sem internet: o envio da fila acerta a estante
       if (!me || !((local.length && window.rbShelfFromCsv) || myLibrary)) return; // mesma regra do myBooks
       const books = myBooks(); if (!books.length) return;
       myLibrary = books;
-      await fetch('/api/library', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(books) })
+      await putLibrary(books)
         .then(r => r.ok ? r.json() : Promise.reject(r)).then(j => {
           if (applySagas(j)) renderProfile();
         }).catch(r => {
@@ -2960,7 +3100,13 @@
     const q = encodeURIComponent(handle), get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(r));
     let card, lib, sh, rv, aw; const seq = ++openSeq;
     try { [card, lib, sh, rv, aw] = await Promise.all([get(`/api/follows?handle=${q}`), ...['library', 'shelves', 'reviews'].map(p => get(`/api/${p}?handle=${q}`).catch(r => r.status === 403 ? {} : Promise.reject(r))), window.rbAwards?.load(handle)]); } // 403: perfil privado
-    catch { if (seq !== openSeq) return; if (quick) closeOther(true); if (routing) { routing = false; window.rbStartView(); } return oops('Não foi possível abrir este perfil. Tente de novo.'); }
+    catch {
+      const own = routing && await getMine('/api/me').then(r => r.json()).then(d => d.user?.handle === handle).catch(() => false); // abriu sem internet no link do próprio perfil
+      if (seq !== openSeq) return; if (quick) closeOther(true);
+      if (own) { routing = false; return openProfile(); }
+      if (routing) { routing = false; stale ? openFocusView() : window.rbStartView(); }
+      return oops('Não foi possível abrir este perfil. Tente de novo.');
+    }
     if (seq !== openSeq) return;
     routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }

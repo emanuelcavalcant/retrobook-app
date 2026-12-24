@@ -1,4 +1,4 @@
-import { currentUser, json, readJson } from '../_auth.js';
+import { currentUser, json, readJson, whenOf } from '../_auth.js';
 import { focusOf, noFocus } from './focus.js';
 import { coverKey } from './img.js';
 import { bookKey as shelfKey } from './shelves.js';
@@ -42,7 +42,7 @@ export async function onRequestGet({ request, env }) {
   return json({ books: results, days, dayPages, covers, bookDays: await recentPages(env, user.id), focus: await focusOf(env, user.id) });
 }
 
-// PUT /api/books {bookKey, pages, currentPage, baseline?} -> salva a correção de um livro.
+// PUT /api/books {bookKey, pages, currentPage, baseline?, ago?} -> salva a correção de um livro.
 // baseline: a página em que a pessoa já está (depois de importar o CSV) — não conta como leitura do dia.
 export async function onRequestPut({ request, env }) {
   const user = await currentUser(env, request);
@@ -54,11 +54,17 @@ export async function onRequestPut({ request, env }) {
   const cur = d.currentPage === null || d.currentPage === undefined || d.currentPage === '' ? null : Number(d.currentPage);
   if (!bookKey || !Number.isInteger(pages) || pages < 1 || pages > 20000) return json({ error: 'Informe o total de páginas (1 a 20.000).' }, 400);
   if (cur !== null && (!Number.isInteger(cur) || cur < 0 || cur > pages)) return json({ error: 'A página atual precisa estar entre 0 e o total de páginas.' }, 400);
-  const prev = await env.DB.prepare('SELECT current_page AS cur FROM book_edits WHERE user_id = ? AND book_key = ?').bind(user.id, bookKey).first();
+  const when = whenOf(d), day = today(new Date(when));
+  const prev = await env.DB.prepare('SELECT pages, current_page AS cur, updated_at AS at FROM book_edits WHERE user_id = ? AND book_key = ?').bind(user.id, bookKey).first();
+  // Chegou atrasada e já existe uma atualização mais nova (outro aparelho, ou esta mesma num envio repetido): a página fica; só o dia conta como lido.
+  if (d.ago > 0 && prev?.at > when) {
+    if (cur !== null && d.baseline !== true) await env.DB.prepare('INSERT INTO reading_days (user_id, day, pages) VALUES (?, ?, 0) ON CONFLICT(user_id, day) DO NOTHING').bind(user.id, day).run();
+    return json({ ok: true, book: { bookKey, pages: prev.pages, currentPage: prev.cur }, counted: 0, bookDays: await recentPages(env, user.id) });
+  }
   await env.DB.prepare(
     `INSERT INTO book_edits (user_id, book_key, pages, current_page, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
      ON CONFLICT(user_id, book_key) DO UPDATE SET pages = excluded.pages, current_page = excluded.current_page, updated_at = excluded.updated_at`
-  ).bind(user.id, bookKey, pages, cur, Date.now()).run();
+  ).bind(user.id, bookKey, pages, cur, when).run();
   // Atualizar a página atual conta como dia de leitura (sequência) e soma as páginas avançadas no dia.
   // Sem página anterior salva, a primeira vira o ponto de partida: não conta o livro inteiro num dia só.
   let counted = 0; // páginas somadas (ou tiradas) do dia de hoje
@@ -66,14 +72,14 @@ export async function onRequestPut({ request, env }) {
     counted = prev?.cur != null ? cur - prev.cur : 0;
     // Voltou a página (ex.: tocou em Terminei sem querer): sai do dia só o que este livro tinha somado hoje.
     if (counted < 0) {
-      const { results: [t] } = await env.DB.prepare('SELECT pages FROM book_days WHERE user_id = ? AND book_key = ? AND day = ?').bind(user.id, bookKey, today()).all().catch(noBookDays);
+      const { results: [t] } = await env.DB.prepare('SELECT pages FROM book_days WHERE user_id = ? AND book_key = ? AND day = ?').bind(user.id, bookKey, day).all().catch(noBookDays);
       counted = -Math.min(-counted, Math.max(0, t?.pages || 0)) || 0;
     }
     await env.DB.prepare('INSERT INTO reading_days (user_id, day, pages) VALUES (?1, ?2, MAX(0, ?3)) ON CONFLICT(user_id, day) DO UPDATE SET pages = MAX(0, pages + ?3)')
-      .bind(user.id, today(), counted).run();
+      .bind(user.id, day, counted).run();
     // Aqui a diferença pode ser negativa: quem digitou a página errada e corrigiu não fica com ritmo falso.
     if (prev?.cur != null && cur !== prev.cur) await env.DB.prepare('INSERT INTO book_days (user_id, book_key, day, pages) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, book_key, day) DO UPDATE SET pages = pages + excluded.pages')
-      .bind(user.id, bookKey, today(), cur - prev.cur).run().catch(noBookDays);
+      .bind(user.id, bookKey, day, cur - prev.cur).run().catch(noBookDays);
   }
   return json({ ok: true, book: { bookKey, pages, currentPage: cur }, counted, bookDays: await recentPages(env, user.id) });
 }

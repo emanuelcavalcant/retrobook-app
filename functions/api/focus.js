@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, profileOf } from '../_auth.js';
+import { currentUser, json, readJson, profileOf, whenOf } from '../_auth.js';
 
 const today = (now = new Date()) => now.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // como em books.js (aqui sem importar, para não dar import circular)
 
@@ -19,7 +19,8 @@ export async function focusOf(env, userId) {
   return out;
 }
 
-// POST /api/focus {bookKey, seconds, pages} -> guarda uma sessão e devolve o Foco atualizado.
+// POST /api/focus {bookKey, seconds, pages, at?, ago?} -> guarda uma sessão e devolve o Foco atualizado.
+// at: a hora em que o aparelho salvou, que identifica a sessão: se o envio for repetido, ela não entra duas vezes.
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
@@ -27,9 +28,10 @@ export async function onRequestPost({ request, env }) {
   const bookKey = typeof d?.bookKey === 'string' ? d.bookKey.trim().slice(0, 300) : '';
   const seconds = Math.round(Number(d?.seconds)), pages = Number(d?.pages);
   if (!bookKey || !Number.isInteger(seconds) || seconds < 1 || seconds > 24 * 3600 || !Number.isInteger(pages) || pages < 1 || pages > 20000) return json({ error: 'Sessão inválida.' }, 400);
+  const at = Number.isInteger(d.at) && d.at > 0 ? d.at : Date.now();
   let saved = true;
-  await env.DB.prepare('INSERT INTO focus_sessions (user_id, book_key, day, seconds, pages, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(user.id, bookKey, today(), seconds, pages, Date.now()).run().catch(e => { noFocus(e); saved = false; });
+  await env.DB.prepare('INSERT INTO focus_sessions (user_id, book_key, day, seconds, pages, created_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE NOT EXISTS (SELECT 1 FROM focus_sessions WHERE user_id = ?1 AND book_key = ?2 AND created_at = ?6)')
+    .bind(user.id, bookKey, today(new Date(whenOf(d))), seconds, pages, at).run().catch(e => { noFocus(e); saved = false; });
   return json({ ok: true, saved, focus: await focusOf(env, user.id) });
 }
 

@@ -42,7 +42,7 @@
     document.querySelector('.app-nav-item[data-view="about"]')?.click();
   }
   async function call(method, path, body) {
-    const r = await fetch(path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).catch(() => { throw new TypeError('Sem internet agora. Tente de novo quando a conexão voltar.'); });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Não foi possível concluir. Verifique a internet e tente de novo.');
     return d;

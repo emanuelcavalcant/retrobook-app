@@ -10,7 +10,7 @@
 
   async function call(method, url = '', body, route = 'clubs') {
     const image = body instanceof Blob;
-    const r = await fetch(`/api/${route}${url}`, { method, credentials: 'same-origin', ...(body && { headers: { 'Content-Type': image ? body.type : 'application/json' }, body: image ? body : JSON.stringify(body) }) });
+    const r = await fetch(`/api/${route}${url}`, { method, credentials: 'same-origin', ...(body && { headers: { 'Content-Type': image ? body.type : 'application/json' }, body: image ? body : JSON.stringify(body) }) }).catch(() => { throw new TypeError('Sem internet agora. Tente de novo quando a conexão voltar.'); });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Não foi possível abrir os clubes agora. Tente de novo.');
     return d;
