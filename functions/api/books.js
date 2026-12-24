@@ -140,5 +140,8 @@ export async function onRequestPost({ request, env }) {
   const named = (await DB.prepare('SELECT DISTINCT book_title AS t, book_author AS a FROM posts WHERE user_id = ? AND book_title IS NOT NULL').bind(id).all()).results.filter(p => shelfKey(p.t, p.a) === sFrom);
   if (named.length) await DB.batch(named.map(p => DB.prepare(`UPDATE posts SET book_title = ?1, book_author = ?2, book_cover = CASE WHEN ?3 <> '' THEN ?3 ELSE book_cover END WHERE user_id = ?4 AND book_title = ?5 AND book_author IS ?6`)
     .bind(title, author || null, cover, id, p.t, p.a)));
+  // Leituras de clube: a participação aponta para o livro pelo nome.
+  const clubs = (await DB.prepare('SELECT DISTINCT title AS t, author AS a FROM club_readers WHERE user_id = ?').bind(id).all().catch(e => { if (!/no such table/i.test(String(e?.message))) throw e; return { results: [] }; })).results.filter(c => shelfKey(c.t, c.a) === sFrom);
+  for (const c of clubs) await DB.prepare('UPDATE club_readers SET title = ?, author = ? WHERE user_id = ? AND title = ? AND author = ?').bind(title, author, id, c.t, c.a).run();
   return json({ ok: true, covers });
 }

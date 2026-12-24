@@ -1,5 +1,5 @@
 import { currentUser, json, publicUser, sha256, canSee, LEAVING } from '../_auth.js';
-import { putImage, getImage, deleteImage, moveToR2 } from '../_images.js';
+import { putImage, readImage, getImage, deleteImage, moveToR2 } from '../_images.js';
 
 // Foto de perfil e capa enviadas pela pessoa (guardadas pelo _images.js: R2, ou D1 nas antigas).
 // Tamanhos: foto 400 × 400 px, capa 1500 × 500 px (o site recorta e comprime antes de enviar).
@@ -30,13 +30,8 @@ export async function onRequestPut({ request, env }) {
   if (!user) return json({ error: 'Faça login de novo.' }, 401);
   const q = new URL(request.url).searchParams, kind = q.get('k');
   if (!(kind in KINDS) && kind !== 'cover') return json({ error: 'Tipo de imagem inválido.' }, 400);
-  const mime = (request.headers.get('Content-Type') || '').split(';')[0];
-  if (mime !== 'image/jpeg' && mime !== 'image/webp') return json({ error: 'Envie a imagem em JPG ou WebP.' }, 415);
-  const buf = new Uint8Array(await request.arrayBuffer());
-  if (!buf.length || buf.length > (KINDS[kind] || COVER_MAX)) return json({ error: 'Imagem grande demais.' }, 413);
-  const isJpeg = buf[0] === 0xFF && buf[1] === 0xD8;
-  const isWebp = buf.length > 12 && String.fromCharCode(...buf.slice(8, 12)) === 'WEBP';
-  if (!(mime === 'image/jpeg' ? isJpeg : isWebp)) return json({ error: 'Arquivo de imagem inválido.' }, 400);
+  const { mime, buf, error, status } = await readImage(request, KINDS[kind] || COVER_MAX);
+  if (error) return json({ error }, status);
 
   const now = Date.now();
   if (kind === 'cover') { // ?book=<chave do livro>; trocar de novo grava por cima

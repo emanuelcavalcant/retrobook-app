@@ -1,23 +1,33 @@
 import { currentUser, json, profileOf, readJson } from '../_auth.js';
 import { measure, combine, forVisitors, picksOf, byWeight, isKind, xpFor } from '../_conquistas.js';
+import { settleOf } from '../_placar.js';
 import { noFocus } from './focus.js';
+import { noBookDays, today } from './books.js';
 
 // Banco ainda sem a migrate-018: o site segue sem as conquistas.
 export const noAwards = e => { if (!/no such table: achievement/i.test(String(e?.message))) throw e; return null; };
+
+// Leituras de clube de que a pessoa participa ou participou: [{title, author, since, until, over}], dias em AAAA-MM-DD. Banco ainda sem a migrate-020: nenhuma.
+export const clubReads = (env, id) => settleOf(env, id).then(() => env.DB.prepare(`SELECT p.reading_id AS reading, p.title, p.author, p.place, CASE WHEN r.closed THEN NULL ELSE r.end_day END AS last, (r.finished = r.readers AND r.readers >= 4 AND p.left_day IS NULL) AS full, MAX(p.joined, r.start_day) AS since, MIN(COALESCE(r.end_day, '9999'), COALESCE(p.left_day, '9999')) AS until,
+    (r.closed OR p.left_day IS NOT NULL OR COALESCE(r.end_day, '9999') < ?2) AS over FROM club_readers p JOIN club_readings r ON r.id = p.reading_id WHERE p.user_id = ?1`).bind(id, today()).all())
+  .then(r => r.results, e => { if (!/no such table: club/i.test(String(e?.message))) throw e; return []; });
 
 async function load(env, id) {
   const all = (sql) => env.DB.prepare(sql).bind(id).all();
   const rows = await all('SELECT kind, grade, note, seen FROM achievements WHERE user_id = ?').catch(noAwards);
   if (!rows) return null;
-  const [state, lib, days, focus, reviews, left] = await Promise.all([
+  const [state, lib, days, focus, reviews, left, clubs] = await Promise.all([
     env.DB.prepare('SELECT picks, level FROM achievement_state WHERE user_id = ?').bind(id).first(),
     env.DB.prepare('SELECT data FROM user_library WHERE user_id = ?').bind(id).first(),
     all('SELECT day FROM reading_days WHERE user_id = ?'),
     all('SELECT SUM(seconds) AS s FROM focus_sessions WHERE user_id = ?').catch(noFocus),
     all('SELECT title, author, rating, body FROM reviews WHERE user_id = ?'),
     all("SELECT b.title, b.author FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id WHERE s.user_id = ? AND s.kind = 'custom' AND lower(trim(s.name)) = 'abandonados'"),
+    clubReads(env, id),
   ]);
-  const m = measure({ books: lib ? JSON.parse(lib.data) : [], days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results });
+  const hosted = (await env.DB.prepare('SELECT COUNT(*) AS n FROM club_readings r JOIN clubs c ON c.id = r.club_id WHERE c.user_id = ? AND r.finished >= 4').bind(id).first().catch(e => { if (!/no such (table|column)/i.test(String(e?.message))) throw e; }))?.n || 0;
+  const bookDays = clubs.some(c => c.over) ? (await all('SELECT book_key AS k, day, pages FROM book_days WHERE user_id = ?').catch(noBookDays)).results : [];
+  const m = measure({ books: lib ? JSON.parse(lib.data) : [], days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results, clubs, bookDays, hosted });
   return { state, rows: rows.results, ...combine(m, rows.results) };
 }
 const shape = d => ({ xp: d.xp, level: d.level, from: d.level > 1 ? xpFor(d.level) : 0, to: xpFor(d.level + 1) });

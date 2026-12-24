@@ -25,6 +25,17 @@ export async function putImage(env, kind, id, mime, buf) {
   }
 }
 
+// Lê a imagem enviada no corpo do pedido: { mime, buf } ou { error, status }.
+export async function readImage(request, max) {
+  const mime = (request.headers.get('Content-Type') || '').split(';')[0];
+  if (mime !== 'image/jpeg' && mime !== 'image/webp') return { error: 'Envie a imagem em JPG ou WebP.', status: 415 };
+  const buf = new Uint8Array(await request.arrayBuffer());
+  if (!buf.length || buf.length > max) return { error: 'Imagem grande demais.', status: 413 };
+  const isJpeg = buf[0] === 0xFF && buf[1] === 0xD8;
+  const isWebp = buf.length > 12 && String.fromCharCode(...buf.slice(8, 12)) === 'WEBP';
+  return (mime === 'image/jpeg' ? isJpeg : isWebp) ? { mime, buf } : { error: 'Arquivo de imagem inválido.', status: 400 };
+}
+
 // -> { mime, body, old } ou null (old: ainda estava no D1)
 export async function getImage(env, kind, id) {
   const r2 = async () => {

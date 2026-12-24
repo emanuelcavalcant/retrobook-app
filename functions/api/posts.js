@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, SEES_COMMENT, hasRoom, tooFast } from '../_auth.js';
+import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, SEES_COMMENT, hasRoom, tooFast, seesDates } from '../_auth.js';
 import { commentsOf, commentFor, quotedComments } from './comments.js';
 import { today } from './books.js';
 import { bookKey } from './shelves.js';
@@ -147,7 +147,8 @@ export async function onRequestGet({ request, env }) {
     const order = byReading(all, books), i = order.findIndex(o => o.id === before), from = !before ? 0 : i < 0 ? order.length : i + 1; // post apagado no meio: para a lista
     const page = order.slice(from, from + PAGE), at = new Map(page.map(o => [o.id, o]));
     rows = page.length ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${page.map(() => '?').join(',')})`).bind(user.id, ...page.map(o => o.id)).all()).results : [];
-    rows = rows.sort((a, b) => page.indexOf(at.get(a.id)) - page.indexOf(at.get(b.id))).map(r => at.get(r.id).readAt ? { ...r, readAt: at.get(r.id).readAt } : r);
+    const dates = await seesDates(env, user.id, who); // quem não segue vê os posts na mesma ordem, sem o dia da leitura
+    rows = rows.sort((a, b) => page.indexOf(at.get(a.id)) - page.indexOf(at.get(b.id))).map(r => dates && at.get(r.id).readAt ? { ...r, readAt: at.get(r.id).readAt } : r);
     more = from + PAGE < order.length;
   } else if (tab === 'rings') {
     // Da estante de cada pessoa (o livro marcado como "lendo"), mesmo sem ela ter postado; quem não tem estante salva usa o último post de leitura.

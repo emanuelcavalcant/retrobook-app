@@ -23,6 +23,7 @@ export async function clearReading(env, id) {
   const stickers = (await DB.prepare(`SELECT id FROM posts WHERE user_id = ? AND kind = 'sticker'`).bind(id).all()).results;
   await DB.prepare('DELETE FROM book_days WHERE user_id = ?').bind(id).run().catch(noBookDays);
   await DB.prepare('DELETE FROM focus_sessions WHERE user_id = ?').bind(id).run().catch(noFocus);
+  await DB.prepare('DELETE FROM club_readers WHERE user_id = ?').bind(id).run().catch(e => { if (!/no such table/i.test(String(e?.message))) throw e; });
   await DB.prepare('DELETE FROM saga_vols WHERE user_id = ?').bind(id).run().catch(noSagaVols);
   await DB.prepare("DELETE FROM achievements WHERE user_id = ? AND kind <> 'beta'").bind(id).run().catch(noAwards); // a que foi dada à pessoa não depende da leitura
   await DB.prepare('DELETE FROM achievement_state WHERE user_id = ?').bind(id).run().catch(noAwards);

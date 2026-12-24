@@ -1,7 +1,7 @@
 ﻿import { currentUser, json, readJson, publicUser } from '../_auth.js';
 import { deleteImage } from '../_images.js';
 
-const BANNER_PRESETS = ['terracota', 'por-do-sol', 'salvia', 'oceano', 'ameixa', 'noite', 'papel'];
+export const BANNER_PRESETS = ['terracota', 'por-do-sol', 'salvia', 'oceano', 'ameixa', 'noite', 'papel'];
 
 const THEMES = ['auto', 'light', 'dark'], PALETTES = ['', 'suave', 'sobria'], ACCENTS = ['', 'azul', 'lilas', 'roxo', 'esmeralda', 'rosa', 'vermelho', 'laranja', 'ambar']; // as mesmas listas do app-2.js
 

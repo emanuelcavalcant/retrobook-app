@@ -1,6 +1,7 @@
 import { currentUser, json, readJson, cookie, SESSION_COOKIE, FLAG_COOKIE } from '../_auth.js';
 import { deleteImage } from '../_images.js';
 import { clearReading } from './clear.js';
+import { leaveClub } from './clubs.js';
 
 export const GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -42,6 +43,8 @@ const noTable = e => { if (!/no such table/i.test(String(e?.message))) throw e; 
 export async function deleteAccount(env, id) {
   const DB = env.DB, run = (sql, ...args) => DB.prepare(sql).bind(...(args.length ? args : [id])).run().catch(noTable);
   await clearReading(env, id);
+  const { results: clubs = [] } = await DB.prepare('SELECT club_id AS id FROM club_members WHERE user_id = ?').bind(id).all().catch(noTable) || {};
+  for (const c of clubs) await leaveClub(env, c.id, id); // o clube continua com quem ficou
   const mine = 'SELECT id FROM posts WHERE user_id = ?1';
   for (const sql of [
     `DELETE FROM comment_likes WHERE user_id = ?1 OR comment_id IN (SELECT id FROM comments WHERE user_id = ?1 OR post_id IN (${mine}))`,

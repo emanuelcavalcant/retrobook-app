@@ -242,7 +242,7 @@
     return L;
   }
   const closeMenus = () => document.querySelectorAll('.rbf-menu').forEach(m => m.remove());
-  document.addEventListener('click', e => { if (!e.target.closest('.rbf-menu, [data-repost], [data-cdots], [data-rbp-action="menu"]')) closeMenus(); });
+  document.addEventListener('click', e => { if (!e.target.closest('.rbf-menu, [data-repost], [data-cdots], [data-dots], [data-rbp-action="menu"]')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
 
   function openQuote(o, done) { // o: um post, ou um comentário (kind 'comment')
@@ -417,10 +417,11 @@
   // ---------- Notificações (sininho do feed) ----------
   const bell = document.getElementById('rbfBell');
   const setBadge = n => { const b = bell?.querySelector('b'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } };
-  // A lista carrega junto com o site e se atualiza a cada minuto e ao voltar para o app: tocar no sininho só mostra o que já está aqui.
+  // A lista carrega junto com o site e se atualiza a cada minuto e ao voltar para o app: a aba do sininho só mostra o que já está aqui.
   let notes = null, notesRun = null; const notePosts = new Map(); // id -> { post, refs } dos posts citados nas notificações
+  const notesOpen = () => document.body.dataset.view === 'feed' && !$('rbfNotes').hidden;
   const loadNotes = () => notesRun ||= call('GET', '/api/notifications').then(d => { notes = d.items; setBadge(d.unread); warmPosts(); return notes; }).finally(() => { notesRun = null; });
-  const refreshBell = () => { if (signedIn() && !document.querySelector('[data-notes]')) loadNotes().catch(() => {}); }; // com a janela aberta, quem atualiza é ela
+  const refreshBell = () => { if (signedIn()) (notesOpen() ? showNotes() : loadNotes()).catch(() => {}); };
   window.rbLoadNotes = refreshBell; if (signedIn()) refreshBell();
   setInterval(() => document.visibilityState === 'visible' && refreshBell(), 60000);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshBell());
@@ -434,57 +435,51 @@
     }).catch(() => keys.forEach(k => asked.delete(k)));
   }
   const snip = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const endsIn = day => { const n = Math.round((Date.parse(day) - Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }))) / 864e5); return n > 1 ? `acaba em ${n} dias` : n === 1 ? 'acaba amanhã' : 'acaba hoje'; };
   function noteText(n) {
     const who = `<b>${esc(n.name)}</b>`, what = n.title ? `<q>${esc(snip(n.title, 50))}</q>` : n.postBody ? `<q>${esc(snip(n.postBody, 50))}</q>` : '';
     return { follow_request: `${who} pediu para seguir você`, follow: `${who} começou a seguir você`, like: `${who} curtiu seu post ${what}`, repost: `${who} repostou seu post ${what}`,
       quote: `${who} repostou com comentário: <q>${esc(snip(n.text))}</q>`, comment: `${who} comentou: <q>${esc(snip(n.text))}</q>`,
       mention: `${who} mencionou você em um comentário: <q>${esc(snip(n.text, 40))}</q>`, reply: `${who} respondeu seu comentário: <q>${esc(snip(n.text, 40))}</q>`, comment_quote: `${who} repostou seu comentário: <q>${esc(snip(n.text, 40))}</q>`,
-      comment_like: `${who} curtiu seu comentário <q>${esc(snip(n.text, 50))}</q>` }[n.type] || who;
+      comment_like: `${who} curtiu seu comentário <q>${esc(snip(n.text, 50))}</q>`,
+      club_ask: `${who} pediu para entrar no clube <b>${esc(n.clubName)}</b>`, club_in: `Seu pedido foi aceito: você está no clube ${who}`, club_poll: `${who} abriu uma enquete para escolher a próxima leitura`,
+      club_reading: `${who} começou a ler ${what}`, club_place: `Você ficou em <b>${n.place}º lugar</b> na leitura de ${what} no ${who} e ganhou ${[0, 25, 15, 10][n.place]}% de XP a mais`, club_end: `${who}: a leitura de ${what} ${n.end && endsIn(n.end)}` }[n.type] || who;
   }
   // Hoje, últimas 24 horas (o que é de ontem) e o resto. Pedidos para seguir ficam no topo até serem respondidos.
   function noteGroups(list, now = new Date()) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), g = [['Pedidos para seguir', []], ['Hoje', []], ['Últimas 24 horas', []], ['Anteriores', []]];
-    for (const n of list) g[n.type === 'follow_request' ? 0 : n.at >= day ? 1 : n.at > now - 864e5 ? 2 : 3][1].push(n);
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), g = [['Pedidos para seguir', []], ['Pedidos para entrar no clube', []], ['Hoje', []], ['Últimas 24 horas', []], ['Anteriores', []]];
+    for (const n of list) g[n.type === 'follow_request' ? 0 : n.type === 'club_ask' ? 1 : n.at >= day ? 2 : n.at > now - 864e5 ? 3 : 4][1].push(n);
     return g.filter(([, l]) => l.length);
   }
-  bell?.addEventListener('click', () => {
-    if (!signedIn()) return needLogin();
-    let items = [];
-    window.rbOpenDialog('Notificações', `<div class="rbf-pad" data-notes style="padding:22px">
-      <div class="rbp-dlg-head"><h3>Notificações</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="rbf-notes" data-list>${WAIT}</div></div>`, d => {
-      const box = d.querySelector('[data-list]');
-      const row = n => { const i = items.push(n) - 1; return n.type === 'follow_request' ? `<div class="rbf-note is-ask${n.unread ? ' unread' : ''}" data-n="${i}"><button type="button" class="rbf-ask-who">${av(n, 'sm')}
-          <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>
-          <div class="rbf-ask-acts"><button type="button" class="rbf-btn primary sm" data-accept="1">Aceitar</button><button type="button" class="rbf-btn sm" data-accept="">Recusar</button></div></div>` : `<button type="button" class="rbf-note${n.unread ? ' unread' : ''}" data-n="${i}">${av(n, 'sm')}
-          <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span></button>`; };
-      const draw = () => {
-        items = [];
-        const html = noteGroups(notes).map(([h, l]) => `<h4>${h}</h4>${l.map(row).join('')}`).join('')
-          || '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
-        box.innerHTML = html;
-      };
-      const had = JSON.stringify(notes); if (notes) draw();
-      loadNotes().then(() => {
-        if (!d.isConnected) return;
-        if (JSON.stringify(notes) !== had) { const y = box.scrollTop; draw(); box.scrollTop = y; } // chegou alguma nova
-        if (notes.some(n => n.unread)) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
-      }).catch(ex => { if (!notes) box.innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; });
-      d.addEventListener('close', () => { notes = notes?.map(n => ({ ...n, unread: false })) || null; });
-      d.addEventListener('click', async e => {
-        const el = e.target.closest('[data-n]'); if (!el) return;
-        const n = items[+el.dataset.n], b = e.target.closest('[data-accept]');
-        if (b) {
-          const acts = b.parentElement, yes = b.dataset.accept === '1'; acts.querySelectorAll('button').forEach(x => { x.disabled = true; });
-          try { await call('PUT', '/api/follows', { handle: n.handle, accept: yes }); acts.innerHTML = `<small>${yes ? 'Pedido aceito' : 'Pedido recusado'}</small>`; notes = notes.filter(x => x !== n && !(x.type === n.type && x.handle === n.handle)); window.rbRefreshCounts?.(); }
-          catch (ex) { toast(ex.message); acts.querySelectorAll('button').forEach(x => { x.disabled = false; }); }
-          return;
-        }
-        if (e.target.closest('.rbf-ask-acts')) return;
-        d.close();
-        if (n.open) openPost(n.open, n.cid); else openUser(n.handle, n);
-      });
-    });
+  // A aba do sininho, no lugar dos posts.
+  let noteItems = [], drawn = null;
+  function drawNotes() {
+    const now = JSON.stringify(notes); if (now === drawn) return; drawn = now; noteItems = [];
+    const row = n => { const i = noteItems.push(n) - 1, who = `${av(n, 'sm')}
+        <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span>`; return ['follow_request', 'club_ask'].includes(n.type) ? `<div class="rbf-note is-ask${n.unread ? ' unread' : ''}" data-n="${i}"><button type="button" class="rbf-ask-who">${who}</button>
+        <div class="rbf-ask-acts"><button type="button" class="rbf-btn primary sm" data-accept="1">Aceitar</button><button type="button" class="rbf-btn sm" data-accept="">Recusar</button></div></div>` : `<button type="button" class="rbf-note${n.unread ? ' unread' : ''}" data-n="${i}">${who}</button>`; };
+    $('rbfNotes').innerHTML = noteGroups(notes).map(([h, l]) => `<h4>${h}</h4>${l.map(row).join('')}`).join('')
+      || '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
+  }
+  async function showNotes() {
+    if (notes) drawNotes(); else $('rbfNotes').innerHTML = WAIT;
+    try {
+      await loadNotes(); if (!notesOpen()) return;
+      drawNotes();
+      if (notes.some(n => n.unread)) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
+    } catch (ex) { if (!notes) $('rbfNotes').innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; }
+  }
+  $('rbfNotes').addEventListener('click', async e => {
+    const el = e.target.closest('[data-n]'); if (!el) return;
+    const n = noteItems[+el.dataset.n], b = e.target.closest('[data-accept]');
+    if (b) {
+      const acts = b.parentElement, yes = b.dataset.accept === '1'; acts.querySelectorAll('button').forEach(x => { x.disabled = true; });
+      try { await (n.club ? call('PUT', '/api/clubs', { id: n.club, user: n.user, act: yes ? 'approve' : 'refuse' }) : call('PUT', '/api/follows', { handle: n.handle, accept: yes })); acts.innerHTML = `<small>${yes ? 'Pedido aceito' : 'Pedido recusado'}</small>`; notes = notes.filter(x => !(x.type === n.type && x.handle === n.handle && x.club === n.club)); window.rbRefreshCounts?.(); }
+      catch (ex) { toast(ex.message); acts.querySelectorAll('button').forEach(x => { x.disabled = false; }); }
+      return;
+    }
+    if (e.target.closest('.rbf-ask-acts')) return;
+    if (n.club && n.type !== 'club_ask') window.rbOpenClub(n.club); else if (n.open) openPost(n.open, n.cid); else openUser(n.handle, n);
   });
 
   // ---------- Seguir e cartão da pessoa ----------
@@ -522,6 +517,7 @@
       () => 'Aqui aparecem os seus posts e os de quem você segue, do mais novo para o mais antigo. Siga leitores na aba Para você.'),
   };
   if (!feeds[tab]) tab = 'foryou';
+  feeds.notes = { el: $('rbfNotes'), load: showNotes }; // sem "ready": entrar na aba sempre confere se chegou algo novo. Ao recarregar a página, o Feed volta nos posts
   // A pessoa pediu para atualizar: os posts descem um pouco, a bolinha gira nesse espaço e, quando os novos entram, tudo volta.
   const paintBusy = () => $('rbfTabs').classList.toggle('is-busy', Boolean(feeds[tab].busy));
   async function refreshFeed() {
@@ -542,8 +538,10 @@
   }
   $('rbfTabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
-    const again = b.dataset.tab === tab; tab = b.dataset.tab; sessionStorage.setItem('rb_feed_tab', tab); paintTabs();
-    const up = (again ? $('rbfCompose') : feeds[tab].el).getBoundingClientRect().top - $('rbfTabs').getBoundingClientRect().bottom - 14;
+    if (b === bell && !signedIn()) return needLogin();
+    const again = b.dataset.tab === tab; if (tab === 'notes' && !again) notes = notes?.map(n => ({ ...n, unread: false })) || null; // saiu das notificações: já foram vistas
+    tab = b.dataset.tab; if (tab !== 'notes') sessionStorage.setItem('rb_feed_tab', tab); paintTabs();
+    const up = (again && tab !== 'notes' ? $('rbfCompose') : feeds[tab].el).getBoundingClientRect().top - $('rbfTabs').getBoundingClientRect().bottom - 14;
     if (up < 0) scrollBy({ top: up, behavior: again ? 'smooth' : 'auto' }); // no meio da lista: volta ao começo dela (ao atualizar, até as abas, onde a bolinha aparece)
     if (again) refreshFeed(); else if (!feeds[tab].ready) feeds[tab].load(true); // tocar de novo na aba atualiza (no Para você, embaralha)
   });
@@ -771,7 +769,7 @@
     L.load(true);
   };
 
-  window.rbFeedShow = () => { if (Date.now() - ringsAt > 60000) loadRings(); renderRings(); $('rbfComposeAv').innerHTML = window.rbMe ? av({ name: window.rbMe.name, handle: window.rbMe.handle, avatar: window.rbMe.avatar }) : ''; };
+  window.rbFeedShow = () => { if (tab === 'notes') showNotes(); if (Date.now() - ringsAt > 60000) loadRings(); renderRings(); $('rbfComposeAv').innerHTML = window.rbMe ? av({ name: window.rbMe.name, handle: window.rbMe.handle, avatar: window.rbMe.avatar }) : ''; };
   window.rbFeedRefreshRail = window.rbFeedShow;
   setTimeout(() => window.rbOpenFromUrl(), 0); // a página abriu num link de perfil: /@usuario (ou o antigo ?u=usuario)
   window.rbOnLogin = () => { paintTabs(); window.rbFeedShow(); loadRings(); feeds[tab].load(true).then(() => feeds[tab === 'foryou' ? 'following' : 'foryou'].load(true)); }; // a outra aba vem logo depois, para já estar pronta
@@ -843,7 +841,7 @@
           ? `<ol class="rbf-org">${s.books.map((b, j) => `<li>${cover({ ...b, cover: window.rbMyCover(b) }, 34)}<span>${esc(b.title)}<small>${esc(b.author || '')}</small></span>
               <button type="button" data-bk="up" data-j="${j}" ${j === 0 ? 'disabled' : ''} aria-label="Subir ${esc(b.title)}">↑</button>
               <button type="button" data-bk="down" data-j="${j}" ${j === s.books.length - 1 ? 'disabled' : ''} aria-label="Descer ${esc(b.title)}">↓</button>
-              <button type="button" data-bk="del" data-j="${j}" aria-label="Tirar ${esc(b.title)} da estante">✕</button></li>`).join('') || '<li class="rbf-legal">Nenhum livro nesta estante.</li>'}</ol>
+              <button type="button" data-bk="del" data-j="${j}" aria-label="Tirar ${esc(b.title)} da estante"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>`).join('') || '<li class="rbf-legal">Nenhum livro nesta estante.</li>'}</ol>
 `
           : s.books.length
             ? `<div class="rbp-shelf rbp-estante">${s.books.map((b, j) => `<button type="button" class="rbp-shelf-btn" data-sh-book="${j}" title="${esc(b.title)}">${shelfCover({ ...b, cover: window.rbMyCover(b) })}</button>`).join('')}</div>`
@@ -963,8 +961,8 @@
       ? `<p class="rbf-eyebrow" style="margin-bottom:14px">${results.length} ${results.length === 1 ? 'resultado' : 'resultados'} para “${esc(q)}”</p><div class="rbf-results">${results.map((b, i) => `<button type="button" class="rbf-result" data-i="${i}">${cover(b)}<b>${esc(b.title)}</b><span>${esc(b.author || 'Autor desconhecido')}${b.year ? ` • ${esc(b.year)}` : ''}</span>${b.publicDomain || b.ebook === 'public' ? '<span class="rbf-free">⬇ Grátis</span>' : ''}</button>`).join('')}</div>`
       : `<p class="rbf-status">Nada encontrado para “${esc(q)}”. ${isISBN(q) ? 'Tente pelo nome do livro.' : 'Tente sem acentos ou pelo ISBN.'}</p>`;
   }
-  $('rbfSearch').addEventListener('submit', e => { e.preventDefault(); const q = $('rbfQ').value.trim(); if (q) search(q); });
-  $('viewBooks').addEventListener('click', e => {
+  $('rbfSearch').addEventListener('submit', e => { e.preventDefault(); const q = $('rbfQ').value.trim(); if (q) { $('rbfQ').blur(); search(q); } }); // blur: fecha o teclado do celular
+  $('menuBusca').addEventListener('click', e => {
     const c = e.target.closest('[data-q]'); if (c) search(c.dataset.q);
     const r = e.target.closest('.rbf-result'); if (r) openBook(results[r.dataset.i]);
   });

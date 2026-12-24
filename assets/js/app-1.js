@@ -187,12 +187,11 @@
 
   const VIEW_META = {
     feed: { title: 'Feed', sub: 'O que os leitores estão lendo' },
-    books: { title: 'Livros', sub: 'Busque por nome, autor ou ISBN' },
     focus: { title: 'Foco', sub: 'Seu tempo de leitura' },
-    club: { title: 'Clube do Livro', sub: 'Em breve no RetroBook' },
+    menu: { title: 'Menu', sub: 'Busque um livro, crie uma arte' },
+    club: { title: 'Clube do Livro', sub: 'Leia junto com outros leitores' },
     home: { title: 'Início', sub: 'Conheça o RetroBook' },
     studio: { title: 'Estúdio', sub: 'Suas leituras em Stories e adesivos' },
-    lucky: { title: 'Estou com sorte?', sub: 'Descoberta literária aleatória' },
     about: { title: 'Perfil', sub: 'Sua conta no RetroBook' },
     sobre: { title: 'Sobre', sub: 'A história, o Instagram e o aplicativo' }
   };
@@ -226,8 +225,8 @@
 
   const viewEls = {
     feed: document.getElementById('viewFeed'),
-    books: document.getElementById('viewBooks'),
     focus: document.getElementById('viewFocus'),
+    menu: document.getElementById('viewMenu'),
     club: document.getElementById('viewClub'),
     home: document.getElementById('viewHome'),
     studio: document.getElementById('viewStudio'),
@@ -260,12 +259,10 @@
   const uploadCardSlot = document.getElementById('uploadCardSlot');
   const heroOpenStudioBtn = document.getElementById('heroOpenStudioBtn');
 
-  const luckyDrawBtn = document.getElementById('luckyDrawBtn');
   const luckyAnotherBtn = document.getElementById('luckyAnotherBtn');
   const luckyUseInStudioBtn = document.getElementById('luckyUseInStudioBtn');
   const luckyStatusMsg = document.getElementById('luckyStatusMsg');
   const luckyResultCard = document.getElementById('luckyResultCard');
-  const luckyCoverBox = document.getElementById('luckyCoverBox');
   const luckyIsbnBadge = document.getElementById('luckyIsbnBadge');
   const luckyGenreBadge = document.getElementById('luckyGenreBadge');
   const luckyPagesBadge = document.getElementById('luckyPagesBadge');
@@ -273,7 +270,6 @@
   const luckyBookAuthor = document.getElementById('luckyBookAuthor');
   const luckyBookSynopsis = document.getElementById('luckyBookSynopsis');
   let currentLuckyBook = null;
-  let lastLuckyIsbn = '';
 
   const realShowcaseGrid = document.getElementById('realShowcaseGrid');
   const previewModal = document.getElementById('previewModal');
@@ -417,9 +413,15 @@
   // =========================================================================
   // NAVEGAÇÃO DO APP SHELL (SIDEBAR, TOPBAR & MOBILE TAB BAR)
   // =========================================================================
+  // Com login, Estúdio e Clube ficam dentro do Menu: é ele que acende na barra.
+  const navKey = () => document.body.classList.contains('is-member') && ['studio', 'club'].includes(state.activeView) ? 'menu' : state.activeView;
+  const markNav = window.rbMarkNav = (instant = false) => {
+    document.querySelectorAll('.app-nav-item[data-view], .mtb-btn[data-view]').forEach(btn => btn.classList.toggle('is-active', btn.dataset.view === navKey()));
+    requestAnimationFrame(() => positionMobileTabIndicator(instant));
+  };
   function positionMobileTabIndicator(instant = false) {
     if (!mobileTabBar || !mtbIndicator || window.innerWidth > 960) return;
-    const activeBtn = mobileTabBar.querySelector(`.mtb-btn[data-view="${state.activeView}"]`);
+    const activeBtn = mobileTabBar.querySelector(`.mtb-btn[data-view="${navKey()}"]`);
     if (!activeBtn) return;
     const btns = [...mobileTabBar.querySelectorAll('.mtb-btn')].filter(b => getComputedStyle(b).display !== 'none');
     const pad = 6, full = document.documentElement.clientWidth - 2 * mobileTabBar.offsetLeft - 2 - 2 * pad, btnW = full / btns.length; // 2 = bordas
@@ -446,6 +448,7 @@
         : (state.stats.periodShort || 'Retrospectiva');
       if (topbarProjectLabel) topbarProjectLabel.textContent = label;
     }
+    document.getElementById('menuStudioText').textContent = hasProject ? 'Continue a arte que está aberta' : 'Transforme suas leituras em Stories e adesivos';
   }
 
   // Galeria de modelos: com uma arte aberta no Estúdio ela fica recolhida até a pessoa pedir.
@@ -453,15 +456,14 @@
   document.getElementById('vitrineAbrir').addEventListener('click', openVitrine);
 
   function switchAppView(viewKey, opts = {}) {
-    // "Estou com sorte?" agora fica dentro de Livros (só para quem entrou na conta).
-    const toLucky = viewKey === 'lucky';
-    if (toLucky) viewKey = document.body.classList.contains('is-member') ? 'books' : 'home';
+    // Buscar e sortear livro acontecem dentro do cartão do Menu (só para quem entrou na conta).
+    const box = { books: 'find', lucky: 'lucky' }[viewKey];
+    if (box) viewKey = 'menu';
     // A Galeria de modelos agora fica dentro do Estúdio, abaixo da criação.
     const toGallery = viewKey === 'gallery';
     if (toGallery) viewKey = 'studio';
-    // Feed, Livros e Foco são de quem tem conta: sem login, volta para a página inicial.
-    if (['feed', 'books', 'focus'].includes(viewKey) && !document.body.classList.contains('is-member')) viewKey = 'home';
-    if (viewKey === 'club') viewKey = startView(); // fora do menu até o lançamento; o link antigo /clube cai na página inicial
+    // Feed, Menu, Foco e Clube são de quem tem conta: sem login, volta para a página inicial.
+    if (['feed', 'menu', 'focus', 'club'].includes(viewKey) && !document.body.classList.contains('is-member')) viewKey = 'home';
     if (!viewEls[viewKey]) viewKey = 'home';
     state.activeView = viewKey;
     if (viewKey === 'home' || toGallery) ensureLandingDemos();
@@ -470,20 +472,12 @@
       if (el) el.classList.toggle('hidden', k !== viewKey);
     });
 
-    if (appSidebar) {
-      appSidebar.querySelectorAll('.app-nav-item[data-view]').forEach(btn => {
-        btn.classList.toggle('is-active', btn.dataset.view === viewKey);
-      });
-    }
+    markNav(Boolean(opts.instant));
     if (viewKey === 'about' && window.rbRenderProfile) window.rbRenderProfile();
     if (viewKey === 'feed' && window.rbFeedShow) window.rbFeedShow();
+    if (viewKey === 'menu') window.rbMenuFan?.();
     if (viewKey === 'focus') window.rbShowFocus?.();
-    if (mobileTabBar) {
-      mobileTabBar.querySelectorAll('.mtb-btn[data-view]').forEach(btn => {
-        btn.classList.toggle('is-active', btn.dataset.view === viewKey);
-      });
-      requestAnimationFrame(() => positionMobileTabIndicator(Boolean(opts.instant)));
-    }
+    if (viewKey === 'club') window.rbShowClub?.();
 
     const meta = VIEW_META[viewKey] || VIEW_META.home;
     if (topbarTitle) topbarTitle.textContent = meta.title;
@@ -512,8 +506,8 @@
       });
     }
 
-    if (toLucky && viewKey === 'books') requestAnimationFrame(() => document.getElementById('sorte')?.scrollIntoView({ behavior: 'smooth' }));
-    else if (toGallery) { openVitrine(); requestAnimationFrame(() => document.getElementById('vitrine')?.scrollIntoView()); }
+    if (box && viewKey === 'menu') openMenuBox(box);
+    if (toGallery) { openVitrine(); requestAnimationFrame(() => document.getElementById('vitrine')?.scrollIntoView()); }
     else if (!opts.keepScroll) {
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (_) { window.scrollTo(0, 0); }
     }
@@ -525,7 +519,41 @@
       btn.addEventListener('click', () => switchAppView(btn.dataset.view));
     });
   }
-  document.querySelectorAll('.site-footer [data-goto], #viewHome [data-goto]').forEach(btn => btn.addEventListener('click', () => switchAppView(btn.dataset.goto)));
+  document.querySelectorAll('.site-footer [data-goto], #viewHome [data-goto], #viewMenu [data-goto], #viewStudio [data-goto]').forEach(btn => btn.addEventListener('click', () => switchAppView(btn.dataset.goto)));
+  // Menu: o cartão cresce e abre uma caixa com a busca ('find') ou o sorteio ('lucky'); '' fecha.
+  const menuCard = document.querySelector('.mn-livro'), menuBox = document.getElementById('menuCaixa'), menuFind = document.getElementById('menuFind'), menuLucky = document.getElementById('menuLucky');
+  const sizeMenuBox = () => { menuBox.style.height = `${menuCard.dataset.modo ? menuBox.firstElementChild.offsetHeight : 0}px`; if (matchMedia('(prefers-reduced-motion: reduce)').matches) followMenuBox(); };
+  new ResizeObserver(sizeMenuBox).observe(menuBox.firstElementChild); // capa, resultados e câmera mudam a altura: a caixa acompanha
+  function openMenuBox(mode) {
+    menuCard.dataset.modo = mode; menuBox.inert = !mode;
+    menuFind.setAttribute('aria-expanded', mode === 'find'); menuLucky.setAttribute('aria-expanded', mode === 'lucky');
+    document.getElementById('rbfSearch').classList.remove('is-scan'); // desliga a câmera (app-8)
+    if (mode) {
+      document.getElementById('menuBusca').hidden = mode !== 'find'; document.getElementById('menuSorte').hidden = mode !== 'lucky';
+      document.getElementById('menuCaixaTitulo').textContent = mode === 'find' ? 'Digite ou leia o código do livro' : 'Deixe a sorte escolher';
+    }
+    sizeMenuBox();
+    if (mode === 'find') document.getElementById('rbfQ').focus({ preventScroll: true });
+    if (mode === 'lucky') drawRandomPortugueseBook();
+  }
+  menuLucky.addEventListener('click', () => openMenuBox('lucky'));
+  menuFind.addEventListener('click', () => openMenuBox('find'));
+  document.getElementById('menuFechar').addEventListener('click', () => { const from = menuCard.dataset.modo === 'find' ? menuFind : menuLucky; openMenuBox(''); from.focus({ preventScroll: true }); });
+  // Enquanto a caixa cresce, a página desce junto até aparecer tudo, sem esconder o topo da caixa.
+  let following = 0;
+  function followMenuBox() {
+    if (!menuCard.dataset.modo) return;
+    const top = Math.min(menuCard.getBoundingClientRect().bottom + 100 - innerHeight, menuBox.getBoundingClientRect().top - (innerWidth > 960 ? 84 : 66));
+    if (top > 0) window.scrollBy({ top, behavior: 'instant' });
+  }
+  const stopFollow = e => { if (e.target === menuBox && e.propertyName === 'height') { cancelAnimationFrame(following); if (e.type === 'transitionend') followMenuBox(); } };
+  menuBox.addEventListener('transitionrun', e => {
+    if (e.target !== menuBox || e.propertyName !== 'height') return;
+    cancelAnimationFrame(following);
+    const step = () => { followMenuBox(); following = requestAnimationFrame(step); };
+    step();
+  });
+  menuBox.addEventListener('transitionend', stopFollow); menuBox.addEventListener('transitioncancel', stopFollow);
   if (mobileTabBar) {
     mobileTabBar.querySelectorAll('.mtb-btn[data-view]').forEach(btn => {
       btn.addEventListener('click', () => switchAppView(btn.dataset.view));
@@ -534,7 +562,7 @@
   const startView = () => document.body.classList.contains('is-member') ? 'feed' : 'home';
   window.rbStartView = () => switchAppView(startView());
   // Cada página tem o seu link. "/" é a tela inicial de cada um: o Feed para quem entrou, o Início para visitantes. Perfis (/@usuario): app-2.
-  const PAGE_PATHS = { feed: '/feed', books: '/livros', focus: '/foco', club: '/clube', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
+  const PAGE_PATHS = { feed: '/feed', menu: '/menu', books: '/livros', focus: '/foco', club: '/clube', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
   const viewInUrl = () => { const p = window.location.pathname.toLowerCase().replace(/\/+$/, ''); return Object.keys(PAGE_PATHS).find(k => PAGE_PATHS[k] === p) || startView(); };
   window.rbPagePath = view => view === 'home' && startView() === 'home' ? '/' : PAGE_PATHS[view] || '/';
   window.rbOpenPageInUrl = () => { if (viewInUrl() !== state.activeView) switchAppView(viewInUrl()); };
@@ -678,9 +706,16 @@
     }
     return copy;
   }
-  function pickRandomCatalogEntry(excludeIsbn = '') {
-    const pool = excludeIsbn ? PT_LUCKY_CATALOG.filter(b => b.isbn !== excludeIsbn) : PT_LUCKY_CATALOG;
-    return pool[Math.floor(Math.random() * pool.length)] || PT_LUCKY_CATALOG[0];
+  // ---------- Sorteio pelo gosto da pessoa ----------
+  // Uns 40 livros escolhidos na hora pelo servidor a partir do perfil (/api/sorteio). "Sortear outro" tira o próximo; acabou ou a estante mudou, busca outros.
+  let luckyPool = { key: '', books: [] };
+  async function nextLucky() {
+    const key = `${window.rbMe?.handle}|${(window.rbMyBooks?.() || []).length}`;
+    if (luckyPool.key !== key || !luckyPool.books.length) {
+      const r = await fetch('/api/sorteio', { credentials: 'same-origin' }); if (!r.ok) throw new Error('sorteio');
+      luckyPool = { key, books: shuffleArray((await r.json()).books) };
+    }
+    return luckyPool.books.pop();
   }
   function createRandom2026Books(count = 16) {
     const picked = shuffleArray(PT_LUCKY_CATALOG).slice(0, Math.min(count, PT_LUCKY_CATALOG.length));
@@ -2079,7 +2114,7 @@ function getTodayFormatted() {
   };
   window.rbSearchBooks = async q => {
     const hc = await window.rbSearchHardcover(q);
-    if (hc.length) return hc.slice(0, 8);
+    if (hc.length) return hc.slice(0, 8).map(b => ({ ...b, genre: b.genre && translateGenre(b.genre) })); // o catálogo responde em inglês
     const [gb, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
     if (!gb.length && !ol.length) return window.rbIsbnBR(q);
     const seen = new Set();
@@ -2159,102 +2194,115 @@ function getTodayFormatted() {
     const [c1, c2, ac] = GENERIC_COVER_PALETTES[h % GENERIC_COVER_PALETTES.length];
     return `<div class="lucky-cover-fallback" style="--c1:${c1};--c2:${c2};--ac:${ac}"><span class="lcf-mark">RetroBook</span><strong>${escapeHtml(title)}</strong><span class="lcf-rule"></span><span class="lcf-author">${escapeHtml(author || '')}</span></div>`;
   }
-  function setLuckyCover(url, title, author) {
-    luckyCoverBox.innerHTML = genericCoverHTML(title, author);
-    if (!url) return;
-    const img = new Image();
-    img.alt = `Capa de ${title}`; img.referrerPolicy = 'no-referrer';
-    img.onload = () => { if (img.naturalWidth > 40) { luckyCoverBox.innerHTML = ''; luckyCoverBox.appendChild(img); } };
-    img.src = url;
+  // ---------- Capas do Menu ----------
+  const newCard = () => { const d = document.createElement('div'); d.className = 'mn-carta'; d.innerHTML = '<div class="mn-capa"></div>'; return d; };
+  function setCover(card, b) {
+    const box = card.querySelector('.mn-capa'); box.innerHTML = genericCoverHTML(b.title, b.author);
+    if (!b.coverUrl) return;
+    const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer';
+    img.onload = () => { if (img.naturalWidth > 40 && box.isConnected) box.append(img); };
+    img.src = b.coverUrl;
   }
+  // Capas da própria pessoa, com imagem primeiro; faltando, completa com livros da lista.
+  const fanBooks = () => {
+    const mine = shuffleArray(window.rbMyBooks?.() || []).map(b => ({ title: b.title, author: b.author, coverUrl: window.rbThumb(b.coverUrl || '') }));
+    return [...mine.filter(b => b.coverUrl), ...mine.filter(b => !b.coverUrl), ...shuffleArray(PT_LUCKY_CATALOG)].slice(0, 9);
+  };
+  document.querySelector('.mn-story-tela span').style.animationDelay = `-${Math.floor(Math.random() * 30) * 3}s`; // cada visita começa num modelo diferente
+  let fanOf = -1;
+  window.rbMenuFan = () => { // chamado quando a estante chega (app-2) e ao abrir o Menu
+    const n = (window.rbMyBooks?.() || []).length; if (n === fanOf) return; fanOf = n;
+    const books = fanBooks().slice(0, 3).reverse(); // a última carta é a da frente
+    document.querySelectorAll('.mn-cartas, .mn-zoom').forEach(el => el.replaceChildren(...books.map(b => { const c = newCard(); setCover(c, b); return c; })));
+  };
 
   // Busca dados do livro sorteado aceitando só fontes que descrevem o MESMO livro do catálogo
   async function fetchLuckyData(chosen) {
-    const settled = await Promise.allSettled([tryBrasilAPI(chosen.isbn), tryGoogleBooks(chosen.isbn, true), tryOpenLibrary(chosen.isbn)]);
-    const sameBook = (s) => s && (s.title ? titlesMatch(s.title, chosen.title) : true);
-    const srcs = settled.map(r => (r.status === 'fulfilled' ? r.value : null)).filter(sameBook);
-    const coverSrc = srcs.find(s => s.coverUrl && s.coverImg);
-    let coverUrl = coverSrc?.coverUrl || '', coverImg = coverSrc?.coverImg || null, source = coverSrc?.source || '';
-    if (!coverUrl) {
-      const fb = await findCoverByTitleFallback(chosen.title, chosen.author);
-      if (fb) { coverUrl = fb.coverUrl; coverImg = fb.coverImg; source = fb.coverSource; }
-    }
-    const rawSyn = srcs.find(s => s.synopsis)?.synopsis || chosen.synopsis;
-    const cleanSyn = String(rawSyn || '').replace(/<[^>]+>/g, '').trim();
+    // A sinopse do catálogo costuma vir em inglês: procura a brasileira por até 3,5 segundos; sem nenhuma em português, fica sem.
+    const soon = p => Promise.race([p.catch(() => null), sleep(3500)]);
+    const google = fetch(`/api/gbooks?b=${encodeURIComponent([chosen.isbn, chosen.title, chosen.author].map(x => x.replace(/\|/g, ' ')).join('|'))}`).then(r => r.json());
+    const [img, cbl, gb] = await Promise.all([loadCorsImage(chosen.cover), soon(tryBrasilAPI(chosen.isbn)), soon(google)]);
+    const alt = img ? null : await findCoverByTitleFallback(chosen.title, chosen.author);
+    const text = [cbl?.synopsis, ...(gb?.books?.[0]?.text || '').split(' | '), chosen.synopsis].map(x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).find(t => (t.match(/(?<!\p{L})(que|uma?|não|com|para|dos?|das?|seu|sua|é|em)(?!\p{L})/giu) || []).length > 3) || '';
     return {
-      pages: srcs.find(s => s.pages)?.pages || chosen.pages,
-      genre: srcs.find(s => s.genre)?.genre || chosen.genre,
-      synopsis: cleanSyn.length > 340 ? cleanSyn.slice(0, 337).trimEnd() + '...' : cleanSyn,
-      coverUrl, coverImg, source: source || 'Catálogo RetroBook'
+      pages: chosen.pages || cbl?.pages || 0, genre: chosen.genre, synopsis: text.length > 340 ? text.slice(0, 337).trimEnd() + '...' : text,
+      coverUrl: img ? chosen.cover : alt?.coverUrl || '', coverImg: img || alt?.coverImg || null, source: 'Hardcover'
     };
   }
 
-  // Animação de suspense: capas "giram" e desaceleram até parar no livro sorteado
-  function spinLuckyRoller(dataPromise, finalTitle, finalAuthor) {
-    const slot = document.getElementById('luckyRollerSlot'), cap = document.getElementById('luckyRollerCaption');
-    const bar = document.getElementById('luckyRollerBar');
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const total = reduce ? 400 : 2800, t0 = performance.now();
-    let done = false, result = null, failed = null, lastIdx = -1;
-    dataPromise.then(r => { result = r; done = true; }, e => { failed = e || new Error('falha'); done = true; });
-    return new Promise((resolve, reject) => {
-      const tick = () => {
-        const p = Math.min(1, (performance.now() - t0) / total);
-        if (bar) bar.style.transform = `scaleX(${done ? p : Math.min(p, 0.92)})`;
-        if (p >= 1 && done) {
-          if (failed) return reject(failed);
-          slot.innerHTML = genericCoverHTML(finalTitle, finalAuthor);
-          slot.classList.remove('is-tick'); void slot.offsetWidth; slot.classList.add('is-final');
-          cap.textContent = 'Seu próximo livro é...';
-          return setTimeout(() => { slot.classList.remove('is-final'); resolve(result); }, reduce ? 0 : 750);
-        }
-        let idx; do { idx = Math.floor(Math.random() * PT_LUCKY_CATALOG.length); } while (idx === lastIdx && PT_LUCKY_CATALOG.length > 1);
-        lastIdx = idx;
-        const pick = PT_LUCKY_CATALOG[idx];
-        slot.innerHTML = genericCoverHTML(pick.title, pick.author);
-        slot.classList.remove('is-tick'); void slot.offsetWidth; slot.classList.add('is-tick');
-        cap.textContent = p < 0.35 ? 'Embaralhando a estante...' : p < 0.7 ? 'Folheando os capítulos...' : (done ? 'Quase lá...' : 'Consultando o ISBN...');
-        setTimeout(tick, 55 + 380 * p * p);
-      };
-      tick();
-    });
+  // As três cartas trocam de lugar, desaceleram e param; a do meio vira e mostra o livro sorteado.
+  const SLOT = ['translate(-64%, 5%) rotate(-10deg) scale(.86)', 'translate(0%, 0%) rotate(0deg) scale(1)', 'translate(64%, 5%) rotate(10deg) scale(.86)'];
+  async function spinLuckyCards(dataPromise) {
+    const table = document.getElementById('luckyRollerSlot'), cap = document.getElementById('luckyRollerCaption'), bar = document.getElementById('luckyRollerBar');
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches, total = calm ? 0 : 2900, t0 = performance.now(), books = fanBooks();
+    let result = null, failed = null, next = 3;
+    dataPromise.then(r => { result = r; }, e => { failed = e || new Error('falha'); });
+    table.innerHTML = '';
+    const cards = [0, 1, 2].map(i => { const el = newCard(); table.append(el); setCover(el, books[i]); return { el, slot: i }; });
+    const place = c => { c.el.style.transform = SLOT[c.slot]; c.el.style.zIndex = c.slot === 1 ? 3 : 2; }; cards.forEach(place);
+    await sleep(calm ? 0 : 380);
+    for (let p = 0; ;) {
+      p = total ? Math.min(1, (performance.now() - t0) / total) : 1;
+      if (failed) throw failed;
+      bar.style.transform = `scaleX(${result ? p : Math.min(p, 0.92)})`;
+      if (p >= 1 && result) break;
+      cap.textContent = p < 0.35 ? 'Embaralhando a estante...' : p < 0.7 ? 'Pensando no que você gosta...' : 'Quase lá...';
+      const ms = calm ? 200 : 210 + 330 * p * p;
+      if (!calm) cards.forEach(c => {
+        const from = SLOT[c.slot], behind = c.slot === 2; c.slot = (c.slot + 1) % 3; place(c);
+        if (behind) { c.el.style.zIndex = 1; setTimeout(() => setCover(c.el, books[next++ % books.length]), ms / 2); } // passa por trás e volta com outra capa
+        c.el.animate(behind ? [{ transform: from }, { transform: 'translate(0%, -9%) rotate(0deg) scale(.7)' }, { transform: SLOT[0] }] : [{ transform: from }, { transform: SLOT[c.slot] }], { duration: ms, easing: 'cubic-bezier(.45,.05,.4,1)' });
+      });
+      await sleep(ms);
+    }
+    cap.textContent = 'Seu próximo livro é...';
+    const mid = cards.find(c => c.slot === 1).el, turn = mid.querySelector('.mn-capa'), face = { ...result.shown, coverUrl: result.coverImg?.src || result.coverUrl };
+    if (calm) return setCover(mid, face), result;
+    await sleep(260);
+    const done = a => Promise.race([a.finished, sleep(700)]); // aba escondida não termina animação
+    await done(turn.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(90deg)' }], { duration: 240, easing: 'ease-in' }));
+    setCover(mid, face);
+    await done(turn.animate([{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0deg)' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }));
+    await sleep(350);
+    return result;
   }
 
   async function drawRandomPortugueseBook() {
-    if (!luckyDrawBtn) return;
+    if (luckyAnotherBtn.disabled) return; // já está sorteando
     const roller = document.getElementById('luckyRoller');
-    luckyDrawBtn.disabled = true; if (luckyAnotherBtn) luckyAnotherBtn.disabled = true;
+    luckyAnotherBtn.disabled = true;
     luckyStatusMsg.classList.add('hidden'); luckyResultCard.classList.add('hidden');
-    if (roller) { roller.classList.remove('hidden'); roller.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-
-    const chosen = pickRandomCatalogEntry(lastLuckyIsbn);
-    lastLuckyIsbn = chosen.isbn;
+    roller.classList.remove('hidden', 'is-fim');
 
     try {
-      const data = roller ? await spinLuckyRoller(fetchLuckyData(chosen), chosen.title, chosen.author) : await fetchLuckyData(chosen);
+      let chosen;
+      const data = await spinLuckyCards((async () => {
+        chosen = await nextLucky();
+        return { ...await fetchLuckyData(chosen), shown: chosen };
+      })());
       const pair = extractIsbnPair('', chosen.isbn);
       currentLuckyBook = {
         title: chosen.title, author: chosen.author, pages: data.pages, genre: data.genre,
-        isbn10: pair.isbn10, isbn13: pair.isbn13 || chosen.isbn, isbns: pair.list.length ? pair.list : [chosen.isbn],
+        isbn10: pair.isbn10, isbn13: pair.isbn13 || chosen.isbn, isbns: pair.list.length ? pair.list : [chosen.isbn].filter(Boolean),
         coverUrl: data.coverUrl, coverImg: data.coverImg, source: data.source
       };
 
-      luckyIsbnBadge.textContent = `ISBN ${currentLuckyBook.isbn13}`; luckyGenreBadge.textContent = data.genre || 'Literatura';
-      luckyPagesBadge.textContent = data.pages ? `${data.pages} págs` : 'ISBN catalogado';
-      luckyBookTitle.textContent = chosen.title; luckyBookAuthor.textContent = `por ${chosen.author}`; luckyBookSynopsis.textContent = data.synopsis || chosen.synopsis;
-      setLuckyCover(data.coverUrl, chosen.title, chosen.author);
+      luckyIsbnBadge.textContent = currentLuckyBook.isbn13 ? `ISBN ${currentLuckyBook.isbn13}` : ''; luckyGenreBadge.textContent = data.genre || 'Literatura';
+      luckyPagesBadge.textContent = data.pages ? `${data.pages} págs` : '';
+      luckyBookTitle.textContent = chosen.title; luckyBookAuthor.textContent = `por ${chosen.author}`; luckyBookSynopsis.textContent = data.synopsis;
+      document.getElementById('luckyWhy').textContent = chosen.why;
 
       luckyResultCard.classList.remove('hidden', 'is-revealed'); void luckyResultCard.offsetWidth; luckyResultCard.classList.add('is-revealed');
+      roller.classList.add('is-fim'); // as cartas ficam, com o livro sorteado no meio
       paintLuckyWant();
       if (window.rbMe && !window.rbMyShelves?.() && window.rbShelvesCall) window.rbShelvesCall().then(paintLuckyWant, () => {}); // estantes ainda não carregadas: confere se o livro já está no Quero ler
     } catch (_) {
+      roller.classList.add('hidden');
       luckyStatusMsg.textContent = 'Não foi possível consultar agora. Tente sortear novamente!'; luckyStatusMsg.classList.remove('hidden');
     } finally {
-      if (roller) roller.classList.add('hidden');
-      luckyDrawBtn.disabled = false; if (luckyAnotherBtn) luckyAnotherBtn.disabled = false;
+      luckyAnotherBtn.disabled = false;
     }
   }
-  if (luckyDrawBtn) luckyDrawBtn.addEventListener('click', drawRandomPortugueseBook);
   if (luckyAnotherBtn) luckyAnotherBtn.addEventListener('click', drawRandomPortugueseBook);
   if (luckyUseInStudioBtn) luckyUseInStudioBtn.addEventListener('click', () => { if (currentLuckyBook) openSingleSearchedBook(currentLuckyBook, luckyStatusMsg, 'story'); });
 
@@ -7384,6 +7432,73 @@ function getActiveFanSpec() {
     y = oRich(c, n ? (mine ? 'Vem ver a minha *estante*' : 'Vem ver essa *estante*') : mine ? 'Me segue no *RetroBook*' : 'Siga no *RetroBook*', x, y + (n ? 70 : 150), OIN, 84, { title: true, maxLines: 1, align: 'center' }) + 34;
     roundRect(c, OM, y, OIN, 104, 52, OC.accent); oLine(c, `${location.host}/@${handle}`, x, y + 65, OIN - 90, 38, 24, z => oSans(z, 700), '#FFFFFF', 'center'); // aqui a pessoa cola a figurinha de link
     return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('png')), 'image/png'));
+  };
+  // Story do Clube do Livro. kind: 'junto' (capa e turma), 'podio' (os três primeiros) ou 'ficha' (na linha da Resenha Clara).
+  // d: {club, photo, title, author, cover, start, end, me: quem compartilha} mais o story do servidor (functions/_placar.js, storyOf): o que vier null não aparece.
+  window.rbClubStory = async (kind, d) => {
+    await loadOursFonts();
+    const img = u => !u ? null : u.startsWith('/') ? new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; }) : loadCorsImage(u.replace(/=s\d+-c$/, '=s400-c'));
+    const list = kind === 'podio' ? d.podium : d.faces, max = kind === 'junto' ? 7 : 14, shown = list.slice(0, d.readers > max ? max - 1 : max);
+    const [photo, mine, coverImg, ...pics] = await Promise.all([img(d.photo), img(d.me?.avatar), loadCorsImage(d.cover), ...shown.map(p => img(p.avatar))]);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), b = { title: oPlain(d.title), author: d.author || '', coverImg };
+    const TONS = ['#B85D3B', '#3F634D', '#D9953B', '#5E4A6E', '#2B4C65', '#8F3D34', '#6B7A3E'], plural = (n, a, z) => `${oNum(n)} ${n === 1 ? a : z}`;
+    const face = (p, i, x, y, r, ring) => { // p.more: quantas pessoas não couberam ou não podem aparecer
+      c.save(); oShadow(c, r * 0.4, r * 0.18, 'rgba(31,27,24,0.28)'); c.beginPath(); c.arc(x, y, r * 1.09, 0, Math.PI * 2); c.fillStyle = '#FFFFFF'; c.fill(); c.restore();
+      if (ring) { c.beginPath(); c.arc(x, y, r * 1.16, 0, Math.PI * 2); c.strokeStyle = ring; c.lineWidth = r * 0.09; c.stroke(); }
+      if (pics[i] && !p.more) return drawSignAvatar(c, x - r, y, r * 2, pics[i]);
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = p.more ? '#EFE7DC' : p.name ? TONS[i % TONS.length] : '#A79D92'; c.fill();
+      const t = p.more ? `+${p.more}` : p.name ? [...p.name][0].toUpperCase() : '?'; oText(c, t, x, y + r * (p.more ? 0.22 : 0.3), p.more ? oSans(r * 0.62, 700) : oSerif(r * 0.86), p.more ? OC.ink : OC.bg, 'center');
+    };
+    const crew = shown.concat(d.readers > shown.length ? [{ more: d.readers - shown.length }] : []);
+    const row = (ps, from, x0, x1, r, y, label) => { const step = Math.min(r * 2 + 74, (x1 - x0 - r * 2.18) / Math.max(1, ps.length - 1)), left = label ? x0 + r * 1.09 : (x0 + x1 - step * (ps.length - 1)) / 2; ps.forEach((p, i) => { const x = left + i * step; face(p, from + i, x, y(x), r); if (label && p.name) label(p, x, step); }); };
+    const tag = (name, pic, x, cy, r, maxW, align) => {
+      let t = name; c.save(); c.font = oSans(30, 700); if (c.measureText(t).width > maxW) { while (t.length > 1 && c.measureText(`${t}…`).width > maxW) t = t.slice(0, -1).trimEnd(); t += '…'; } const w = c.measureText(t).width; c.restore();
+      const x0 = align === 'right' ? x - w - r * 2 - 18 : x; drawSignAvatar(c, x0, cy, r * 2, pic, [...name.replace(/^@/, '')][0].toUpperCase()); oText(c, t, x0 + r * 2 + 18, cy + 11, oSans(30, 700), OC.ink);
+    };
+    const club = (...a) => tag(d.club, photo, ...a), person = (...a) => d.me && tag(d.me.handle ? `@${d.me.handle}` : d.me.name || 'Leitor', mine, ...a);
+    const invite = () => { person(OM, 1802, 26, 430); oText(c, 'Faça o seu clube no RetroBook', W - OM, 1812, oSans(26, 600), OC.accent, 'right'); };
+
+    if (kind === 'junto') {
+      oPaper(c, W, H, [[880, 260, O_RGB[0]], [120, 1000, O_RGB[2]], [960, 1650, O_RGB[1]]]); oBrand(c, OM, 110); club(W - OM, 131, 26, 500, 'right');
+      oRich(c, 'Lemos *juntos.*', W / 2, 214, OIN, 164, { title: true, maxLines: 1, align: 'center' }); oCover(c, b, W / 2, 800, 470, -4);
+      const y = oCurve([[-140, 1190], [200, 1282], [540, 1240], [880, 1290], [1220, 1200]]); oThread(c, y, W); row(crew, 0, OM, W - OM, 50, y);
+      const t = oRich(c, b.title, W / 2, 1388, OIN, 66, { title: true, maxLines: 2, align: 'center' }); oLine(c, b.author, W / 2, t + 38, OIN, 30, 22, z => oSans(z), OC.muted, 'center');
+      const nums = [[oNum(d.readers), d.readers === 1 ? 'leitor' : 'leitores', OC.ink], [oNum(d.days), d.days === 1 ? 'dia de leitura' : 'dias de leitura', OC.accent], d.rating && [oNum(d.rating, 1), 'nota do clube', OC.sage]].filter(Boolean);
+      nums.forEach(([n, l, col], i) => { const last = i === nums.length - 1, x = !i ? OM : last ? W - OM : W / 2, al = !i ? 'left' : last ? 'right' : 'center'; oText(c, n, x, 1672, oSerif(92), col, al, -2); oText(c, l, x, 1718, oSans(26), OC.muted, al); });
+      invite();
+    } else if (kind === 'podio') {
+      oPaper(c, W, H, [[160, 300, O_RGB[2]], [980, 900, O_RGB[0]], [120, 1700, O_RGB[1]]]); oBrand(c, OM, 110); club(W - OM, 131, 26, 500, 'right');
+      const cw = 290, rx = W - OM - oHalf(cw, 5); oCover(c, b, rx, 446, cw, 5); const tw = rx - oHalf(cw, 5) - OM - 40, ty = oRich(c, 'O *pódio* da leitura.', OM, 226, tw, 118, { title: true, maxLines: 3 });
+      const t2 = oRich(c, `*${b.title}*`, OM, ty + 20, tw, 34, { maxLines: 3 }); oLine(c, b.author, OM, t2 + 30, tw, 28, 20, z => oSans(z), OC.muted);
+      const base = 1560, gap = 18, sw = (OIN - gap * 2) / 3, HS = [0, 430, 330, 240], medal = ['', '#D9953B', '#8C8F96', '#B0713F'], order = d.podium.length === 3 ? [1, 0, 2] : d.podium.map((_, i) => i); // o 1º no meio, o 2º à esquerda; empate fica na mesma altura
+      const x0 = W / 2 - (order.length * (sw + gap) - gap) / 2;
+      order.forEach((k, col) => {
+        const p = d.podium[k], x = x0 + col * (sw + gap), cx = x + sw / 2, top = base - HS[p.place], r = p.place === 1 ? 112 : 92;
+        c.save(); oShadow(c, 34, 14, 'rgba(31,27,24,0.13)'); roundRect(c, x, top, sw, HS[p.place], 28, '#FFFDF9'); c.restore();
+        oText(c, `${p.place}º`, cx, top + 124, oSerif(104), medal[p.place], 'center', -3); if (p.points) oText(c, plural(p.points, 'ponto', 'pontos'), cx, top + 182, oSans(27, 600), OC.muted, 'center');
+        oLine(c, (p.name || 'Leitor do clube').trim().replace(/^(\S+)\s.*\s(\S+)$/, p.name ? '$1 $2' : '$&'), cx, top - 34, sw, 38, 26, z => oSerif(z), OC.ink, 'center'); face(p, k, cx, top - 96 - r, r, medal[p.place]);
+      });
+      oThread(c, () => base + 34, W); oRich(c, `*${plural(d.readers, 'participante', 'participantes')}* em *${plural(d.days, 'dia', 'dias')} de leitura.*`, W / 2, 1640, OIN, 36, { maxLines: 1, align: 'center' }); invite();
+    } else {
+      const T = TORRE_LIGHT, L = 64, R = W - L, sans = (z, w = 800) => `${w} ${z}px "Plus Jakarta Sans", sans-serif`, mono = z => `600 ${z}px "JetBrains Mono", monospace`;
+      torreBg(c, T); oBrand(c, L, 68, T); person(R, 89, 26, 560, 'right'); oBrand(c, L, 1790, T); oText(c, 'retrobookapp.pages.dev', R, 1822, oMono(22), T.ink, 'right');
+      const day = iso => [Number(iso.slice(8)), MONTHS_PT[Number(iso.slice(5, 7)) - 1].slice(0, 3).toLowerCase()], [d1, m1] = day(d.start), [d2, m2] = day(d.end);
+      const tiles = [['quando lemos', d.start === d.end ? `${d1} ${m1}` : m1 === m2 && d.start.slice(0, 4) === d.end.slice(0, 4) ? `${d1} a ${d2} ${m1}` : `${d1} ${m1} a ${d2} ${m2}`], d.pages && ['juntos, lemos', oPages(d.pages)], d.done && ['quem concluiu', `${oNum(d.done)} de ${oNum(d.readers)}`], ['dias de leitura', plural(d.days, 'dia', 'dias')]].filter(Boolean);
+      const g = 20, rows = Math.ceil(tiles.length / 2), lines = Math.ceil(crew.length / 7), y0 = 176, end = 1730, whoH = 304 + lines * 160 - 60;
+      const cw = Math.min(500, (end - y0 - 44 - whoH - rows * (170 + g)) / 1.5), ch = cw * 1.5, ty = y0 + ch + 44, th = (end - whoH - ty) / rows - g; // a capa e as fichas dividem o que sobra
+      oCover(c, b, L + oHalf(cw, 2), y0 + ch / 2, cw, -2); const tx = L + 2 * oHalf(cw, 2) + 44, tw = R - tx, by = y0 + ch - 8;
+      oText(c, 'Lemos', tx, y0 + 72, sans(92), T.ink, 'left', -1); oText(c, 'juntos', tx, y0 + 172, sans(92), T.accent, 'left', -1);
+      let y = by; if (d.rating) { drawStarRow(c, 5, tx, y, 46, T.starOff, T.starOff); c.save(); c.beginPath(); c.rect(tx, y - 60, (Math.floor(d.rating) * 1.15 + d.rating % 1) * 46, 80); c.clip(); drawStarRow(c, 5, tx, y, 46, T.star, T.star); c.restore(); oLine(c, `nota do clube: ${oNum(d.rating, 1)}`, tx, y - 62, tw, 25, 18, mono, T.muted); y -= 138; }
+      if (b.author) { oLine(c, b.author, tx, y, tw, 27, 19, mono, T.muted); y -= 52; }
+      let z = 50; const wide = () => { c.font = sans(z); return b.title.split(' ').some(w => c.measureText(w).width > tw) || getWrappedLines(c, b.title, tw, 99).length * z * 1.16 > y - y0 - 230; }; while (z > 26 && wide()) z -= 2;
+      c.font = sans(z); const ls = getWrappedLines(c, b.title, tw, Math.max(1, Math.floor((y - y0 - 230) / (z * 1.16)))); ls.forEach((l, i) => oText(c, l, tx, y - (ls.length - 1 - i) * z * 1.16, sans(z), T.ink));
+      const box = (x, by, w, h) => roundRect(c, x, by, w, h, 24, T.prof, T.rule, 2), hw = (R - L - g) / 2;
+      tiles.forEach(([a, v], i) => { const full = i === tiles.length - 1 && !(i % 2), x = L + (i % 2) * (hw + g), yy = ty + Math.floor(i / 2) * (th + g), w = full ? R - L : hw; box(x, yy, w, th); oText(c, a, x + 32, yy + th / 2 - 23, mono(24), T.muted); oLine(c, v, x + 32, yy + th / 2 + 37, w - 64, 46, 28, k => sans(k), T.ink); });
+      const gy = end - whoH; box(L, gy, R - L, whoH); oText(c, 'quem leu', L + 32, gy + 62, mono(24), T.muted);
+      for (let i = 0; i < lines; i++) { const cy = gy + 142 + i * 160; row(crew.slice(i * 7, i * 7 + 7), i * 7, L + 32, R - 32, 46, () => cy, (p, x, step) => oLine(c, p.name.split(' ')[0], x, cy + 84, step - 10, 25, 17, k => sans(k, 600), T.ink, 'center')); }
+      c.beginPath(); c.moveTo(L + 32, gy + whoH - 104); c.lineTo(R - 32, gy + whoH - 104); c.strokeStyle = T.rule; c.lineWidth = 2; c.stroke(); club(L + 32, gy + whoH - 52, 28, R - L - 150);
+    }
+    return new Promise((ok, no) => cv.toBlob(x => x ? ok(x) : no(new Error('png')), 'image/png'));
   };
   // Compartilhar uma saga (aba Minhas sagas do Perfil). Saga completa: o modelo de saga concluída com todas as capas.
   // Saga em andamento: o modelo Nossa Leitura do volume que está sendo lido (ou do último lido). Devolve o PNG 1080 × 1920.

@@ -20,6 +20,9 @@ const livro = (x, y, w, h, f) => rc(x, y, w, h, 4, f) + p(`M${x + w - 5} ${y + 4
 const aberto = p('M0 46C-20 32-44 32-66 40V-10C-44-18-20-18 0-4 20-18 44-18 66-10V40C44 32 20 32 0 46Z', O) + mir(p('M0 36C-18 24-38 24-58 30V-18C-38-25-18-24 0-9Z', C) + p('M-48-6q18-4 36 5M-48 6q18-4 36 5M-48 18q18-4 36 5', 'none', 2.2));
 // retrato do álbum: fundo, cabelo atrás, pele, cabelo na frente
 const retrato = (x, y, bg, tras, pele, frente) => at(x, y, 0, 1, rc(-21, -25, 42, 50, 5, bg, 3.5) + tras + p('M-16 23C-16 10-9 7 0 7 9 7 16 10 16 23Z', K, 2) + ci(0, -5, 10.5, pele, 3) + frente);
+// clube: gente em volta do livro e livros com carinha
+const pessoa = (x, y, s, cabelo, pele, roupa, frente) => at(x, y, 0, s, p('M-25 34C-25 10-14 4 0 4 14 4 25 10 25 34Z', roupa) + cabelo + ci(0, -14, 16, pele) + frente + ci(-5.5, -13, 1.8, K, 0) + ci(5.5, -13, 1.8, K, 0) + p('M-5-7Q0-2 5-7', 'none', 2.4));
+const carinha = (x, y, r, f) => at(x, y, r, 1, rc(-15, -28, 30, 58, 5, f) + p('M-8-28V30', 'none', 2.5) + ci(-1, -8, 2, K, 0) + ci(8, -8, 2, K, 0) + p('M-1-1Q3.500 5 8-1', 'none', 2.6));
 const ART = {
   livros: rc(-50, -62, 100, 122, 11, O) + p('M-34-62V60', 'none', 3.5) + rc(-34, 46, 84, 14, 3, C, 3.5) + p('M-26 53H44', 'none', 1.8) +
     p('M-27-2Q8-13 44-2 47 38 8 40-30 38-27-2Z', K) + p('M-23 0l8 15 8-17 8 17 8-17 8 17 8-17 8 17 6-15', C, 2.5) + p('M-13 34l7-13 7 15 7-15 7 15 7-15 8 12', C, 2.5) + p('M2 26H20V76L11 67 2 76Z', '#d8452f', 3.5) +
@@ -54,6 +57,20 @@ const ART = {
   az: at(-28, 22, -7, 1, rc(-34, -34, 68, 68, 9, Y) + rc(-25, -25, 50, 50, 5, C, 2.5) + p('M-14 17L0-17 14 17M-9 6H9', 'none', 7)) + at(34, 28, 6, 1, rc(-32, -32, 64, 64, 9, G) + rc(-23, -23, 46, 46, 5, C, 2.5) + p('M-12-14H12L-12 14H12', 'none', 7)) + at(2, -44, 4, 1, rc(-29, -29, 58, 58, 8, O) + rc(-21, -21, 42, 42, 5, C, 2.5) + p('M-11 12V-12L0 3 11-12V12', 'none', 6)),
   obsessao: p('M-50-32A62 62 0 0 1 48-34M58-4A62 62 0 0 1 14 62M-20 60A62 62 0 0 1-60 0', 'none', 14) + p('M-50-32A62 62 0 0 1 48-34M58-4A62 62 0 0 1 14 62M-20 60A62 62 0 0 1-60 0', 'none', 6, 'style="stroke:var(--y)"') + p('M58-50L60-22 34-28Z', Y, 3.5) + p('M26 48L2 62 22 78Z', Y, 3.5) + p('M-74 8L-60-14-46 8Z', Y, 3.5) + rc(-29, -38, 58, 74, 7, O) + p('M-17-38V36', 'none', 3) + p('M-17 25H29V30Q29 36 22 36H-17Z', C, 3) + p('M6-2C-10-12-9-26 0-26 4-26 6-22 6-20 6-22 8-26 12-26 21-26 22-12 6-2Z', '#f7a1a8', 3),
   segredo: p('M-28-10V-34A28 30 0 0 1 28-34V-10', 'none', 17) + p('M-28-10V-34A28 30 0 0 1 28-34V-10', 'none', 8, 'style="stroke:var(--c)"') + rc(-48, -14, 96, 80, 14, Y) + rc(-38, -4, 76, 60, 8, 'none', 2.5) + p('M0 10A11 11 0 0 1 6 30L10 46H-10L-6 30A11 11 0 0 1 0 10Z', K) + star(-56, -44, 12, C, .2) + star(56, -52, 9, Y, .2) + at(-44, 62, 0, .95, ramo),
+  // Leitor de Clube: três leitores em volta do mesmo livro
+  clube: pessoa(-40, -22, .95, p('M-19 6C-26-36 26-36 19 6Z', '#8a4a24', 3.500), '#e9b98d', '#8fbdd0', p('M-15-16C-10-34 12-34 15-17 6-20-2-26-5-25-7-20-11-17-15-16Z', '#8a4a24', 2.5)) +
+    pessoa(40, -22, .95, '', '#a86b42', Y, p('M-16-15C-20-38 20-38 16-15 10-23-10-23-16-15Z', K, 2)) + pessoa(0, -38, 1.05, ci(0, -34, 8, '#d8452f', 3.500), C, '#d8452f', p('M-16-16C-18-37 18-37 16-16 8-20 3-26 0-27-3-26-8-20-16-16Z', '#d8452f', 2.5)) + at(0, 30, 0, 1.02, aberto) + star(-62, -66, 9, C, .2) + star(62, -66, 9, Y, .2),
+  // Pódio: um livro com coroa no degrau mais alto
+  podio: rc(-66, 18, 44, 52, 4, '#c3c6cf') + rc(22, 32, 44, 38, 4, '#d98a4e') + rc(-24, -4, 48, 74, 4, Y) + p('M-5 18L2 13V40M-6 40H10', 'none', 5) + p('M-52 36Q-51 29-44 29-36 30-37 37-38 42-51 52H-36', 'none', 4.5) + p('M37 44Q44 39 49 44 51 50 43 51 52 52 50 58 45 64 36 59', 'none', 4.5) +
+    at(0, -34, 0, 1, rc(-19, -28, 38, 56, 5, O) + p('M-10-28V28', 'none', 2.5) + ci(0, -5, 2.2, K, 0) + ci(11, -5, 2.2, K, 0) + p('M0 3Q5.500 10 11 3', 'none', 2.8)) + p('M-17-62L-21-84-8-74 0-88 8-74 21-84 17-62Z', Y, 3.500) + livro(-60, 5, 32, 13, G) + livro(28, 19, 32, 13, '#8fbdd0') + star(-46, -42, 12, C, .22) + star(46, -34, 10, Y, .22) + star(50, -66, 7),
+  // Anfitrião: a casa com um livro aberto de telhado
+  anfitriao: rc(-46, -20, 92, 86, 4, C) + rc(-15, 14, 30, 52, 3, '#d8452f') + ci(8, 42, 2.8, Y, 2) + rc(-39, 6, 18, 22, 3, Y, 3) + p('M-30 6V28M-39 17H-21', 'none', 2.2) + rc(21, 6, 18, 22, 3, Y, 3) + p('M30 6V28M21 17H39', 'none', 2.2) +
+    rc(24, -72, 14, 30, 2, O) + p('M0-76L-74-24-62-8 0-50 62-8 74-24Z', O) + mir(p('M0-68L-62-25-57-17 0-57Z', C, 2.8) + p('M-8-57L-52-26', 'none', 1.8)) + p('M0-3C-9-10-13-18-7-22-3-24 0-20 0-18 0-20 3-24 7-22 13-18 9-10 0-3Z', '#d8452f', 2.8) + p('M-62 68H62', 'none', 6) + at(-50, 66, 0, .9, ramo) + at(50, 66, 0, .9, mir(ramo).slice(ramo.length)) + star(-58, -62, 9, C, .2),
+  // No Último Minuto: despertador tocando em cima do livro
+  minuto: mir(p('M-46-46C-52-66-28-78-14-62Z', O) + p('M-28 32L-40 46', 'none', 9)) + rc(-5, -74, 10, 14, 3, Y, 3.500) + ci(0, -10, 48, Y) + ci(0, -10, 37, C) + [...Array(12)].map((_, i) => `<path d="M0-32V-${i % 3 ? 29 : 25}" transform="translate(0 -10) rotate(${i * 30})" stroke="var(--k)" stroke-width="${i % 3 ? 2.5 : 4}"/>`).join('') +
+    p('M0-10L-15-36A30 30 0 0 1 0-40Z', '#d8452f', 0) + p('M0-10V-29', 'none', 6) + p('M0-10L-15-36', 'none', 4) + ci(0, -10, 4.5, O, 3) + livro(-56, 44, 112, 22, G) + p('M34 44H48V78L41 71 34 78Z', '#d8452f', 3.500) + p('M-62-34L-72-40M-64-18H-76M62-34L72-40M64-18H76', 'none', 4.5),
+  // Casa Cheia: os livros do clube todos no sofá
+  cheia: p('M-54-16Q-54-34-36-34H36Q54-34 54-16V40H-54Z', '#7d9cc4') + carinha(-33, -13, -5, O) + carinha(33, -13, 5, G) + carinha(0, -20, 0, Y) + rc(-48, 18, 96, 28, 8, '#a9c3e0') + p('M0 18V46', 'none', 3) + mir(p('M-70 14Q-70 0-58 0-46 0-46 14V54H-70Z', '#7d9cc4') + p('M-60 54V66', 'none', 8)) + rc(-50, 42, 100, 13, 4, '#7d9cc4') + star(-44, -66, 9, C, .2) + star(2, -74, 11, Y, .2) + star(46, -64, 8, C, .2),
   verso: at(0, 16, 0, 1.05, p('M0 46C-20 32-44 32-66 40V-10C-44-18-20-18 0-4 20-18 44-18 66-10V40C44 32 20 32 0 46Z', K) + mir(p('M0 36C-18 24-38 24-58 30V-18C-38-25-18-24 0-9Z', 'var(--ln)'))) + star(0, -46, 26, 'var(--ln)', .2) + star(-38, -38, 9, 'var(--ln)') + star(38, -38, 9, 'var(--ln)')
 };
 let DEFS = '';
@@ -92,6 +109,8 @@ const Q = { // metas: as mesmas de GOALS em functions/_conquistas.js
   autor: ['Discípulo', [3, 5, 7, 15]], autores: ['Colecionador de Autores', [10, 30, 75, 150], um('autor lido', 'autores diferentes lidos')],
   sagas: ['Caçador de Sagas', [1, 3, 10, 25], um('saga concluída', 'sagas concluídas')], foco: ['Mestre do Foco', [5, 25, 100, 500], um('hora no Foco', 'horas no Foco')],
   critica: ['Crítico Literário', [1, 10, 50, 150], um('resenha escrita', 'resenhas escritas')],
+  clube: ['Leitor de Clube', [1, 5, 15, 40], um('leitura de clube concluída', 'leituras de clube concluídas')], podio: ['Pódio', [1, 3, 10, 25], um('pódio em leitura de clube', 'pódios em leituras de clube')],
+  anfitriao: ['Anfitrião', [1, 3, 10, 20], um('leitura do seu clube concluída por 4 pessoas ou mais', 'leituras dos seus clubes concluídas por 4 pessoas ou mais')],
 };
 const RARAS = { beta: ['Beta Tester', 'Testou o RetroBook antes de todo mundo'] };
 const SEC = { // nome, dica, como ganhou
@@ -99,6 +118,7 @@ const SEC = { // nome, dica, como ganhou
   natal: ['Noite Feliz', 'Uma data especial', 'Leu no dia 25 de dezembro'], dose: ['Dose Dupla', 'Dois de uma vez', 'Terminou dois livros no mesmo dia'],
   semculpa: ['Sem Culpa', 'Nem todo livro é para você', 'Colocou o primeiro livro em Abandonados'], coracao: ['Coração Mole', 'Tudo é cinco estrelas', 'Deu nota 5 a 20 livros'],
   implacavel: ['Implacável', 'Sem piedade', 'Deu meia estrela a um livro'], az: ['Do A ao Z', 'Quase o alfabeto inteiro', 'Leu títulos que começam com 20 letras diferentes'], obsessao: ['Obsessão', 'Um só, mas que livro', 'Leu o mesmo livro 3 vezes'],
+  minuto: ['No Último Minuto', 'Por um triz', 'Concluiu o livro do clube no último dia do prazo'], cheia: ['Casa Cheia', 'Ninguém ficou para trás', 'Participou de uma leitura de clube que todos concluíram'],
 };
 const iniciais = nome => { const w = String(nome || '').split(/[,;&]/)[0].match(/[\p{L}]+/gu) || []; return ((w[0]?.[0] || '') + (w.length > 1 ? w.at(-1)[0] : '')).toUpperCase(); };
 // Do que o servidor mandou para as cartas da tela. visita: perfil de outra pessoa, só as que ela tem; a secreta chega como "s0", sem nome, se você não tiver a mesma.
@@ -125,7 +145,7 @@ const defs = () => { if ($('df')) return; const s = document.createElement('div'
 function montar() {
   defs(); if ($('ov')) return $('ov');
   const ov = document.createElement('dialog'); ov.id = 'rba-ov'; ov.className = 'rba'; ov.setAttribute('aria-label', 'Conquista');
-  ov.innerHTML = '<div class="rba-glow"></div><canvas id="rba-c1"></canvas><div id="rba-st"></div><canvas id="rba-c2"></canvas><div id="rba-tx" aria-live="polite"></div><button type="button" id="rba-cl" aria-label="Fechar">×</button>';
+  ov.innerHTML = '<div class="rba-glow"></div><canvas id="rba-c1"></canvas><div id="rba-st"></div><canvas id="rba-c2"></canvas><div id="rba-tx" aria-live="polite"></div><button type="button" id="rba-cl" aria-label="Fechar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   document.body.append(ov); x1 = $('c1').getContext('2d'); x2 = $('c2').getContext('2d');
   $('cl').onclick = fechar; ov.addEventListener('cancel', e => { e.preventDefault(); fechar(); });
   // Primeiro toque pula para o fim da animação; o segundo fecha. Na fila, só Continuar (próxima) ou o X (pula o resto).
@@ -327,6 +347,11 @@ function explicar() {
     <p>XP são os pontos que você ganha por ler. Quanto mais XP, maior o seu nível. Tudo é somado sozinho, com o que você registra no RetroBook.</p>
     <h4>O que dá XP</h4>${linhas([['Cada página lida', 'Entra quando você conclui o livro', 1], ['Concluir um livro', 'Releitura também conta', 50], ['Cada dia de leitura', 'Basta registrar que leu naquele dia', 5], ['Escrever uma resenha', 'Só a nota, sem texto, não conta', 20], ['Completar uma saga', 'Todos os volumes lidos. Sagas criadas por leitores não contam', 200]])}
     <p class="rba-xe"><b>Exemplo:</b> um livro de 300 páginas, lido em 10 dias e com resenha, dá 300 + 50 + 50 + 20 = <b>420 XP</b>.</p>
+    <h4>No Clube do Livro, XP em dobro</h4><p>O clube começa a ler quando tem pelo menos 4 membros. Toque em Participar na leitura atual do clube e conclua o livro até ela acabar. As páginas e a conclusão valem o dobro:</p>
+    ${linhas([['Cada página lida', 'Entra quando você conclui o livro', 2], ['Concluir o livro', 'Durante a leitura do clube', 100]])}
+    <p class="rba-xe"><b>Exemplo:</b> um livro de 300 páginas dá 600 + 100 = <b>700 XP</b>, em vez de 350.</p>
+    <p>No fim da leitura, o pódio do ranking do clube ganha ainda mais em cima desse XP: 25% para o 1º lugar, 15% para o 2º e 10% para o 3º. Vale a partir de 4 participantes.</p>
+    <p>Não concluiu a tempo? Quando a leitura do clube acaba, as páginas que você leu nela contam como XP normal, sem dobrar. Dias de leitura, resenha e conquistas não dobram, e o mesmo livro em dois clubes dobra uma vez só.</p>
     <h4>Conquistas também dão XP</h4>${linhas([['Bronze', '', 25], ['Prata', '', 75], ['Ouro', '', 200], ['Diamante', '', 500], ['Secreta', '', 150]])}
     <p>Cada grau soma com o anterior: quem chega ao Ouro ganhou 25 + 75 + 200 = 300 XP. As insígnias de edição limitada, como a Beta Tester, não dão XP.</p>
     <h4>Os níveis</h4><p>São 50 níveis, e cada um pede um pouco mais que o anterior. No caminho, seu título muda:</p>

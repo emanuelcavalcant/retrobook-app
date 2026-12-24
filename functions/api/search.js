@@ -6,7 +6,7 @@ const API = 'https://api.hardcover.app/v1/graphql', MAX = 10;
 const ED = 'title isbn_13 isbn_10 pages release_date image { url } publisher { name } language { language }';
 
 // Plano grátis: 60 consultas por minuto, no máximo 10 de uma vez, e cada campo da raiz (r0, r1…) conta como uma. Se ele mandar esperar (429), espera.
-async function hc(token, query, variables, until = Date.now() + 25000) {
+export async function hc(token, query, variables, until = Date.now() + 25000) {
   const r = await fetch(API, {
     method: 'POST', signal: AbortSignal.timeout(9000),
     headers: { 'Content-Type': 'application/json', 'User-Agent': 'RetroBook (busca de livros)', authorization: /^bearer /i.test(token) ? token : `Bearer ${token}` },

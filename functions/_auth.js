@@ -89,7 +89,7 @@ export const NOT_BLOCKED = col => `NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk
 
 // Limite contra spam, por conta. Vai no WHERE do INSERT, para pedidos ao mesmo tempo não passarem por cima dele.
 // shortcut: comments não tem índice por pessoa (a conta lê a tabela toda); criar idx_comments_user(user_id, created_at) se passar de uns 10 mil comentários.
-const LIMITS = { comments: [10, 200], posts: [10, 60], follows: [30, 200], follow_requests: [30, 200] }; // [por minuto, por dia]
+const LIMITS = { comments: [10, 200], posts: [10, 60], follows: [30, 200], follow_requests: [30, 200], club_members: [10, 50], club_asks: [10, 50], club_messages: [20, 500] }; // [por minuto, por dia]
 export const hasRoom = (table, userId) => {
   const n = ms => `(SELECT COUNT(*) FROM ${table} WHERE ${table.startsWith('follow') ? 'follower_id' : 'user_id'} = ${Number(userId)} AND created_at > ${Date.now() - ms})`;
   return `${n(6e4)} < ${LIMITS[table][0]} AND ${n(864e5)} < ${LIMITS[table][1]}`;
@@ -98,6 +98,8 @@ export const tooFast = () => json({ error: 'Você fez isso muitas vezes seguidas
 
 // Perfil privado: só a própria pessoa e quem ela aceitou veem estante, posts e o resto. meId 0 = visitante.
 export const CAN_SEE = col => `(${col} = ?1 OR NOT EXISTS (SELECT 1 FROM users pu WHERE pu.id = ${col} AND pu.private = 1) OR EXISTS (SELECT 1 FROM follows pf WHERE pf.follower_id = ?1 AND pf.followee_id = ${col}))`;
+// Quando a pessoa começou e terminou cada livro: só ela e quem a segue veem, mesmo em perfil público.
+export const seesDates = async (env, meId, id) => meId === id || !!meId && !!await env.DB.prepare('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?').bind(meId, id).first();
 export async function canSee(env, meId, id) {
   return !!(await env.DB.prepare(`SELECT ${CAN_SEE('?2')} AS ok`).bind(meId || 0, id).first()).ok;
 }

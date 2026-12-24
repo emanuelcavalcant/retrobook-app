@@ -75,3 +75,14 @@ test('notificação: cada tipo abre o post certo, e um post só respeita bloquei
   db.exec('UPDATE users SET private = 1 WHERE id = 3'); assert.equal(await one(40), 404);
   db.exec('INSERT INTO blocks VALUES (2, 1, 1)'); assert.equal(await one(21), 404);
 });
+
+test('datas de leitura: só a própria pessoa e quem a segue veem, no livro e no post', async () => {
+  const { db, call } = await setup(), get = async (m, path, who) => (await call(m.onRequestGet, path, who)).json();
+  const L = (title, date, o = {}) => ({ title, author: 'A', status: 'read', pages: 100, start: '01/03/2024', date, year: 2024, ...o });
+  db.prepare('UPDATE user_library SET data = ?').run(JSON.stringify([L('Velho', '05/03/2024'), L('Novo', '09/05/2024', { past: [{ start: '01/01/2020', date: '02/01/2020', year: 2020 }] })]));
+  db.prepare("INSERT INTO posts (id, user_id, kind, body, book_title, book_author, created_at) VALUES (50, 2, 'text', 'li', 'Velho', 'A', ?)").run(Date.now());
+  const datas = async who => /\d{2}\/\d{2}\/20\d{2}/.test(JSON.stringify((await get(library, 'library?handle=saindo', who)).books)), lido = async who => 'readAt' in (await get(posts, 'posts?tab=mine&handle=saindo', who)).posts.find(p => p.id === 50);
+  assert.deepEqual([await datas(1), await datas(2), await datas(0)], [true, true, false]); assert.equal(await lido(1), true);
+  db.exec('DELETE FROM follows WHERE follower_id = 1'); assert.equal(await datas(1), false); assert.equal(await lido(1), false);
+  const b = (await get(library, 'library?handle=saindo', 1)).books; assert.deepEqual(b.map(x => [x.title, x.seq, x.year]), [['Novo', 0, 2024], ['Velho', 1, 2024]]); assert.deepEqual(b[0].past, [{ year: 2020 }]);
+});
