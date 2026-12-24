@@ -522,7 +522,10 @@
   document.querySelectorAll('.site-footer [data-goto], #viewHome [data-goto], #viewMenu [data-goto], #viewStudio [data-goto]').forEach(btn => btn.addEventListener('click', () => switchAppView(btn.dataset.goto)));
   // Menu: o cartão cresce e abre uma caixa com a busca ('find') ou o sorteio ('lucky'); '' fecha.
   const menuCard = document.querySelector('.mn-livro'), menuBox = document.getElementById('menuCaixa'), menuFind = document.getElementById('menuFind'), menuLucky = document.getElementById('menuLucky');
-  const sizeMenuBox = () => { menuBox.style.height = `${menuCard.dataset.modo ? menuBox.firstElementChild.offsetHeight : 0}px`; if (matchMedia('(prefers-reduced-motion: reduce)').matches) followMenuBox(); };
+  // Buscar no celular: o teclado cobre a metade de baixo da tela, então a caixa vai para o topo, com espaço embaixo para a página poder subir.
+  const typing = () => menuCard.dataset.modo === 'find' && innerWidth <= 960 && matchMedia('(pointer: coarse)').matches;
+  const boxTop = () => menuBox.getBoundingClientRect().top - (window.visualViewport?.offsetTop || 0) - (innerWidth > 960 ? 84 : 66); // quanto falta para a caixa encostar no topo visível
+  const sizeMenuBox = () => { const h = menuCard.dataset.modo ? menuBox.firstElementChild.offsetHeight : 0; menuBox.style.height = `${h}px`; menuCard.closest('.mn').style.paddingBottom = typing() ? `${Math.max(0, innerHeight - 66 - h)}px` : ''; if (matchMedia('(prefers-reduced-motion: reduce)').matches) followMenuBox(); };
   new ResizeObserver(sizeMenuBox).observe(menuBox.firstElementChild); // capa, resultados e câmera mudam a altura: a caixa acompanha
   function openMenuBox(mode) {
     menuCard.dataset.modo = mode; menuBox.inert = !mode;
@@ -543,7 +546,7 @@
   let following = 0;
   function followMenuBox() {
     if (!menuCard.dataset.modo) return;
-    const top = Math.min(menuCard.getBoundingClientRect().bottom + 100 - innerHeight, menuBox.getBoundingClientRect().top - (innerWidth > 960 ? 84 : 66));
+    const top = typing() ? boxTop() : Math.min(menuCard.getBoundingClientRect().bottom + 100 - innerHeight, boxTop());
     if (top > 0) window.scrollBy({ top, behavior: 'instant' });
   }
   const stopFollow = e => { if (e.target === menuBox && e.propertyName === 'height') { cancelAnimationFrame(following); if (e.type === 'transitionend') followMenuBox(); } };
@@ -554,6 +557,8 @@
     step();
   });
   menuBox.addEventListener('transitionend', stopFollow); menuBox.addEventListener('transitioncancel', stopFollow);
+  // O teclado abriu com o campo em uso: confere de novo, porque o iPhone também empurra a tela por conta própria.
+  window.visualViewport?.addEventListener('resize', () => { if (typing() && document.activeElement?.id === 'rbfQ') { sizeMenuBox(); window.scrollBy({ top: boxTop(), behavior: 'smooth' }); } });
   if (mobileTabBar) {
     mobileTabBar.querySelectorAll('.mtb-btn[data-view]').forEach(btn => {
       btn.addEventListener('click', () => switchAppView(btn.dataset.view));
