@@ -667,16 +667,33 @@
     btn.disabled = false;
   });
 
+  // Os seus livros que batem com o que foi digitado (título, autor ou ISBN, em qualquer ordem): primeiro os certos, depois os parecidos (uma letra de diferença).
+  // sure: algum bate de verdade, então ainda não precisa procurar fora da estante.
+  const flat = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function matchOwn(typed, books) {
+    const words = flat(typed).split(/[^a-z0-9]+/).filter(Boolean), code = window.rbIsbn13(typed), sure = [], close = [];
+    const near = (a, w) => { // letra trocada, sobrando ou faltando; número tem de ser igual
+      if (a.length < 4 || /\d/.test(a)) return false;
+      let i = 0; while (i < a.length && a[i] === w[i]) i++;
+      return [[1, 1], [1, 0], [0, 1]].some(([x, y]) => w.slice(i + y).startsWith(a.slice(i + x)));
+    };
+    for (const b of books) {
+      const text = flat(`${b.title} ${b.author}`), parts = text.split(/[^a-z0-9]+/);
+      if ((code && window.rbIsbn13(b.isbn) === code) || words.every(a => text.includes(a))) sure.push(b);
+      else if (words.every(a => text.includes(a) || parts.some(w => near(a, w)))) close.push(b);
+    }
+    return { own: [...sure, ...close], sure: sure.length > 0 };
+  }
   // Citação ou post sobre um livro: escolhe o livro (da estante ou buscando), escreve, informa a página se quiser e publica.
   function openBookPost(cite) {
     if (!signedIn()) return needLogin();
-    const flat = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const mine = (window.rbMyBooks ? window.rbMyBooks() : []).map(b => ({ title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || '', pages: b.pages || 0, now: b.status === 'reading' })).sort((a, b) => b.now - a.now);
+    const all = window.rbMyBooks ? window.rbMyBooks() : [], reading = b => b.status === 'reading'; // o que está lendo primeiro, depois os lidos do mais recente ao mais antigo
+    const mine = [...all.filter(reading), ...window.rbByRecent(all.filter(b => !reading(b)))].map(b => ({ title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || '', pages: b.pages || 0, isbn: b.isbn || '' }));
     const name = cite ? 'Postar citação' : 'Falar sobre um livro';
     let list = [], picked = null, timer;
     window.rbOpenDialog(name, `<form class="rbp-bked rbp-reg">
       <div class="rbp-dlg-head"><h3>${name}</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div data-step="pick"><label class="rbp-reg-l"><span class="rbp-flabel">De qual livro?</span><span class="rbp-input"><input name="q" type="search" placeholder="Buscar na sua estante ou por título" autocomplete="off"></span></label>
+      <div data-step="pick"><label class="rbp-reg-l"><span class="rbp-flabel">De qual livro?</span><span class="rbp-input"><input name="q" type="search" placeholder="Digite o nome do livro" autocomplete="off"></span></label>
         <div class="rbp-reg-res" data-res></div></div>
       <div data-step="write" hidden><button type="button" class="rbf-cite-book" data-back></button>
         <label class="rbp-reg-l"><span class="rbp-flabel">${cite ? 'Citação' : 'O que você quer dizer?'}</span><textarea name="body" maxlength="1000" placeholder="${cite ? 'Digite o trecho como está no livro' : 'Fale o que quiser sobre esse livro'}"></textarea></label>
@@ -686,21 +703,25 @@
       if (!cite) f.elements.body.value = compose.body.value; // o que já estava escrito no compositor vai junto
       const step = n => d.querySelectorAll('[data-step]').forEach(x => { x.hidden = x.dataset.step !== n; });
       const draw = note => { res.innerHTML = list.map((b, i) => `<button type="button" class="rbp-reg-item" data-i="${i}">${cover(b, 44)}<span><strong>${esc(b.title)}</strong><small>${esc(b.author)}</small></span></button>`).join('') + (note ? `<p class="rbp-hint">${note}</p>` : ''); };
-      const search = () => {
-        clearTimeout(timer); const t = q.value.trim(), own = mine.filter(b => flat(`${b.title} ${b.author}`).includes(flat(t)));
-        list = own; draw(t.length > 2 ? 'Buscando outros livros…' : own.length ? '' : 'Digite o título do livro para buscar.');
-        if (t.length < 3) return;
+      // Enquanto o texto bate com um livro seu, mostra só os seus (e o botão para procurar fora); quando deixa de bater, procura fora sozinho.
+      const search = out => {
+        clearTimeout(timer); const t = q.value.trim(), { own, sure } = matchOwn(t, mine);
+        list = own;
+        if (t.length < 3) return draw(own.length ? '' : 'Digite o nome do livro para buscar.');
+        if (sure && !out) { draw(); res.insertAdjacentHTML('beforeend', '<button type="button" class="rbf-vermais" data-out>Buscar outros livros</button>'); return; }
+        draw('Buscando outros livros…');
         timer = setTimeout(async () => {
-          const found = window.rbSearchBooks ? await window.rbSearchBooks(t).catch(() => []) : [];
+          const found = await window.rbLookupIsbn(t).then(r => r || window.rbSearchBooks(t)).catch(() => []); // null: não é ISBN
           if (q.value.trim() !== t || !d.open) return;
           const has = new Set(own.map(b => flat(b.title)));
           list = [...own, ...found.filter(b => !has.has(flat(b.title))).map(b => ({ title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || '', pages: b.pages || 0 }))];
           draw(list.length ? '' : 'Nenhum livro encontrado. Tente outro título.');
-        }, 450);
+        }, out ? 0 : 450);
       };
-      q.addEventListener('input', search); search();
+      q.addEventListener('input', () => search()); search();
       d.addEventListener('click', e => {
         if (e.target.closest('[data-back]')) { step('pick'); q.focus(); return; }
+        if (e.target.closest('[data-out]')) return search(true);
         const it = e.target.closest('[data-i]'); if (!it) return;
         picked = list[+it.dataset.i];
         d.querySelector('[data-back]').innerHTML = `${cover(picked, 44)}<span><strong>${esc(picked.title)}</strong><small>${esc(picked.author)}</small></span><em>Trocar</em>`;

@@ -133,6 +133,7 @@
     const when = b => dateOf(b.date)?.getTime() ?? 0;
     return [...list].sort((x, y) => when(y) - when(x) || x.title.localeCompare(y.title, 'pt-BR'));
   };
+  window.rbByRecent = byRecent;
   // Releitura: o livro é um só e guarda as leituras já terminadas em `past` ([{start, date, year}], da mais antiga à mais nova).
   // readingsOf: uma cópia por leitura terminada (of = o livro da estante). booksOnce: cada livro uma vez, com a leitura mais nova.
   const readingsOf = list => list.flatMap(b => [...(b.past || []).map((p, i) => ({ ...b, ...p, of: b, status: 'read', month: dateOf(p.date)?.getMonth() ?? null, currentPage: b.pages, pct: null, past: b.past.slice(0, i) })),
@@ -636,6 +637,7 @@
     const b = '978' + d.slice(0, 9), sum = [...b].reduce((t, c, k) => t + Number(c) * (k % 2 ? 3 : 1), 0);
     return b + ((10 - (sum % 10)) % 10);
   };
+  window.rbIsbn13 = isbn13;
   // Todos os nomes de um volume: o do catálogo, o original e os das outras edições em português ("Algum dia" e "Someday").
   const volTitles = v => [v.title, v.alt, ...(v.titles || [])].filter(Boolean);
   // O livro lido é este volume? Pelo ISBN de alguma edição dele, ou pelo título em qualquer idioma (os das outras edições, só do mesmo autor).
