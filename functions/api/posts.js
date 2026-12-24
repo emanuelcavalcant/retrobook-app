@@ -188,7 +188,7 @@ export async function onRequestGet({ request, env }) {
   return json({ posts: rows.map(full), refs: refs.map(full), more, ...(notes && { comments: Object.fromEntries(notes) }) });
 }
 
-// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; repost de um comentário: {kind: 'quote', commentId, body}; citação: {kind: 'citation', title, author, cover, genre, body, page}; sequência de leitura: {kind: 'streak'}
+// POST /api/posts {kind, title, author, cover, genre, rating, pct, body, extra, refId}; repost de um comentário: {kind: 'quote', commentId, body}; citação: {kind: 'citation', title, author, cover, genre, body, page}; comentário sobre um livro: {kind: 'text', title, author, cover, genre, body, page}; sequência de leitura: {kind: 'streak'}
 // POST /api/posts?title=&author=&cover=&genre=&pct=  (corpo: PNG/WebP do adesivo 3:1 feito no Estúdio).
 async function postSticker(request, env, user, mime) {
   const q = new URL(request.url).searchParams, str = (k, max) => (q.get(k) || '').trim().slice(0, max);
@@ -222,7 +222,9 @@ export async function onRequestPost({ request, env }) {
   const pct = d.pct == null ? null : Number(d.pct);
   const refId = d.refId == null ? null : Number(d.refId);
   let extra = null;
-  if (cite) { const page = Number(d.page); extra = JSON.stringify({ cite: 1, page: Number.isInteger(page) && page > 0 && page <= 20000 ? page : null }); }
+  const page = Number.isInteger(Number(d.page)) && d.page > 0 && d.page <= 20000 ? Number(d.page) : null;
+  if (cite) extra = JSON.stringify({ cite: 1, page });
+  else if (kind === 'text' && !streak && title && page) extra = JSON.stringify({ page });
   else if (streak) { // o número vem dos dias gravados, não do aparelho
     const days = new Set((await env.DB.prepare('SELECT day FROM reading_days WHERE user_id = ?').bind(user.id).all()).results.map(r => r.day));
     let n = 0; for (let t = Date.parse(`${today()}T12:00:00Z`); days.has(new Date(t).toISOString().slice(0, 10)); t -= 864e5) n++;

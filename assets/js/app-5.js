@@ -75,11 +75,12 @@
       const sz = sizes.find(n => { c.font = fontOf(n); return lines(c, str, w, 999).length * n * lh <= maxH; }) || sizes[sizes.length - 1];
       text(str, fontOf(sz), color, Math.round(sz * lh), Math.floor(maxH / Math.round(sz * lh)));
     };
-    if (p.kind === 'text' || p.kind === 'comment') { fit(p.body, n => `500 ${n}px "Plus Jakarta Sans", sans-serif`, T.fg, small ? [36] : [44, 40, 36, 33, 30], 1.34, small ? 300 : 980); return h; }
-    if (p.kind === 'citation') {
-      if (draw) { c.fillStyle = T.book; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = `600 ${f(190)}px "Fraunces", Georgia, serif`; c.fillText('“', x + c.measureText('“').actualBoundingBoxLeft, y + f(144)); }
-      h += f(104);
-      fit(p.body, n => `italic 500 ${n}px "Fraunces", Georgia, serif`, T.fg, small ? [38] : [76, 68, 60, 54, 48, 43, 38, 34, 30], 1.3, small ? 250 : 720);
+    if ((p.kind === 'text' && !p.title) || p.kind === 'comment') { fit(p.body, n => `500 ${n}px "Plus Jakarta Sans", sans-serif`, T.fg, small ? [36] : [44, 40, 36, 33, 30], 1.34, small ? 300 : 980); return h; }
+    if (p.kind === 'citation' || p.kind === 'text') { // texto sobre um livro: igual à citação, sem as aspas e com a fonte da resenha
+      const cite = p.kind === 'citation';
+      if (cite && draw) { c.fillStyle = T.book; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = `600 ${f(190)}px "Fraunces", Georgia, serif`; c.fillText('“', x + c.measureText('“').actualBoundingBoxLeft, y + f(144)); }
+      if (cite) h += f(104);
+      fit(p.body, n => cite ? `italic 500 ${n}px "Fraunces", Georgia, serif` : `500 ${n}px "Plus Jakarta Sans", sans-serif`, T.fg, small ? [38] : [76, 68, 60, 54, 48, 43, 38, 34, 30], 1.3, small ? 250 : cite ? 720 : 820);
       h += f(44);
       const cw = f(116), ch = Math.round(cw * 1.5), tx = x + cw + f(28), tw = w - cw - f(28), rows = [];
       c.font = `600 ${f(38)}px "Fraunces", Georgia, serif`; lines(c, p.title, tw, 2).forEach(l => rows.push([l, c.font, T.fg, f(46)]));
@@ -167,7 +168,7 @@
       const nx = x + size + 24, name = p.name || p.handle || '';
       c.fillText(name, nx, y + (small ? 4 : 10));
       c.fillStyle = T.muted; c.font = `500 ${f(28)}px "Plus Jakarta Sans", sans-serif`;
-      c.fillText(`${p.handle ? `@${p.handle} · ` : ''}${p.kind === 'reading' && p.pct === 100 ? 'terminou um livro' : p.kind === 'sticker' && p.pct != null ? 'está lendo' : ACT[p.kind] || ''}`, nx, y + (small ? 4 : 10) + f(48));
+      c.fillText(`${p.handle ? `@${p.handle} · ` : ''}${p.kind === 'reading' && p.pct === 100 ? 'terminou um livro' : p.kind === 'sticker' && p.pct != null ? 'está lendo' : p.kind === 'text' && p.title ? 'falou sobre um livro' : ACT[p.kind] || ''}`, nx, y + (small ? 4 : 10) + f(48));
     }
     return size;
   }
@@ -175,7 +176,8 @@
   window.rbPostStory = async (t, quoted, by) => {
     await document.fonts?.ready;
     T = document.documentElement.dataset.theme === 'dark' ? THEMES.dark : THEMES.light;
-    if (t.kind === 'citation') T = siteTheme(T);
+    const solo = t.kind === 'citation' || (t.kind === 'text' && t.title); // o texto é o foco: cores do site e sem a capa no fundo, que atrapalhava a leitura
+    if (solo) T = siteTheme(T);
     const book = quoted && !t.title ? quoted : t;
     const [avImg, coverImg, stickerImg, qAv, qCover, qSticker, ...retroCovers] = await Promise.all([
       load(t.avatar), load(t.cover), t.kind === 'sticker' ? load(`/api/img?p=${t.id}`) : null,
@@ -184,7 +186,7 @@
     ]);
     const imgs = { cover: coverImg, sticker: stickerImg, covers: retroCovers.filter(Boolean) };
     const qImgs = { cover: qCover, sticker: qSticker, covers: imgs.covers };
-    const bgImg = t.kind === 'citation' ? null : coverImg || qCover; // citação: sem a capa no fundo, que atrapalhava a leitura
+    const bgImg = solo ? null : coverImg || qCover;
 
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
