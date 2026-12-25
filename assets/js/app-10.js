@@ -43,7 +43,7 @@
     if (b?.status !== 'reading') return '<div class="cb-parte"><p><b>Você está participando</b><br>Este livro não está mais em Lendo no seu perfil. Volte com ele para Lendo para contar as páginas.</p></div>';
     const cur = Math.min(b.currentPage || 0, pages || Infinity), pct = pages ? Math.round(cur / pages * 100) : 0;
     return `<div class="cb-parte"><div class="cb-linha"><b>Você está participando</b><span>${pct}%</span></div><div class="rbp-bar" role="progressbar" aria-label="Seu progresso" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-      <p>${pages ? `Página ${nf(cur)} de ${nf(pages)}` : 'Informe as páginas da sua edição para acompanhar.'}</p><button type="button" class="cb-bt" data-do="progress">Atualizar progresso</button></div>`;
+      <p>${pages ? window.rbSpotTxt(b, cur, pages) : 'Informe as páginas da sua edição para acompanhar.'}</p><button type="button" class="cb-bt" data-do="progress">Atualizar progresso</button></div>`;
   };
   // Ranking: a leitura (com o progresso de cada um) ou o geral do clube. Fechado, mostra 5 e sempre inclui você.
   const PODIUM = [0, 25, 15, 10]; // % de XP a mais: os mesmos de functions/_conquistas.js

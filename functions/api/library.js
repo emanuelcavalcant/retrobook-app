@@ -36,6 +36,7 @@ export function cleanBook(b) {
     status: b.status, currentPage, pct: b.status === 'reading' && pages ? Math.round(currentPage / pages * 100) : null,
     ...((b.status === 'read' || past.length) && [1, 2, 3].includes(b.top) ? { top: b.top } : {}), // lugar no Top 3 escolhido pela pessoa
     ...(b.format === 'ebook' ? { format: 'ebook' } : {}), // lido em e-book (sem o campo: livro físico)
+    ...(b.loved === true ? { loved: true } : {}), // AMEI: acima das 5 estrelas
     ...(past.length ? { past } : {}) // releitura: as leituras já terminadas antes desta
   };
 }

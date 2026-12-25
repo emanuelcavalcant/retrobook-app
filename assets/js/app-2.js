@@ -13,6 +13,8 @@
   window.rbStarText = r => { const h = half(r), full = Math.floor(h), mid = h % 1 ? 1 : 0; return `${'★'.repeat(full)}${mid ? '<b class="rb-half">★</b>' : ''}<s>${'★'.repeat(5 - full - mid)}</s>`; };
   // Onde o dedo tocou na estrela: até um pouco depois do meio é meia; mais à direita, a estrela inteira.
   const tapRate = (e, btn) => { const n = Number(btn.dataset.n), r = btn.getBoundingClientRect(); return e.detail && e.clientX < r.left + r.width * 0.6 ? n - 0.5 : n; };
+  // AMEI: acima das 5 estrelas. A nota continua 5 (médias e estatísticas iguais) e o livro da estante ganha loved: true.
+  const amei = b => Boolean(b?.loved) && half(b.rating) >= 5;
   const paintStars = (btns, v) => btns.forEach((x, i) => { x.classList.toggle('on', i + 1 <= v); x.classList.toggle('half', v === i + 0.5); });
   const openFocusView = () => document.querySelector('.app-nav-item[data-view="focus"]')?.click();
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
@@ -122,6 +124,13 @@
   // ---------- Perfil do leitor ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const fmt = n => Number(n).toLocaleString('pt-BR');
+  // E-book: o progresso é pedido e mostrado em %, mas fica salvo como página (pct × total), e assim a barra, a previsão, o Foco e as estatísticas seguem iguais.
+  // shortcut: em edição com menos de 100 páginas a % digitada pode voltar 1 ponto diferente; guardar a % se isso incomodar.
+  const isEbook = b => b?.format === 'ebook';
+  const pctOf = (cur, pages) => pages ? Math.min(100, Math.round(cur / pages * 100)) : 0;
+  const pageOf = (pct, pages) => Math.round(pct / 100 * pages);
+  const spotTxt = (b, cur, pages) => isEbook(b) ? `${pctOf(cur, pages)}% lido` : `Página ${fmt(cur)} de ${fmt(pages)}`;
+  window.rbSpotTxt = spotTxt;
   const num = (v, text = fmt(v)) => `<span data-n="${v}">${text}</span>`; // número que sobe de 0 nas estatísticas (watchStats)
   const COLORS = ['var(--accent)', 'var(--sage)', 'var(--amber)', '#7A5C8E', '#4F7CA0', '#C46A8B'];
   const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -198,7 +207,7 @@
     const f = focusEstimate(b, focusData[bookKey(b)]), e = f?.date ? f : finishEstimate(b, bookDays[bookKey(b)]);
     if (!e && !f) return '<p class="rbp-eta">Atualize o progresso para ver quando termina.</p>';
     if (f && e) return `<p class="rbp-eta">${whenHtml(e)} (~${dur(f.leftSec).replace(/ /g, '\u00a0')})</p>`; // o tempo não quebra no meio
-    const sub = f ? `Faltam ~${dur(f.leftSec)} de leitura` : `${fmt(e.pace)} ${e.pace > 1 ? 'páginas' : 'página'} por dia`;
+    const sub = f ? `Faltam ~${dur(f.leftSec)} de leitura` : isEbook(b) ? `~${Math.max(1, pctOf(e.pace, b.pages))}% por dia` : `${fmt(e.pace)} ${e.pace > 1 ? 'páginas' : 'página'} por dia`;
     return `<p class="rbp-eta">${e ? `${whenHtml(e)}<small>${sub}</small>` : sub}</p>`;
   }
 
@@ -270,7 +279,7 @@
           <h4>${esc(b.title)}</h4><p>${esc(b.author)}</p>
           ${b.pct !== null
             ? `<div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div>
-               <p class="rbp-pages">${b.past?.length ? 'Releitura • ' : ''}${fmt(b.currentPage)} de ${fmt(b.pages)} páginas</p>${estimateHtml(b)}`
+               <p class="rbp-pages">${b.past?.length ? 'Releitura • ' : ''}${isEbook(b) ? `E-book • ${b.pct}% lido` : `${fmt(b.currentPage)} de ${fmt(b.pages)} páginas`}</p>${estimateHtml(b)}`
             : `<p class="rbp-pages">Lendo • informe o total de páginas da sua edição</p>`}
         </div>
           <div class="rbp-upd-row"><button type="button" class="rbp-chipbtn rbp-upd" ${other ? 'aria-haspopup="dialog">Ver livro' : 'data-rbp-action="pages"><span aria-hidden="true">+</span>Atualizar progresso'}</button>${!other && b.pct !== null ? `${((on = focusRun()?.key === bookKey(b)) => `<button type="button" class="rbp-chipbtn rbp-upd rbp-focus-btn${on ? ' is-on' : ''}" data-rbp-action="focus" title="${on ? 'Voltar ao Foco' : 'Foco: timer de leitura'}">${FOCUS_ICON}Modo foco</button>`)()}` : ''}</div></div>`).join('')); // os botões ficam embaixo, da capa até a porcentagem
@@ -279,7 +288,7 @@
     if (top.length || (read.length && !other)) {
       blocks.top = `<section class="rbp-card"><div class="rbp-top-head"><div><p class="rbp-label">Top 3 livros</p><h3 class="rbp-title">${!top.length ? 'Escolha seus livros favoritos' : picked ? T('Seus livros favoritos', `Livros favoritos de ${first()}`) : T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas')}</h3></div>
         ${other ? '' : `<button type="button" class="rbp-chipbtn" data-rbp-action="edit-top">${top.length ? 'Editar' : 'Escolher'}</button>`}</div>
-        ${top.length ? `<div class="rbp-shelf rbp-estante rbp-top3">${top.map((b, i) => `<button type="button" class="rbp-shelf-btn" data-key="${esc(bookKey(b))}" title="${esc(b.title)}">${b.rating > 0 ? `<span class="rbp-etq is-stars" role="img" aria-label="Nota ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} de 5"><i style="--nota:${Math.min(100, b.rating * 20)}%">★★★★★</i></span>` : ''}${cover(b)}<span class="rbp-plq">${i + 1}º</span></button>`).join('')}</div>` : ''}</section>`;
+        ${top.length ? `<div class="rbp-shelf rbp-estante rbp-top3">${top.map((b, i) => `<button type="button" class="rbp-shelf-btn" data-key="${esc(bookKey(b))}" title="${esc(b.title)}">${amei(b) ? '<span class="rbp-etq is-stars is-amei" role="img" aria-label="AMEI">♥ AMEI</span>' : b.rating > 0 ? `<span class="rbp-etq is-stars" role="img" aria-label="Nota ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} de 5"><i style="--nota:${Math.min(100, b.rating * 20)}%">★★★★★</i></span>` : ''}${cover(b)}<span class="rbp-plq">${i + 1}º</span></button>`).join('')}</div>` : ''}</section>`;
     }
     // Card dos lidos com a chave Lidos | Meus livros: Meus livros junta os lidos, o que está lendo e os que a pessoa tem e ainda não leu.
     const mine = minePanel(read, reading), view = readView || (books.length ? 'read' : 'mine'); // só com não lidos, abre direto em Meus livros
@@ -296,7 +305,7 @@
       blocks.read = `<section class="rbp-card"><div class="rbp-mine-head">${sw}</div>${sub}${pct === null ? '' : doneBar(pct)}${empty}
         <div class="rbp-shelf rbp-estante">${shown.map(b => b.owned
           ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${b.i}" title="${esc(b.title)} • não lido"><span class="rbp-etq">Não lido</span>${cover(b)}</button>`
-          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${b.now ? `<span class="rbp-etq is-now">${b.past?.length ? 'Relendo' : 'Lendo'}</span>` : view === 'mine' ? readTag(b) : ''}${cover(b)}</button>`).join('')}</div>
+          : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(b))}" title="${esc(b.title)} • ${b.pages ? fmt(b.pages) + ' páginas' : 'sem páginas'}">${b.now ? `<span class="rbp-etq is-now">${b.past?.length ? 'Relendo' : 'Lendo'}</span>` : view === 'mine' ? readTag(b) : rateTag(b)}${cover(b)}</button>`).join('')}</div>
          ${shelf.length > 15 ? `<button type="button" class="rbp-more" data-rbp-action="more">${showAllRead ? 'Mostrar menos' : `Ver todos (${shelf.length})`}</button>` : ''}</section>`;
     }
     if (abandonedList.length) {
@@ -456,7 +465,9 @@
     return ownedList;
   }
   // Etiqueta dos lidos em Meus livros: "Lido - 4,5 ★" ou, sem nota, só "Lido".
-  const readTag = b => b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Lido, nota ${fmtRate(b.rating)} de 5">Lido - ${fmtRate(b.rating)} <i>★</i></span>` : '<span class="rbp-etq">Lido</span>';
+  const readTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="Lido, AMEI">Lido <i>♥</i></span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Lido, nota ${fmtRate(b.rating)} de 5">Lido - ${fmtRate(b.rating)} <i>★</i></span>` : '<span class="rbp-etq">Lido</span>';
+  // Na aba Lidos o "Lido" sobra: o marca-página traz só a nota (ou o AMEI); sem nota, nada.
+  const rateTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="AMEI"><i>♥</i> AMEI</span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Nota ${fmtRate(b.rating)} de 5">${fmtRate(b.rating)} <i>★</i></span>` : '';
   function minePanel(read, reading) {
     ownedUnread(read, reading);
     // Ordem: lendo, depois os não lidos, depois os lidos do mais recente ao mais antigo.
@@ -1062,7 +1073,8 @@
   }
 
   const bookKey = b => `${b.title}::${b.author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
-  const starsHtml = r => `<span class="stars" aria-label="${fmtRate(r)} de 5 estrelas">${window.rbStarText(r)}</span>`;
+  const starsHtml = (r, loved) => loved && half(r) >= 5 ? '<span class="stars rb-amei" aria-label="AMEI">♥ AMEI</span>' : `<span class="stars" aria-label="${fmtRate(r)} de 5 estrelas">${window.rbStarText(r)}</span>`;
+  const lovedIn = (read, k) => read.some(b => bookKey(b) === k && b.loved);
 
   let reviewsLoading = false;
   async function loadReviews() {
@@ -1100,7 +1112,7 @@
       const list = [...other.reviews.values()];
       return list.length
         ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
-            <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating)}
+            <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating, lovedIn(read, r.bookKey))}
             ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
             <div class="meta"><span>${d}</span></div></div></article>`))
         : `<section class="rbp-card rbp-empty"><p class="rbp-label">Resenhas</p><h3 class="rbp-title">Nenhuma resenha ainda</h3><p class="rbp-sub">${first()} ainda não escreveu resenhas.</p></section>`;
@@ -1123,7 +1135,7 @@
       const written = list.filter(r => r.body).length, onlyStars = list.length - written;
       html += card('Suas avaliações', [written && `${written} ${written === 1 ? 'resenha escrita' : 'resenhas escritas'}`, onlyStars && `${onlyStars} ${onlyStars === 1 ? 'nota' : 'notas'} sem texto`].filter(Boolean).join(' • '),
         byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
-          <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating)}
+          <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating, lovedIn(read, r.bookKey))}
           ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
           <div class="meta"><span>${d}</span>
             <button type="button" data-rbp-action="edit" data-key="${esc(r.bookKey)}">${r.body ? 'Editar' : 'Escrever resenha'}</button>
@@ -1160,7 +1172,7 @@
       dlg.innerHTML = `<form method="dialog">
         <header><div id="rbpDlgCover"></div><div><h3 id="rbpDlgTitle"></h3><p id="rbpDlgAuthor"></p></div></header>
         <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value="">${[1, 2, 3, 4, 5].map(n =>
-          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</fieldset>
+          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}<button type="button" class="rbp-amei-btn" data-amei aria-pressed="false" title="AMEI: mais que 5 estrelas">♥ AMEI</button></fieldset>
         <textarea name="body" maxlength="2000" placeholder="Resenha opcional: o que você achou do livro? Personagens, final, o que ficou com você…" aria-label="Sua resenha (opcional)"></textarea>
         <span class="rbp-count" id="rbpDlgCount">0/2000</span>
         <label class="rbf-share"><input type="checkbox" name="share"> Postar no feed</label>
@@ -1169,7 +1181,13 @@
       </form>`;
       document.body.appendChild(dlg);
       const form = dlg.querySelector('form'), stars = dlg.querySelector('#rbpDlgStars');
-      const paint = () => { const v = Number(form.rating.value || 0); paintStars(stars.querySelectorAll('button'), v); $('rbpDlgRate').textContent = v ? `• ${fmtRate(v)}` : ''; };
+      const heart = stars.querySelector('[data-amei]');
+      const paint = () => {
+        const v = Number(form.rating.value || 0), on = v === 5 && dlg._loved;
+        paintStars(stars.querySelectorAll('[data-n]'), v); heart.setAttribute('aria-pressed', String(on)); heart.hidden = v !== 5; // AMEI só depois das 5 estrelas
+        $('rbpDlgRate').textContent = on ? '• AMEI' : v ? `• ${fmtRate(v)}` : '';
+      };
+      heart.addEventListener('click', () => { dlg._loved = !dlg._loved; paint(); });
       dlg._paint = paint;
       stars.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; form.rating.value = String(tapRate(e, b)); paint(); dlg._label?.(); });
       form.body.addEventListener('input', () => { $('rbpDlgCount').textContent = `${form.body.value.length}/2000`; dlg._label(); });
@@ -1190,6 +1208,8 @@
             reviews = new Map([[payload.bookKey, { ...payload, createdAt: prev?.createdAt || updatedAt, updatedAt }], ...reviews]);
           }
           if (form.share.checked && window.rbPost) window.rbPost({ kind: 'review', title: payload.title, author: payload.author, cover: payload.coverUrl, genre: editing.genre || (window.rbGenreOf && window.rbGenreOf(payload.title)) || '', rating, body: payload.body });
+          const loved = rating === 5 && dlg._loved, lib = myBooks().find(x => bookKey(x) === payload.bookKey);
+          if (lib && Boolean(lib.loved) !== loved) await changeBook(payload.bookKey, { loved: loved || undefined });
           dlg.close(); renderProfile(); window.rbSyncLibrary();
         } catch (ex) { err.textContent = ex.message || 'Não foi possível salvar. Verifique a internet e tente de novo.'; err.hidden = false; }
         finally { $('rbpDlgSave').disabled = false; }
@@ -1207,6 +1227,7 @@
     $('rbpDlgAuthor').textContent = book.author || '';
     form.reset();
     const start = existing?.rating || half(book.rating);
+    dlg._loved = Boolean(myBooks().find(x => bookKey(x) === editing.bookKey)?.loved);
     form.rating.value = start ? String(start) : ''; dlg._paint();
     form.body.value = existing?.body || '';
     form.share.checked = !existing;
@@ -1730,7 +1751,7 @@
   window.rbDayRead = () => { const n = markToday(); if (n) { renderProfile(); window.rbCelebrate(streakScene(n)); } };
   // Post de progresso; na última página vira "terminou um livro".
   const readingPost = (b, pages, cur) => ({ kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || '',
-    pct: Math.min(100, Math.round(cur / pages * 100)), body: cur === pages ? `${fmt(pages)} páginas lidas.` : `Página ${cur} de ${pages}.` });
+    pct: Math.min(100, Math.round(cur / pages * 100)), body: cur === pages ? `${fmt(pages)} páginas lidas.` : isEbook(b) ? `${pctOf(cur, pages)}% do e-book.` : `Página ${cur} de ${pages}.` });
   // Depois de salvar a página: `b` é o livro como estava antes; `counted` = páginas que o servidor somou no dia.
   function celebrateProgress(b, pages, cur, counted) {
     const n = markToday(counted), from = Math.min(b.currentPage || 0, pages), scene = { cover: cover(b), title: b.title, from, to: cur, total: pages };
@@ -1749,38 +1770,39 @@
     applySagas(await r.json().catch(() => null));
   }
   function openPagesDialog(b) {
-    const key = bookKey(b), reading = b.status === 'reading';
+    const key = bookKey(b), reading = b.status === 'reading', ebook = reading && isEbook(b);
     return openDialog(`Páginas de ${b.title}`, `<form>
       <div class="rbp-dlg-head"><h3>${reading ? 'Atualizar progresso' : 'Páginas da sua edição'}</h3>${X_BTN}</div>
       <p class="rbp-hint" style="font-size:14px"><b>${esc(b.title)}</b>${b.author ? ` • ${esc(b.author)}` : ''}</p>
       <div class="rbp-form-sec"><label class="rbp-flabel" for="rbpPages">Total de páginas da sua edição</label>
         <div class="rbp-input"><input id="rbpPages" name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}" required></div>
         <p class="rbp-hint">O número do ISBN pode ser de outra edição. O que você salvar aqui vale só no seu perfil e entra nas suas estatísticas e na retrospectiva.</p></div>
-      ${reading ? `<div class="rbp-form-sec"><label class="rbp-flabel" for="rbpCur">Página em que você está</label>
-        <div class="rbp-input"><input id="rbpCur" name="cur" type="number" inputmode="numeric" min="0" step="1" value="${b.currentPage || 0}" required></div>
+      ${reading ? `<div class="rbp-form-sec"><label class="rbp-flabel" for="rbpCur">${ebook ? 'Quantos % do e-book você já leu' : 'Página em que você está'}</label>
+        <div class="rbp-input"><input id="rbpCur" name="cur" type="number" inputmode="numeric" min="0"${ebook ? ' max="100"' : ''} step="1" value="${ebook ? pctOf(b.currentPage || 0, b.pages) : b.currentPage || 0}" required>${ebook ? '<b>%</b>' : ''}</div>
         <div class="rbp-row" style="margin-top:10px"><div class="rbp-bar"><i id="rbpPctBar"></i></div><b id="rbpPct">0%</b></div></div>
         <label class="rbf-share"><input type="checkbox" name="share"${lsGet('rb_share_progress') ? ' checked' : ''}> Postar o progresso no feed</label>` : ''}
       <p class="rbp-err" hidden></p>
       <div class="actions">${reading ? '<button type="button" class="gf-apk-pill rbp-done-btn" data-done>Terminei</button>' : ''}<button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Salvar</button></div>
     </form>`, d => {
       const form = d.querySelector('form'), err = d.querySelector('.rbp-err');
+      const curPage = () => { const c = Number(form.cur.value) || 0; return ebook ? pageOf(Math.min(100, c), Number(form.pages.value) || 0) : c; }; // e-book: % vira página
       const paint = () => {
         if (!form.cur) return;
-        const p = Number(form.pages.value) || 0, c = Number(form.cur.value) || 0;
-        form.cur.max = p || '';
-        const pct = p ? Math.min(100, Math.round(c / p * 100)) : 0;
+        const p = Number(form.pages.value) || 0, c = curPage();
+        if (!ebook) form.cur.max = p || '';
+        const pct = pctOf(c, p);
         d.querySelector('#rbpPct').textContent = `${pct}%`;
         d.querySelector('#rbpPctBar').style.width = `${pct}%`;
         form.share.closest('label').hidden = p > 0 && c === p; // livro terminado: publicar fica na comemoração
       };
       form.addEventListener('input', paint); paint();
       // Terminei: vai direto para a última página e salva.
-      d.querySelector('[data-done]')?.addEventListener('click', () => { if (form.pages.reportValidity()) { form.cur.value = form.pages.value; paint(); form.requestSubmit(); } });
+      d.querySelector('[data-done]')?.addEventListener('click', () => { if (form.pages.reportValidity()) { form.cur.value = ebook ? 100 : form.pages.value; paint(); form.requestSubmit(); } });
       form.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
         try {
-          const body = { bookKey: key, pages: Number(form.pages.value), currentPage: form.cur ? Number(form.cur.value) : null };
+          const body = { bookKey: key, pages: Number(form.pages.value), currentPage: form.cur ? curPage() : null };
           const { book, bookDays: bd, counted, kept } = reading ? await saveReading({ key, pages: body.pages, to: body.currentPage, turn: true, secs: 0, read: 0 }) : await api('/api/books', body);
           if (kept) {
             window.rbRefreshStats?.(); d.close(); renderProfile();
@@ -1886,6 +1908,7 @@
     }
     if (run && run.key !== key) run = null;
     const elapsed = () => run ? run.acc + (run.at ? Date.now() - run.at : 0) : 0, hasPages = book.pages > 0;
+    const eb = isEbook(book), shown = pg => eb ? pctOf(pg, book.pages) : pg; // e-book: os campos são em %, a sessão guarda páginas
     const others = reading.filter(b => b !== book);
     root.innerHTML = `<form class="rbp-card rbp-fa" novalidate>
         <div class="rbp-fa-book">${cover(book)}<div><p class="rbp-label">Lendo agora</p><h3>${esc(book.title)}</h3><p>${esc(book.author || '')}</p><p data-where></p></div></div>
@@ -1901,29 +1924,31 @@
     const paintClock = () => { clk.textContent = clock(elapsed()); };
     const fail = t => { err.textContent = t; err.hidden = false; };
     const where = () => {
-      const pct = hasPages ? Math.min(100, Math.round((book.currentPage || 0) / book.pages * 100)) : 0;
-      q('[data-where]').textContent = hasPages ? `Página ${fmt(book.currentPage || 0)} de ${fmt(book.pages)}` : 'Sem o total de páginas';
+      const pct = hasPages ? pctOf(book.currentPage || 0, book.pages) : 0;
+      q('[data-where]').textContent = hasPages ? spotTxt(book, book.currentPage || 0, book.pages) : 'Sem o total de páginas';
       q('[data-pct]').textContent = hasPages ? `${pct}% do livro` : ''; q('[data-ring]').style.strokeDasharray = `${pct} 100`;
     };
     const show = name => {
       err.hidden = true; clearInterval(focusTick); paintClock(); where(); root.dataset.stage = name;
-      if (name === 'ready') stage.innerHTML = hasPages ? `<label class="rbp-fa-page" for="rbfFrom">Começar na página <input id="rbfFrom" name="from" type="number" inputmode="numeric" min="0" max="${book.pages}" step="1" value="${book.currentPage || 0}"></label>
+      if (name === 'ready') stage.innerHTML = hasPages ? `<label class="rbp-fa-page" for="rbfFrom">${eb ? 'Começar em (%)' : 'Começar na página'} <input id="rbfFrom" name="from" type="number" inputmode="numeric" min="0" max="${eb ? 100 : book.pages}" step="1" value="${shown(book.currentPage || 0)}"></label>
         <button type="submit" class="gf-pill rbp-focus-go">▶ Começar a ler</button>`
         : `<p class="rbp-hint">Informe quantas páginas tem a sua edição para usar o timer.</p><button type="button" class="gf-pill rbp-focus-go" data-fa="pages">Informar páginas</button>`;
       if (name === 'run') {
-        stage.innerHTML = `<p class="rbp-hint rbp-focus-from">Começou na página ${fmt(run.from)}. Boa leitura!</p><button type="button" class="gf-pill rbp-focus-go" data-go="pause">❚❚ Pausar</button>`;
+        stage.innerHTML = `<p class="rbp-hint rbp-focus-from">Começou ${eb ? `em ${shown(run.from)}%` : `na página ${fmt(run.from)}`}. Boa leitura!</p><button type="button" class="gf-pill rbp-focus-go" data-go="pause">❚❚ Pausar</button>`;
         focusTick = setInterval(paintClock, 500);
       }
-      if (name === 'ask') stage.innerHTML = `<label class="rbp-fa-page" for="rbfTo">Em que página você parou? <input id="rbfTo" name="to" type="number" inputmode="numeric" min="0" max="${book.pages}" step="1" value="${run.from}" required></label>
+      if (name === 'ask') stage.innerHTML = `<label class="rbp-fa-page" for="rbfTo">${eb ? 'Em quantos % você parou?' : 'Em que página você parou?'} <input id="rbfTo" name="to" type="number" inputmode="numeric" min="0" max="${eb ? 100 : book.pages}" step="1" value="${shown(run.from)}" required></label>
         <div class="actions"><button type="button" class="gf-apk-pill" data-go="resume">Voltar ao timer</button><button type="submit" class="gf-pill">Salvar</button></div>`;
     };
     const done = (read, secs) => {
       const end = book.currentPage >= book.pages;
-      stage.innerHTML = `<div class="rbp-focus-sum">${read > 0 ? `<p>Você leu <b>${fmt(read)} ${read > 1 ? 'páginas' : 'página'}</b> em <b>${dur(secs)}</b>.</p>` : '<p>Nenhuma página nova nesta sessão.</p>'}${end ? '<p><b>Livro concluído!</b></p>' : ''}</div>
+      stage.innerHTML = `<div class="rbp-focus-sum">${read > 0 ? `<p>Você leu <b>${eb ? `${Math.max(1, pctOf(read, book.pages))}% do e-book` : `${fmt(read)} ${read > 1 ? 'páginas' : 'página'}`}</b> em <b>${dur(secs)}</b>.</p>` : `<p>${eb ? 'Nenhum avanço' : 'Nenhuma página nova'} nesta sessão.</p>`}${end ? '<p><b>Livro concluído!</b></p>' : ''}</div>
         <button type="button" class="gf-pill rbp-focus-go" data-go="again">${end ? 'Ler outro livro' : 'Continuar lendo'}</button>`;
       where(); clk.textContent = clock(secs * 1000); root.dataset.stage = 'done'; q('[data-stats]').innerHTML = focusStats(book);
     };
     const badPage = n => !Number.isInteger(n) || n < 0 || n > book.pages;
+    const typed = el => { const v = el.value.trim() ? Number(el.value) : NaN; return eb ? (Number.isInteger(v) && v >= 0 && v <= 100 ? pageOf(v, book.pages) : NaN) : v; };
+    const badMsg = () => eb ? 'Informe uma porcentagem de 0 a 100.' : `Informe uma página de 0 a ${fmt(book.pages)}.`;
     form.addEventListener('click', e => {
       const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
       if (go === 'pause') { run = { ...run, acc: elapsed(), at: null, sid: 0 }; setFocusRun(run); show('ask'); form.to.focus(); form.to.select(); }
@@ -1933,14 +1958,14 @@
     form.addEventListener('submit', async e => {
       e.preventDefault(); err.hidden = true;
       if (root.dataset.stage === 'ready' && form.from) {
-        const from = form.from.value.trim() ? Number(form.from.value) : NaN;
-        if (badPage(from)) return fail(`Informe uma página de 0 a ${fmt(book.pages)}.`);
-        if (from >= book.pages) return fail('Essa é a última página do livro.');
+        const from = typed(form.from);
+        if (badPage(from)) return fail(badMsg());
+        if (from >= book.pages) return fail(eb ? 'Com 100% o e-book já está lido.' : 'Essa é a última página do livro.');
         run = { key, from, acc: 0, at: Date.now() }; setFocusRun(run); show('run'); return renderProfile();
       }
       if (root.dataset.stage !== 'ask') return;
-      const to = form.to.value.trim() ? Number(form.to.value) : NaN, secs = Math.round(elapsed() / 1000), read = to - run.from;
-      if (badPage(to)) return fail(`Informe uma página de 0 a ${fmt(book.pages)}.`);
+      const to = typed(form.to), secs = Math.round(elapsed() / 1000), read = to - run.from;
+      if (badPage(to)) return fail(badMsg());
       const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
       let party = null;
       try {
@@ -1974,7 +1999,7 @@
   const fmtDate = d => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
   const PENCIL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
   // Em que ponto da leitura a pessoa está (só em livro que está sendo lido).
-  const readingNow = b => b.status === 'reading' && b.pct != null ? `<div class="rbp-bk-now"><p>${other ? `${first()} está lendo` : 'Você está lendo'}${b.currentPage && b.pages ? ` • página ${fmt(b.currentPage)} de ${fmt(b.pages)}` : ''}</p>
+  const readingNow = b => b.status === 'reading' && b.pct != null ? `<div class="rbp-bk-now"><p>${other ? `${first()} está lendo` : 'Você está lendo'}${b.currentPage && b.pages ? ` • ${isEbook(b) ? `${b.pct}% do e-book` : `página ${fmt(b.currentPage)} de ${fmt(b.pages)}`}` : ''}</p>
     <div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-label="Progresso da leitura" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div></div>` : '';
   // Formato da leitura (livro físico ou e-book): fica no livro da estante de leituras e só aparece quando a pessoa abre o livro.
   const FMT_SEG = (ebook, attrs = '') => `<div class="rbp-fmt"${attrs}><span class="rbp-flabel">Formato</span>
@@ -2000,7 +2025,7 @@
       <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}
         <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
-        ${stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
+        ${amei(b) ? '<div class="rbp-bk-stars rb-amei" aria-label="AMEI">♥ AMEI</div>' : stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
       ${readingNow(b)}${facts ? `<dl class="rbp-bk-facts">${facts}</dl>` : ''}
       ${other ? '' : b.status === 'read' ? '<button type="button" class="gf-pill rbp-bk-want" data-reread>Ler de novo</button>'
         : b.status !== 'reading' ? '' : b.past?.length ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-unreread>Parar releitura</button>'
@@ -2888,6 +2913,7 @@
       if (!m.saga && a.saga) m.saga = a.saga;
       if (a.top) m.top = a.top; // lugar no Top 3 escolhido pela pessoa
       if (a.format) m.format = a.format; // e-book marcado aqui
+      if (a.loved) m.loved = true; // AMEI marcado aqui
       if (a.pages && (!m.pages || !c.csvPages)) m.pages = a.pages; // páginas que já estavam na conta ficam; o CSV só troca se trouxer o número
       if (m.status === 'reading') {
         const page = Math.max(Number(c.currentPage) || 0, a.status === 'reading' ? Number(a.currentPage) || 0 : 0, Number(e.currentPage) || 0);

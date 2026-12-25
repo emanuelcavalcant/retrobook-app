@@ -763,6 +763,11 @@
     .rbp-pick { display: flex; gap: 4px; border: 0; padding: 0; margin: 0; }
     .rbp-pick legend { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; padding: 0; }
     .rbp-pick button { cursor: pointer; font-size: 34px; line-height: 1; padding: 0 2px; background: none; border: 0; color: var(--border-strong); }
+    .rbp-pick .rbp-amei-btn { align-self: center; margin-left: 8px; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; border: 1.5px solid #E0457B; color: #E0457B; }
+    .rbp-pick .rbp-amei-btn[aria-pressed="true"] { background: #E0457B; color: #fff; }
+    /* AMEI: marca-página rosa com coração, no lugar das estrelas */
+    html .rbp-etq.is-amei { background: linear-gradient(#FF8FB1, #E0457B); color: #fff; } .rbp-etq.is-amei i { font-style: normal; background: none; color: #fff; -webkit-background-clip: border-box; background-clip: border-box; }
+    .rb-amei { color: #E0457B; font-weight: 800; letter-spacing: .04em; }
     .rbp-pick button.on { color: var(--amber); }
     .rbp-pick legend span { color: var(--amber); letter-spacing: 0; }
     .rbp-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
