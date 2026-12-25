@@ -2002,8 +2002,8 @@
   const readingNow = b => b.status === 'reading' && b.pct != null ? `<div class="rbp-bk-now"><p>${other ? `${first()} está lendo` : 'Você está lendo'}${b.currentPage && b.pages ? ` • ${isEbook(b) ? `${b.pct}% do e-book` : `página ${fmt(b.currentPage)} de ${fmt(b.pages)}`}` : ''}</p>
     <div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-label="Progresso da leitura" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div></div>` : '';
   // Formato da leitura (livro físico ou e-book): fica no livro da estante de leituras e só aparece quando a pessoa abre o livro.
-  // Nota num <select> (Adicionar e Editar livro): 5 estrelas, ♥ AMEI logo depois, e o resto até 0,5. "amei" salva nota 5 e loved.
-  const RATE_OPTS = (cur, none = true) => [...(none ? [['0', 'Sem nota']] : []), ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].flatMap(n => [[String(n), `${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}`], ...(n === 5 ? [['amei', '♥ AMEI']] : [])])]
+  // Nota num <select> (Adicionar livro): ♥ AMEI no topo, acima de 5 estrelas, e o resto até 0,5. "amei" salva nota 5 e loved.
+  const RATE_OPTS = (cur, none = true) => [...(none ? [['0', 'Sem nota']] : []), ['amei', '♥ AMEI'], ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => [String(n), `${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}`])]
     .map(([v, l]) => `<option value="${v}"${v === String(cur) ? ' selected' : ''}>${l}</option>`).join('');
   const FMT_SEG = (ebook, attrs = '') => `<div class="rbp-fmt"${attrs}><span class="rbp-flabel">Formato</span>
     <fieldset class="rbp-seg" style="grid-template-columns:1fr 1fr"><legend style="position:absolute;left:-9999px">Formato</legend>
@@ -2272,7 +2272,7 @@
     const inLib = (reading || read) && myBooks().some(x => bookKey(x) === key); // o formato fica nos livros lidos e em leitura
     const iso = s => dateOf(s)?.toLocaleDateString('sv-SE') || '', todayIso = new Date().toLocaleDateString('sv-SE');
     let blob = null, reset = false, ed = null;
-    const rate0 = amei(b) ? 'amei' : String(half(b.rating));
+    const rate0 = amei(b) ? 'amei' : String(half(b.rating)), rateOn = (read || b.past?.length) && myBooks().some(x => bookKey(x) === key); // livro já lido (ou relendo): estrelas e AMEI
     openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
       <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
@@ -2289,7 +2289,8 @@
           <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
         ${reading ? `<label><span class="rbp-flabel">${isEbook(b) ? 'Quantos % você já leu' : 'Página em que você está'}</span>
           <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0"${isEbook(b) ? ' max="100"' : ''} step="1" value="${isEbook(b) ? pctOf(b.currentPage || 0, b.pages) : b.currentPage || 0}"></span></label>` : ''}
-        ${read && inLib ? `<label><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rate">${RATE_OPTS(rate0, !half(b.rating))}</select></span></label>` : ''}
+        ${rateOn ? `<fieldset class="rbp-pick" data-rate><legend>Sua nota <span data-rate-l></span></legend><input type="hidden" name="rate" value="${rate0}">${[1, 2, 3, 4, 5].map(n =>
+          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}<button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>` : ''}
         ${read ? [['start', 'Começou em', b.start], ['end', 'Terminou em', b.date]].map(([n, t, v]) => `<label><span class="rbp-flabel">${t}</span>
           <span class="rbp-input"><input name="${n}" type="date" max="${todayIso}" value="${iso(v)}"></span></label>`).join('') : ''}
       </div>
@@ -2327,6 +2328,19 @@
         }
         if (e.target.closest('[data-reset]')) { reset = true; blob = null; prev.innerHTML = cover({ ...b, coverUrl: b.cover0 || '' }); e.target.closest('[data-reset]').hidden = true; }
       });
+      const rateBox = d.querySelector('[data-rate]');
+      if (rateBox) { // as mesmas estrelas da resenha: toque no meio vale meia; ♥ AMEI só aparece com 5
+        const paintRate = () => { const v = f.elements.rate.value, n = v === 'amei' ? 5 : Number(v), heart = rateBox.querySelector('[data-amei]');
+          paintStars(rateBox.querySelectorAll('[data-n]'), n); heart.hidden = n !== 5; heart.setAttribute('aria-pressed', String(v === 'amei'));
+          rateBox.querySelector('[data-rate-l]').textContent = v === 'amei' ? '• AMEI' : n ? `• ${fmtRate(n)}` : ''; };
+        rateBox.addEventListener('click', e => {
+          const st = e.target.closest('[data-n]');
+          if (st) f.elements.rate.value = String(tapRate(e, st));
+          if (e.target.closest('[data-amei]')) f.elements.rate.value = f.elements.rate.value === 'amei' ? '5' : 'amei';
+          paintRate();
+        });
+        paintRate();
+      }
       d.querySelector('[data-unfinish]')?.addEventListener('click', () => { d.close(); unfinish(b); });
       d.querySelector('[data-delete]')?.addEventListener('click', () => { d.close(); deleteBook(b); });
       f.addEventListener('submit', async e => {
@@ -2384,7 +2398,7 @@
               if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar a nota.');
               const { updatedAt } = await r.json(); reviews.set(k, { ...payload, createdAt: old?.createdAt || updatedAt, updatedAt });
             }
-            await changeBook(k, { rating: rv, loved: rate === 'amei' || undefined });
+            if (myBooks().some(x => bookKey(x) === k)) await changeBook(k, { rating: rv, loved: rate === 'amei' || undefined });
           }
           if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(k, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
           window.rbRefreshStats && window.rbRefreshStats();
