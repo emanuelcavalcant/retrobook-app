@@ -1172,7 +1172,7 @@
       dlg.innerHTML = `<form method="dialog">
         <header><div id="rbpDlgCover"></div><div><h3 id="rbpDlgTitle"></h3><p id="rbpDlgAuthor"></p></div></header>
         <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value="">${[1, 2, 3, 4, 5].map(n =>
-          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}<button type="button" class="rbp-amei-btn" data-amei aria-pressed="false" title="AMEI: mais que 5 estrelas">♥ AMEI</button></fieldset>
+          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}<button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>
         <textarea name="body" maxlength="2000" placeholder="Resenha opcional: o que você achou do livro? Personagens, final, o que ficou com você…" aria-label="Sua resenha (opcional)"></textarea>
         <span class="rbp-count" id="rbpDlgCount">0/2000</span>
         <label class="rbf-share"><input type="checkbox" name="share"> Postar no feed</label>
@@ -2002,8 +2002,8 @@
   const readingNow = b => b.status === 'reading' && b.pct != null ? `<div class="rbp-bk-now"><p>${other ? `${first()} está lendo` : 'Você está lendo'}${b.currentPage && b.pages ? ` • ${isEbook(b) ? `${b.pct}% do e-book` : `página ${fmt(b.currentPage)} de ${fmt(b.pages)}`}` : ''}</p>
     <div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-label="Progresso da leitura" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div></div>` : '';
   // Formato da leitura (livro físico ou e-book): fica no livro da estante de leituras e só aparece quando a pessoa abre o livro.
-  // Nota num <select> (Adicionar e Editar livro): AMEI no topo, depois 5 a 0,5. "amei" salva nota 5 e loved.
-  const RATE_OPTS = (cur, none = true) => [...(none ? [['0', 'Sem nota']] : []), ['amei', '♥ AMEI (mais que 5 estrelas)'], ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => [String(n), `${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}`])]
+  // Nota num <select> (Adicionar e Editar livro): 5 estrelas, ♥ AMEI logo depois, e o resto até 0,5. "amei" salva nota 5 e loved.
+  const RATE_OPTS = (cur, none = true) => [...(none ? [['0', 'Sem nota']] : []), ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].flatMap(n => [[String(n), `${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}`], ...(n === 5 ? [['amei', '♥ AMEI']] : [])])]
     .map(([v, l]) => `<option value="${v}"${v === String(cur) ? ' selected' : ''}>${l}</option>`).join('');
   const FMT_SEG = (ebook, attrs = '') => `<div class="rbp-fmt"${attrs}><span class="rbp-flabel">Formato</span>
     <fieldset class="rbp-seg" style="grid-template-columns:1fr 1fr"><legend style="position:absolute;left:-9999px">Formato</legend>
