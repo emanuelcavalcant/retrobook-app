@@ -810,7 +810,7 @@
     .rbp-input { display: flex; align-items: center; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-warm); padding: 0 12px; }
     .rbp-input:focus-within { border-color: var(--accent); }
     .rbp-input b { color: var(--muted); font-weight: 600; }
-    .rbp-input input { flex: 1; min-width: 0; border: 0; background: transparent; height: 44px; font: inherit; font-size: 15px; color: var(--text); outline: none; }
+    .rbp-input :is(input, select) { flex: 1; min-width: 0; border: 0; background: transparent; height: 44px; font: inherit; font-size: 15px; color: var(--text); outline: none; }
     .rbp-input input:disabled { color: var(--muted); }
     .rbp-hint { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
     .rbp-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-soft); border: 0; margin: 0; }

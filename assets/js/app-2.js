@@ -2002,6 +2002,9 @@
   const readingNow = b => b.status === 'reading' && b.pct != null ? `<div class="rbp-bk-now"><p>${other ? `${first()} está lendo` : 'Você está lendo'}${b.currentPage && b.pages ? ` • ${isEbook(b) ? `${b.pct}% do e-book` : `página ${fmt(b.currentPage)} de ${fmt(b.pages)}`}` : ''}</p>
     <div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-label="Progresso da leitura" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div></div>` : '';
   // Formato da leitura (livro físico ou e-book): fica no livro da estante de leituras e só aparece quando a pessoa abre o livro.
+  // Nota num <select> (Adicionar e Editar livro): AMEI no topo, depois 5 a 0,5. "amei" salva nota 5 e loved.
+  const RATE_OPTS = (cur, none = true) => [...(none ? [['0', 'Sem nota']] : []), ['amei', '♥ AMEI (mais que 5 estrelas)'], ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => [String(n), `${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}`])]
+    .map(([v, l]) => `<option value="${v}"${v === String(cur) ? ' selected' : ''}>${l}</option>`).join('');
   const FMT_SEG = (ebook, attrs = '') => `<div class="rbp-fmt"${attrs}><span class="rbp-flabel">Formato</span>
     <fieldset class="rbp-seg" style="grid-template-columns:1fr 1fr"><legend style="position:absolute;left:-9999px">Formato</legend>
       <label><input type="radio" name="fmt" value="paper"${ebook ? '' : ' checked'}>Livro físico</label><label><input type="radio" name="fmt" value="ebook"${ebook ? ' checked' : ''}>E-book</label></fieldset></div>`;
@@ -2269,6 +2272,7 @@
     const inLib = (reading || read) && myBooks().some(x => bookKey(x) === key); // o formato fica nos livros lidos e em leitura
     const iso = s => dateOf(s)?.toLocaleDateString('sv-SE') || '', todayIso = new Date().toLocaleDateString('sv-SE');
     let blob = null, reset = false, ed = null;
+    const rate0 = amei(b) ? 'amei' : String(half(b.rating));
     openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
       <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
@@ -2283,8 +2287,9 @@
           <span class="rbp-input"><input name="author" type="text" maxlength="200" autocomplete="off" placeholder="Nome do autor" value="${esc(b.author || '')}"></span></label>
         <label><span class="rbp-flabel">Páginas da sua edição</span>
           <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
-        ${reading ? `<label><span class="rbp-flabel">Página em que você está</span>
-          <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" step="1" value="${b.currentPage || 0}"></span></label>` : ''}
+        ${reading ? `<label><span class="rbp-flabel">${isEbook(b) ? 'Quantos % você já leu' : 'Página em que você está'}</span>
+          <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0"${isEbook(b) ? ' max="100"' : ''} step="1" value="${isEbook(b) ? pctOf(b.currentPage || 0, b.pages) : b.currentPage || 0}"></span></label>` : ''}
+        ${read && inLib ? `<label><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rate">${RATE_OPTS(rate0, !half(b.rating))}</select></span></label>` : ''}
         ${read ? [['start', 'Começou em', b.start], ['end', 'Terminou em', b.date]].map(([n, t, v]) => `<label><span class="rbp-flabel">${t}</span>
           <span class="rbp-input"><input name="${n}" type="date" max="${todayIso}" value="${iso(v)}"></span></label>`).join('') : ''}
       </div>
@@ -2357,7 +2362,7 @@
             await fetch(`/api/img?k=cover&book=${encodeURIComponent(k)}`, { method: 'DELETE', credentials: 'same-origin' });
             next.cover = '';
           }
-          const pages = Number(f.elements.pages.value), cur = f.elements.cur ? Number(f.elements.cur.value) : null; let party;
+          const pages = Number(f.elements.pages.value), cur = !f.elements.cur ? null : isEbook(b) ? pageOf(Math.min(100, Number(f.elements.cur.value)), pages) : Number(f.elements.cur.value); let party;
           if (pages && (pages !== b.pages || (cur !== null && cur !== b.currentPage))) {
             const same = cur !== null && cur === (next.currentPage ?? b.currentPage); // só trocou as páginas (ex.: outra edição): não conta como leitura do dia
             const { book, bookDays: bd, counted } = await api('/api/books', { bookKey: k, pages, currentPage: cur, ...(same ? { baseline: true } : {}) }); bookDays = bd || bookDays;
@@ -2368,6 +2373,19 @@
           if (cur !== null && b.status === 'reading') await finishBook(bk, pages, cur);
           const ebook = f.elements.fmt?.value === 'ebook';
           if (inLib && ebook !== (b.format === 'ebook')) await changeBook(k, { format: ebook ? 'ebook' : '' });
+          const rate = f.elements.rate?.value;
+          if (rate && rate !== rate0) { // nota nova: vale na avaliação (Resenhas) e no livro; AMEI = 5 + loved
+            const rv = rate === 'amei' ? 5 : Number(rate);
+            if (rv !== half(b.rating)) {
+              if (!reviews) await loadReviews();
+              if (!reviews) throw new Error('Não foi possível abrir suas avaliações para trocar a nota. Tente de novo.');
+              const old = reviews.get(k), payload = { bookKey: k, title: bk.title, author: bk.author || '', coverUrl: bk.coverUrl || '', rating: rv, body: old?.body || '' }; // a resenha escrita fica
+              const r = await fetch('/api/reviews', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+              if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar a nota.');
+              const { updatedAt } = await r.json(); reviews.set(k, { ...payload, createdAt: old?.createdAt || updatedAt, updatedAt });
+            }
+            await changeBook(k, { rating: rv, loved: rate === 'amei' || undefined });
+          }
           if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(k, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
           window.rbRefreshStats && window.rbRefreshStats();
           d.close(); renderProfile(); window.rbSyncLibrary();
@@ -2437,10 +2455,10 @@
         <div class="rbp-bked-fields">
           <label data-if="reading read owned"><span class="rbp-flabel">Páginas da sua edição</span><span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" required></span></label>
           <label data-if="reading read"><span class="rbp-flabel">Começou em</span><span class="rbp-input"><input name="start" type="date" max="${todayIso}" value="${day}"></span></label>
-          <label data-if="reading"><span class="rbp-flabel">Página em que você está</span><span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" value="0"></span></label>
+          <label data-if="reading"><span class="rbp-flabel" data-cur-l>Página em que você está</span><span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0" value="0"></span></label>
           <label data-if="read" hidden><span class="rbp-flabel">Terminou em</span><span class="rbp-input"><input name="end" type="date" max="${todayIso}" value="${day}"></span></label>
           ${onMine ? '<p class="rbp-hint" data-if="read" style="margin:0" hidden>Não lembra as datas? Pode deixar em branco.</p>' : ''}
-          <label data-if="read" hidden><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rating"><option value="0">Sem nota</option>${[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => `<option value="${n}">${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}</option>`).join('')}</select></span></label>
+          <label data-if="read" hidden><span class="rbp-flabel">Sua nota</span><span class="rbp-input"><select name="rating">${RATE_OPTS('0')}</select></span></label>
         </div>
       </div>
       <p class="rbp-err" hidden></p>
@@ -2480,11 +2498,12 @@
         f.elements.pages.required = st === 'reading' || st === 'read';
       };
       showFor(f.elements.st.value);
-      f.addEventListener('change', e => { if (e.target.name === 'st') showFor(e.target.value); });
+      f.addEventListener('change', e => { if (e.target.name === 'st') showFor(e.target.value); if (e.target.name === 'fmt') { const eb = e.target.value === 'ebook'; d.querySelector('[data-cur-l]').textContent = eb ? 'Quantos % você já leu' : 'Página em que você está'; f.elements.cur.max = eb ? 100 : ''; } });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;
         if (!picked) return;
-        const st = f.elements.st.value, pages = Number(f.elements.pages.value), cur = Number(f.elements.cur.value) || 0;
+        const st = f.elements.st.value, pages = Number(f.elements.pages.value), typed = Number(f.elements.cur.value) || 0;
+        const cur = f.elements.fmt.value === 'ebook' ? pageOf(Math.min(100, typed), pages) : typed; // e-book: % vira página
         const start = f.elements.start.value, end = f.elements.end.value;
         if (st === 'reading' && cur > pages) { err.textContent = 'A página atual passa do total.'; err.hidden = false; return; }
         if (st === 'read' && start && end && end < start) { err.textContent = 'A data de término é antes do início.'; err.hidden = false; return; }
@@ -2507,7 +2526,7 @@
         }
         const endD = st === 'read' && end ? new Date(end + 'T12:00') : null;
         const book = { title: picked.title, author: picked.author || '', coverUrl: picked.coverUrl || '', pages, isbn: picked.isbn13 || picked.isbn10 || '',
-          genre: picked.genre || '', start: br(start), status: st, rating: st === 'read' ? Number(f.elements.rating.value) : 0,
+          genre: picked.genre || '', start: br(start), status: st, rating: st !== 'read' ? 0 : f.elements.rating.value === 'amei' ? 5 : Number(f.elements.rating.value), ...(st === 'read' && f.elements.rating.value === 'amei' ? { loved: true } : {}),
           date: endD ? br(end) : '', year: endD ? endD.getFullYear() : null, month: endD ? endD.getMonth() : null,
           currentPage: st === 'reading' ? cur : pages, pct: st === 'reading' ? Math.round(cur / pages * 100) : null,
           ...(f.elements.fmt.value === 'ebook' ? { format: 'ebook' } : {}) };
