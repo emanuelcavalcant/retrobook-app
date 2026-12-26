@@ -49,8 +49,9 @@ test('repetir o arquivo não duplica, nem com o post apagado', () => {
 });
 test('quem já tinha só a nota ganha o texto e mantém a nota', () => assert.equal(planImport([it()], [{ k: 'a::b', rating: 3, body: '' }], [], now).reviews[0].rating, 3));
 test('livro que já tem post de resenha não ganha outro', () => assert.equal(planImport([it()], [], [{ title: 'A', author: 'B' }], now).posts.length, 0));
-test('sem nota: só post; sem data: só avaliação; data futura vira hoje', () => {
-  const a = planImport([it({ rating: 0 })], [], [], now); assert.deepEqual([a.reviews.length, a.posts.length], [0, 1]);
+test('sem nota: resenha com rating null e post; sem data: só avaliação; data futura vira hoje', () => {
+  const a = planImport([it({ rating: 0 })], [], [], now); assert.deepEqual([a.reviews[0].rating, a.posts[0].rating], [null, null]);
+  assert.deepEqual(planImport([it({ rating: 0 })], [{ k: 'a::b', rating: 0, body: 'Gostei' }], [], now), { reviews: [], posts: [] });
   const b = planImport([it({ date: '' })], [], [], now); assert.deepEqual([b.reviews.length, b.posts.length], [1, 0]);
   assert.equal(planImport([it({ date: '2099-01-01' })], [], [], now).posts[0].at, now);
 });

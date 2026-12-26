@@ -426,19 +426,42 @@
   const notAbandoned = list => { const ks = new Set(abandonedList.map(bookKey)); return ks.size ? list.filter(b => !ks.has(bookKey(b))) : list; };
   // Ao importar o CSV: os não lidos vão para Meus livros e os abandonados para Abandonados.
   // Resenhas do CSV, em levas: vão para as avaliações e viram posts com a data da resenha ou, sem ela, a da leitura.
+  // Livro do arquivo do Skoob só com estrelas também vai para as avaliações, sem virar post.
   async function importReviews(list) {
-    const iso = s => (s || '').split('/').reverse().join('-'), rows = list.filter(b => b.review && b.title).map(b => ({ bookKey: bookKey(b), title: b.title, author: b.author || '',
+    const iso = s => (s || '').split('/').reverse().join('-'), rows = list.map(b => ({ bookKey: bookKey(b), title: b.title, author: b.author || '',
       cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '', genre: b.genreResolved || b.explicitGenre || '', rating: half(b.rating), body: b.review, date: iso(b.reviewDate || b.dateFormatted || b.startDateFormatted) }));
-    let added = 0;
+    let added = 0; const written = rows.some(r => r.body);
     try {
       for (let i = 0; i < rows.length; i += 40) {
         const r = await fetch('/api/reviews', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reviews: rows.slice(i, i + 40) }) });
         if (!r.ok) throw new Error(r.status);
         added += (await r.json()).added;
       }
-      window.rbToast?.(added ? `${added} ${added === 1 ? 'resenha importada' : 'resenhas importadas'}` : 'Suas resenhas já estavam no RetroBook');
+      if (written) window.rbToast?.(added ? `${added} ${added === 1 ? 'resenha importada' : 'resenhas importadas'}` : 'Suas resenhas já estavam no RetroBook');
     } catch { window.rbToast?.('Algumas resenhas não entraram. Importe o arquivo de novo: nada se repete.'); }
     loadReviews();
+  }
+  // Comentários do histórico e citações do Skoob viram posts na data original. Em ordem, para os do mesmo dia não se embaralharem.
+  async function importSkoobPosts(list) {
+    const rows = list.flatMap(b => (b.posts || []).map(p => ({ ...p, title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '', genre: b.genreResolved || b.explicitGenre || '' })))
+      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    try { for (let i = 0; i < rows.length; i += 40) await api('/api/skoob', { posts: rows.slice(i, i + 40) }, 'POST'); }
+    catch { window.rbToast?.('Alguns posts do Skoob não entraram. Importe o arquivo de novo: nada se repete.'); }
+  }
+  // A página que veio no CSV vira o ponto de partida do livro na conta: sem ela, a próxima atualização não teria de onde contar as páginas.
+  const pageKnown = new Set(); // livros com página no CSV: não pergunta "Em qual página você está?"
+  async function importPages(list) {
+    const mine = new Map([...(mergeBase || []), ...(myLibrary || [])].map(b => [bookKey(b), b]));
+    const rows = list.filter(b => b.status === 'currently-reading' && b.hasCsvProgress && b.pages > 0 && b.currentPage > 0 && mine.get(bookKey(b))?.status !== 'read');
+    rows.forEach(b => pageKnown.add(bookKey(b)));
+    for (const b of rows) {
+      const k = bookKey(b), e = window.rbBookEdits.get(k);
+      try {
+        if (!(e?.currentPage >= b.currentPage)) { const { book } = await api('/api/books', { bookKey: k, pages: b.pages, currentPage: Math.min(b.currentPage, b.pages), baseline: true }); window.rbBookEdits.set(k, { ...e, ...book }); }
+        (b.src || b).hasCsvProgress = false; // daqui em diante vale a página da conta
+      } catch {}
+    }
+    if (rows.length) { window.rbRefreshStats?.(); window.rbSyncLibrary(); }
   }
   window.rbImportExtras = async (list, withReviews) => {
     if (!me || !window.rbShelvesCall) return;
@@ -447,9 +470,13 @@
     const known = new Map([...myBooks(), ...(shelvesNow() || []).flatMap(sh => sh.books)].map(b => [bookKey(b), b]));
     list = list.flatMap(b => {
       const k = bookKey(b); if (known.has(k) || !aliases.has(k)) return [b];
-      const now = known.get(aliases.get(k)); return now ? [{ ...b, title: now.title, author: now.author || '' }] : [];
+      const now = known.get(aliases.get(k)); return now ? [{ ...b, title: now.title, author: now.author || '', src: b }] : [];
     });
-    if (withReviews) await importReviews(list);
+    await importPages(list);
+    if (withReviews) await importSkoobPosts(list);
+    const reviewed = list.filter(b => b.title && (withReviews && b.review || b.fromSkoob && b.status === 'read' && half(b.rating))).map(b => withReviews ? b : { ...b, review: '' });
+    if (reviewed.length) await importReviews(reviewed);
+    if (withReviews && list.some(b => b.posts?.length)) window.rbReloadFeed?.();
     const rows = list.filter(b => ['to-read', 'owned', 'dnf'].includes(b.status) && b.title);
     const have = new Set([...(mergeBase || []), ...(myLibrary || []), ...abandonedList].map(bookKey)); // já lido, lendo ou abandonado na conta: não volta para Quero ler
     const pick = f => rows.filter(f).map(b => ({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }));
@@ -1120,12 +1147,13 @@
     }).join('');
   }
 
+  const quickStars = (b, key) => `<div class="rbp-qstars" role="group" aria-label="Nota para ${esc(b.title)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= half(b.rating) ? 'on' : n - 0.5 === half(b.rating) ? 'half' : ''}" data-rbp-action="quick-rate" data-key="${esc(key)}" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</div>`;
   function reviewsPanel(read) {
     if (other) {
       const list = [...other.reviews.values()];
       return list.length
         ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
-            <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating, lovedIn(read, r.bookKey), lovedIn(read, r.bookKey, 'hated'))}
+            <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${r.rating ? starsHtml(r.rating, lovedIn(read, r.bookKey), lovedIn(read, r.bookKey, 'hated')) : '<span class="rbp-norate">Sem nota</span>'}
             ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
             <div class="meta"><span>${d}</span></div></div></article>`))
         : `<section class="rbp-card rbp-empty"><p class="rbp-label">Resenhas</p><h3 class="rbp-title">Nenhuma resenha ainda</h3><p class="rbp-sub">${first()} ainda não escreveu resenhas.</p></section>`;
@@ -1140,7 +1168,7 @@
       html += card('Para avaliar', unrated.length ? `Você terminou <em>${unrated.length} ${unrated.length === 1 ? 'livro' : 'livros'}</em> sem nota` : `<em>${todo.length} ${todo.length === 1 ? 'livro' : 'livros'}</em> com nota e sem resenha`,
         `<p class="rbp-sub" style="margin:-6px 0 12px">Toque nas estrelas para dar só a nota: no meio da estrela vale meia. A resenha escrita é opcional.</p>
          <div class="rbp-todo">${todo.map(b => `<div class="rbp-todo-it"><button type="button" data-rbp-action="review" data-key="${esc(bookKey(b))}">${cover(b)}</button>
-           <div class="rbp-qstars" role="group" aria-label="Nota para ${esc(b.title)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= half(b.rating) ? 'on' : n - 0.5 === half(b.rating) ? 'half' : ''}" data-rbp-action="quick-rate" data-key="${esc(bookKey(b))}" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</div>
+           ${quickStars(b, bookKey(b))}
            <button type="button" class="rbp-todo-w" data-rbp-action="review" data-key="${esc(bookKey(b))}">+ Escrever resenha</button></div>`).join('')}</div>`);
     }
     const list = [...reviews.values()];
@@ -1148,7 +1176,7 @@
       const written = list.filter(r => r.body).length, onlyStars = list.length - written;
       html += card('Suas avaliações', [written && `${written} ${written === 1 ? 'resenha escrita' : 'resenhas escritas'}`, onlyStars && `${onlyStars} ${onlyStars === 1 ? 'nota' : 'notas'} sem texto`].filter(Boolean).join(' • '),
         byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
-          <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating, lovedIn(read, r.bookKey), lovedIn(read, r.bookKey, 'hated'))}
+          <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${r.rating ? starsHtml(r.rating, lovedIn(read, r.bookKey), lovedIn(read, r.bookKey, 'hated')) : quickStars(r, r.bookKey) + '<span class="rbp-norate">Sem nota</span>'}
           ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
           <div class="meta"><span>${d}</span>
             <button type="button" data-rbp-action="edit" data-key="${esc(r.bookKey)}">${r.body ? 'Editar' : 'Escrever resenha'}</button>
@@ -1162,15 +1190,15 @@
     return html;
   }
 
-  // Nota só com as estrelas, sem texto: salva direto, sem abrir a janela.
+  // Nota só com as estrelas: salva direto, sem abrir a janela. A resenha importada sem nota mantém o texto.
   async function quickRate(b, rating, group) {
     if (group) paintStars(group.querySelectorAll('button'), rating); group?.querySelectorAll('button').forEach(x => { x.disabled = true; });
-    const payload = { bookKey: bookKey(b), title: b.title, author: b.author || '', coverUrl: b.coverUrl || '', rating, body: '' };
+    const old = reviews?.get(bookKey(b)), payload = { bookKey: bookKey(b), title: b.title, author: b.author || '', coverUrl: b.coverUrl || '', rating, body: old?.body || '' };
     try {
       const r = await fetch('/api/reviews', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '');
       const { updatedAt } = await r.json();
-      if (reviews) reviews = new Map([[payload.bookKey, { ...payload, createdAt: updatedAt, updatedAt }], ...reviews]);
+      if (reviews) reviews = new Map([...reviews, [payload.bookKey, { ...payload, createdAt: old?.createdAt || updatedAt, updatedAt }]]);
       setTimeout(renderProfile, 350); window.rbSyncLibrary();
     } catch (ex) { group?.querySelectorAll('button').forEach(x => { x.classList.remove('on', 'half'); x.disabled = false; }); oops(ex.message || 'Não foi possível salvar a nota. Verifique a internet e tente de novo.'); }
   }
@@ -2444,7 +2472,7 @@
   // ---------- Depois de importar: em qual página você está? (ponto de partida, não conta como leitura do dia) ----------
   window.rbAskCurrentPages = () => {
     if (!me || !window.rbShelfFromCsv) return;
-    const list = (window.rbGetShelf ? window.rbGetShelf() : []).filter(b => b.status === 'reading' && !b.csvProgress);
+    const list = (window.rbGetShelf ? window.rbGetShelf() : []).filter(b => b.status === 'reading' && !b.csvProgress && !pageKnown.has(bookKey(b)));
     if (!list.length) return;
     openDialog('Em qual página você está?', `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Em qual página você está?</h3>${X_BTN}</div>
@@ -3446,7 +3474,7 @@
     if (action === 'pick-handle') openPickHandle();
     const key = e.target.closest('[data-key]')?.dataset.key;
     if (action === 'review' && shelfByKey.has(key)) openReviewDialog(shelfByKey.get(key), null);
-    if (action === 'quick-rate' && shelfByKey.has(key)) quickRate(shelfByKey.get(key), tapRate(e, e.target.closest('[data-n]')), e.target.closest('.rbp-qstars'));
+    if (action === 'quick-rate' && (shelfByKey.has(key) || reviews?.has(key))) quickRate(shelfByKey.get(key) || reviews.get(key), tapRate(e, e.target.closest('[data-n]')), e.target.closest('.rbp-qstars'));
     if (action === 'pages' && shelfByKey.has(key)) openPagesDialog(shelfByKey.get(key));
     if (action === 'focus' && shelfByKey.has(key)) openFocus(shelfByKey.get(key));
     if (action === 'book' && shelfByKey.has(key)) openBookInfo(shelfByKey.get(key));

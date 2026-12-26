@@ -939,7 +939,7 @@ function getTodayFormatted() {
       dateRead, dateAdded, rating: find(['notaretrobook', 'myrating', 'nota', 'avaliacao', 'rating']),
       series: find(['series', 'serie', 'saga', 'colecao']), exclusiveShelf: find(['exclusiveshelf', 'status', 'situacao', 'estado']), bookshelves: find(['bookshelves', 'estante', 'estantes']), owned: nh.indexOf('tenho'),
       genre: find(['genero', 'generos', 'categoria', 'categorias', 'genre']), readCount: find(['readcount']),
-      curPage: find(['paginaatual', 'currentpage', 'paginaslidas', 'paginalida', 'lidoate', 'progresso', 'progress', 'porcentagem', 'percentual']), review, reviewDate
+      curPage: find(['paginaatual', 'currentpage', 'paginaslidas', 'paginalida', 'lidoate', 'progresso', 'progress', 'porcentagem', 'percentual']), review, reviewDate, skoobPosts: nh.indexOf('postsdoskoob')
     };
   }
   // Resenha do CSV: o Goodreads e extensões do Skoob mandam HTML. Fica só o texto, com as quebras de linha, até o limite do RetroBook.
@@ -950,6 +950,11 @@ function getTodayFormatted() {
       .replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     if (s.length <= REVIEW_MAX) return { text: s, cut: false };
     return { text: `${s.slice(0, REVIEW_MAX - 1).replace(/\s+\S*$/, '')}…`, cut: true };
+  }
+  // Coluna "Posts do Skoob", que só o arquivo da nossa extensão tem: comentários do histórico e citações do livro.
+  function parseSkoobPosts(raw) {
+    let list; try { list = JSON.parse(raw); } catch { return []; }
+    return (Array.isArray(list) ? list : []).filter(p => p && p.id && p.texto && p.data).map(p => ({ id: String(p.id), kind: p.tipo === 'citacao' ? 'citation' : 'talk', page: p.pagina || null, body: cleanReview(p.texto).text, date: String(p.data).split('/').reverse().join('-') }));
   }
   function parseDateFlexible(str) {
     if (!str) return null;
@@ -1039,7 +1044,8 @@ function getTodayFormatted() {
         yearFromStart: Boolean(!dateReadObj && eff), // sem data de término, o ano vem da data de início ou cadastro
         year: eff ? eff.year : null, month: eff ? eff.month : 0, dayOfWeek: eff ? eff.dayOfWeek : null,
         startDateFormatted, dateFormatted,
-        review: review.text, reviewCut: review.cut, reviewDate: parseDateFlexible(get(cm.reviewDate ?? -1))?.formatted || ''
+        review: review.text, reviewCut: review.cut, reviewDate: parseDateFlexible(get(cm.reviewDate ?? -1))?.formatted || '',
+        fromSkoob: cm.skoobPosts >= 0, posts: parseSkoobPosts(get(cm.skoobPosts ?? -1))
       });
     }
     return list;
@@ -2464,13 +2470,15 @@ function getTodayFormatted() {
       let result = null, show = list.some(b => b.status === 'read') ? 'read' : IMPORT_STATUS.find(([k]) => list.some(b => b.status === k))[0], year = state.selectedYear === 'all' ? null : state.selectedYear; // lista nova começa no ano mais recente
       const cutN = list.filter(b => b.reviewCut).length;
       const n = (v, one, many) => `<b>${v.toLocaleString('pt-BR')}</b> ${v === 1 ? one : many}`;
+      const posts = list.flatMap(b => b.posts), kinds = [[list.filter(b => b.review).length, 'resenha', 'resenhas'], [posts.filter(p => p.kind === 'talk').length, 'comentário de leitura', 'comentários de leitura'], [posts.filter(p => p.kind === 'citation').length, 'citação', 'citações']].filter(([v]) => v).map(([v, one, many]) => `<b>${v.toLocaleString('pt-BR')} ${v === 1 ? one : many}</b>`); // número e nome juntos: o tradutor lê cada pedaço
+      const bring = kinds.join(', ');
       window.rbOpenDialog('Confira sua lista', `<form class="rbc">
         <div class="rbp-dlg-head"><h3>Confira sua lista</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <p class="rbc-sum">Encontramos ${n(list.length, 'livro', 'livros')} no arquivo. Se algum estiver na situação errada, corrija aqui.${skipped ? ` ${n(skipped, 'linha sem título ficou', 'linhas sem título ficaram')} de fora.` : ''}</p>
         <div class="rbc-tabs" role="group" aria-label="Situação dos livros"></div>
         <div class="rbc-notes" aria-live="polite"></div>
         <ul class="rbc-list"></ul>
-        ${window.rbMe && list.some(b => b.review) ? `<label class="rbc-rev"><input type="checkbox" name="reviews" checked><span>Trazer ${n(list.filter(b => b.review).length, 'resenha', 'resenhas')} e publicar como posts, com a data de quando você leu.${cutN ? ` ${n(cutN, 'passa', 'passam')} de ${REVIEW_MAX.toLocaleString('pt-BR')} caracteres e ${cutN === 1 ? 'será cortada' : 'serão cortadas'} no fim.` : ''}</span></label>` : ''}
+        ${window.rbMe && bring ? `<label class="rbc-rev"><input type="checkbox" name="reviews" checked><span>Trazer e publicar como posts, ${list[0].fromSkoob ? 'com a data original de cada um' : 'com a data de quando você leu'}: ${bring}.${cutN ? ` ${n(cutN, 'passa', 'passam')} de ${REVIEW_MAX.toLocaleString('pt-BR')} caracteres e ${cutN === 1 ? 'será cortada' : 'serão cortadas'} no fim.` : ''}</span></label>` : ''}
         <label class="rbc-year" hidden><span>Ano das artes</span><select class="clean-select"></select></label>
         <div class="actions"><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">${toProfile ? 'Importar' : 'Montar minhas artes'}</button></div></form>`, d => {
         const $ = q => d.querySelector(q), ul = $('.rbc-list'), sel = $('.rbc-year select');

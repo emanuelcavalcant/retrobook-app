@@ -7,7 +7,7 @@ import { noAwards } from './achievements.js';
 
 // POST /api/clear {confirm: 'LIMPAR'} -> apaga os dados de leitura da pessoa:
 // estante salva na conta, páginas corrigidas, capas trocadas, dias de leitura, resenhas, estantes (Quero ler e listas)
-// e os posts sobre livros (resenha, leitura, adesivo e retrospectiva). Posts de texto, reposts, seguidores e perfil ficam.
+// e os posts sobre livros (resenha, leitura, adesivo, retrospectiva e o que veio do Skoob). Posts de texto, reposts, seguidores e perfil ficam.
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
@@ -35,7 +35,7 @@ export async function clearReading(env, id) {
     DB.prepare('DELETE FROM reviews WHERE user_id = ?').bind(id),
     DB.prepare('DELETE FROM shelf_books WHERE shelf_id IN (SELECT id FROM shelves WHERE user_id = ?)').bind(id),
     DB.prepare('DELETE FROM shelves WHERE user_id = ?').bind(id),
-    DB.prepare(`DELETE FROM posts WHERE user_id = ? AND kind IN ('review', 'reading', 'sticker', 'retro')`).bind(id),
+    DB.prepare(`DELETE FROM posts WHERE user_id = ? AND (kind IN ('review', 'reading', 'sticker', 'retro') OR json_extract(extra, '$.imported') = 1)`).bind(id),
   ]);
   for (const s of stickers) await deleteImage(env, 'post', s.id);
   if (env.IMAGES) {

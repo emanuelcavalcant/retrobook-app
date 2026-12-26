@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   title      TEXT NOT NULL,
   author     TEXT,
   cover_url  TEXT,
-  rating     REAL NOT NULL CHECK (rating BETWEEN 0.5 AND 5),
+  rating     REAL NOT NULL CHECK (rating = 0 OR rating BETWEEN 0.5 AND 5), -- 0 = resenha importada sem nota
   body       TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,

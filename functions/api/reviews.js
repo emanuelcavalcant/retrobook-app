@@ -56,19 +56,19 @@ export function planImport(items, saved, posted, now = Date.now()) {
   for (const d of Array.isArray(items) ? items : []) {
     const key = str(d?.bookKey, LIMITS.key), title = str(d?.title, LIMITS.title), author = str(d?.author, LIMITS.author), body = str(d?.body, LIMITS.body);
     const old = have.get(key);
-    if (!key || !title || !body || seen.has(key) || old?.body) continue;
+    if (!key || !title || seen.has(key) || old?.body || (!body && (old || !d.rating))) continue; // sem texto: só as estrelas (arquivo do Skoob)
     seen.add(key);
     const n = Number(old?.rating || d.rating), rating = Number.isInteger(n * 2) && n >= 0.5 && n <= 5 ? n : null;
     const day = /^(19[5-9]\d|20\d\d)-\d\d-\d\d$/.test(d.date) ? Date.parse(`${d.date}T12:00:00-03:00`) : NaN, at = Number.isNaN(day) ? null : Math.min(day, now);
     const row = { key, title, author, body, rating, cover: safeCover(d.cover), genre: str(d.genre, 80), at: at ?? now };
-    if (rating) reviews.push(row); // a avaliação do livro exige nota; sem ela, a resenha entra só como post
-    if (at != null && !done.has(keyOf(title, author))) posts.push(row); // sem data nenhuma não vira post: teria de inventar o dia
+    if (rating || body) reviews.push(row); // resenha sem nota entra com rating null: a pessoa dá as estrelas depois
+    if (body && at != null && !done.has(keyOf(title, author))) posts.push(row); // sem data nenhuma não vira post: teria de inventar o dia
   }
   return { reviews, posts };
 }
 
 // POST /api/reviews {reviews: [{bookKey, title, author, cover, genre, rating, body, date: 'AAAA-MM-DD'}]} (até 40 por vez)
-// -> resenhas do CSV (Skoob, Goodreads): entram nas avaliações e viram posts com a data original. Repetir o arquivo não duplica.
+// -> resenhas do CSV (Skoob, Goodreads): entram nas avaliações e viram posts com a data original; sem texto, entram só as estrelas. Repetir o arquivo não duplica.
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
@@ -80,14 +80,15 @@ export async function onRequestPost({ request, env }) {
   ])).map(r => r.results);
   const { reviews, posts } = planImport(d.reviews, saved, posted), v = k => `json_extract(j.value, '$.${k}')`;
   if (reviews.length || posts.length) await env.DB.batch([
-    env.DB.prepare(`INSERT INTO reviews (user_id, book_key, title, author, cover_url, rating, body, created_at, updated_at)
-      SELECT ?1, ${v('key')}, ${v('title')}, ${v('author')}, ${v('cover')}, ${v('rating')}, ${v('body')}, ${v('at')}, ${v('at')} FROM json_each(?2) j WHERE true
+    // 0 = sem nota. OR IGNORE: banco ainda sem a migrate-022 recusa o 0, e só essa resenha fica de fora.
+    env.DB.prepare(`INSERT OR IGNORE INTO reviews (user_id, book_key, title, author, cover_url, rating, body, created_at, updated_at)
+      SELECT ?1, ${v('key')}, ${v('title')}, ${v('author')}, ${v('cover')}, COALESCE(${v('rating')}, 0), ${v('body')}, ${v('at')}, ${v('at')} FROM json_each(?2) j WHERE true
       ON CONFLICT(user_id, book_key) DO UPDATE SET body = excluded.body WHERE reviews.body = ''`).bind(user.id, JSON.stringify(reviews)),
     env.DB.prepare(`INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, rating, body, extra, created_at)
       SELECT ?1, 'review', ${v('title')}, NULLIF(${v('author')}, ''), NULLIF(${v('cover')}, ''), NULLIF(${v('genre')}, ''), ${v('rating')}, ${v('body')}, '{"imported":1}', ${v('at')}
       FROM json_each(?2) j ORDER BY ${v('at')}`).bind(user.id, JSON.stringify(posts))
   ]);
-  return json({ ok: true, reviews: reviews.length, posts: posts.length, added: new Set([...reviews, ...posts]).size });
+  return json({ ok: true, reviews: reviews.length, posts: posts.length, added: new Set([...reviews, ...posts].filter(r => r.body)).size });
 }
 
 // DELETE /api/reviews?key=... -> removes one of the person's own reviews.
