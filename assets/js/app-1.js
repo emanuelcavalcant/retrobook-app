@@ -269,6 +269,8 @@
   const luckyBookTitle = document.getElementById('luckyBookTitle');
   const luckyBookAuthor = document.getElementById('luckyBookAuthor');
   const luckyBookSynopsis = document.getElementById('luckyBookSynopsis');
+  const luckySynMore = document.getElementById('luckySynMore');
+  luckySynMore.addEventListener('click', () => { const open = luckyBookSynopsis.classList.toggle('is-aberta'); luckySynMore.textContent = open ? 'Ver menos' : 'Ver mais'; luckySynMore.setAttribute('aria-expanded', open); });
   let currentLuckyBook = null;
 
   const realShowcaseGrid = document.getElementById('realShowcaseGrid');
@@ -2230,7 +2232,7 @@ function getTodayFormatted() {
     const alt = img ? null : await findCoverByTitleFallback(chosen.title, chosen.author);
     const text = [cbl?.synopsis, ...(gb?.books?.[0]?.text || '').split(' | '), chosen.synopsis].map(x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).find(t => (t.match(/(?<!\p{L})(que|uma?|não|com|para|dos?|das?|seu|sua|é|em)(?!\p{L})/giu) || []).length > 3) || '';
     return {
-      pages: chosen.pages || cbl?.pages || 0, genre: chosen.genre, synopsis: text.length > 340 ? text.slice(0, 337).trimEnd() + '...' : text,
+      pages: chosen.pages || cbl?.pages || 0, genre: chosen.genre, synopsis: text,
       coverUrl: img ? chosen.cover : alt?.coverUrl || '', coverImg: img || alt?.coverImg || null, source: 'Hardcover'
     };
   }
@@ -2294,10 +2296,11 @@ function getTodayFormatted() {
 
       luckyIsbnBadge.textContent = currentLuckyBook.isbn13 ? `ISBN ${currentLuckyBook.isbn13}` : ''; luckyGenreBadge.textContent = data.genre || 'Literatura';
       luckyPagesBadge.textContent = data.pages ? `${data.pages} págs` : '';
-      luckyBookTitle.textContent = chosen.title; luckyBookAuthor.textContent = `por ${chosen.author}`; luckyBookSynopsis.textContent = data.synopsis;
+      luckyBookTitle.textContent = chosen.title; luckyBookAuthor.textContent = `por ${chosen.author}`; luckyBookSynopsis.textContent = data.synopsis; luckyBookSynopsis.classList.remove('is-aberta');
       document.getElementById('luckyWhy').textContent = chosen.why;
 
       luckyResultCard.classList.remove('hidden', 'is-revealed'); void luckyResultCard.offsetWidth; luckyResultCard.classList.add('is-revealed');
+      luckySynMore.textContent = 'Ver mais'; luckySynMore.setAttribute('aria-expanded', false); luckySynMore.hidden = luckyBookSynopsis.scrollHeight <= luckyBookSynopsis.clientHeight + 1; // só quando a sinopse não coube nas linhas
       roller.classList.add('is-fim'); // as cartas ficam, com o livro sorteado no meio
       paintLuckyWant();
       if (window.rbMe && !window.rbMyShelves?.() && window.rbShelvesCall) window.rbShelvesCall().then(paintLuckyWant, () => {}); // estantes ainda não carregadas: confere se o livro já está no Quero ler
