@@ -1148,14 +1148,14 @@ function getTodayFormatted() {
   // Blocos de larguras `ws` de régua a régua: o primeiro encosta na esquerda, o último na direita e o espaço entre eles é igual.
   const oSpread = ws => { const gap = (OIN - ws.reduce((a, b) => a + b, 0)) / Math.max(1, ws.length - 1); let x = OM; return ws.map(w => { const at = x; x += w + gap; return at; }); };
   // Uma linha só: diminui até `min` e, se ainda não couber, corta com reticências.
-  function oLine(c, text, x, y, maxW, size, min, fontOf, color, align = 'left') {
+  function oLine(c, text, x, y, maxW, size, min, fontOf, color, align = 'left') { text = globalThis.rbT ? rbT(text) : text;
     let sz = size, t = String(text || ''); c.save(); c.font = fontOf(sz);
     while (sz > min && c.measureText(t).width > maxW) c.font = fontOf(sz -= 1);
     if (c.measureText(t).width > maxW) { while (t.length > 1 && c.measureText(t + '…').width > maxW) t = t.slice(0, -1).trimEnd(); t += '…'; }
     c.restore(); return oText(c, t, x, y, fontOf(sz), color, align);
   }
   // Texto com destaque entre *asteriscos*: no título vira itálico terracota; no texto, negrito. `top` = topo da 1ª linha; devolve onde terminou.
-  function oRich(c, txt, x, top, maxW, size, { title = false, maxLines = 3, align = 'left' } = {}) {
+  function oRich(c, txt, x, top, maxW, size, { title = false, maxLines = 3, align = 'left' } = {}) { txt = globalThis.rbT ? rbT(txt) : txt;
     const lh = title ? 1.02 : 1.45; let sz = size, lines;
     const font = em => title ? oSerif(sz, em) : oSans(sz, em ? 700 : 500);
     let em = false; const words = txt.split(' ').map(w => { if (w.startsWith('*')) em = true; const o = { t: w.replace(/\*/g, ''), em }; if (w.length > 1 && w.indexOf('*', 1) > 0) em = false; return o; });
@@ -1199,7 +1199,7 @@ function getTodayFormatted() {
     c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(-w / 2, -h / 2, w * 0.025, h);
     c.restore();
   }
-  function oPill(c, text, x, y, size, fill, color, align = 'left', font = oSans(size, 700)) {
+  function oPill(c, text, x, y, size, fill, color, align = 'left', font = oSans(size, 700)) { text = globalThis.rbT ? rbT(text) : text;
     c.save(); c.font = font; const w = c.measureText(text).width + size * 1.9, h = size * 2.1, x0 = align === 'center' ? x - w / 2 : x; c.restore();
     roundRect(c, x0, y, w, h, h / 2, fill); oText(c, text, x0 + w / 2, y + h / 2 + size * 0.36, font, color, 'center'); return w;
   }
@@ -1696,7 +1696,7 @@ function getTodayFormatted() {
   // Os n primeiros, menos os que o modelo já mostra em outro lugar. Sem nenhum, sobra a situação do livro.
   const takeFacts = (f, n, ...skip) => { const l = f.items.filter(x => !skip.includes(x.id)).slice(0, n); return l.length ? l : [{ id: 'status', k: 'Situação', v: f.read ? 'Lido' : 'Lendo agora' }]; };
   // Título inteiro: ocupa até `lines` linhas e só depois diminui a letra. Devolve a altura usada.
-  function fullTitle(c, text, x, y, maxW, size, lines, family, weight, min = size * 0.6) {
+  function fullTitle(c, text, x, y, maxW, size, lines, family, weight, min = size * 0.6) { text = globalThis.rbT ? rbT(text) : text;
     let sz = size; for (; ; sz--) { c.font = `${weight} ${sz}px ${family}`; if (sz <= min || fitsIn(c, text, maxW, lines)) break; }
     const ls = cutLines(c, text, maxW, lines); ls.forEach((l, i) => drawCleanText(c, l, x, y + i * sz * 1.15)); return ls.length * sz * 1.15;
   }
@@ -2703,7 +2703,7 @@ function getTodayFormatted() {
   }
   const signW = (on, size) => (on && state.signOn ? size + Math.round(size * 0.3) : 0); // espaço da foto antes do @
   // Assinatura no rodapé, alinhada à esquerda: foto + texto.
-  function drawSignFooter(c, text, x, y, size, useClean = true) {
+  function drawSignFooter(c, text, x, y, size, useClean = true) { text = globalThis.rbT ? rbT(text) : text;
     const w = signW(true, size);
     if (w && state.readerName) { drawSignAvatar(c, x, y - Math.round(size * 0.26), size); x += w; }
     if (useClean) drawCleanText(c, text, x, y); else c.fillText(text, x, y);
@@ -2939,13 +2939,13 @@ function getTodayFormatted() {
     c.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
     c.restore();
   }
-  function drawCleanText(c, text, x, y, withGlow = false, glowCol = 'rgba(255, 255, 255, 0.72)') {
+  function drawCleanText(c, text, x, y, withGlow = false, glowCol = 'rgba(255, 255, 255, 0.72)') { text = globalThis.rbT ? rbT(text) : text;
     c.save();
     if (withGlow) { c.shadowColor = glowCol; c.shadowBlur = 10; c.shadowOffsetX = 0; c.shadowOffsetY = 2; }
     else { c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0; }
     c.fillText(String(text ?? ''), x, y); c.restore();
   }
-  function getWrappedLines(c, text, maxW, maxLines = 2) {
+  function getWrappedLines(c, text, maxW, maxLines = 2) { text = globalThis.rbT ? rbT(text) : text;
     const words = String(text || '').split(' '); let line = '', lines = [];
     for (let i = 0; i < words.length; i++) {
       const test = line + words[i] + ' ';
@@ -2964,19 +2964,19 @@ function getTodayFormatted() {
     lines.forEach((l, idx) => drawCleanText(c, l, x, y + idx * lineH));
     return lines.length * lineH;
   }
-  function fitText(c, text, x, y, maxW, fontSize, fontFamily, weight = '700', withGlow = false, glowCol = 'rgba(255,255,255,0.72)') {
+  function fitText(c, text, x, y, maxW, fontSize, fontFamily, weight = '700', withGlow = false, glowCol = 'rgba(255,255,255,0.72)') { text = globalThis.rbT ? rbT(text) : text;
     let sz = fontSize;
     while (sz > 16) { c.font = `${weight} ${sz}px ${fontFamily}`; if (c.measureText(text).width <= maxW) break; sz -= 1.5; }
     drawCleanText(c, text, x, y, withGlow, glowCol);
   }
   // Uma linha com a fonte atual, diminuída até caber: nome de autor nunca é cortado.
-  function oneLine(c, text, x, y, maxW) {
+  function oneLine(c, text, x, y, maxW) { text = globalThis.rbT ? rbT(text) : text;
     const font = c.font, w = c.measureText(text).width;
     if (w > maxW) c.font = font.replace(/(\d+(?:\.\d+)?)px/, (_, n) => `${Math.floor(n * maxW / w * 10) / 10}px`);
     drawCleanText(c, text, x, y); c.font = font;
   }
   // Título grande quebra em mais linhas em vez de virar letra miúda. Só quando nem assim cabe o nome ganha "…", e o número do fim ("8 dias", "360") nunca some.
-  function cutLines(c, text, maxW, maxLines) {
+  function cutLines(c, text, maxW, maxLines) { text = globalThis.rbT ? rbT(text) : text;
     const [, head, tail] = /^(.*?)((?:, \d+\sdias?|: [\d.]+(?:\sdias?|\spágs)?)?)$/is.exec(text);
     const ok = l => l.length <= maxLines && l.every(x => c.measureText(x).width <= maxW);
     let h = head, lines = getWrappedLines(c, text, maxW, 99);
@@ -2985,7 +2985,7 @@ function getTodayFormatted() {
   }
   const fitsIn = (c, text, maxW, maxLines) => { const l = getWrappedLines(c, text, maxW, 99); return l.length <= maxLines && l.every(x => c.measureText(x).width <= maxW); };
   // Um valor: uma linha enquanto a letra passar de `multi`; daí para baixo, até `lines` linhas, nunca menor que `min`.
-  function fitBox(c, text, x, y, maxW, size, family, weight, { lines = 2, multi = size * 0.72, min = size * 0.55, center = false, list = null } = {}) {
+  function fitBox(c, text, x, y, maxW, size, family, weight, { lines = 2, multi = size * 0.72, min = size * 0.55, center = false, list = null } = {}) { text = globalThis.rbT ? rbT(text) : text;
     if (list?.length > 1) { // lista de gêneros: sai um gênero inteiro antes de cortar um nome no meio
       c.font = `${weight} ${min}px ${family}`; let n = list.length; while (n > 1 && !fitsIn(c, list.slice(0, n).join(', '), maxW, lines)) n--;
       text = list.slice(0, n).join(', ');
@@ -3039,7 +3039,7 @@ function getTodayFormatted() {
     c.restore();
   }
   // Maior letra (até `size`) em que a palavra mais comprida cabe na largura.
-  function wordFont(c, text, maxW, size) {
+  function wordFont(c, text, maxW, size) { text = globalThis.rbT ? rbT(text) : text;
     const font = z => `700 ${z}px "Fraunces", Georgia, serif`; c.font = font(size);
     const w = Math.max(...String(text).split(' ').map(x => c.measureText(x).width)); if (w > maxW) { size = Math.floor(size * maxW / w); c.font = font(size); }
     return size;
@@ -3593,7 +3593,7 @@ function getTodayFormatted() {
     c.save(); c.globalAlpha = 0.24; c.fillStyle = c.createPattern(grainCanvas, 'repeat'); c.fillRect(0, 0, W, H); c.restore();
   }
 // TEMPLATE 3: EDITORIAL GRID
-  function drawPill(c, text, x, y, h = 54, bg = '#BEBEBC', fg = '#0D0D0D', font = '500 26px "Inter", sans-serif', padX = 48) {
+  function drawPill(c, text, x, y, h = 54, bg = '#BEBEBC', fg = '#0D0D0D', font = '500 26px "Inter", sans-serif', padX = 48) { text = globalThis.rbT ? rbT(text) : text;
     c.save(); c.font = font;
     const w = c.measureText(text).width + padX;
     roundRect(c, x, y, w, h, h / 2, bg, null, 0);
@@ -4689,7 +4689,7 @@ function getTodayFormatted() {
     c.font = bookFont; c.fillStyle = theme.bookCol; drawCleanText(c, 'Book', tx + wRetro, y);
     c.restore();
   }
-  function drawSpacedGeometricText(c, text, centerX, y, font, letterSpacing, fillStyle, glowColor = 'rgba(0, 0, 0, 0.85)') {
+  function drawSpacedGeometricText(c, text, centerX, y, font, letterSpacing, fillStyle, glowColor = 'rgba(0, 0, 0, 0.85)') { text = globalThis.rbT ? rbT(text) : text;
     c.save(); c.font = font; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
     const chars = String(text).split(''), widths = chars.map(ch => c.measureText(ch).width);
     const totalW = widths.reduce((a, w) => a + w, 0) + letterSpacing * Math.max(0, chars.length - 1);
@@ -4698,7 +4698,7 @@ function getTodayFormatted() {
     chars.forEach((ch, idx) => { c.fillText(ch, curX, y); curX += widths[idx] + letterSpacing; });
     c.restore();
   }
-  function drawSpacedMetallicText(c, text, centerX, y, font, letterSpacing, fillStyle, strokeStyle = '#B8924A', strokeWidth = 2.4) {
+  function drawSpacedMetallicText(c, text, centerX, y, font, letterSpacing, fillStyle, strokeStyle = '#B8924A', strokeWidth = 2.4) { text = globalThis.rbT ? rbT(text) : text;
     c.save(); c.font = font; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
     const chars = String(text).split(''), widths = chars.map(ch => c.measureText(ch).width);
     const totalW = widths.reduce((a, w) => a + w, 0) + letterSpacing * Math.max(0, chars.length - 1);
@@ -6544,7 +6544,7 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       await enrichBooksCascade(books, 30, 86, fileLabel, startTime, false); // só busca o que faltar (capa ou gênero)
 
       // Com login, ocultar/revelar só aparece no livro único: nas outras retrospectivas tudo volta a aparecer.
-      if (occasion !== 'single') [toggleStatsBtn, toggleStarsBtn].forEach(b => { if (b.textContent === 'Oculto') b.click(); });
+      if (occasion !== 'single') [toggleStatsBtn, toggleStarsBtn].forEach(b => { if (b.textContent === (globalThis.rbT ? rbT('Oculto') : 'Oculto')) b.click(); });
       state.occasion = occasion; state.activeIndex = index || 0; state.templatePicked = index !== null;
       if (pick.year) state.selectedYear = pick.year;
       state.selectedBookKey = (pick.book || books[0]).key;
@@ -7041,7 +7041,7 @@ function getActiveFanSpec() {
     const pub = document.getElementById('studioPublishBtn'), single = state.occasion === 'single' && state.stats?.singleBook;
     if (pub) {
       pub.hidden = !single;
-      pub.textContent = sticker ? 'Publicar adesivo no feed' : 'Postar livro no feed';
+      pub.textContent = sticker ? 'Publicar adesivo no feed' : 'Postar livro no feed'; pub.dataset.sticker = sticker ? '1' : ''; // o texto muda com o idioma
       document.getElementById('studioStoryNote').hidden = Boolean(single) || ours;
     }
   }

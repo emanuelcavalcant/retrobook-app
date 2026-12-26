@@ -21,7 +21,7 @@
   }
   const load = url => (url && window.rbLoadImage ? window.rbLoadImage(url) : Promise.resolve(null)).catch(() => null);
 
-  function lines(c, text, maxW, max) {
+  function lines(c, text, maxW, max) { text = globalThis.rbT ? rbT(text) : text;
     const out = [];
     for (const para of String(text || '').split(/\n+/)) {
       let cur = '';

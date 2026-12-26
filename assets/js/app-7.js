@@ -20,7 +20,10 @@
     "Miss Peregrine's Peculiar Children": 'O Orfanato da Srta. Peregrine para Crianças Peculiares', 'Uglies': 'Feios', 'Anne of Green Gables': 'Anne de Green Gables',
     'Wings of Fire': 'Asas de Fogo', 'We Were Liars': 'Mentirosos'
   };
-  const KEY = 'rb_saga_pt';
+  // Fora do português: em inglês fica o nome do catálogo; nos outros idiomas, o rótulo do Wikidata nesse idioma.
+  const LG = window.rbLang || 'pt-BR', PT = /^pt/.test(LG), WL = { es: 'es', it: 'it', fr: 'fr', ru: 'ru' }[LG];
+  if (!PT) for (const k in KNOWN) delete KNOWN[k];
+  const KEY = PT ? 'rb_saga_pt' : `rb_saga_${LG}`;
   let cache = {};
   try { cache = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
   const pending = new Set();
@@ -62,6 +65,7 @@
 
   // Procura no Wikidata as sagas que ainda não têm nome em português; chama `done` se achou alguma nova.
   window.rbSagaPtFill = async (names, done) => {
+    if (!PT && !WL) return;
     const todo = [...new Set(names)].filter(n => n && !KNOWN[n] && !(n in cache) && !pending.has(n)).slice(0, 15); // shortcut: 15 sagas por vez
     if (!todo.length) return;
     todo.forEach(n => pending.add(n));
@@ -71,12 +75,12 @@
       .then(d => (d.search || []).find(x => SERIES.test(x.description || '') && (x.label || '').toLowerCase() === n.toLowerCase())?.id || '')
       .catch(() => undefined)));
     const found = ids.filter(Boolean);
-    const ents = found.length ? (await wd(`action=wbgetentities&props=labels&languages=pt-br|pt&ids=${found.join('|')}`).catch(() => ({}))).entities || {} : {};
+    const ents = found.length ? (await wd(`action=wbgetentities&props=labels&languages=${PT ? 'pt-br|pt' : WL}&ids=${found.join('|')}`).catch(() => ({}))).entities || {} : {};
     let changed = false;
     todo.forEach((n, i) => {
       pending.delete(n);
       if (ids[i] === undefined) return; // falha de rede: tenta de novo outra vez
-      const l = ids[i] && (ents[ids[i]]?.labels?.['pt-br']?.value || ents[ids[i]]?.labels?.pt?.value) || '';
+      const lb = ents[ids[i]]?.labels, l = ids[i] && (PT ? lb?.['pt-br']?.value || lb?.pt?.value : lb?.[WL]?.value) || '';
       cache[n] = l && l.toLowerCase() !== n.toLowerCase() ? l : '';
       if (cache[n]) changed = true;
     });

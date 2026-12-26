@@ -1,7 +1,7 @@
 // Abre o site sem internet: guarda só a página e os scripts, nunca /api (os dados da conta ficam com o app-2.js).
 // Com internet vale sempre a versão do servidor; a guardada só entra se a rede falhar ou demorar demais.
 const CASCA = 'rb-casca', FONTES = 'rb-fontes', ESPERA = 4000;
-const ARQUIVOS = ['/', ...[7, 1, 2, 3, 4, 5, 6, 8, 9, 10].map(n => `/assets/js/app-${n}.js`)]; // os mesmos <script> do index.html (tests/sem-internet.test.js confere)
+const ARQUIVOS = ['/', '/assets/js/i18n.js', ...[7, 1, 2, 3, 4, 5, 6, 8, 9, 10].map(n => `/assets/js/app-${n}.js`)]; // os mesmos <script> do index.html (tests/sem-internet.test.js confere)
 let lento = 0; // rede ruim: até esta hora usa direto o que está guardado, para a página e os scripts serem da mesma versão
 
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil((async () => {

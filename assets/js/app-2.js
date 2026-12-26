@@ -1455,6 +1455,12 @@
         ${[['look', 'Aparência'], ['account', 'Conta'], ['data', 'Seus dados']].map(([v, t], i) => `<label><input type="radio" name="tab" value="${v}" ${i ? '' : 'checked'}>${t}</label>`).join('')}
       </fieldset>` : ''}
       <div class="rbp-set-panel" data-panel="look">
+      <div class="rbp-form-sec"><h4>Idioma</h4>
+        <label class="rbp-input"><select name="rb-lang" aria-label="Idioma"><option value="">Automático (idioma do aparelho)</option>
+          ${[['pt-BR', 'Português (Brasil)'], ['pt-PT', 'Português (Portugal)'], ['en', 'English'], ['es', 'Español'], ['it', 'Italiano'], ['fr', 'Français'], ['ru', 'Русский']].map(([v, t]) => `<option value="${v}" data-no-i18n ${window.rbLangSaved === v ? 'selected' : ''}>${t}</option>`).join('')}
+        </select></label>
+        <p class="rbp-hint">No automático, o RetroBook usa o idioma do seu celular ou computador. A escolha fica salva neste aparelho.</p>
+      </div>
       <div class="rbp-form-sec"><h4>Tema</h4>
         <fieldset class="rbp-seg"><legend class="rbp-flabel" style="position:absolute;left:-9999px">Tema</legend>
           ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, t]) => `<label><input type="radio" name="theme" value="${v}" ${theme === v ? 'checked' : ''}>${t}</label>`).join('')}
