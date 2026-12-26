@@ -17,6 +17,11 @@
   const amei = b => Boolean(b?.loved) && half(b.rating) >= 5;
   // ODIEI: abaixo de meia estrela. A nota fica 0,5 (a menor que existe, e é assim que entra nas médias) e o livro ganha hated: true.
   const odiei = b => Boolean(b?.hated) && half(b.rating) > 0 && half(b.rating) <= 0.5;
+  // ODIEI e AMEI no seletor: só o ícone, ao lado das estrelas; vazio (cinza) até ser escolhido, aí preenche com a cor dele.
+  const HEART = 'M12 20.5s-7.5-4.6-9.6-9.2C.9 7.9 3 4.5 6.5 4.5c2.1 0 3.6 1.2 5.5 3.2 1.9-2 3.4-3.2 5.5-3.2 3.5 0 5.6 3.4 4.1 6.8-2.1 4.6-9.6 9.2-9.6 9.2z';
+  const MOOD_BTN = {
+    odiei: `<button type="button" class="rbp-mood is-odiei" data-odiei aria-pressed="false" aria-label="ODIEI" title="ODIEI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/><path d="M12.6 6.4 10.4 10l3 2.2-2.4 4.6" fill="none" stroke="var(--surface, #fff)" stroke-width="1.8" stroke-linejoin="round"/></svg></button>`,
+    amei: `<button type="button" class="rbp-mood is-amei" data-amei aria-pressed="false" aria-label="AMEI" title="AMEI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg></button>` };
   const paintStars = (btns, v) => btns.forEach((x, i) => { x.classList.toggle('on', i + 1 <= v); x.classList.toggle('half', v === i + 0.5); });
   const openFocusView = () => document.querySelector('.app-nav-item[data-view="focus"]')?.click();
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
@@ -1179,8 +1184,8 @@
       dlg.setAttribute('aria-labelledby', 'rbpDlgTitle');
       dlg.innerHTML = `<form method="dialog">
         <header><div id="rbpDlgCover"></div><div><h3 id="rbpDlgTitle"></h3><p id="rbpDlgAuthor"></p></div></header>
-        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value=""><button type="button" class="rbp-odiei-btn" data-odiei aria-pressed="false">💔 ODIEI</button><span class="rbp-pick-stars">${[1, 2, 3, 4, 5].map(n =>
-          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</span><button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>
+        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value=""><span class="rbp-pick-stars">${MOOD_BTN.odiei}${[1, 2, 3, 4, 5].map(n =>
+          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}${MOOD_BTN.amei}</span></fieldset>
         <textarea name="body" maxlength="2000" placeholder="Resenha opcional: o que você achou do livro? Personagens, final, o que ficou com você…" aria-label="Sua resenha (opcional)"></textarea>
         <span class="rbp-count" id="rbpDlgCount">0/2000</span>
         <label class="rbf-share"><input type="checkbox" name="share"> Postar no feed</label>
@@ -1192,11 +1197,11 @@
       const heart = stars.querySelector('[data-amei]'), hate = stars.querySelector('[data-odiei]');
       const paint = () => {
         const v = Number(form.rating.value || 0), on = v === 5 && dlg._loved, off = v === 0.5 && dlg._hated;
-        paintStars(stars.querySelectorAll('[data-n]'), off ? 0 : v); heart.setAttribute('aria-pressed', String(on)); heart.hidden = v !== 5; // AMEI só depois das 5 estrelas
+        paintStars(stars.querySelectorAll('[data-n]'), off ? 0 : v); heart.setAttribute('aria-pressed', String(on));
         hate.setAttribute('aria-pressed', String(off)); // ODIEI fica antes da primeira estrela: abaixo de meia
         $('rbpDlgRate').textContent = on ? '• AMEI' : off ? '• ODIEI' : v ? `• ${fmtRate(v)}` : '';
       };
-      heart.addEventListener('click', () => { dlg._loved = !dlg._loved; paint(); });
+      heart.addEventListener('click', () => { const was = Number(form.rating.value) === 5 && dlg._loved; dlg._loved = !was; dlg._hated = false; form.rating.value = '5'; paint(); dlg._label?.(); }); // AMEI já marca as 5 estrelas
       hate.addEventListener('click', () => { const was = Number(form.rating.value) === 0.5 && dlg._hated; dlg._hated = !was; form.rating.value = was ? '' : '0.5'; paint(); dlg._label?.(); });
       dlg._paint = paint;
       stars.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; dlg._hated = false; form.rating.value = String(tapRate(e, b)); paint(); dlg._label?.(); });
@@ -2310,8 +2315,8 @@
           <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
         ${reading ? `<label><span class="rbp-flabel">${isEbook(b) ? 'Quantos % você já leu' : 'Página em que você está'}</span>
           <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0"${isEbook(b) ? ' max="100"' : ''} step="1" value="${isEbook(b) ? pctOf(b.currentPage || 0, b.pages) : b.currentPage || 0}"></span></label>` : ''}
-        ${rateOn ? `<fieldset class="rbp-pick" data-rate><legend>Sua nota <span data-rate-l></span></legend><input type="hidden" name="rate" value="${rate0}"><button type="button" class="rbp-odiei-btn" data-odiei aria-pressed="false">💔 ODIEI</button><span class="rbp-pick-stars">${[1, 2, 3, 4, 5].map(n =>
-          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</span><button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>` : ''}
+        ${rateOn ? `<fieldset class="rbp-pick" data-rate><legend>Sua nota <span data-rate-l></span></legend><input type="hidden" name="rate" value="${rate0}"><span class="rbp-pick-stars">${MOOD_BTN.odiei}${[1, 2, 3, 4, 5].map(n =>
+          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}${MOOD_BTN.amei}</span></fieldset>` : ''}
         ${read ? [['start', 'Começou em', b.start], ['end', 'Terminou em', b.date]].map(([n, t, v]) => `<label><span class="rbp-flabel">${t}</span>
           <span class="rbp-input"><input name="${n}" type="date" max="${todayIso}" value="${iso(v)}"></span></label>`).join('') : ''}
       </div>
@@ -2352,7 +2357,7 @@
       const rateBox = d.querySelector('[data-rate]');
       if (rateBox) { // as mesmas estrelas da resenha: toque no meio vale meia; ♥ AMEI só aparece com 5
         const paintRate = () => { const v = f.elements.rate.value, n = v === 'amei' ? 5 : v === 'odiei' ? 0 : Number(v), heart = rateBox.querySelector('[data-amei]');
-          paintStars(rateBox.querySelectorAll('[data-n]'), n); heart.hidden = n !== 5; heart.setAttribute('aria-pressed', String(v === 'amei'));
+          paintStars(rateBox.querySelectorAll('[data-n]'), n); heart.setAttribute('aria-pressed', String(v === 'amei'));
           rateBox.querySelector('[data-odiei]').setAttribute('aria-pressed', String(v === 'odiei'));
           rateBox.querySelector('[data-rate-l]').textContent = v === 'amei' ? '• AMEI' : v === 'odiei' ? '• ODIEI' : n ? `• ${fmtRate(n)}` : ''; };
         rateBox.addEventListener('click', e => {
