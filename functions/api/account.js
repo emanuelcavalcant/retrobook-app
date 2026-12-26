@@ -22,6 +22,7 @@ export async function onRequestPost({ request, env }) {
     if (/no such column: delete_at/i.test(String(e?.message))) return json({ error: 'Não foi possível excluir agora. Tente de novo mais tarde.' }, 503); // falta a migrate-015
     throw e;
   }
+  await env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(user.id).run().catch(() => {}); // sem notificação no celular durante a espera
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   headers.append('Set-Cookie', cookie(SESSION_COOKIE, '', 0));
   headers.append('Set-Cookie', cookie(FLAG_COOKIE, '', 0, false));

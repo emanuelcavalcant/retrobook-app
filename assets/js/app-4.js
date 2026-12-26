@@ -465,7 +465,7 @@
     if (notes) drawNotes(); else $('rbfNotes').innerHTML = WAIT;
     try {
       await loadNotes(); if (!notesOpen()) return;
-      drawNotes();
+      drawNotes(); pushNudge();
       if (notes.some(n => n.unread)) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
     } catch (ex) { if (!notes) $('rbfNotes').innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; }
   }
@@ -481,6 +481,65 @@
     if (e.target.closest('.rbf-ask-acts')) return;
     if (n.club && n.type !== 'club_ask') window.rbOpenClub(n.club); else if (n.open) openPost(n.open, n.cid); else openUser(n.handle, n);
   });
+
+  // ---------- Notificação no celular (Web Push; servidor em functions/_push.js, texto montado no sw.js) ----------
+  // No app Android o WebView não recebe push: lá a opção explica que é pelo navegador do celular.
+  const pushOk = () => !document.body.classList.contains('is-app') && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const pushSub = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  const keepLang = () => window.caches?.open('rb-pref').then(c => c.put('/lang', new Response(window.rbLang || 'pt-BR'))).catch(() => {}); // o sw.js escreve no idioma do site
+  const PUSH_MSG = {
+    app: 'No app, as notificações ainda não chegam no celular. Para receber, abra o RetroBook no navegador do celular e ative aqui.',
+    ios: 'No iPhone, adicione o RetroBook à Tela de Início (no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início). Abra pelo ícone e ative aqui.',
+    none: 'Este navegador não recebe notificações. Abra o RetroBook no Chrome para ativar.',
+    denied: 'As notificações estão bloqueadas para o RetroBook neste navegador. Libere nas configurações do navegador e volte aqui.',
+    on: 'Ativadas neste aparelho. Você recebe um aviso quando alguém curte, comenta, responde, menciona, reposta ou segue você.',
+    off: 'Receba um aviso no celular quando alguém curtir, comentar, responder, mencionar, repostar ou seguir você, mesmo com o RetroBook fechado.',
+  };
+  window.rbPush = {
+    async state() { // app, ios (iPhone fora da Tela de Início), none, denied, on ou off
+      if (document.body.classList.contains('is-app')) return 'app';
+      if (!pushOk()) return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : 'none';
+      if (Notification.permission === 'denied') return 'denied';
+      return Notification.permission === 'granted' && await pushSub().catch(() => null) ? 'on' : 'off';
+    },
+    async on() { // só depois de um toque: é aí que o navegador pergunta se pode
+      if (await Notification.requestPermission() !== 'granted') throw new Error('As notificações ficaram bloqueadas. Libere nas configurações do navegador para este site.');
+      const reg = await navigator.serviceWorker.ready, { key } = await call('GET', '/api/push');
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
+      await call('POST', '/api/push', { endpoint: sub.endpoint }); keepLang();
+    },
+    async off() { const sub = await pushSub(); if (sub) { await call('DELETE', '/api/push', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } },
+    async draw(box) { // Configurações > Conta
+      const s = await this.state();
+      box.innerHTML = `${['on', 'off'].includes(s) ? `<div class="rbp-row-btns"><button type="button" data-push-act>${s === 'on' ? 'Desativar' : 'Ativar notificações'}</button></div>` : ''}<p class="rbp-hint">${PUSH_MSG[s]}</p><p class="rbp-err" hidden></p>`;
+      box.querySelector('[data-push-act]')?.addEventListener('click', async e => {
+        e.currentTarget.disabled = true; let err = '';
+        try { await (s === 'on' ? this.off() : this.on()); } catch (ex) { err = ex.message; }
+        await this.draw(box); if (err) { const p = box.querySelector('.rbp-err'); p.textContent = err; p.hidden = false; }
+      });
+    },
+  };
+  if (pushOk() && Notification.permission === 'granted') keepLang();
+  // No sininho, uma vez: pergunta se quer receber no celular. "Agora não" não pergunta de novo neste aparelho.
+  async function pushNudge() {
+    const el = $('rbfNotes'); let no = ''; try { no = localStorage.getItem('rb_push_nao'); } catch {}
+    if (no || el.querySelector('.rbf-push') || await window.rbPush.state() !== 'off') return;
+    el.insertAdjacentHTML('afterbegin', `<div class="rbf-note is-ask rbf-push"><p>Receber estas notificações no celular, mesmo com o RetroBook fechado?</p>
+      <div class="rbf-ask-acts"><button type="button" class="rbf-btn primary sm" data-push-yes>Ativar</button><button type="button" class="rbf-btn sm" data-push-no>Agora não</button></div></div>`);
+  }
+  $('rbfNotes').addEventListener('click', async e => {
+    const yes = e.target.closest('[data-push-yes]'), box = e.target.closest('.rbf-push'); if (!box || !(yes || e.target.closest('[data-push-no]'))) return;
+    if (!yes) { try { localStorage.setItem('rb_push_nao', '1'); } catch {} return box.remove(); }
+    yes.disabled = true;
+    try { await window.rbPush.on(); box.remove(); toast('Pronto! As notificações vão chegar neste celular.'); } catch (ex) { toast(ex.message); yes.disabled = false; }
+  });
+  // Tocou na notificação do celular: abre o sininho (pelo endereço /feed#notificacoes ou, com o site já aberto, pela mensagem do sw.js).
+  const openBell = () => { if (!signedIn() || !bell) return; if (document.body.dataset.view !== 'feed') document.querySelector('.app-nav-item[data-view="feed"], .mtb-btn[data-view="feed"]')?.click(); if (tab !== 'notes') bell.click(); };
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.rb === 'notificacoes') openBell(); });
+  if (location.hash === '#notificacoes') { // espera a conta carregar (até 10 s)
+    history.replaceState(history.state, '', location.pathname + location.search);
+    let n = 0; const t = setInterval(() => { if (signedIn() || ++n > 40) { clearInterval(t); openBell(); } }, 250);
+  }
 
   // ---------- Seguir e cartão da pessoa ----------
   async function follow(handle, on) {

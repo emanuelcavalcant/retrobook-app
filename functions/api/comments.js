@@ -1,4 +1,5 @@
 import { currentUser, json, readJson, isHidden, NOT_BLOCKED, CAN_SEE, SEES_COMMENT, hasRoom, tooFast } from '../_auth.js';
+import { pushTo } from '../_push.js';
 
 // Comentários de um post, com respostas (um nível só: responder a uma resposta fica no mesmo grupo) e menções com @.
 // GET    /api/comments?post=<id>                  -> {comments}, em ordem; as respostas trazem parentId
@@ -64,7 +65,8 @@ export async function onRequestGet({ request, env }) {
   return json({ comments: (await commentsOf(env, user.id, [post])).get(post.id) });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(ctx) {
+  const { request, env } = ctx;
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para comentar.' }, 401);
   const d = await readJson(request, 2000);
@@ -84,16 +86,20 @@ export async function onRequestPost({ request, env }) {
     `${add} SELECT ?2, u.id, 'mention' FROM users u WHERE u.handle IN (?3, ?4) AND u.id <> ?1 AND ${NOT_BLOCKED('u.id')} ORDER BY u.handle = ?3 DESC LIMIT 1 ON CONFLICT DO NOTHING`
   ).bind(user.id, r.id, h, h.replace(/\.+$/, '')));
   if (notes.length) await env.DB.batch(notes);
+  const told = notes.length ? (await env.DB.prepare('SELECT user_id FROM comment_notes WHERE comment_id = ?').bind(r.id).all()).results.map(x => x.user_id) : [];
+  pushTo(ctx, [...told, ...(post.user_id !== user.id ? [post.user_id] : [])]);
   return json({ ok: true, id: r.id });
 }
 
-export async function onRequestPut({ request, env }) {
+export async function onRequestPut(ctx) {
+  const { request, env } = ctx;
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para curtir.' }, 401);
   const d = await readJson(request, 200);
   const id = Number(d?.commentId);
-  if (!await commentFor(env, user.id, id)) return json({ error: 'Esse comentário não existe mais.' }, 404);
-  if (d.on) await env.DB.prepare('INSERT INTO comment_likes (user_id, comment_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, id, Date.now()).run();
+  const c = await commentFor(env, user.id, id);
+  if (!c) return json({ error: 'Esse comentário não existe mais.' }, 404);
+  if (d.on && (await env.DB.prepare('INSERT INTO comment_likes (user_id, comment_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, id, Date.now()).run()).meta.changes && c.user_id !== user.id) pushTo(ctx, [c.user_id]);
   else await env.DB.prepare('DELETE FROM comment_likes WHERE user_id = ? AND comment_id = ?').bind(user.id, id).run();
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM comment_likes WHERE comment_id = ?').bind(id).first();
   return json({ ok: true, likes: n, liked: !!d.on });

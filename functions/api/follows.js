@@ -1,4 +1,5 @@
 import { currentUser, json, readJson, isBlocked, themeOf, hasRoom, tooFast, LEAVING } from '../_auth.js';
+import { pushTo } from '../_push.js';
 
 const card = (env, meId, handle) => env.DB.prepare(
   `SELECT u.id, u.handle, COALESCE(u.display_name, u.name) AS name, CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar, u.banner, u.private,
@@ -44,7 +45,8 @@ export async function onRequestGet({ request, env }) {
 
 // PUT /api/follows {handle, on}     -> segue ou deixa de seguir. Perfil privado: vira pedido (on: false também cancela o pedido).
 // PUT /api/follows {handle, accept} -> aceita (true) ou recusa (false) o pedido dessa pessoa para te seguir.
-export async function onRequestPut({ request, env }) {
+export async function onRequestPut(ctx) {
+  const { request, env } = ctx;
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para seguir pessoas.' }, 401);
   const d = await readJson(request, 300);
@@ -64,7 +66,7 @@ export async function onRequestPut({ request, env }) {
   if (d.on && await isBlocked(env, user.id, target.id)) return json({ error: 'Não é possível seguir essa pessoa.' }, 403);
   const ask = target.private && !(await card(env, user.id, handle)).followed;
   const to = ask ? 'follow_requests' : 'follows';
-  if (d.on) await env.DB.prepare(`INSERT INTO ${to} (follower_id, followee_id, created_at) SELECT ?, ?, ? WHERE ${hasRoom(to, user.id)} ON CONFLICT DO NOTHING`).bind(user.id, target.id, Date.now()).run();
+  if (d.on && (await env.DB.prepare(`INSERT INTO ${to} (follower_id, followee_id, created_at) SELECT ?, ?, ? WHERE ${hasRoom(to, user.id)} ON CONFLICT DO NOTHING`).bind(user.id, target.id, Date.now()).run()).meta.changes) pushTo(ctx, [target.id]);
   let canceled = false; // era só um pedido, ainda sem resposta
   if (!d.on) canceled = !!(await env.DB.batch(['follows', 'follow_requests'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE follower_id = ? AND followee_id = ?`).bind(user.id, target.id))))[1].meta.changes;
   const u = shape(await card(env, user.id, handle), user.id);

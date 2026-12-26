@@ -115,6 +115,7 @@
   async function logout() {
     if (!await window.rbPopup({ title: 'Sair da sua conta?', text: 'Seus livros continuam salvos. É só entrar de novo com o Google para ver tudo.', ok: 'Sair', cancel: 'Cancelar' })) return;
     if (pending().length) await flushPend().catch(() => {});
+    await window.rbPush?.off().catch(() => {}); // o celular para de receber as notificações desta conta
     try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { return oops(NO_NET, 'Você ainda está na conta'); }
     await dropCopy();
     lsSet('rb_guide', ''); lsSet('rb_awards', ''); // os primeiros passos são de quem estava na conta
@@ -1498,6 +1499,7 @@
         <p class="rbp-hint">No privado, as pessoas pedem para seguir e você aceita ou recusa nas notificações. Quem não foi aceito vê só seu nome, seguidores, lidos, páginas e nota média. Quem já segue você continua seguindo.</p>
         <p class="rbp-err" hidden></p>
         <div class="rbp-row-btns"><button type="button" data-act="blocked">Bloqueados</button></div></div>
+      <div class="rbp-form-sec"><h4>Notificações no celular</h4><div data-push><p class="rbp-hint">Carregando…</p></div></div>
       <div class="rbp-form-sec"><h4>Contas de login</h4><div class="rbp-logins" data-logins><p class="rbp-hint">Carregando…</p></div>
         <p class="rbp-hint">${document.body.classList.contains('is-app') ? 'Para conectar outra conta, abra o RetroBook no navegador.' : 'Conecte outra conta Google<span data-fb> ou o Facebook</span> para entrar no mesmo perfil por qualquer uma delas.'}</p></div>
       <div class="rbp-form-sec"><div class="rbp-row-btns"><button type="button" class="danger" data-act="logout">Sair da conta</button></div></div>
@@ -1530,6 +1532,7 @@
         radios.forEach(r => { r.disabled = false; });
       };
       if (me) renderLogins(d.querySelector('[data-logins]'));
+      if (me) window.rbPush?.draw(d.querySelector('[data-push]'));
       d.addEventListener('click', e => {
         const act = e.target.closest('[data-act]')?.dataset.act;
         if (act === 'edit') { d.close(); openEditProfile(); }

@@ -1,0 +1,10 @@
+{
+  "name": "RetroBook",
+  "short_name": "RetroBook",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F4EE",
+  "theme_color": "#F7F4EE",
+  "icons": [{ "src": "/assets/icon-only.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }]
+}

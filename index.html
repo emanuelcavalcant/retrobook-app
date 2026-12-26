@@ -31,6 +31,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="RetroBook" />
+  <link rel="manifest" href="/manifest.webmanifest" /><!-- no iPhone, a notificação no celular só funciona pelo ícone da Tela de Início -->
   <title>RetroBook — Estúdio Editorial de Stories Literários</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F1B18'/%3E%3Cpath d='M16 18c6 0 12 2.5 16 7 4-4.5 10-7 16-7v28c-6 0-12 2-16 6.5C28 48 22 46 16 46V18z' fill='%23FAF9F6'/%3E%3Cpath d='M32 25v27.5' stroke='%231F1B18' stroke-width='2.5'/%3E%3Cpath d='M39 14h8v16l-4-3.5-4 3.5V14z' fill='%23B85D3B'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F1B18'/%3E%3Cpath d='M16 18c6 0 12 2.5 16 7 4-4.5 10-7 16-7v28c-6 0-12 2-16 6.5C28 48 22 46 16 46V18z' fill='%23FAF9F6'/%3E%3Cpath d='M32 25v27.5' stroke='%231F1B18' stroke-width='2.5'/%3E%3Cpath d='M39 14h8v16l-4-3.5-4 3.5V14z' fill='%23B85D3B'/%3E%3C/svg%3E" />
@@ -2519,6 +2520,7 @@
     .rbp-private { display: grid; justify-items: center; gap: 10px; padding: 44px 24px; border: 1px solid var(--border); border-radius: 24px; background: var(--surface); text-align: center; }
     .rbp-private svg { width: 38px; height: 38px; color: var(--accent); } .rbp-private h3 { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 1.4rem; line-height: 1.15; } .rbp-private p { margin: 0; max-width: 36ch; color: var(--muted); font-size: 15px; }
     .rbf-note.is-ask { display: grid; gap: 10px; cursor: default; } .rbf-ask-who { display: flex; gap: 12px; align-items: flex-start; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+    .rbf-push { background: var(--surface-soft); margin-bottom: 6px; } .rbf-push .rbf-ask-acts { padding-left: 0; }
     .rbf-ask-acts { display: flex; gap: 8px; padding-left: 42px; } .rbf-ask-acts .rbf-btn { min-width: 100px; justify-content: center; }
 
     /* Avisos e perguntas do app (rbPopup) */

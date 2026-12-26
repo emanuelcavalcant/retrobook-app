@@ -1,4 +1,5 @@
 import { currentUser, json, readJson, userIdByHandle, safeCover, isHidden, NOT_BLOCKED, CAN_SEE, SEES_COMMENT, hasRoom, tooFast, seesDates } from '../_auth.js';
+import { pushTo } from '../_push.js';
 import { commentsOf, commentFor, quotedComments } from './comments.js';
 import { today } from './books.js';
 import { bookKey } from './shelves.js';
@@ -207,7 +208,8 @@ async function postSticker(request, env, user, mime) {
   return json({ ok: true, id: r.id });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(ctx) {
+  const { request, env } = ctx;
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para postar.' }, 401);
   const ctype = (request.headers.get('Content-Type') || '').split(';')[0];
@@ -245,6 +247,7 @@ export async function onRequestPost({ request, env }) {
     if (!c) return json({ error: 'Esse comentário não existe mais.' }, 404);
     const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, body, comment_id, created_at) SELECT ?, 'quote', ?, ?, ? WHERE ${hasRoom('posts', user.id)} RETURNING id`)
       .bind(user.id, body, c.id, Date.now()).first();
+    if (r && c.user_id !== user.id) pushTo(ctx, [c.user_id]);
     return r ? json({ ok: true, id: r.id }) : tooFast();
   }
   if (kind === 'repost' || kind === 'quote') {
@@ -258,10 +261,14 @@ export async function onRequestPost({ request, env }) {
         .bind(user.id, target, Date.now()).first();
       if (!r && !await env.DB.prepare("SELECT id FROM posts WHERE user_id = ? AND ref_id = ? AND kind = 'repost'").bind(user.id, target).first()) return tooFast();
       if (!r) return json({ error: 'Você já repostou esse post.' }, 409);
+      const owner = orig.kind === 'repost' ? (await env.DB.prepare('SELECT user_id FROM posts WHERE id = ?').bind(target).first())?.user_id : orig.user_id;
+      if (owner && owner !== user.id) pushTo(ctx, [owner]); // repostar um repost avisa o dono do original
       return json({ ok: true, id: r.id });
     }
     const r = await env.DB.prepare(`INSERT INTO posts (user_id, kind, body, ref_id, created_at) SELECT ?, 'quote', ?, ?, ? WHERE ${hasRoom('posts', user.id)} RETURNING id`)
       .bind(user.id, body, target, Date.now()).first();
+    const owner = r && (orig.kind === 'repost' ? (await env.DB.prepare('SELECT user_id FROM posts WHERE id = ?').bind(target).first())?.user_id : orig.user_id);
+    if (owner && owner !== user.id) pushTo(ctx, [owner]);
     return r ? json({ ok: true, id: r.id }) : tooFast();
   }
 
