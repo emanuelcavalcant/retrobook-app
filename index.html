@@ -764,16 +764,17 @@
     .rbp-dialog header { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; }
     .rbp-dialog h3 { margin: 0; font-size: 17px; }
     .rbp-dialog header p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
-    .rbp-pick { display: flex; gap: 4px; border: 0; padding: 0; margin: 0; }
+    .rbp-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; margin: 0; } /* min-width: 0 -> o fieldset não força a tela a rolar para o lado */
+    .rbp-pick-stars { display: flex; gap: 2px; } /* as 5 estrelas ficam sempre juntas; ODIEI e AMEI descem de linha se não couber */
     .rbp-pick legend { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; padding: 0; }
-    .rbp-pick button { cursor: pointer; font-size: 34px; line-height: 1; padding: 0 2px; background: none; border: 0; color: var(--border-strong); }
-    .rbp-pick .rbp-amei-btn { align-self: center; margin-left: 8px; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; border: 1.5px solid #E0457B; color: #E0457B; }
+    .rbp-pick button { cursor: pointer; font-size: clamp(28px, 8.5vw, 34px); line-height: 1; padding: 0 2px; background: none; border: 0; color: var(--border-strong); }
+    .rbp-pick .rbp-amei-btn { align-self: center; padding: 6px 12px; white-space: nowrap; border-radius: 999px; font-size: 14px; font-weight: 800; border: 1.5px solid #E0457B; color: #E0457B; }
     .rbp-pick .rbp-amei-btn[aria-pressed="true"] { background: #E0457B; color: #fff; }
     /* AMEI: marca-página rosa com coração, no lugar das estrelas */
     html .rbp-etq.is-amei { background: linear-gradient(#FF8FB1, #E0457B); color: #fff; } .rbp-etq.is-amei i { font-style: normal; background: none; color: #fff; -webkit-background-clip: border-box; background-clip: border-box; }
     .rb-amei { color: #E0457B; font-weight: 800; letter-spacing: .04em; }
     /* ODIEI: o contrário do AMEI, marca-página cinza-escuro com coração partido, antes das estrelas */
-    .rbp-pick .rbp-odiei-btn { align-self: center; margin-right: 8px; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; border: 1.5px solid #5B5F6B; color: #5B5F6B; }
+    .rbp-pick .rbp-odiei-btn { align-self: center; padding: 6px 12px; white-space: nowrap; border-radius: 999px; font-size: 14px; font-weight: 800; border: 1.5px solid #5B5F6B; color: #5B5F6B; }
     .rbp-pick .rbp-odiei-btn[aria-pressed="true"] { background: #3E424C; border-color: #3E424C; color: #fff; }
     html .rbp-etq.is-odiei { background: linear-gradient(#6B707C, #3E424C); color: #fff; } .rbp-etq.is-odiei i { font-style: normal; background: none; color: #fff; -webkit-background-clip: border-box; background-clip: border-box; }
     .rb-odiei { color: #5B5F6B; font-weight: 800; letter-spacing: .04em; } [data-theme="dark"] .rb-odiei, [data-theme="dark"] .rbp-pick .rbp-odiei-btn:not([aria-pressed="true"]) { color: #A9AEBA; border-color: #A9AEBA; }

@@ -1179,8 +1179,8 @@
       dlg.setAttribute('aria-labelledby', 'rbpDlgTitle');
       dlg.innerHTML = `<form method="dialog">
         <header><div id="rbpDlgCover"></div><div><h3 id="rbpDlgTitle"></h3><p id="rbpDlgAuthor"></p></div></header>
-        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value=""><button type="button" class="rbp-odiei-btn" data-odiei aria-pressed="false">💔 ODIEI</button>${[1, 2, 3, 4, 5].map(n =>
-          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}<button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>
+        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value=""><button type="button" class="rbp-odiei-btn" data-odiei aria-pressed="false">💔 ODIEI</button><span class="rbp-pick-stars">${[1, 2, 3, 4, 5].map(n =>
+          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</span><button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>
         <textarea name="body" maxlength="2000" placeholder="Resenha opcional: o que você achou do livro? Personagens, final, o que ficou com você…" aria-label="Sua resenha (opcional)"></textarea>
         <span class="rbp-count" id="rbpDlgCount">0/2000</span>
         <label class="rbf-share"><input type="checkbox" name="share"> Postar no feed</label>
@@ -2310,8 +2310,8 @@
           <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
         ${reading ? `<label><span class="rbp-flabel">${isEbook(b) ? 'Quantos % você já leu' : 'Página em que você está'}</span>
           <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0"${isEbook(b) ? ' max="100"' : ''} step="1" value="${isEbook(b) ? pctOf(b.currentPage || 0, b.pages) : b.currentPage || 0}"></span></label>` : ''}
-        ${rateOn ? `<fieldset class="rbp-pick" data-rate><legend>Sua nota <span data-rate-l></span></legend><input type="hidden" name="rate" value="${rate0}"><button type="button" class="rbp-odiei-btn" data-odiei aria-pressed="false">💔 ODIEI</button>${[1, 2, 3, 4, 5].map(n =>
-          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}<button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>` : ''}
+        ${rateOn ? `<fieldset class="rbp-pick" data-rate><legend>Sua nota <span data-rate-l></span></legend><input type="hidden" name="rate" value="${rate0}"><button type="button" class="rbp-odiei-btn" data-odiei aria-pressed="false">💔 ODIEI</button><span class="rbp-pick-stars">${[1, 2, 3, 4, 5].map(n =>
+          `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</span><button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>` : ''}
         ${read ? [['start', 'Começou em', b.start], ['end', 'Terminou em', b.date]].map(([n, t, v]) => `<label><span class="rbp-flabel">${t}</span>
           <span class="rbp-input"><input name="${n}" type="date" max="${todayIso}" value="${iso(v)}"></span></label>`).join('') : ''}
       </div>
