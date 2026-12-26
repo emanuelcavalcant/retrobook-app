@@ -528,6 +528,7 @@
           try { await window.rbShelvesCall({ action: 'remove', shelfId: b.shelfId, key: b.key }); window.rbToast?.(`“${b.title}” saiu de Abandonados`); } catch (ex) { window.rbToast?.(ex.message); }
         }
       });
+      window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
       if (b.pages || !window.rbSearchBooks) return;
       const plain = x => bookKey({ title: String(x || '').replace(/\s*[(:].*$/, '') });
       window.rbSearchBooks(`${b.title} ${b.author || ''}`.trim()).then(list => {
@@ -2051,6 +2052,7 @@
           catch (ex) { window.rbToast?.(ex.message); }
         }
       });
+      window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
     });
   }
   // Livro no perfil de outra pessoa: só ver e guardar em Quero ler. As datas só vêm do servidor para quem segue a pessoa. Livro de estante não traz páginas nem gênero: busca na hora.
@@ -2067,6 +2069,7 @@
         if (!e.target.closest('[data-want]')) return;
         d.close(); window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.coverUrl || '' }, 'want');
       });
+      window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
       if ((b.pages && b.genre) || !window.rbSearchBooks) return;
       const plain = s => bookKey({ title: String(s || '').replace(/\s*[(:].*$/, '') });
       window.rbSearchBooks(`${b.title} ${b.author || ''}`.trim()).then(list => {
@@ -2093,6 +2096,7 @@
       <div class="rbp-bk-lists" hidden><p class="rbp-flabel">Mover para</p>${[...(want || mine.some(s => s.kind === 'want') ? [] : [{ id: '', name: 'Quero ler', books: [] }]), ...mine.filter(s => s.id !== shelf.id)]
         .map(s => `<button type="button" class="rbf-btn" data-to="${s.id}"><span>${esc(s.name)}${s.private ? ' 🔒' : ''}</span><small>${fmt(s.books.length)}</small></button>`).join('')}<button type="button" class="rbf-btn" data-to="new">+ Nova lista</button></div>
     </div>`, d => {
+      window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
       d.addEventListener('click', async e => {
         if (e.target.closest('[data-edit]')) { // se ele também está na estante, edita o de lá (progresso e datas)
           d.close();

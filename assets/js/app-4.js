@@ -972,9 +972,9 @@
       <button type="button" class="rbp-x rbf-bk-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="rbf-bk-top">${cover(b)}<div class="rbf-bk-info"><h3>${esc(b.title)}</h3>${b.author ? `<p class="rbf-bk-au">${esc(b.author)}</p>` : ''}
         ${meta ? `<div class="rbf-bk-meta">${meta}</div>` : ''}${b.isbn ? `<p class="rbf-bk-isbn">ISBN ${esc(b.isbn)}</p>` : ''}</div></div>
-      ${b.desc ? `<p class="rbf-desc">${esc(b.desc.replace(/<[^>]+>/g, ''))}</p>` : ''}
       <div class="rbf-bk-acts"><button type="button" class="rbf-btn primary" data-act="add">Adicionar à biblioteca</button><button type="button" class="rbf-btn" data-act="want">Quero ler</button><button type="button" class="rbf-btn" data-act="story">Gerar story</button></div>
     </div>`, d => {
+      window.rbSynMount?.(d.querySelector('.rbf-bk-top'), b, b.desc);
       d.addEventListener('click', e => {
         const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
         d.close();

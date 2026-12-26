@@ -270,7 +270,6 @@
   const luckyBookAuthor = document.getElementById('luckyBookAuthor');
   const luckyBookSynopsis = document.getElementById('luckyBookSynopsis');
   const luckySynMore = document.getElementById('luckySynMore');
-  luckySynMore.addEventListener('click', () => { const open = luckyBookSynopsis.classList.toggle('is-aberta'); luckySynMore.textContent = open ? 'Ver menos' : 'Ver mais'; luckySynMore.setAttribute('aria-expanded', open); });
   let currentLuckyBook = null;
 
   const realShowcaseGrid = document.getElementById('realShowcaseGrid');
@@ -2223,6 +2222,33 @@ function getTodayFormatted() {
     document.querySelectorAll('.mn-cartas, .mn-zoom').forEach(el => el.replaceChildren(...books.map(b => { const c = newCard(); setCover(c, b); return c; })));
   };
 
+  // A primeira sinopse da lista que está em português (sem HTML); '' se nenhuma está.
+  const ptSynopsis = list => list.map(x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).find(t => (t.match(/(?<!\p{L})(que|uma?|não|com|para|dos?|das?|seu|sua|é|em)(?!\p{L})/giu) || []).length > 3) || '';
+  // Sinopse de qualquer livro (pop-ups das estantes, listas, busca): as mesmas fontes do sorteio, guardada por livro.
+  const synCache = new Map();
+  window.rbSynopsis = (b, known) => {
+    const isbn = String(b.isbn13 || b.isbn || b.isbn10 || '').replace(/[^0-9X]/gi, ''), k = `${isbn}|${b.title}|${b.author || ''}`.toLowerCase();
+    if (!synCache.has(k)) synCache.set(k, Promise.all([
+      isbn ? tryBrasilAPI(isbn).catch(() => null) : null,
+      fetch(`/api/gbooks?b=${encodeURIComponent([isbn, b.title, b.author || ''].map(x => String(x).replace(/\|/g, ' ')).join('|'))}`).then(r => r.json()).catch(() => null)
+    ]).then(([cbl, gb]) => ptSynopsis([known, cbl?.synopsis, ...(gb?.books?.[0]?.text || '').split(' | ')])));
+    return synCache.get(k);
+  };
+  // Põe a sinopse depois de `after` quando ela chega, presa em 4 linhas, com Ver mais só quando não cabe.
+  let synN = 0;
+  window.rbSynMount = (after, b, known) => window.rbSynopsis(b, known).then(text => {
+    if (!text || !after.isConnected) return;
+    const p = document.createElement('p'), btn = document.createElement('button');
+    p.className = 'rb-syn'; p.id = `rbSyn${++synN}`; p.textContent = text;
+    btn.type = 'button'; btn.className = 'lucky-mais'; btn.setAttribute('aria-controls', p.id); btn.setAttribute('aria-expanded', 'false'); btn.textContent = 'Ver mais';
+    after.after(p, btn); btn.hidden = p.scrollHeight <= p.clientHeight + 1;
+  });
+  // Ver mais / Ver menos de todas as sinopses (sorteio e pop-ups).
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.lucky-mais'), p = btn && document.getElementById(btn.getAttribute('aria-controls')); if (!p) return;
+    const open = p.classList.toggle('is-aberta'); btn.textContent = open ? 'Ver menos' : 'Ver mais'; btn.setAttribute('aria-expanded', open);
+  });
+
   // Busca dados do livro sorteado aceitando só fontes que descrevem o MESMO livro do catálogo
   async function fetchLuckyData(chosen) {
     // A sinopse do catálogo costuma vir em inglês: procura a brasileira por até 3,5 segundos; sem nenhuma em português, fica sem.
@@ -2230,7 +2256,7 @@ function getTodayFormatted() {
     const google = fetch(`/api/gbooks?b=${encodeURIComponent([chosen.isbn, chosen.title, chosen.author].map(x => x.replace(/\|/g, ' ')).join('|'))}`).then(r => r.json());
     const [img, cbl, gb] = await Promise.all([loadCorsImage(chosen.cover), soon(tryBrasilAPI(chosen.isbn)), soon(google)]);
     const alt = img ? null : await findCoverByTitleFallback(chosen.title, chosen.author);
-    const text = [cbl?.synopsis, ...(gb?.books?.[0]?.text || '').split(' | '), chosen.synopsis].map(x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).find(t => (t.match(/(?<!\p{L})(que|uma?|não|com|para|dos?|das?|seu|sua|é|em)(?!\p{L})/giu) || []).length > 3) || '';
+    const text = ptSynopsis([cbl?.synopsis, ...(gb?.books?.[0]?.text || '').split(' | '), chosen.synopsis]);
     return {
       pages: chosen.pages || cbl?.pages || 0, genre: chosen.genre, synopsis: text,
       coverUrl: img ? chosen.cover : alt?.coverUrl || '', coverImg: img || alt?.coverImg || null, source: 'Hardcover'
