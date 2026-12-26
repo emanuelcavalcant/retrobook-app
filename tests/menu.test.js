@@ -8,9 +8,9 @@ const page = read('index.html');
 const items = cls => [...page.matchAll(new RegExp(`<button type="button" class="${cls}[^"]*" data-view="(\\w+)"([^>]*)>`, 'g'))].map(([, view, rest]) => ({ view, rest }));
 const shown = (cls, off) => items(cls).filter(i => !/ hidden/.test(i.rest) && !i.rest.includes(off)).map(i => i.view);
 
-test('com login: Feed, Menu, Foco e Perfil; sem login: Início, Estúdio, Perfil e Sobre', () => {
+test('com login: Feed, Clube, Menu, Foco e Perfil; sem login: Início, Estúdio, Perfil e Sobre', () => {
   for (const cls of ['app-nav-item', 'mtb-btn']) {
-    assert.deepEqual(shown(cls, 'data-guest-only'), ['feed', 'menu', 'focus', 'about']);
+    assert.deepEqual(shown(cls, 'data-guest-only'), ['feed', 'club', 'menu', 'focus', 'about']);
     assert.deepEqual(shown(cls, 'data-member-only'), ['home', 'studio', 'about', 'sobre']);
   }
 });

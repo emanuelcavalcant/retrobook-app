@@ -18,7 +18,8 @@
 
   const letter = c => esc([...c.name][0].toUpperCase());
   const people = n => `${Number(n).toLocaleString('pt-BR')} ${n === 1 ? 'membro' : 'membros'}`;
-  const top = (title, extra = '') => `<div class="cb-topo"><button type="button" data-back aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 tabindex="-1">${esc(title)}</h1>${extra}</div>`;
+  // A tela inicial do Clube é uma aba da barra: sem seta de voltar.
+  const top = (title, extra = '') => `<div class="cb-topo">${at.t === 'home' ? '' : `<button type="button" data-back aria-label="Voltar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>`}<h1 tabindex="-1">${esc(title)}</h1>${extra}</div>`;
   const preset = c => c?.banner?.startsWith('preset:') ? ` preset-${esc(c.banner.slice(7))}` : '';
   const card = (c, button, link) => `<article class="rbp-head cb-card${c.joined || !c.id ? ' is-meu' : ''}">${link ? `<button type="button" class="cb-abre" data-open="${c.id}" aria-label="Ver ${esc(c.name)}"></button>` : ''}
     <div class="rbp-banner${preset(c)}">${c.cover && !preset(c) ? `<img ${c.banner === 'img' ? 'class="own" ' : ''}src="${esc(c.cover)}" alt="" referrerpolicy="no-referrer">` : ''}</div>

@@ -2712,6 +2712,9 @@
       .mn-estudio { min-height: calc(var(--a) * .47 - 7px); padding: 20px 28px; border-radius: 40px; } .mn-estudio strong { font-size: 1.75rem; } .mn-est-txt { font-size: 15px; } .mn-est-bt { margin-top: 26px; padding: 16px 24px; }
       .mn-clube { position: sticky; top: 104px; min-height: var(--a); padding: 40px; border-radius: 40px; } .mn-clube strong { font-size: clamp(2.1rem, 3.8vw, 3.2rem); } .mn-clube-txt { max-width: 42%; margin-top: 14px; font-size: 17px; } .mn-clube-bt { margin-top: 28px; padding: 19px 28px; font-size: 17px; } .mn-papo { right: 28px; width: 48%; }
     }
+    /* Menu sem o Clube (ele foi para a barra): no celular os dois cartões dividem a tela; no computador o Livros fica na coluna grande. */
+    @media (max-width: 960px) { #viewMenu .mn { --h: calc((100svh - 182px - env(safe-area-inset-bottom, 0px)) / 2); } }
+    @media (min-width: 961px) { #viewMenu .mn-lado { display: contents; } #viewMenu .mn-livro { order: -1; } #viewMenu .mn-leque { width: min(34%, 190px); } #viewMenu .mn-estudio { position: sticky; top: 104px; min-height: calc(var(--a) * .53 - 7px); } }
     @media (min-width: 961px) and (max-height: 800px) { .mn-mesa { --w: 122px; height: 192px; } .mn-dentro { padding: 16px 20px; } .mn-dentro .lucky-synopsis { -webkit-line-clamp: 2; } }
 
     /* Início: apresentação do site (ht-) */
@@ -3085,11 +3088,15 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span class="nav-item-text">Feed</span>
       </button>
+      <button type="button" class="app-nav-item" data-view="club" data-member-only>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2zM22 5.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg>
+        <span class="nav-item-text">Clube do Livro</span>
+      </button>
       <button type="button" class="app-nav-item" data-view="menu" data-member-only>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
         <span class="nav-item-text">Menu</span>
       </button>
-      <!-- Livros e Clube ficam dentro do Menu; os botões continuam aqui, escondidos, porque o app-2 e o app-4 navegam por eles -->
+      <!-- Livros fica dentro do Menu; o botão continua aqui, escondido, porque o app-2 e o app-4 navegam por ele -->
       <button type="button" class="app-nav-item" data-view="books" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
         <span class="nav-item-text">Livros</span>
@@ -3101,10 +3108,6 @@
       <button type="button" class="app-nav-item is-active" data-view="home" data-guest-only>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
         <span class="nav-item-text">Início</span>
-      </button>
-      <button type="button" class="app-nav-item" data-view="club" hidden>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2zM22 5.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg>
-        <span class="nav-item-text">Clube do Livro</span>
       </button>
       <button type="button" class="app-nav-item" data-view="studio" data-guest-only>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="9" y1="3" x2="9" y2="21"/><path d="M14 9h4"/><path d="M14 14h4"/></svg>
@@ -3200,21 +3203,9 @@
            =============================================================== -->
       <section class="app-view hidden" id="viewFocus"><div class="cb-topo"><h1>Foco</h1></div><div id="focusRoot" class="rbp-fa-root"></div></section>
 
-      <!-- MENU (só com login): Clube do Livro, Estúdio e buscar ou sortear um livro -->
+      <!-- MENU (só com login): Estúdio e buscar ou sortear um livro (o Clube do Livro está na barra) -->
       <section class="app-view hidden" id="viewMenu" aria-label="Menu">
         <div class="mn">
-          <button type="button" class="mn-clube" data-goto="club">
-            <span class="mn-papo" aria-hidden="true"><svg viewBox="0 0 200 200">
-              <defs><linearGradient id="mnLivro" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" class="mn-luz"/></linearGradient></defs>
-              <g transform="rotate(-8 100 104)"><rect x="50" y="32" width="100" height="142" rx="16" fill="url(#mnLivro)" stroke="#fff" stroke-width="2"/><path class="mn-cor" opacity=".2" d="M66 33V173A16 16 0 0 1 51 158V48A16 16 0 0 1 66 33Z"/><g class="mn-cor" opacity=".38"><rect x="80" y="96" width="50" height="8" rx="4"/><rect x="80" y="112" width="34" height="8" rx="4"/></g><path d="M116 32H134V66L125 58.500 116 66Z" fill="#0E0B0A"/></g>
-              <g><path d="M24 34H96A21 21 0 0 1 96 76H10A7 7 0 0 1 3 69V55A21 21 0 0 1 24 34Z" fill="#fff"/><path class="mn-cor mn-estrelas" d="M25.0 48.0L27.1 52.2L31.7 52.8L28.3 56.1L29.1 60.7L25.0 58.5L20.9 60.7L21.7 56.1L18.3 52.8L22.9 52.2ZM42.5 48.0L44.6 52.2L49.2 52.8L45.8 56.1L46.6 60.7L42.5 58.5L38.4 60.7L39.2 56.1L35.8 52.8L40.4 52.2ZM60.0 48.0L62.1 52.2L66.7 52.8L63.3 56.1L64.1 60.7L60.0 58.5L55.9 60.7L56.7 56.1L53.3 52.8L57.9 52.2ZM77.5 48.0L79.6 52.2L84.2 52.8L80.8 56.1L81.6 60.7L77.5 58.5L73.4 60.7L74.2 56.1L70.8 52.8L75.4 52.2ZM95.0 48.0L97.1 52.2L101.7 52.8L98.3 56.1L99.1 60.7L95.0 58.5L90.9 60.7L91.7 56.1L88.3 52.8L92.9 52.2Z"/></g>
-              <g><path d="M117 122H168A23 23 0 0 1 191 145V160A8 8 0 0 1 183 168H117A23 23 0 0 1 117 122Z" fill="#0E0B0A"/><g fill="#fff"><circle class="mn-dig" cx="124" cy="145" r="5.500"/><circle class="mn-dig" cx="142.500" cy="145" r="5.500"/><circle class="mn-dig" cx="161" cy="145" r="5.500"/></g></g>
-              <g><circle cx="168" cy="82" r="22" fill="#fff"/><path class="mn-cor" d="M168 93.500C153 84 156 72.500 162.800 72.500 165.600 72.500 167.300 74.200 168 76 168.700 74.200 170.400 72.500 173.200 72.500 180 72.500 183 84 168 93.500Z"/></g>
-            </svg></span>
-            <strong>Clube <br>do Livro</strong>
-            <span class="mn-clube-txt">Leia junto e converse sobre o livro com outros leitores</span>
-            <span class="mn-clube-bt">Conhecer o Clube</span>
-          </button>
           <div class="mn-lado">
           <button type="button" class="mn-estudio" data-goto="studio">
             <span class="mn-story" aria-hidden="true"><span class="mn-story-tela"><span></span></span></span>
@@ -3969,6 +3960,10 @@
   <button type="button" class="mtb-btn" data-view="feed" aria-label="Feed" data-member-only>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
     <span>Feed</span>
+  </button>
+  <button type="button" class="mtb-btn" data-view="club" aria-label="Clube do Livro" data-member-only>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2zM22 5.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg>
+    <span>Clube</span>
   </button>
   <button type="button" class="mtb-btn" data-view="menu" aria-label="Menu" data-member-only>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>

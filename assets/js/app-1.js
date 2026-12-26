@@ -414,8 +414,8 @@
   // =========================================================================
   // NAVEGAÇÃO DO APP SHELL (SIDEBAR, TOPBAR & MOBILE TAB BAR)
   // =========================================================================
-  // Com login, Estúdio e Clube ficam dentro do Menu: é ele que acende na barra.
-  const navKey = () => document.body.classList.contains('is-member') && ['studio', 'club'].includes(state.activeView) ? 'menu' : state.activeView;
+  // Com login, o Estúdio fica dentro do Menu: é ele que acende na barra. O Clube tem botão próprio.
+  const navKey = () => document.body.classList.contains('is-member') && state.activeView === 'studio' ? 'menu' : state.activeView;
   const markNav = window.rbMarkNav = (instant = false) => {
     document.querySelectorAll('.app-nav-item[data-view], .mtb-btn[data-view]').forEach(btn => btn.classList.toggle('is-active', btn.dataset.view === navKey()));
     requestAnimationFrame(() => positionMobileTabIndicator(instant));
