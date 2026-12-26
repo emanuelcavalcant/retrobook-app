@@ -1748,7 +1748,6 @@
     return fresh ? streakOf(readingDays) : 0;
   }
   const streakScene = n => n ? [['streak', { streak: n }]] : [];
-  window.rbDayRead = () => { const n = markToday(); if (n) { renderProfile(); window.rbCelebrate(streakScene(n)); } };
   // Post de progresso; na última página vira "terminou um livro".
   const readingPost = (b, pages, cur) => ({ kind: 'reading', title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || (window.rbGenreOf && window.rbGenreOf(b.title)) || '',
     pct: Math.min(100, Math.round(cur / pages * 100)), body: cur === pages ? `${fmt(pages)} páginas lidas.` : isEbook(b) ? `${pctOf(cur, pages)}% do e-book.` : `Página ${cur} de ${pages}.` });

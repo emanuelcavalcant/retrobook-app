@@ -269,7 +269,7 @@ export async function onRequestPost({ request, env }) {
     `INSERT INTO posts (user_id, kind, book_title, book_author, book_cover, book_genre, rating, pct, body, extra, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${hasRoom('posts', user.id)} RETURNING id`
   ).bind(user.id, kind, title || null, author || null, cover || null, genre || null, rating, pct, body, extra, Date.now()).first();
   if (!r) return tooFast();
-  if (kind === 'reading' || kind === 'review') await env.DB.prepare('INSERT INTO reading_days (user_id, day) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(user.id, today()).run();
+  // Post (resenha, "está lendo") não conta dia de leitura: a sequência sobe só com Atualizar progresso e Foco (/api/books).
   return json({ ok: true, id: r.id });
 }
 

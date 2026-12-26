@@ -748,7 +748,6 @@
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível publicar.');
       } else await call('POST', '/api/posts', payload);
       toast('Publicado no feed');
-      if (payload.kind === 'review' || payload.kind === 'reading') window.rbDayRead?.(); // esses posts contam como dia de leitura
       tab = 'following'; sessionStorage.setItem('rb_feed_tab', tab); paintTabs(); reloadAll(); loadRings();
       return true;
     } catch (e) { toast(e.message); return false; }
