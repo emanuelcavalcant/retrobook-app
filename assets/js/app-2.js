@@ -448,6 +448,17 @@
     try { for (let i = 0; i < rows.length; i += 40) await api('/api/skoob', { posts: rows.slice(i, i + 40) }, 'POST'); }
     catch { window.rbToast?.('Alguns posts do Skoob não entraram. Importe o arquivo de novo: nada se repete.'); }
   }
+  // Histórico do Skoob: cada registro marca o dia como lido e soma as páginas avançadas desde o registro anterior do livro (o primeiro é só o ponto de partida).
+  async function importDays(list) {
+    const days = {};
+    for (const b of list) { let last = 0; for (const r of b.readLog || []) { days[r.date] = (days[r.date] || 0) + (last && r.page > last ? r.page - last : 0); last = Math.max(last, r.page); } }
+    const rows = Object.entries(days).map(([day, pages]) => ({ day, pages }));
+    if (!rows.length) return;
+    try {
+      const { days: added } = await api('/api/skoob', { days: rows.sort((a, b) => a.day < b.day ? -1 : 1).slice(-3000) }, 'POST'); // o servidor compara as sequências e fica com a maior
+      if (added) loadBookEdits();
+    } catch { window.rbToast?.('Os dias de leitura do Skoob não entraram. Importe o arquivo de novo: nada se repete.'); }
+  }
   // A página que veio no CSV vira o ponto de partida do livro na conta: sem ela, a próxima atualização não teria de onde contar as páginas.
   const pageKnown = new Set(); // livros com página no CSV: não pergunta "Em qual página você está?"
   async function importPages(list) {
@@ -473,6 +484,7 @@
       const now = known.get(aliases.get(k)); return now ? [{ ...b, title: now.title, author: now.author || '', src: b }] : [];
     });
     await importPages(list);
+    await importDays(list);
     if (withReviews) await importSkoobPosts(list);
     const reviewed = list.filter(b => b.title && (withReviews && b.review || b.fromSkoob && b.status === 'read' && half(b.rating))).map(b => withReviews ? b : { ...b, review: '' });
     if (reviewed.length) await importReviews(reviewed);
@@ -2732,6 +2744,12 @@
     while (set.has(key(d))) { n++; d.setDate(d.getDate() - 1); }
     return n;
   }
+  // Maior número de dias seguidos da lista (AAAA-MM-DD).
+  function bestRun(days) {
+    let best = 0, run = 0, prev = null;
+    for (const t of [...new Set(days)].map(d => Date.parse(d) / 864e5).sort((a, b) => a - b)) { run = t === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = t; }
+    return best;
+  }
   // "Harry Potter and the Goblet of Fire (Harry Potter, #4)" -> "Harry Potter"
   const seriesOf = t => (/\(([^()#]+?),?\s*#\s*[\d.]+\)\s*$/.exec(t || '') || [])[1]?.trim() || '';
   const dateOf = s => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
@@ -2869,15 +2887,17 @@
       const now = new Date(), y = Number(statsYear);
       const start = statsYear === 'all' ? dates[0] : new Date(y, 0, 1);
       const end = statsYear === 'all' ? now : (y === now.getFullYear() ? now : new Date(y, 11, 31));
-      const span = Math.max(1, Math.round((end - start) / 864e5) + 1), every = span / done.length;
+      const span = Math.max(1, Math.round((end - start) / 864e5) + 1), every = span / done.length, perDay = Math.round(done.reduce((s, b) => s + (b.pages || 0), 0) / span);
       const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
       pace = card('Ritmo', `${T('Você', first())} lê um livro a cada <em>${num(every < 10 ? every : Math.round(every), n1(every < 10 ? every : Math.round(every)))} ${every === 1 ? 'dia' : 'dias'}</em>`,
-        `<p class="rbp-sub">Isso dá cerca de <b>${n1(30.44 / every)}</b> por mês e <b>${n1(365 / every)}</b> por ano.</p>`);
+        `<p class="rbp-sub">Isso dá cerca de <b>${n1(30.44 / every)}</b> por mês e <b>${n1(365 / every)}</b> por ano.${perDay ? `<br><b>${fmt(perDay)}</b> ${perDay === 1 ? 'página por dia' : 'páginas por dia'}` : ''}</p>`);
     }
+    const record = bestRun((other ? other.days : readingDays).filter(d => statsYear === 'all' || d.startsWith(statsYear)));
     const streakCard = card('Sequência', streak ? `${T('Você', first())} está há <em>${num(streak)} ${streak === 1 ? 'dia' : 'dias'}</em> lendo sem parar` : T('Sua sequência começa hoje', 'Nenhuma sequência ativa agora'),
-      `<p class="rbp-sub">${streak ? T('Conta cada dia em que você atualiza a página da sua leitura atual.', 'Conta cada dia em que a página da leitura atual foi atualizada.') : T('Atualize a página em que você está todo dia para manter a sequência.', 'A sequência conta os dias seguidos com a página da leitura atualizada.')}</p>`);
+      `<p class="rbp-sub">${streak ? T('Conta cada dia em que você atualiza a página da sua leitura atual.', 'Conta cada dia em que a página da leitura atual foi atualizada.') : T('Atualize a página em que você está todo dia para manter a sequência.', 'A sequência conta os dias seguidos com a página da leitura atualizada.')}${record > Math.max(1, streak) ? `<br>Recorde: ${record} dias seguidos` : ''}</p>`);
+    const pastStreak = record > 1 ? card('Sequência', `<em>${record} dias seguidos</em>`, `<p class="rbp-sub">A maior sequência de leitura de ${statsYear}.</p>`) : '';
     const isNow = statsYear === 'all' || Number(statsYear) === new Date().getFullYear(); // sequência, semana e dias do mês são de agora: não entram nos anos passados
-    const group = { pace: isNow ? `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages) : pace, taste: '', best: '', shelf: '' }; let dropped = '';
+    const group = { pace: isNow ? `<div class="rbp-grid2">${streakCard}${pace}</div>` + weekCard(other ? other.dayPages : dayPages) : pastStreak && pace ? `<div class="rbp-grid2">${pastStreak}${pace}</div>` : pastStreak + pace, taste: '', best: '', shelf: '' }; let dropped = '';
 
     const pages = done.reduce((s, b) => s + b.pages, 0), now = books.filter(b => b.status === 'reading').length;
     const withPages = done.filter(b => b.pages > 0);
@@ -2979,7 +2999,7 @@
   // Livros do seu perfil: os do CSV aberto neste aparelho ou, sem CSV, a cópia salva na conta (com as páginas corrigidas).
   // Importar um CSV junta com o que já está na conta, livro a livro, e fica a informação mais nova:
   // lido ganha de lendo, a página mais adiantada fica, e o que só está na conta (registrado à mão, terminado aqui) continua.
-  // Sequência e páginas por dia ficam guardadas à parte na conta e não mudam com a importação.
+  // Sequência e páginas por dia ficam guardadas à parte na conta; só o arquivo do Skoob acrescenta dias (importDays).
   let mergeBase = null;
   function mergeShelf(csv, base) {
     const byKey = new Map(base.map(b => [bookKey(b), b])), seen = new Set();

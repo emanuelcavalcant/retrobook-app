@@ -956,6 +956,11 @@ function getTodayFormatted() {
     let list; try { list = JSON.parse(raw); } catch { return []; }
     return (Array.isArray(list) ? list : []).filter(p => p && p.id && p.texto && p.data).map(p => ({ id: String(p.id), kind: p.tipo === 'citacao' ? 'citation' : 'talk', page: p.pagina || null, body: cleanReview(p.texto).text, date: String(p.data).split('/').reverse().join('-') }));
   }
+  // Dias de leitura do histórico do Skoob, do mais antigo para o mais novo: [{date, page}].
+  function parseSkoobDays(raw) {
+    let list; try { list = JSON.parse(raw); } catch { return []; }
+    return (Array.isArray(list) ? list : []).filter(p => p && p.tipo === 'historico' && p.data).map(p => ({ date: String(p.data).split('/').reverse().join('-'), page: p.pagina || 0 }));
+  }
   function parseDateFlexible(str) {
     if (!str) return null;
     const raw = str.trim(); if (!raw) return null;
@@ -1045,7 +1050,7 @@ function getTodayFormatted() {
         year: eff ? eff.year : null, month: eff ? eff.month : 0, dayOfWeek: eff ? eff.dayOfWeek : null,
         startDateFormatted, dateFormatted,
         review: review.text, reviewCut: review.cut, reviewDate: parseDateFlexible(get(cm.reviewDate ?? -1))?.formatted || '',
-        fromSkoob: cm.skoobPosts >= 0, posts: parseSkoobPosts(get(cm.skoobPosts ?? -1))
+        fromSkoob: cm.skoobPosts >= 0, posts: parseSkoobPosts(get(cm.skoobPosts ?? -1)), readLog: parseSkoobDays(get(cm.skoobPosts ?? -1))
       });
     }
     return list;
