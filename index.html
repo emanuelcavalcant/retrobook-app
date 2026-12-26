@@ -520,6 +520,7 @@
     .rbp-reading p { margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
     .rbp-reading .rbp-pages { margin: 4px 0 10px; font-size: 12.5px; }
     /* Ao vivo: o timer do Foco está correndo. O verde segue o modo claro ou escuro; o tempo fica na cor de destaque. */
+    .rb-tema-fade::view-transition-old(root), .rb-tema-fade::view-transition-new(root) { animation-duration: .7s; animation-timing-function: ease; } /* cores do perfil de outra pessoa entrando/saindo (rbSyncTheme) */
     :root { --live: #1F9D55; } :root[data-theme="dark"] { --live: #5FD38D; }
     .rbp-live { display: inline-flex; align-items: center; gap: 7px; color: var(--live); }
     .rbp-live i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: rbp-live 1.6s ease-out infinite; }

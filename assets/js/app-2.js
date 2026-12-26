@@ -40,7 +40,11 @@
   window.rbSyncTheme = () => {
     const t = (document.body.dataset.view === 'about' && other?.theme) || null;
     if (t === (window.rbVisitTheme || null)) return;
-    window.rbVisitTheme = t; window.rbApplyTheme();
+    window.rbVisitTheme = t;
+    // A troca de cores some devagar (cross-fade da página inteira), sem o corte seco; sem View Transitions ou com movimento reduzido, troca na hora.
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return window.rbApplyTheme();
+    const d = document.documentElement; d.classList.add('rb-tema-fade');
+    document.startViewTransition(() => window.rbApplyTheme()).finished.finally(() => d.classList.remove('rb-tema-fade'));
   };
 
   // shortcut: Google bloqueia login dentro do WebView do APK; no app mostramos um aviso até ter navegador externo + deep link.
