@@ -15,6 +15,8 @@
   const tapRate = (e, btn) => { const n = Number(btn.dataset.n), r = btn.getBoundingClientRect(); return e.detail && e.clientX < r.left + r.width * 0.6 ? n - 0.5 : n; };
   // AMEI: acima das 5 estrelas. A nota continua 5 (médias e estatísticas iguais) e o livro da estante ganha loved: true.
   const amei = b => Boolean(b?.loved) && half(b.rating) >= 5;
+  // ODIEI: abaixo de meia estrela. A nota fica 0,5 (a menor que existe, e é assim que entra nas médias) e o livro ganha hated: true.
+  const odiei = b => Boolean(b?.hated) && half(b.rating) > 0 && half(b.rating) <= 0.5;
   const paintStars = (btns, v) => btns.forEach((x, i) => { x.classList.toggle('on', i + 1 <= v); x.classList.toggle('half', v === i + 0.5); });
   const openFocusView = () => document.querySelector('.app-nav-item[data-view="focus"]')?.click();
   const openProfile = () => document.querySelector('.app-nav-item[data-view="about"]')?.click();
@@ -288,7 +290,7 @@
     if (top.length || (read.length && !other)) {
       blocks.top = `<section class="rbp-card"><div class="rbp-top-head"><div><p class="rbp-label">Top 3 livros</p><h3 class="rbp-title">${!top.length ? 'Escolha seus livros favoritos' : picked ? T('Seus livros favoritos', `Livros favoritos de ${first()}`) : T('Suas leituras mais bem avaliadas', 'Leituras mais bem avaliadas')}</h3></div>
         ${other ? '' : `<button type="button" class="rbp-chipbtn" data-rbp-action="edit-top">${top.length ? 'Editar' : 'Escolher'}</button>`}</div>
-        ${top.length ? `<div class="rbp-shelf rbp-estante rbp-top3">${top.map((b, i) => `<button type="button" class="rbp-shelf-btn" data-key="${esc(bookKey(b))}" title="${esc(b.title)}">${amei(b) ? '<span class="rbp-etq is-stars is-amei" role="img" aria-label="AMEI">♥ AMEI</span>' : b.rating > 0 ? `<span class="rbp-etq is-stars" role="img" aria-label="Nota ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} de 5"><i style="--nota:${Math.min(100, b.rating * 20)}%">★★★★★</i></span>` : ''}${cover(b)}<span class="rbp-plq">${i + 1}º</span></button>`).join('')}</div>` : ''}</section>`;
+        ${top.length ? `<div class="rbp-shelf rbp-estante rbp-top3">${top.map((b, i) => `<button type="button" class="rbp-shelf-btn" data-key="${esc(bookKey(b))}" title="${esc(b.title)}">${amei(b) ? '<span class="rbp-etq is-stars is-amei" role="img" aria-label="AMEI">♥ AMEI</span>' : odiei(b) ? '<span class="rbp-etq is-stars is-odiei" role="img" aria-label="ODIEI">💔 ODIEI</span>' : b.rating > 0 ? `<span class="rbp-etq is-stars" role="img" aria-label="Nota ${b.rating.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} de 5"><i style="--nota:${Math.min(100, b.rating * 20)}%">★★★★★</i></span>` : ''}${cover(b)}<span class="rbp-plq">${i + 1}º</span></button>`).join('')}</div>` : ''}</section>`;
     }
     // Card dos lidos com a chave Lidos | Meus livros: Meus livros junta os lidos, o que está lendo e os que a pessoa tem e ainda não leu.
     const mine = minePanel(read, reading), view = readView || (books.length ? 'read' : 'mine'); // só com não lidos, abre direto em Meus livros
@@ -465,9 +467,9 @@
     return ownedList;
   }
   // Etiqueta dos lidos em Meus livros: "Lido - 4,5 ★" ou, sem nota, só "Lido".
-  const readTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="Lido, AMEI">Lido <i>♥</i></span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Lido, nota ${fmtRate(b.rating)} de 5">Lido - ${fmtRate(b.rating)} <i>★</i></span>` : '<span class="rbp-etq">Lido</span>';
+  const readTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="Lido, AMEI">Lido <i>♥</i></span>' : odiei(b) ? '<span class="rbp-etq is-odiei" role="img" aria-label="Lido, ODIEI">Lido <i>💔</i></span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Lido, nota ${fmtRate(b.rating)} de 5">Lido - ${fmtRate(b.rating)} <i>★</i></span>` : '<span class="rbp-etq">Lido</span>';
   // Na aba Lidos o "Lido" sobra: o marca-página traz só a nota (ou o AMEI); sem nota, nada.
-  const rateTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="AMEI"><i>♥</i> AMEI</span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Nota ${fmtRate(b.rating)} de 5">${fmtRate(b.rating)} <i>★</i></span>` : '';
+  const rateTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="AMEI"><i>♥</i> AMEI</span>' : odiei(b) ? '<span class="rbp-etq is-odiei" role="img" aria-label="ODIEI"><i>💔</i> ODIEI</span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Nota ${fmtRate(b.rating)} de 5">${fmtRate(b.rating)} <i>★</i></span>` : '';
   function minePanel(read, reading) {
     ownedUnread(read, reading);
     // Ordem: lendo, depois os não lidos, depois os lidos do mais recente ao mais antigo.
@@ -1074,8 +1076,8 @@
   }
 
   const bookKey = b => `${b.title}::${b.author || ''}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
-  const starsHtml = (r, loved) => loved && half(r) >= 5 ? '<span class="stars rb-amei" aria-label="AMEI">♥ AMEI</span>' : `<span class="stars" aria-label="${fmtRate(r)} de 5 estrelas">${window.rbStarText(r)}</span>`;
-  const lovedIn = (read, k) => read.some(b => bookKey(b) === k && b.loved);
+  const starsHtml = (r, loved, hated) => loved && half(r) >= 5 ? '<span class="stars rb-amei" aria-label="AMEI">♥ AMEI</span>' : hated && half(r) <= 0.5 ? '<span class="stars rb-odiei" aria-label="ODIEI">💔 ODIEI</span>' : `<span class="stars" aria-label="${fmtRate(r)} de 5 estrelas">${window.rbStarText(r)}</span>`;
+  const lovedIn = (read, k, f = 'loved') => read.some(b => bookKey(b) === k && b[f]);
 
   let reviewsLoading = false;
   async function loadReviews() {
@@ -1113,7 +1115,7 @@
       const list = [...other.reviews.values()];
       return list.length
         ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
-            <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating, lovedIn(read, r.bookKey))}
+            <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating, lovedIn(read, r.bookKey), lovedIn(read, r.bookKey, 'hated'))}
             ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
             <div class="meta"><span>${d}</span></div></div></article>`))
         : `<section class="rbp-card rbp-empty"><p class="rbp-label">Resenhas</p><h3 class="rbp-title">Nenhuma resenha ainda</h3><p class="rbp-sub">${first()} ainda não escreveu resenhas.</p></section>`;
@@ -1136,7 +1138,7 @@
       const written = list.filter(r => r.body).length, onlyStars = list.length - written;
       html += card('Suas avaliações', [written && `${written} ${written === 1 ? 'resenha escrita' : 'resenhas escritas'}`, onlyStars && `${onlyStars} ${onlyStars === 1 ? 'nota' : 'notas'} sem texto`].filter(Boolean).join(' • '),
         byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
-          <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating, lovedIn(read, r.bookKey))}
+          <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${starsHtml(r.rating, lovedIn(read, r.bookKey), lovedIn(read, r.bookKey, 'hated'))}
           ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
           <div class="meta"><span>${d}</span>
             <button type="button" data-rbp-action="edit" data-key="${esc(r.bookKey)}">${r.body ? 'Editar' : 'Escrever resenha'}</button>
@@ -1172,7 +1174,7 @@
       dlg.setAttribute('aria-labelledby', 'rbpDlgTitle');
       dlg.innerHTML = `<form method="dialog">
         <header><div id="rbpDlgCover"></div><div><h3 id="rbpDlgTitle"></h3><p id="rbpDlgAuthor"></p></div></header>
-        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value="">${[1, 2, 3, 4, 5].map(n =>
+        <fieldset class="rbp-pick" id="rbpDlgStars"><legend>Sua nota <span id="rbpDlgRate"></span></legend><input type="hidden" name="rating" value=""><button type="button" class="rbp-odiei-btn" data-odiei aria-pressed="false">💔 ODIEI</button>${[1, 2, 3, 4, 5].map(n =>
           `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}<button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>
         <textarea name="body" maxlength="2000" placeholder="Resenha opcional: o que você achou do livro? Personagens, final, o que ficou com você…" aria-label="Sua resenha (opcional)"></textarea>
         <span class="rbp-count" id="rbpDlgCount">0/2000</span>
@@ -1182,15 +1184,17 @@
       </form>`;
       document.body.appendChild(dlg);
       const form = dlg.querySelector('form'), stars = dlg.querySelector('#rbpDlgStars');
-      const heart = stars.querySelector('[data-amei]');
+      const heart = stars.querySelector('[data-amei]'), hate = stars.querySelector('[data-odiei]');
       const paint = () => {
-        const v = Number(form.rating.value || 0), on = v === 5 && dlg._loved;
-        paintStars(stars.querySelectorAll('[data-n]'), v); heart.setAttribute('aria-pressed', String(on)); heart.hidden = v !== 5; // AMEI só depois das 5 estrelas
-        $('rbpDlgRate').textContent = on ? '• AMEI' : v ? `• ${fmtRate(v)}` : '';
+        const v = Number(form.rating.value || 0), on = v === 5 && dlg._loved, off = v === 0.5 && dlg._hated;
+        paintStars(stars.querySelectorAll('[data-n]'), off ? 0 : v); heart.setAttribute('aria-pressed', String(on)); heart.hidden = v !== 5; // AMEI só depois das 5 estrelas
+        hate.setAttribute('aria-pressed', String(off)); // ODIEI fica antes da primeira estrela: abaixo de meia
+        $('rbpDlgRate').textContent = on ? '• AMEI' : off ? '• ODIEI' : v ? `• ${fmtRate(v)}` : '';
       };
       heart.addEventListener('click', () => { dlg._loved = !dlg._loved; paint(); });
+      hate.addEventListener('click', () => { const was = Number(form.rating.value) === 0.5 && dlg._hated; dlg._hated = !was; form.rating.value = was ? '' : '0.5'; paint(); dlg._label?.(); });
       dlg._paint = paint;
-      stars.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; form.rating.value = String(tapRate(e, b)); paint(); dlg._label?.(); });
+      stars.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; dlg._hated = false; form.rating.value = String(tapRate(e, b)); paint(); dlg._label?.(); });
       form.body.addEventListener('input', () => { $('rbpDlgCount').textContent = `${form.body.value.length}/2000`; dlg._label(); });
       $('rbpDlgCancel').addEventListener('click', () => dlg.close());
       form.addEventListener('submit', async e => {
@@ -1209,8 +1213,8 @@
             reviews = new Map([[payload.bookKey, { ...payload, createdAt: prev?.createdAt || updatedAt, updatedAt }], ...reviews]);
           }
           if (form.share.checked && window.rbPost) window.rbPost({ kind: 'review', title: payload.title, author: payload.author, cover: payload.coverUrl, genre: editing.genre || (window.rbGenreOf && window.rbGenreOf(payload.title)) || '', rating, body: payload.body });
-          const loved = rating === 5 && dlg._loved, lib = myBooks().find(x => bookKey(x) === payload.bookKey);
-          if (lib && Boolean(lib.loved) !== loved) await changeBook(payload.bookKey, { loved: loved || undefined });
+          const loved = rating === 5 && dlg._loved, hated = rating === 0.5 && dlg._hated, lib = myBooks().find(x => bookKey(x) === payload.bookKey);
+          if (lib && (Boolean(lib.loved) !== loved || Boolean(lib.hated) !== hated)) await changeBook(payload.bookKey, { loved: loved || undefined, hated: hated || undefined });
           dlg.close(); renderProfile(); window.rbSyncLibrary();
         } catch (ex) { err.textContent = ex.message || 'Não foi possível salvar. Verifique a internet e tente de novo.'; err.hidden = false; }
         finally { $('rbpDlgSave').disabled = false; }
@@ -1228,7 +1232,8 @@
     $('rbpDlgAuthor').textContent = book.author || '';
     form.reset();
     const start = existing?.rating || half(book.rating);
-    dlg._loved = Boolean(myBooks().find(x => bookKey(x) === editing.bookKey)?.loved);
+    const libBook = myBooks().find(x => bookKey(x) === editing.bookKey);
+    dlg._loved = Boolean(libBook?.loved); dlg._hated = Boolean(libBook?.hated);
     form.rating.value = start ? String(start) : ''; dlg._paint();
     form.body.value = existing?.body || '';
     form.share.checked = !existing;
@@ -2008,8 +2013,8 @@
   const readingNow = b => b.status === 'reading' && b.pct != null ? `<div class="rbp-bk-now"><p>${other ? `${first()} está lendo` : 'Você está lendo'}${b.currentPage && b.pages ? ` • ${isEbook(b) ? `${b.pct}% do e-book` : `página ${fmt(b.currentPage)} de ${fmt(b.pages)}`}` : ''}</p>
     <div class="rbp-row"><div class="rbp-bar" role="progressbar" aria-label="Progresso da leitura" aria-valuenow="${b.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.pct}%"></i></div><b>${b.pct}%</b></div></div>` : '';
   // Formato da leitura (livro físico ou e-book): fica no livro da estante de leituras e só aparece quando a pessoa abre o livro.
-  // Nota num <select> (Adicionar livro): ♥ AMEI no topo, acima de 5 estrelas, e o resto até 0,5. "amei" salva nota 5 e loved.
-  const RATE_OPTS = (cur, none = true) => [...(none ? [['0', 'Sem nota']] : []), ['amei', '♥ AMEI'], ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => [String(n), `${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}`])]
+  // Nota num <select> (Adicionar livro): ♥ AMEI no topo, acima de 5 estrelas, e 💔 ODIEI no fim, abaixo de meia. "amei" salva nota 5 e loved.
+  const RATE_OPTS = (cur, none = true) => [...(none ? [['0', 'Sem nota']] : []), ['amei', '♥ AMEI'], ...[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(n => [String(n), `${n.toLocaleString('pt-BR')} ${n > 1 ? 'estrelas' : 'estrela'}`]), ['odiei', '💔 ODIEI']]
     .map(([v, l]) => `<option value="${v}"${v === String(cur) ? ' selected' : ''}>${l}</option>`).join('');
   const FMT_SEG = (ebook, attrs = '') => `<div class="rbp-fmt"${attrs}><span class="rbp-flabel">Formato</span>
     <fieldset class="rbp-seg" style="grid-template-columns:1fr 1fr"><legend style="position:absolute;left:-9999px">Formato</legend>
@@ -2034,7 +2039,7 @@
       <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}
         <h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}
-        ${amei(b) ? '<div class="rbp-bk-stars rb-amei" aria-label="AMEI">♥ AMEI</div>' : stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
+        ${amei(b) ? '<div class="rbp-bk-stars rb-amei" aria-label="AMEI">♥ AMEI</div>' : odiei(b) ? '<div class="rbp-bk-stars rb-odiei" aria-label="ODIEI">💔 ODIEI</div>' : stars ? `<div class="rbp-bk-stars" aria-label="Nota ${fmtRate(stars)} de 5">${window.rbStarText(stars)}</div>` : ''}</div>
       ${readingNow(b)}${facts ? `<dl class="rbp-bk-facts">${facts}</dl>` : ''}
       ${other ? '' : b.status === 'read' ? '<button type="button" class="gf-pill rbp-bk-want" data-reread>Ler de novo</button>'
         : b.status !== 'reading' ? '' : b.past?.length ? '<button type="button" class="gf-apk-pill rbp-bk-want" data-unreread>Parar releitura</button>'
@@ -2281,7 +2286,7 @@
     const inLib = (reading || read) && myBooks().some(x => bookKey(x) === key); // o formato fica nos livros lidos e em leitura
     const iso = s => dateOf(s)?.toLocaleDateString('sv-SE') || '', todayIso = new Date().toLocaleDateString('sv-SE');
     let blob = null, reset = false, ed = null;
-    const rate0 = amei(b) ? 'amei' : String(half(b.rating)), rateOn = (read || b.past?.length) && myBooks().some(x => bookKey(x) === key); // livro já lido (ou relendo): estrelas e AMEI
+    const rate0 = amei(b) ? 'amei' : odiei(b) ? 'odiei' : String(half(b.rating)), rateOn = (read || b.past?.length) && myBooks().some(x => bookKey(x) === key); // livro já lido (ou relendo): estrelas e AMEI
     openDialog(`Editar ${b.title}`, `<form class="rbp-bked">
       <div class="rbp-dlg-head"><h3>Editar livro</h3>${X_BTN}</div>
       <div class="rbp-bked-book"><div data-prev>${cover(b)}</div>
@@ -2298,7 +2303,7 @@
           <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
         ${reading ? `<label><span class="rbp-flabel">${isEbook(b) ? 'Quantos % você já leu' : 'Página em que você está'}</span>
           <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0"${isEbook(b) ? ' max="100"' : ''} step="1" value="${isEbook(b) ? pctOf(b.currentPage || 0, b.pages) : b.currentPage || 0}"></span></label>` : ''}
-        ${rateOn ? `<fieldset class="rbp-pick" data-rate><legend>Sua nota <span data-rate-l></span></legend><input type="hidden" name="rate" value="${rate0}">${[1, 2, 3, 4, 5].map(n =>
+        ${rateOn ? `<fieldset class="rbp-pick" data-rate><legend>Sua nota <span data-rate-l></span></legend><input type="hidden" name="rate" value="${rate0}"><button type="button" class="rbp-odiei-btn" data-odiei aria-pressed="false">💔 ODIEI</button>${[1, 2, 3, 4, 5].map(n =>
           `<button type="button" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}<button type="button" class="rbp-amei-btn" data-amei aria-pressed="false">♥ AMEI</button></fieldset>` : ''}
         ${read ? [['start', 'Começou em', b.start], ['end', 'Terminou em', b.date]].map(([n, t, v]) => `<label><span class="rbp-flabel">${t}</span>
           <span class="rbp-input"><input name="${n}" type="date" max="${todayIso}" value="${iso(v)}"></span></label>`).join('') : ''}
@@ -2339,13 +2344,15 @@
       });
       const rateBox = d.querySelector('[data-rate]');
       if (rateBox) { // as mesmas estrelas da resenha: toque no meio vale meia; ♥ AMEI só aparece com 5
-        const paintRate = () => { const v = f.elements.rate.value, n = v === 'amei' ? 5 : Number(v), heart = rateBox.querySelector('[data-amei]');
+        const paintRate = () => { const v = f.elements.rate.value, n = v === 'amei' ? 5 : v === 'odiei' ? 0 : Number(v), heart = rateBox.querySelector('[data-amei]');
           paintStars(rateBox.querySelectorAll('[data-n]'), n); heart.hidden = n !== 5; heart.setAttribute('aria-pressed', String(v === 'amei'));
-          rateBox.querySelector('[data-rate-l]').textContent = v === 'amei' ? '• AMEI' : n ? `• ${fmtRate(n)}` : ''; };
+          rateBox.querySelector('[data-odiei]').setAttribute('aria-pressed', String(v === 'odiei'));
+          rateBox.querySelector('[data-rate-l]').textContent = v === 'amei' ? '• AMEI' : v === 'odiei' ? '• ODIEI' : n ? `• ${fmtRate(n)}` : ''; };
         rateBox.addEventListener('click', e => {
           const st = e.target.closest('[data-n]');
           if (st) f.elements.rate.value = String(tapRate(e, st));
           if (e.target.closest('[data-amei]')) f.elements.rate.value = f.elements.rate.value === 'amei' ? '5' : 'amei';
+          if (e.target.closest('[data-odiei]')) f.elements.rate.value = f.elements.rate.value === 'odiei' ? rate0.replace('odiei', '0') : 'odiei'; // tocar de novo desfaz
           paintRate();
         });
         paintRate();
@@ -2398,8 +2405,8 @@
           if (inLib && ebook !== (b.format === 'ebook')) await changeBook(k, { format: ebook ? 'ebook' : '' });
           const rate = f.elements.rate?.value;
           if (rate && rate !== rate0) { // nota nova: vale na avaliação (Resenhas) e no livro; AMEI = 5 + loved
-            const rv = rate === 'amei' ? 5 : Number(rate);
-            if (rv !== half(b.rating)) {
+            const rv = { amei: 5, odiei: 0.5 }[rate] ?? Number(rate);
+            if (rv && rv !== half(b.rating)) { // 0 = desfez o ODIEI sem nota antes: não apaga nada
               if (!reviews) await loadReviews();
               if (!reviews) throw new Error('Não foi possível abrir suas avaliações para trocar a nota. Tente de novo.');
               const old = reviews.get(k), payload = { bookKey: k, title: bk.title, author: bk.author || '', coverUrl: bk.coverUrl || '', rating: rv, body: old?.body || '' }; // a resenha escrita fica
@@ -2407,7 +2414,7 @@
               if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Não foi possível salvar a nota.');
               const { updatedAt } = await r.json(); reviews.set(k, { ...payload, createdAt: old?.createdAt || updatedAt, updatedAt });
             }
-            if (myBooks().some(x => bookKey(x) === k)) await changeBook(k, { rating: rv, loved: rate === 'amei' || undefined });
+            if (rv && myBooks().some(x => bookKey(x) === k)) await changeBook(k, { rating: rv, loved: rate === 'amei' || undefined, hated: rate === 'odiei' || undefined });
           }
           if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(k, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
           window.rbRefreshStats && window.rbRefreshStats();
@@ -2549,7 +2556,7 @@
         }
         const endD = st === 'read' && end ? new Date(end + 'T12:00') : null;
         const book = { title: picked.title, author: picked.author || '', coverUrl: picked.coverUrl || '', pages, isbn: picked.isbn13 || picked.isbn10 || '',
-          genre: picked.genre || '', start: br(start), status: st, rating: st !== 'read' ? 0 : f.elements.rating.value === 'amei' ? 5 : Number(f.elements.rating.value), ...(st === 'read' && f.elements.rating.value === 'amei' ? { loved: true } : {}),
+          genre: picked.genre || '', start: br(start), status: st, rating: st !== 'read' ? 0 : { amei: 5, odiei: 0.5 }[f.elements.rating.value] ?? Number(f.elements.rating.value), ...(st === 'read' && f.elements.rating.value === 'amei' ? { loved: true } : {}), ...(st === 'read' && f.elements.rating.value === 'odiei' ? { hated: true } : {}),
           date: endD ? br(end) : '', year: endD ? endD.getFullYear() : null, month: endD ? endD.getMonth() : null,
           currentPage: st === 'reading' ? cur : pages, pct: st === 'reading' ? Math.round(cur / pages * 100) : null,
           ...(f.elements.fmt.value === 'ebook' ? { format: 'ebook' } : {}) };
@@ -2956,6 +2963,7 @@
       if (a.top) m.top = a.top; // lugar no Top 3 escolhido pela pessoa
       if (a.format) m.format = a.format; // e-book marcado aqui
       if (a.loved) m.loved = true; // AMEI marcado aqui
+      if (a.hated) m.hated = true; // ODIEI marcado aqui
       if (a.pages && (!m.pages || !c.csvPages)) m.pages = a.pages; // páginas que já estavam na conta ficam; o CSV só troca se trouxer o número
       if (m.status === 'reading') {
         const page = Math.max(Number(c.currentPage) || 0, a.status === 'reading' ? Number(a.currentPage) || 0 : 0, Number(e.currentPage) || 0);
