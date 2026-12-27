@@ -10,9 +10,9 @@ const codigo = corte('  // Mangá e HQ trazem', '  // ---------- Saga dos livros
 
 // cat: {id: [títulos]}; edits: o que está em saga_vols; devolve a saga com o volume `pos`.
 // made: sagas criadas pela pessoa, {'c7': [[pos, título], ...]}.
-function saga({ read = [], owned = [], cat = {}, edits = [], made = {} }) {
+function saga({ read = [], owned = [], cat = {}, edits = [], made = {}, listas = [], trocas = {}, editados = {} }) {
   const criadas = Object.entries(made).map(([id, vs]) => [id, { name: `Criada ${id}`, vols: vs.map(([pos, title]) => ({ pos, title, author: 'Ana Lima', isbns: [] })) }]);
-  const fora = { window: {}, other: null, me: {}, abandonedList: [], ownedUnread: () => owned, ownedSagaOf: () => null, withCustom: b => b, customId: id => typeof id === 'string', ownSagas: () => criadas, fetch: () => new Promise(() => {}),
+  const fora = { window: {}, other: null, me: {}, abandonedList: [], ownedUnread: () => owned, ownedSagaOf: () => null, aliases: new Map(Object.entries(trocas)), shelvesNow: () => [{ books: listas }], shelfBook: b => ({ coverUrl: b.cover || '', ...b, ...editados[b.title] }), withCustom: b => b, customId: id => typeof id === 'string', ownSagas: () => criadas, fetch: () => new Promise(() => {}),
     seriesOf: t => (/\(([^()]*?),?\s*#[\d.]+\)\s*$/.exec(t) || [])[1] || '' };
   const run = vm.runInNewContext(`(() => { ${codigo}
     return (cat, edits, read, made) => { for (const [id, v] of cat) sagaVols.set(id, v); for (const [id, v] of made) sagaVols.set(id, v); sagaEdits = edits; return sagaGroups(read, []); }; })()`, fora);
@@ -146,4 +146,22 @@ test('saga apagada some, com ou sem o número do catálogo, e pode ser criada de
   assert.equal(saga({ read: base, cat, edits: [some('n:saga 1', 'Saga 1')] }).length, 0);
   assert.equal(saga({ read: base, cat, edits: [some('id:1', 'Criada c7')], made: { c7: [[1, 'Alfa'], [2, 'Beta']] } }).map(g => g.skey).join(), 'id:c7');
   assert.equal(saga({ made: { c7: [[1, 'Alfa'], [2, 'Beta']] }, edits: [some('id:c7', '')] }).length, 0);
+});
+test('volume com cadeado usa a capa, o nome e as páginas do livro que está em Quero ler', () => {
+  const vol = (listas, mais) => { const x = saga({ read: base, cat, listas, ...mais })[0].vols.find(x => x.pos === 3); return [x.lock, x.title, x.cover, x.pages, x.renamed].join('|'); };
+  const quero = (title, author = 'Ana Lima') => [{ title, author, coverUrl: '/api/img?nova', pages: 321 }];
+  assert.equal(vol(quero('Gama')), 'true|Gama|/api/img?nova|321|false');
+  assert.equal(vol(quero('Gama', 'Outra Pessoa')), 'true|Gama|||false'); // mesmo nome, outro autor
+  assert.equal(vol(quero('Gama: o guia')), 'true|Gama|||false');
+  assert.equal(vol(quero('Saga 1, Vol. 3')), 'true|Saga 1, Vol. 3|/api/img?nova|321|false');
+  assert.equal(vol(quero('Saga 1, Vol. 4')), 'true|Gama|||false');
+  assert.equal(vol(quero('Nome novo'), { trocas: { 'gama::ana lima': 'nome novo::ana lima' } }), 'true|Nome novo|/api/img?nova|321|true');
+});
+test('volume bloqueado editado direto na saga', () => {
+  const x = saga({ read: base, cat, editados: { Gama: { coverUrl: '/api/img?minha', pages: 99 } } })[0].vols.find(x => x.pos === 3);
+  assert.deepEqual([x.lock, x.title, x.cover, x.pages], [true, 'Gama', '/api/img?minha', 99]);
+});
+test('livro renomeado continua na saga criada', () => {
+  const gs = saga({ read: [livro('Nome novo')], made: { c7: [[1, 'Alfa'], [2, 'Beta']] }, trocas: { 'alfa::ana lima': 'nome novo::ana lima' } });
+  assert.equal(JSON.stringify(ve(gs[0])), JSON.stringify([[1, 'Nome novo'], [2, 'falta']]));
 });

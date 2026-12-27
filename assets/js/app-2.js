@@ -711,7 +711,38 @@
   // Todos os nomes de um volume: o do catálogo, o original e os das outras edições em português ("Algum dia" e "Someday").
   const volTitles = v => [v.title, v.alt, ...(v.titles || [])].filter(Boolean);
   // O livro lido é este volume? Pelo ISBN de alguma edição dele, ou pelo título em qualquer idioma (os das outras edições, só do mesmo autor).
-  const isVol = (v, b) => {
+  const isVol = (v, b) => isVolNow(v, b) || oldNames(b).some(o => isVolNow(v, o));
+  // Nomes que o livro tinha antes de você editar: o volume da saga continua sendo ele.
+  // shortcut: ficam só neste aparelho (aliases); o volume com cadeado é gravado na conta por keepRenamed.
+  let oldMap = null; const oldOf = new WeakMap();
+  function oldNames(b) {
+    if (other || !aliases.size) return [];
+    if (!oldMap) { oldMap = new Map(); for (const [from, to] of aliases) if (to) { const i = from.lastIndexOf('::'); oldMap.set(to, [...(oldMap.get(to) || []), { title: from.slice(0, i).trim(), author: from.slice(i + 2).trim() }]); } }
+    if (!oldOf.has(b)) oldOf.set(b, bookKey(b));
+    return oldMap.get(oldOf.get(b)) || [];
+  }
+  // Livro de uma lista sua (Quero ler e as que você criou) que é este volume: mesmo título em alguma edição, ou mesma série e número, e autor parecido.
+  function listedVol(v, list, names) {
+    const words = a => nk(a).split(' ').filter(w => w.length > 2), titles = volTitles(v).map(t => nk(cleanTitle(t)));
+    const fits = b => {
+      const a = words(b.author), va = words(v.author), t = nk(cleanTitle(b.title)), n = volTitle(b.title);
+      if (a.length && va.length && !a.some(w => va.includes(w))) return false;
+      return !!t && (titles.includes(t) || titles.includes(nk(b.title.replace(/\s*\([^)]*\)/g, ''))) || (n?.pos === v.pos && [...names, ...volTitles(v).map(x => volTitle(x)?.name)].some(x => x && nk(x) === nk(n.name))));
+    };
+    const now = list.find(fits); if (now) return { b: now };
+    const was = list.find(b => oldNames(b).some(fits)); return was ? { b: was, renamed: true } : null;
+  }
+  // Volume com cadeado cujo livro você renomeou numa lista: guarda o nome novo na saga, para valer em todos os seus aparelhos.
+  const keptNames = new Set();
+  async function keepRenamed(groups) {
+    for (const g of groups) for (const x of g.vols) {
+      const k = `${g.skey}:${x.pos}:${x.title}`; if (!x.renamed || !sagaEdits || keptNames.has(k)) continue;
+      keptNames.add(k);
+      const d = await api('/api/saga-vols', { action: 'add', saga: g.skey, pos: x.pos, title: x.title, author: x.author || '', cover: x.cover0 || '', pages: x.pages || 0 }, 'POST').catch(() => null);
+      if (d?.vols) sagaEdits = d.vols;
+    }
+  }
+  const isVolNow = (v, b) => {
     const i = isbn13(b.isbn); if (i && (v.isbns || []).some(x => isbn13(x) === i)) return true;
     const t = [nk(cleanTitle(b.title)), nk(String(cleanTitle(b.title)).split(/[:(\[]| - | – /)[0])];
     if ([v.title, v.alt].some(x => x && t.includes(nk(x)))) return true;
@@ -801,7 +832,8 @@
     // Os de Meus livros que a pessoa tem e não leu também: ocupam o lugar do volume (etiqueta "Não lido", sem cadeado), mas não contam como lidos.
     const books = [...read, ...reading, ...ownedUnread(read, reading).map(b => { const s = ownedSagaOf(b); return { ...b, status: 'unread', ...(s ? { saga: s, series: s.name } : {}) }; })];
     // Sagas que a pessoa criou: sempre aparecem no perfil dela, mesmo com livros que o catálogo põe em outra saga ou que ela ainda não tem.
-    const sameBook = (v, b) => { const i = isbn13(b.isbn), a = lastName(v.author), c = lastName(b.author); return (i && (v.isbns || []).includes(i)) || (nk(cleanTitle(b.title)) === nk(v.title) && (!a || !c || a === c)); };
+    const listed = shelvesNow().filter(sh => !sh.owned && !sh.abandoned).flatMap(sh => sh.books.map((b, i) => shelfBook(b, sh, i)));
+    const sameBook = (v, b) => sameName(v, b) || oldNames(b).some(o => sameName(v, o)), sameName = (v, b) => { const i = isbn13(b.isbn), a = lastName(v.author), c = lastName(b.author); return (i && (v.isbns || []).includes(i)) || (nk(cleanTitle(b.title)) === nk(v.title) && (!a || !c || a === c)); };
     const inMade = new Set(), madeBooks = made.map(([id, s]) => books.flatMap(b => { const v = !inMade.has(bookKey(b)) && s.vols.find(x => sameBook(x, b)); return v ? [{ ...b, saga: { id, name: s.name, pos: v.pos, total: s.vols.length }, series: s.name }] : []; }));
     madeBooks.flat().forEach(b => inMade.add(bookKey(b)));
     books.forEach((b, i) => { books[i] = withCustom(b, mineIds); });
@@ -856,7 +888,11 @@
         .sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4) || rank(x.b) - rank(y.b) || !!y.b.pin - !!x.b.pin || x.b.title.localeCompare(y.b.title, 'pt-BR'))
         .filter(x => { const k = x.pos ? `#${x.pos}` : bookKey(x.b); return !seen.has(k) && seen.add(k); });
       const have = new Set(vols.map(x => x.pos));
-      const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => ({ lock: true, pos: v.pos, title: v.title, cover: v.cover, author: v.author, pages: v.pages, mine: !!v.mine })) : [];
+      const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => {
+        // Está numa lista sua: vale o que você editou lá (capa, nome, autor e páginas). Senão, o que você editou no próprio volume.
+        const hit = listedVol(v, listed, [name, ...names, base?.name]), b = hit?.b || (other ? null : shelfBook({ title: v.title, author: v.author, cover: v.cover }, {}, 0));
+        return { lock: true, pos: v.pos, title: b?.title || v.title, cover: b?.coverUrl || v.cover, cover0: v.cover, author: b?.author || v.author, pages: b?.pages || v.pages, mine: !!v.mine, renamed: !!hit?.renamed };
+      }) : [];
       const all = [...vols, ...locked].sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4));
       const done = vols.filter(x => x.b.status === 'read').length;
       const total = cat ? Math.max(cat.vols.length, ...vols.map(x => Math.floor(x.pos)))
@@ -1128,6 +1164,7 @@
     // Pergunta ao catálogo por todas, também a que só tem um livro seu: os outros volumes vêm de lá. Só depois some a que ficou com um livro só.
     const found = sagaGroups(read, reading), all = found.filter(g => g.vols.length >= (g.made ? 1 : 2) && (g.made || g.total >= 2)); // a que a pessoa criou aparece mesmo com um volume
     const rerender = () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); };
+    if (!other) keepRenamed(all);
     window.rbSagaPtFill?.([...new Set(all.flatMap(g => g.names))], rerender);
     loadSagaVols([...new Set(found.map(g => g.id).filter(Boolean))], found);
     findOwnedSagas(ownedList, rerender); // livros que você tem e não leu: descobre de que saga são
@@ -1154,7 +1191,7 @@
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
         <div class="rbp-shelf rbp-estante">${(g.vols.length > sagaMax() && !sagaOpen.has(g.key) ? g.vols.slice(0, sagaMax()) : g.vols).map(x => x.lock
-          ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', pages: x.pages || 0, ...(other ? {} : { sagaOut: { skey: g.skey, pos: x.pos, mine: x.mine } }) }),
+          ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', cover0: x.cover0 || '', pages: x.pages || 0, ...(other ? {} : { sagaOut: { skey: g.skey, pos: x.pos, mine: x.mine } }) }),
             `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, você ainda não tem">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}</button>`)
           : x.b.owned ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${x.b.i}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))} • não lido"><span class="rbp-etq">Não lido</span>${cover(x.b, vol(x))}</button>`
           : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}${other || (g.vols.length > sagaMax() && !sagaOpen.has(g.key)) ? ''
@@ -2174,7 +2211,7 @@
   // Livro no perfil de outra pessoa: só ver e guardar em Quero ler. As datas só vêm do servidor para quem segue a pessoa. Livro de estante não traz páginas nem gênero: busca na hora.
   function openOtherBook(b) {
     openDialog(b.title, `<div class="rbp-bk">
-      <div class="rbp-bk-bar">${X_BTN}</div>
+      <div class="rbp-bk-bar">${b.sagaOut ? `<button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>` : ''}${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
       ${readingNow(b)}<dl class="rbp-bk-facts">${bookFacts(b)}</dl>
       <button type="button" class="gf-pill rbp-bk-want" data-want>Quero ler</button>
@@ -2182,8 +2219,9 @@
     </div>`, d => {
       d.addEventListener('click', e => {
         if (e.target.closest('[data-out]')) { d.close(); return sagaOut(b); }
+        if (e.target.closest('[data-edit]')) { d.close(); return openBookEdit({ ...b, listed: true }); } // volume bloqueado: a edição vale só no seu perfil
         if (!e.target.closest('[data-want]')) return;
-        d.close(); window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.coverUrl || '' }, 'want');
+        d.close(); window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.cover0 || b.coverUrl || '' }, 'want');
       });
       window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
       if ((b.pages && b.genre) || !window.rbSearchBooks) return;
@@ -2323,7 +2361,7 @@
   const ALIAS_KEY = 'rb-book-alias-v1';
   const aliases = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem(ALIAS_KEY) || '{}'))); } catch { return new Map(); } })();
   function setAlias(from, to) {
-    aliases.delete(to); aliases.set(from, to);
+    oldMap = null; aliases.delete(to); aliases.set(from, to);
     for (const [k, v] of aliases) if (v === from) aliases.set(k, to);
     try { localStorage.setItem(ALIAS_KEY, JSON.stringify(Object.fromEntries([...aliases].slice(-2000)))); } catch {}
   }
@@ -2492,6 +2530,7 @@
             const patch = { title, author, ...(isbn ? { isbn } : {}), ...(url ? { coverUrl: url, cover0: url } : {}), ...(isbn && isbn !== b.isbn ? { series: '', saga: null } : {}) };
             if (myBooks().some(x => bookKey(x) === key)) await changeBook(key, patch);
             await window.rbShelvesCall?.().catch(() => {}); // o mesmo livro pode estar também numa lista
+            if (b.sagaOut) sagaEdits = (await api('/api/saga-vols', { action: 'add', saga: b.sagaOut.skey, pos: b.sagaOut.pos, title, author, cover: url || b.cover0 || '', pages: Number(f.elements.pages.value) || 0 }, 'POST')).vols || sagaEdits; // volume bloqueado: o nome novo fica na saga
             k = to; bk = { ...b, ...patch };
           }
           const next = { ...(window.rbBookEdits.get(k) || { bookKey: k }) };
