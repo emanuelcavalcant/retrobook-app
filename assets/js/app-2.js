@@ -1323,6 +1323,14 @@
       d.addEventListener('close', () => resolve(res));
     });
   });
+  // Tag Criador na capa do perfil de quem fez o RetroBook.
+  const openCreator = p => openDialog('Criador do RetroBook', `<div class="rbp-pop rbp-maker-pop">
+      <div class="rb-profile-avatar">${p.avatar ? `<img src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : NO_PHOTO}</div>
+      <h3>${esc(p.name)}</h3><small>Criador do RetroBook</small>
+      <p>Sou leitor, do Maranhão. O RetroBook começou com uma ideia simples: fazer retrospectivas de leitura mais bonitas.</p>
+      <p>Hoje ele é uma rede social para quem ama livros. Aqui você organiza sua estante, acompanha cada leitura, participa de clubes do livro e encontra outros leitores.</p>
+      <p>Que bom ter você aqui! 🧡</p>
+      <div class="actions"><button type="button" class="gf-pill" data-close autofocus>Entendi</button></div></div>`, d => d.classList.add('is-pop'));
   const oops = (text, title = 'Algo deu errado') => window.rbPopup({ title, text });
   // Termos e privacidade numa janela, nas cores da pessoa. O texto vem de privacidade.html, que continua valendo como página: mudou lá, muda aqui.
   let legalRun = null;
@@ -3148,7 +3156,7 @@
     $('rbProfile').innerHTML = `
       ${other ? '<button type="button" class="rbp-back" data-rbp-action="back"><span aria-hidden="true">←</span> Voltar</button>' : guide}
       <section class="rbp-head">
-        <div class="rbp-banner${preset ? ` preset-${esc(preset)}` : ''}">${bannerImg ? `<img src="${esc(bannerImg)}" alt=""${ownBanner ? ' class="own"' : ''} referrerpolicy="no-referrer">` : ''}</div>
+        <div class="rbp-banner${preset ? ` preset-${esc(preset)}` : ''}">${bannerImg ? `<img src="${esc(bannerImg)}" alt=""${ownBanner ? ' class="own"' : ''} referrerpolicy="no-referrer">` : ''}${P.creator ? `<button type="button" class="rbp-maker" data-rbp-action="creator" aria-haspopup="dialog"><span><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>Criador</span></button>` : ''}</div>
         <div class="rbp-id">
           <div class="rbp-id-top">
           <${now ? `button type="button" data-rbp-action="story" aria-label="${other ? `Ver o story de ${esc(P.name || P.handle)}` : 'Ver o seu story'}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
@@ -3457,6 +3465,7 @@
     if (action === 'saga-name') return openSagaName(sagaAdd.get(e.target.closest('[data-saga]').dataset.saga));
     if (action === 'saga-create') return openSagaCreate();
     if (action === 'saga-add') return openSagaAdd(sagaAdd.get(e.target.closest('[data-saga]').dataset.saga));
+    if (action === 'creator') return openCreator(other || me);
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return history.state?.rbProfile ? history.back() : closeOther(true);
       if (action === 'follow') return other.followed ? askUnfollow() : toggleFollow();

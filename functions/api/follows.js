@@ -1,4 +1,4 @@
-import { currentUser, json, readJson, isBlocked, themeOf, hasRoom, tooFast, LEAVING } from '../_auth.js';
+import { currentUser, json, readJson, isBlocked, themeOf, hasRoom, tooFast, LEAVING, CREATOR_ID } from '../_auth.js';
 import { pushTo } from '../_push.js';
 
 const card = (env, meId, handle) => env.DB.prepare(
@@ -12,7 +12,7 @@ const card = (env, meId, handle) => env.DB.prepare(
      EXISTS (SELECT 1 FROM blocks WHERE blocker_id = u.id AND blocked_id = ?1) AS blockedMe
    FROM users u WHERE u.handle = ?2 AND NOT ${LEAVING('u.id')}`
 ).bind(meId, handle).first();
-const shape = (u, meId) => ({ handle: u.handle, name: u.name, avatar: u.avatar, banner: u.banner, followers: u.followers, following: u.following, posts: u.posts, followed: !!u.followed, requested: !!u.requested, private: !!u.private, blocked: !!u.blocked, me: u.id === meId });
+const shape = (u, meId) => ({ handle: u.handle, name: u.name, avatar: u.avatar, banner: u.banner, followers: u.followers, following: u.following, posts: u.posts, followed: !!u.followed, requested: !!u.requested, private: !!u.private, blocked: !!u.blocked, me: u.id === meId, creator: u.id === CREATOR_ID });
 
 // Perfil privado para quem não foi aceito: de leitura, só lidos, páginas e nota média. As mesmas contas do renderProfile (app-2).
 const key = (title, author) => `${title}::${author || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();

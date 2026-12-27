@@ -39,11 +39,14 @@ export async function currentUser(env, request) {
 export const HANDLE_LOCK_MS = 30 * 24 * 60 * 60 * 1000;
 
 // Public shape of the logged-in person, used by /api/me and after profile edits.
+// Número da conta de quem criou o RetroBook: só ela leva a tag Criador no perfil (o @ pode mudar de dono; o número, não).
+export const CREATOR_ID = 1;
+
 export function publicUser(u) {
   return {
     name: u.display_name || u.name, email: u.email,
     avatar: u.photo_at ? `/api/img?u=${u.id}&k=avatar&v=${u.photo_at}` : u.avatar_url, hasPhoto: Boolean(u.photo_at),
-    handle: u.handle, banner: u.banner, private: !!u.private,
+    handle: u.handle, banner: u.banner, private: !!u.private, creator: u.id === CREATOR_ID,
     handleChangeAt: u.handle && u.handle_set_at ? u.handle_set_at + HANDLE_LOCK_MS : null
   };
 }
