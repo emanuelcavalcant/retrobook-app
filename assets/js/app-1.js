@@ -1914,11 +1914,18 @@ function getTodayFormatted() {
   }
 
   // Goodreads (pelo nosso servidor, /api/cover): capa da edição exata do ISBN.
-  async function tryGoodreads(isbn) {
+  // Sem ISBN, pelo nome e autor. Se ele limitar o acesso (3 falhas seguidas), fica 1 minuto de fora e a busca segue nas outras fontes sem esperar.
+  let grFails = 0, grPause = 0;
+  const tryGoodreads = isbn => askGoodreads(`isbn=${encodeURIComponent(isbn)}`);
+  const tryGoodreadsName = (title, author) => askGoodreads(`title=${encodeURIComponent(title)}&author=${encodeURIComponent(author && author !== 'Autor Desconhecido' ? author : '')}`);
+  async function askGoodreads(query) {
+    if (Date.now() < grPause) return null;
     try {
       const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 9000);
-      const res = await fetch(`/api/cover?isbn=${encodeURIComponent(isbn)}`, { signal: ctrl.signal });
-      clearTimeout(t); if (!res.ok) return null;
+      const res = await fetch(`/api/cover?${query}`, { signal: ctrl.signal }).catch(() => null);
+      clearTimeout(t);
+      if (!res || res.status >= 500 || res.status === 429) { if (++grFails >= 3) { grFails = 0; grPause = Date.now() + 60000; } return null; }
+      grFails = 0; if (!res.ok) return null;
       const { url } = await res.json(), ci = url ? await loadCorsImage(url) : null;
       return ci ? { source: 'Goodreads', title: '', author: '', pages: 0, genre: '', coverImg: ci, coverUrl: url } : null;
     } catch (_) { return null; }
@@ -2099,14 +2106,16 @@ function getTodayFormatted() {
     return 0;
   };
   // Livro sem ISBN (importação): acha a edição pelo nome (catálogo do site, Google Books, Open Library) para buscar capa e páginas pelo ISBN.
+  // “Love Hina #20” só aceita resultado que também diga 20: capa de outro volume é pior que nenhuma.
+  const sameVolume = (found, title) => { const nums = t => (String(t || '').match(/\d+/g) || []).map(Number), has = nums(found); return nums(title).every(n => has.includes(n)); };
   window.rbFindEdition = async (title, author) => {
     const clean = String(title || '').replace(/\s*\([^)]*\)/g, '').trim(); if (!clean) return null;
     const au = author && author !== 'Autor Desconhecido' ? author.trim() : '', q = au ? `${clean} ${au}` : clean;
     const last = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, ' ').trim().split(/\s+/).pop();
     const sameAuthor = c => !au || !c.author || c.author === 'Autor Desconhecido' || last(c.author) === last(au);
     const hc = await window.rbSearchHardcover(q);
-    let hits = hc.filter(c => titlesMatch(c.title, clean) && sameAuthor(c) && (c.isbns || []).length);
-    if (!hits.length) { const [gb, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q)]); hits = [...gb, ...ol].filter(c => titlesMatch(c.title, clean) && sameAuthor(c) && (c.isbns || []).length); }
+    let hits = hc.filter(c => titlesMatch(c.title, clean) && sameVolume(c.title, clean) && sameAuthor(c) && (c.isbns || []).length);
+    if (!hits.length) { const [gb, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q)]); hits = [...gb, ...ol].filter(c => titlesMatch(c.title, clean) && sameVolume(c.title, clean) && sameAuthor(c) && (c.isbns || []).length); }
     const e = hits[0]; if (!e) return null;
     const pair = extractIsbnPair(e.isbn10 || '', e.isbn13 || e.isbns[0] || '');
     return { isbns: pair.list.length ? pair.list : e.isbns, isbn13: pair.isbn13, isbn10: pair.isbn10, pages: Number(e.pages) || 0, coverUrl: e.coverUrl || '' };
@@ -2187,7 +2196,9 @@ function getTodayFormatted() {
     if (!title) return null;
     const cleanTitle = title.replace(/\s*\([^)]*\)/g, '').trim(), authorClean = author && author !== 'Autor Desconhecido' ? author.trim() : '';
     const q = authorClean ? `${cleanTitle} ${authorClean}` : cleanTitle;
-    const sameBook = (c) => c.coverUrl && titlesMatch(c.title, cleanTitle);
+    const gr = await tryGoodreadsName(title, author);
+    if (gr) return { coverImg: gr.coverImg, coverUrl: gr.coverUrl, coverSource: gr.source, genre: '', pages: 0 };
+    const sameBook = (c) => c.coverUrl && titlesMatch(c.title, cleanTitle) && sameVolume(c.title, cleanTitle);
     const [hc, gb, ap, ol] = await Promise.all([window.rbSearchHardcover(q), searchGoogleBooksByTitle(q), searchAppleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
     let candidates = [...hc, ...gb, ...ap, ...ol].filter(sameBook);
     if (!candidates.length && authorClean) {
@@ -2377,7 +2388,7 @@ function getTodayFormatted() {
 
   async function enrichBooksCascade(books, startPct, endPct, fileLabel, startTime, silent = false, onBatchDone = null) {
     if (!silent) { state.apiFoundCovers = 0; state.apiFoundGenres = 0; }
-    const targets = books.filter(b => (b.status === 'read' || b.status === 'currently-reading') && (b.isbns.length > 0 || b.title));
+    const targets = books.filter(b => b.isbns.length > 0 || b.title); // todas as listas: Quero ler, Não lidos e Abandonados também ganham capa
     if (!targets.length) return;
     let done = 0; const totalBooks = targets.length, providers = [tryGoodreads, tryBrasilAPI, tryGoogleBooks, tryAppleBooks, tryOpenLibrary, tryAlicerce];
     // Seis livros por vez, cada vaga pega o próximo da lista: um livro demorado não segura os outros.
@@ -2391,6 +2402,8 @@ function getTodayFormatted() {
         let byName = null;
         if (!book.isbns.length && book.title) {
           byName = await window.rbFindEdition(book.title, book.author).catch(() => null);
+          const gr = bestCover ? null : await tryGoodreadsName(book.title, book.author);
+          if (gr) { bestCover = gr.coverImg; bestCoverUrl = gr.coverUrl; coverSource = gr.source; }
           if (byName) { book.isbns = byName.isbns; book.isbn13 = book.isbn13 || byName.isbn13; book.isbn10 = book.isbn10 || byName.isbn10; if (!bestPages && byName.pages) bestPages = byName.pages; }
         }
 

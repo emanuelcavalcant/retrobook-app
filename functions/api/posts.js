@@ -8,7 +8,7 @@ import { putImage, deleteImage } from '../_images.js';
 // Feed da rede social (só para quem entrou na conta).
 // GET /api/posts?tab=following|foryou|reposts|rings
 //   following: você + quem você segue, do mais novo para o mais antigo (?before=<id> pagina).
-//   foryou:    posts de todo mundo, embaralhados a cada carga, com peso para os gêneros que você lê (?genres=a,b; ?exclude=ids já mostrados).
+//   foryou:    posts de todo mundo (os importados do Skoob e de outros apps vêm intercalados), embaralhados a cada carga, com peso para os gêneros que você lê (?genres=a,b; ?exclude=ids já mostrados).
 //   reposts:   seus reposts e reposts com comentário (?handle=<@> -> os dessa pessoa).
 // GET /api/posts?id=<id>[,<id>...] -> só esses posts, até 30 (os que abrem ao tocar numa notificação), com os comentários deles: {posts, refs, comments: {<id>: [...]}}.
 //   rings:     a leitura mais recente de cada pessoa que você segue (as "rodinhas").
@@ -109,6 +109,19 @@ export function spreadAuthors(rows, prev = []) {
   return out;
 }
 
+// Posts importados (com a data antiga da pessoa) no meio dos novos: um a cada dois. Quando um dos lados acaba, segue o outro.
+export function weave(fresh, old) {
+  const a = [...fresh], b = [...old], out = [];
+  while (a.length || b.length) out.push(...a.splice(0, 2), ...b.splice(0, 1));
+  return out;
+}
+// Sorteia importados que ainda não apareceram: primeiro um de cada pessoa, depois o segundo de cada… Uma estante enorme não toma o feed.
+// shortcut: percorre todos os posts importados a cada página; guardar uma coluna "importado" com índice se passarem de algumas dezenas de milhares.
+const importedPosts = async (env, me, seen) => (await env.DB.prepare(`${SELECT} JOIN (
+    SELECT p.id AS pid, ROW_NUMBER() OVER (PARTITION BY p.user_id ORDER BY random()) AS n FROM posts p
+    WHERE json_extract(p.extra, '$.imported') = 1 AND p.user_id <> ?1 AND ${NB} AND p.id NOT IN (SELECT value FROM json_each(?2)) ORDER BY n, random() LIMIT 120
+  ) o ON o.pid = p.id ORDER BY o.n, random()`).bind(me, JSON.stringify([...seen])).all()).results;
+
 export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'Entre na sua conta para ver o feed.' }, 401);
@@ -122,14 +135,15 @@ export async function onRequestGet({ request, env }) {
     rows = (await env.DB.prepare(`${SELECT} WHERE p.id IN (${ids.map(() => '?').join(',')}) AND ${NB}`).bind(user.id, ...ids).all()).results;
     if (!rows.length) return json({ error: 'Esse post não existe mais.' }, 404);
   } else if (tab === 'foryou') {
-    // Candidatos: os 300 posts mais recentes de outras pessoas (sem reposts simples, que só repetem o original, nem resenhas antigas importadas).
+    // Candidatos: os 300 posts mais recentes de outras pessoas (sem reposts simples, que só repetem o original), mais um sorteio dos importados.
     const { results } = await env.DB.prepare(`${SELECT} WHERE p.user_id <> ?1 AND p.kind <> 'repost' AND json_extract(p.extra, '$.imported') IS NULL AND ${NB} ORDER BY p.id DESC LIMIT 300`).bind(user.id).all();
     const genres = (q.get('genres') || '').split(',').slice(0, 10);
-    const seen = new Set((q.get('exclude') || '').split(',').slice(0, 600).map(Number));
-    const shown = [...seen].slice(-2).map(id => results.find(r => r.id === id)?.userId);
+    const seen = new Set((q.get('exclude') || '').split(',').slice(-900).map(Number).filter(Boolean)); // posts que a tela já mostrou
+    const old = await importedPosts(env, user.id, seen);
+    const shown = [...seen].slice(-2).map(id => results.find(r => r.id === id)?.userId); // de post importado não sabe o autor: no máximo, repete uma pessoa na virada da página
     const ranked = spreadAuthors(rankForYou(results.filter(r => !seen.has(r.id)), genres), shown);
-    rows = ranked.slice(0, PAGE);
-    more = ranked.length > PAGE;
+    rows = spreadAuthors(weave(ranked, old).slice(0, PAGE), shown);
+    more = ranked.length + old.length > PAGE;
   } else if (tab === 'reposts') {
     const who = q.get('handle') ? await userIdByHandle(env, q.get('handle'), request) : user.id;
     if (!who) return json({ error: 'Pessoa não encontrada.' }, 404);
