@@ -73,6 +73,33 @@
       openProfile(); note.textContent = 'Não foi possível entrar com o Google. Tente de novo.';
     }
   }
+  // Link com a lista do Skoob (/importar/<código>, vale 48 h). O código fica guardado para continuar depois do login; sai ao importar ou fechar.
+  const CSV_KEY = 'rb_csv', csvInUrl = /^\/importar\/([^/]+)/.exec(location.pathname)?.[1];
+  if (csvInUrl) try { localStorage.setItem(CSV_KEY, csvInUrl); } catch {}
+  async function openCsvLink() {
+    const t = lsGet(CSV_KEY); if (!t) return;
+    const url = `/api/csv?t=${encodeURIComponent(t)}`, r = await fetch(url).catch(() => null);
+    if (!r || (!r.ok && r.status !== 404)) return oops(NO_NET, 'Não deu para abrir a lista');
+    if (!r.ok) { lsSet(CSV_KEY, ''); return oops('Ele funciona por 48 horas. Peça um link novo para quem enviou.', 'Este link não vale mais'); }
+    const text = await r.text(), who = decodeURIComponent(r.headers.get('X-RB-Perfil') || '').replace(/^\d+-/, '');
+    openDialog('Sua lista do Skoob', `<form class="rbp-pop">
+      <h3>Sua lista do Skoob</h3>
+      ${who ? `<p data-no-i18n><b>${esc(who)}</b></p>` : ''}
+      <p>Importe só se este perfil for seu: as resenhas e os comentários entram no seu nome.</p>
+      ${me ? '' : '<p>Entre na sua conta para importar. A lista abre de novo depois.</p>'}
+      <div class="actions"><a class="gf-apk-pill" href="${url}" download>Baixar o CSV</a>${me ? '<button type="button" class="gf-pill" data-go>Importar</button>' : '<a class="gf-pill" href="/api/auth/login" data-login>Entrar com Google</a>'}</div>
+      <button type="button" class="rbp-bk-out" data-close>Agora não</button></form>`, d => {
+      d.classList.add('is-pop');
+      d.querySelector('[data-close]').addEventListener('click', () => lsSet(CSV_KEY, ''));
+      d.addEventListener('cancel', () => lsSet(CSV_KEY, ''));
+      d.querySelector('[data-login]')?.addEventListener('click', () => sessionStorage.setItem('rb_after_login', '1'));
+      d.querySelector('[data-go]')?.addEventListener('click', async () => {
+        d.close();
+        if (await window.rbConfirmImport() && await window.rbImportText(text, 'Lista do Skoob')) return lsSet(CSV_KEY, '');
+        if (!document.querySelector('#studioUploadModal:not(.hidden)')) openCsvLink(); // cancelou no meio: volta para cá
+      });
+    });
+  }
   function boot() {
   if (document.body.classList.contains('is-app')) {
     if (!SocialLogin) { // APK antigo, sem o login nativo
@@ -94,12 +121,12 @@
   }
   // No aplicativo Android ainda não: a página guardada pode abrir sem o login do celular. shortcut: liberar depois de testar no aparelho.
   if (!document.body.classList.contains('is-app')) navigator.serviceWorker?.register('/sw.js').catch(() => {});
-  if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return dropCopy(), sessionStorage.removeItem('rb_after_follow'); // desistiu do login: não segue ninguém depois
+  if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) return openCsvLink(), dropCopy(), sessionStorage.removeItem('rb_after_follow'); // desistiu do login: não segue ninguém depois
 
   getMine('/api/me')
     .then(r => r.ok ? r.json() : { user: null, down: true })
     .then(async ({ user, theme, down }) => {
-      if (!user) { if (!down) dropCopy(); document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|menu|books|focus|club)$/.test(document.body.dataset.view)) window.rbStartView(); else { window.rbMarkNav(); window.rbSyncUrl(); } return; } // a sessão venceu: Feed, Menu, Livros, Foco e Clube são só de quem entrou
+      if (!user) { if (!down) dropCopy(); document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|menu|books|focus|club)$/.test(document.body.dataset.view)) window.rbStartView(); else { window.rbMarkNav(); window.rbSyncUrl(); } return openCsvLink(); } // a sessão venceu: Feed, Menu, Livros, Foco e Clube são só de quem entrou
       if (user.avatar) {
         $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
@@ -117,7 +144,7 @@
       const toFollow = sessionStorage.getItem('rb_after_follow'); sessionStorage.removeItem('rb_after_follow'); // tocou em Seguir antes de entrar
       if (toFollow) window.rbOpenProfileOf(toFollow).then(() => { if (other?.handle === toFollow && !asked(other) && !other.blocked) toggleFollow(); });
       // Primeiro acesso: pede o @ uma vez por visita até a pessoa escolher.
-      if (!user.handle && !sessionStorage.getItem('rb_handle_asked')) { sessionStorage.setItem('rb_handle_asked', '1'); openPickHandle(); }
+      if (!user.handle && !sessionStorage.getItem('rb_handle_asked')) { sessionStorage.setItem('rb_handle_asked', '1'); openPickHandle().addEventListener('close', openCsvLink); } else openCsvLink();
     })
     .catch(() => {});
   }
@@ -1880,7 +1907,7 @@
 
   function openPickHandle() {
     const suggestion = (me.name || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 20);
-    openDialog('Escolha seu @usuário', `<form>
+    return openDialog('Escolha seu @usuário', `<form>
       <div class="rbp-dlg-head"><h3>Escolha seu @usuário</h3>${X_BTN}</div>
       <p class="rbp-hint" style="font-size:14px">É assim que as pessoas vão encontrar você no RetroBook. Ele é único: quem escolher primeiro fica com ele.</p>
       <div class="rbp-input"><b>@</b><input name="handle" maxlength="21" value="${esc(suggestion)}" autocapitalize="none" spellcheck="false" aria-label="@usuário" required></div>
