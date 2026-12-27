@@ -33,6 +33,7 @@
   window.rbSyncUrl = () => {
     if (routing || location.protocol === 'file:') return;
     const view = document.body.dataset.view, about = view === 'about';
+    if (about && !other) preloadPeople(me?.handle);
     if (about && !other && !me && document.body.classList.contains('is-member')) return; // o seu perfil, com a conta ainda carregando
     const h = about ? (other || me)?.handle : '', u = new URL(location.href), old = u.pathname + u.search;
     const page = `${view}:${(about && other?.handle) || ''}`, isNew = shownPage && page !== shownPage && !popping; shownPage = page;
@@ -1227,7 +1228,7 @@
       const r = await fetch('/api/reviews', { credentials: 'same-origin' });
       if (!r.ok) throw new Error(r.status);
       reviews = new Map((await r.json()).reviews.map(x => [x.bookKey, x]));
-    } catch { reviewsError = true; reviews = null; }
+    } catch { reviewsError = !reviews; } // já tinha as resenhas: ficam as que estão na tela
     reviewsLoading = false;
     window.rbRedrawStudio?.(); // a resenha aparece no story do livro
     renderProfile(); // as notas das estrelas entram na nota média, no top 3 e nas estatísticas
@@ -1902,7 +1903,7 @@
   window.rbBookEdits = new Map();
   window.rbBookKey = b => bookKey(b);
   function loadBookEdits() {
-    getMine('/api/books').then(r => r.ok ? r.json() : null).then(d => {
+    return getMine('/api/books').then(r => r.ok ? r.json() : null).then(d => {
       daysLoaded = Boolean(d); readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; focusData = d?.focus || {}; refreshMyCounts(); paintPend();
       (d?.covers || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), cover: c.cover }));
       (d?.isbns || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), isbn: c.isbn }));
@@ -3360,6 +3361,7 @@
     if (quick) showOther({ handle, name: seed.name || `@${handle}`, avatar: seed.avatar || '', loading: true, books: [], days: [], dayPages: {}, shelves: [], shelfOrder: [], reviews: new Map() });
     const q = encodeURIComponent(handle), get = path => fetch(path, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : Promise.reject(r));
     let card, lib, sh, rv, aw; const seq = ++openSeq;
+    preloadPeople(handle);
     try { [card, lib, sh, rv, aw] = await Promise.all([get(`/api/follows?handle=${q}`), ...['library', 'shelves', 'reviews'].map(p => get(`/api/${p}?handle=${q}`).catch(r => r.status === 403 ? {} : Promise.reject(r))), window.rbAwards?.load(handle)]); } // 403: perfil privado
     catch {
       const own = routing && await getMine('/api/me').then(r => r.json()).then(d => d.user?.handle === handle).catch(() => false); // abriu sem internet no link do próprio perfil
@@ -3410,7 +3412,24 @@
     } finally { popping = false; }
   });
   // Tocar em qualquer item do menu sai do perfil da outra pessoa (o Perfil volta a ser o seu).
-  document.addEventListener('click', e => { if (other && !opening && e.target.closest('.app-nav-item[data-view], .mtb-btn[data-view]')) closeOther(false); }, true);
+  document.addEventListener('click', e => {
+    const to = !opening && e.target.closest('.app-nav-item[data-view], .mtb-btn[data-view]')?.dataset.view; if (!to) return;
+    if (other) closeOther(false);
+    else if (to === 'about' && document.body.dataset.view === 'about') refreshMine();
+  }, true);
+  // Tocar no Perfil já estando no seu: busca tudo de novo na conta, com a mesma bolinha do Feed.
+  let refreshing = false;
+  async function refreshMine() {
+    if (!me || !booted || refreshing) return;
+    if (stale || pending().length) return tryFlush(); // sem internet, ou com leitura por enviar: o envio já recarrega tudo no fim
+    refreshing = true;
+    const spin = $('viewAbout').querySelector('.rbp-spin') || document.createElement('div');
+    if (!spin.isConnected) { spin.className = 'rbp-spin'; spin.append(document.querySelector('.rbf-spin').cloneNode(true)); $('rbProfile').before(spin); spin.offsetHeight; }
+    spin.classList.add('is-busy'); window.rbPeopleStale(); preloadPeople(me.handle);
+    const user = fetch('/api/me', { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : {})).then(d => { if (d.user) me = window.rbMe = d.user; }).catch(() => {});
+    await Promise.all([user, loadBookEdits(), loadLibrary(), loadReviews(), window.rbShelvesCall?.().catch(() => {}), new Promise(r => setTimeout(r, 700))]);
+    spin.classList.remove('is-busy'); refreshing = false; if (!other) renderProfile();
+  }
   const refreshMyCounts = window.rbRefreshCounts = () => me?.handle && fetch(`/api/follows?handle=${encodeURIComponent(me.handle)}`, { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : null).then(d => { if (d?.user) { myCounts = d.user; if (!other) renderProfile(); } }).catch(() => {});
   const PERSON_AV = p => p.avatar ? `<img class="rbf-av sm" src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span class="rbf-av sm" style="background:var(--accent)" aria-hidden="true">${esc((p.name || '?')[0].toUpperCase())}</span>`;
@@ -3463,41 +3482,66 @@
   }
   document.querySelectorAll('[data-find-people]').forEach(b => b.addEventListener('click', openFindPeople));
 
+  // Seguidores e seguindo: as duas listas vêm junto com o perfil e ficam guardadas; tocar só mostra.
+  const TABS = ['followers', 'following'], FRESH = 20000, pplBox = new Map(); // "lista @" -> {people, at, run}
+  const pplOf = (handle, tab) => { const k = `${tab} ${handle}`; return pplBox.get(k) || pplBox.set(k, { people: null, at: 0, run: null }).get(k); };
+  window.rbPeopleStale = () => pplBox.forEach(x => { x.at = 0; }); // seguiu, deixou de seguir ou bloqueou: atualiza na próxima vez que abrir
+  function loadPeople(handle, tab) {
+    const x = pplOf(handle, tab);
+    if (x.run || Date.now() - x.at < FRESH) return x.run || Promise.resolve(false);
+    const at = x.at = Date.now(), ctrl = new AbortController(), late = setTimeout(() => ctrl.abort(), 12000);
+    return x.run = fetch(`/api/social?list=${tab}&handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin', signal: ctrl.signal })
+      .then(r => (r.ok ? r.json() : Promise.reject(r))).then(j => {
+        const same = JSON.stringify(j.people) === JSON.stringify(x.people); x.people = j.people || [];
+        x.people.slice(0, 12).forEach(p => { if (p.avatar) Object.assign(new Image(), { referrerPolicy: 'no-referrer', src: p.avatar }); }); // as fotos que aparecem primeiro
+        return !same;
+      }).catch(() => { if (x.at === at) x.at = 0; return !x.people; }).finally(() => { clearTimeout(late); x.run = null; });
+  }
+  const preloadPeople = handle => { if (me && handle) TABS.forEach(t => loadPeople(handle, t)); };
   function openPeople(handle, list) {
-    let people = [], tab = list;
+    const mine = handle === me?.handle, count = t => (mine ? myCounts : other)?.[t] ?? 3;
     openDialog('Seguidores e seguindo', `<div class="rbp-ppl">
-      <div class="rbp-dlg-head"><h3>${handle === me?.handle ? 'Suas conexões' : `@${esc(handle)}`}</h3>${X_BTN}</div>
+      <div class="rbp-dlg-head"><h3>${mine ? 'Suas conexões' : `@${esc(handle)}`}</h3>${X_BTN}</div>
       <div class="rbp-seg rbp-ppl-tabs" role="tablist"><button type="button" role="tab" data-t="followers">Seguidores</button><button type="button" role="tab" data-t="following">Seguindo</button></div>
-      <div class="rbp-ppl-list" data-list></div></div>`, d => {
-      const box = d.querySelector('[data-list]');
-      const draw = () => {
+      <div class="rbp-ppl-win"><div class="rbp-ppl-track">${TABS.map(t => `<div class="rbp-ppl-list" role="tabpanel" data-list="${t}" aria-label="${t === 'followers' ? 'Seguidores' : 'Seguindo'}"></div>`).join('')}</div></div></div>`, d => {
+      const wrap = d.querySelector('.rbp-ppl');
+      const show = tab => {
+        wrap.classList.toggle('is-2', tab === 'following');
         d.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
-        box.innerHTML = people.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
+        d.querySelectorAll('[data-list]').forEach(b => { b.inert = b.dataset.list !== tab; });
+      };
+      const draw = tab => {
+        const { people, run } = pplOf(handle, tab), box = d.querySelector(`[data-list="${tab}"]`);
+        box.innerHTML = people?.length ? people.map((p, i) => `<div class="rbp-ppl-row" data-i="${i}">
             <button type="button" class="rbp-ppl-who" data-open>${PERSON_AV(p)}<span><b>${esc(p.name || '')}</b><small>@${esc(p.handle || '')}</small></span></button>
             ${p.me ? '' : `<button type="button" class="rbp-chipbtn${asked(p) ? '' : ' on'}" data-fol>${followLabel(p)}</button>
             <button type="button" class="rbp-ppl-more" data-blk aria-label="Bloquear @${esc(p.handle)}" title="Bloquear">Bloquear</button>`}</div>`).join('')
-          : `<p class="rbp-hint" style="text-align:center;padding:22px 0">${tab === 'followers' ? 'Ninguém segue ainda.' : 'Não segue ninguém ainda.'}</p>`;
+          : people ? `<p class="rbp-hint" style="text-align:center;padding:22px 0">${tab === 'followers' ? 'Ninguém segue ainda.' : 'Não segue ninguém ainda.'}</p>`
+          : run ? '<div class="rbp-ppl-row rbp-skel" aria-hidden="true"><i></i><span><i></i><i></i></span></div>'.repeat(Math.min(6, Math.max(1, count(tab))))
+          : '<div style="text-align:center;padding:22px 0"><p class="rbp-hint">Não foi possível carregar esta lista.</p><button type="button" class="rbp-chipbtn" data-again style="margin-top:12px">Tentar de novo</button></div>';
       };
-      const load = () => { box.innerHTML = '<p class="rbp-hint">Carregando…</p>';
-        fetch(`/api/social?list=${tab}&handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin' }).then(r => r.json()).then(j => { people = j.people || []; draw(); }); };
-      load();
+      const load = tab => { const p = loadPeople(handle, tab); draw(tab); p.then(changed => { if (changed && d.isConnected) draw(tab); }); };
+      show(list); TABS.forEach(load);
+      const both = (p, change) => TABS.forEach(t => { const x = pplOf(handle, t); if (x.people?.some(q => q.handle === p.handle)) { change(x); draw(t); } }); // a mesma pessoa pode estar nas duas
       d.addEventListener('click', async e => {
-        const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; return load(); }
+        const t = e.target.closest('[data-t]'); if (t) return show(t.dataset.t);
+        const box = e.target.closest('[data-list]'); if (!box) return;
+        if (e.target.closest('[data-again]')) return load(box.dataset.list);
         const row = e.target.closest('[data-i]'); if (!row) return;
-        const p = people[+row.dataset.i];
+        const p = pplOf(handle, box.dataset.list).people[+row.dataset.i];
         if (e.target.closest('[data-open]')) { d.close(); return window.rbOpenProfileOf(p.handle, p); }
         if (e.target.closest('[data-fol]')) {
           const u = window.rbFollow && await window.rbFollow(p.handle, !asked(p));
-          if (u) { Object.assign(p, { followed: u.followed, requested: u.requested }); draw(); refreshMyCounts(); }
+          if (u) { both(p, x => x.people.forEach(q => { if (q.handle === p.handle) Object.assign(q, { followed: u.followed, requested: u.requested }); })); refreshMyCounts(); }
         }
-        if (e.target.closest('[data-blk]') && await blockUser(p.handle, true)) { people = people.filter(x => x !== p); draw(); }
+        if (e.target.closest('[data-blk]') && await blockUser(p.handle, true)) both(p, x => { x.people = x.people.filter(q => q.handle !== p.handle); });
       });
     });
   }
   async function blockUser(handle, on) {
     if (on && !await window.rbPopup({ title: `Bloquear @${handle}?`, text: 'Vocês deixam de se seguir, e essa pessoa não vai mais ver seu perfil nem seus posts. Você pode desbloquear depois em Configurações.', ok: 'Bloquear', cancel: 'Cancelar' })) return false;
     try {
-      await api('/api/social', { handle, block: on });
+      await api('/api/social', { handle, block: on }); window.rbPeopleStale();
       if (on && other?.handle === handle) closeOther(true);
       refreshMyCounts(); window.rbReloadFeed && window.rbReloadFeed();
       return true;

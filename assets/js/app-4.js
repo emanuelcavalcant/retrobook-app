@@ -543,7 +543,7 @@
 
   // ---------- Seguir e cartão da pessoa ----------
   async function follow(handle, on) {
-    try { const d = await call('PUT', '/api/follows', { handle, on }); toast(on ? d.user.followed ? `Agora você segue @${handle}` : `Pedido enviado para @${handle}` : d.canceled ? 'Pedido cancelado' : `Você deixou de seguir @${handle}`); reloadAll(); loadRings(); return d.user; }
+    try { const d = await call('PUT', '/api/follows', { handle, on }); window.rbPeopleStale?.(); toast(on ? d.user.followed ? `Agora você segue @${handle}` : `Pedido enviado para @${handle}` : d.canceled ? 'Pedido cancelado' : `Você deixou de seguir @${handle}`); reloadAll(); loadRings(); return d.user; }
     catch (ex) { toast(ex.message); return null; }
   }
   window.rbFollow = follow;
@@ -561,7 +561,7 @@
     try {
       const lib = await call('GET', `/api/library?handle=${encodeURIComponent(handle)}`), b = lib.books.find(x => x.status === 'reading' && x.title === w.dataset.story);
       if (!b) return openUser(handle, seedOf(w)); // terminou ou largou o livro depois que o feed carregou
-      window.rbOpenStoryOf({ name: w.dataset.name, handle, avatar: w.querySelector('img')?.getAttribute('src'), updatedAt: lib.updatedAt }, b, lib.dayPages);
+      window.rbOpenStoryOf({ name: w.dataset.name, handle, avatar: w.querySelector('img')?.getAttribute('src'), updatedAt: lib.updatedAt, theme: lib.theme }, b, lib.dayPages);
     } catch (ex) { toast(ex.message); } finally { w.disabled = false; }
   }
 
@@ -631,14 +631,14 @@
   });
 
   // Os stories da própria pessoa, montados com o que já está no aparelho: o livro "lendo" e as páginas de cada dia desta semana.
-  const myStory = b => ({ mine: true, ...storyOf(window.rbMe || { name: 'Você' }, b, window.rbReadingLog ? window.rbReadingLog().dayPages : {}) });
+  const myStory = b => ({ mine: true, ...storyOf({ ...(window.rbMe || { name: 'Você' }), theme: { accent: localStorage.getItem('rb_accent'), palette: localStorage.getItem('rb_palette') } }, b, window.rbReadingLog ? window.rbReadingLog().dayPages : {}) });
   // Foto do perfil de outra pessoa: o mesmo story da bolinha, mesmo sem seguir.
   window.rbOpenStoryOf = (person, b, dayPages) => b && openStories(storyOf(person, b, dayPages));
   function storyOf(who, b, week) {
     const pages = Number(b.pages) || 0, cur = Number(b.currentPage) || 0;
     const d = new Date(), mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
     const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-    return { name: who.name || who.handle, handle: who.handle, avatar: who.avatar, createdAt: who.updatedAt, title: b.title, author: b.author, cover: b.coverUrl,
+    return { name: who.name || who.handle, handle: who.handle, avatar: who.avatar, theme: who.theme, createdAt: who.updatedAt, title: b.title, author: b.author, cover: b.coverUrl,
       pct: b.pct ?? (pages ? Math.round(cur / pages * 100) : 0), body: pages ? `Página ${cur} de ${pages}` : '',
       week, weekStart: iso(mon) };
   }
@@ -664,7 +664,7 @@
     const pages = /Página (\d+) de (\d+)/i.exec(p.body || ''), pct = Math.max(0, Math.min(100, Number(p.pct) || 0));
     const week = weekRows(p), total = week.reduce((s, w) => s + w.n, 0), max = Math.max(...week.map(w => w.n)), best = max > 0 ? week.find(w => w.n === max) : null;
     const top = (sub, tag) => `<div class="rbf-st-top"><${p.handle ? 'button type="button" data-st-user' : 'div'} class="rbf-st-who"><b>${esc(p.name)}</b><small>${sub}</small></${p.handle ? 'button' : 'div'}>${tag || ''}<button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
-    window.rbOpenDialog(`Stories de ${p.name}`, `<div class="rbf-st">
+    const box = window.rbOpenDialog(`Stories de ${p.name}`, `<div class="rbf-st">
       <div class="rbf-st-bg" aria-hidden="true">${p.cover ? `<img src="${esc(p.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
       <div class="rbf-st-bars" aria-hidden="true"><span><i></i></span><span><i></i></span></div>
       <div class="rbf-st-in" data-st="0">
@@ -685,7 +685,8 @@
       <button type="button" class="rbf-st-nav prev" data-st-nav="-1" aria-label="Story anterior"></button>
       <button type="button" class="rbf-st-nav next" data-st-nav="1" aria-label="Próximo story"></button>
     </div>`, d => {
-      d.classList.add('rbf-st-dlg');
+      d.classList.add('rbf-st-dlg'); d.tabIndex = -1;
+      for (const k of ['accent', 'palette']) if (p.theme?.[k]) d.dataset[k] = p.theme[k]; // as cores de quem é o story
       const views = d.querySelectorAll('[data-st]'), bars = d.querySelectorAll('.rbf-st-bars i');
       let at = -1, anim = null;
       const show = i => {
@@ -715,6 +716,7 @@
       d.addEventListener('close', () => anim?.cancel());
       show(0);
     });
+    box.focus(); // sem isso o navegador foca o nome no topo e desenha um contorno nele
   }
 
   // Escrever um post de texto.

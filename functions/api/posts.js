@@ -171,7 +171,8 @@ export async function onRequestGet({ request, env }) {
     const fromLib = [...currentReads(lib, left).values()].map(({ uid, cur, pages, ...r }) => ({ ...r, kind: 'reading', pct: r.pct ?? 0, body: pages ? `Página ${cur || 0} de ${pages}` : '', week: week.get(uid) || {}, weekStart: monday }));
     const fromPosts = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) AND ${NB} ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results
       .filter(r => !withLib.has(r.userId)).map(r => ({ ...shape(r, user.id), week: week.get(r.userId) || {}, weekStart: monday }));
-    return json({ posts: [...fromLib, ...fromPosts].slice(0, 30), refs: [], more: false });
+    const themes = new Map((await env.DB.prepare(`SELECT u.handle, t.accent, t.palette FROM user_theme t JOIN users u ON u.id = t.user_id WHERE t.user_id IN (${FOLLOWED})`).bind(user.id).all().catch(() => ({ results: [] }))).results.map(({ handle, ...t }) => [handle, t])); // as cores de cada pessoa, para o story dela
+    return json({ posts: [...fromLib, ...fromPosts].slice(0, 30).map(p => ({ ...p, theme: themes.get(p.handle) || null })), refs: [], more: false });
   } else {
     rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND ${NB} AND ${OLDER} ${NEWEST} LIMIT ${PAGE}`).bind(user.id, before).all()).results;
     more = rows.length === PAGE;
