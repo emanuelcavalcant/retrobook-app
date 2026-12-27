@@ -1,4 +1,6 @@
 import { currentUser, json, readJson, profileOf, safeCover } from '../_auth.js';
+import { coversOf } from '../_capas.js';
+import { deviceKey } from '../_conquistas.js';
 
 // Estantes da pessoa: "Quero ler" (nasce no primeiro livro salvo e some quando esvazia) + as criadas por ela, cada uma com sua ordem.
 const MAX_SHELVES = 30, MAX_BOOKS = 1000;
@@ -60,7 +62,12 @@ export async function onRequestGet({ request, env }) {
   if (handle) {
     const { id, me, error } = await profileOf(env, request, handle);
     if (error) return error;
-    return json(await reply(env, id, id !== me));
+    const out = await reply(env, id, id !== me);
+    if (id !== me) { // quem visita vê a capa que a pessoa escolheu; a própria pessoa já troca no aparelho e precisa da original
+      const own = new Map((await coversOf(env, id)).map(c => [c.bookKey, c.cover]));
+      for (const s of out.shelves) for (const b of s.books) b.cover = own.get(deviceKey(b)) || b.cover;
+    }
+    return json(out);
   }
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);

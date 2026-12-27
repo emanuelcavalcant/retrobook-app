@@ -1160,11 +1160,13 @@
   }
 
   const quickStars = (b, key) => `<div class="rbp-qstars" role="group" aria-label="Nota para ${esc(b.title)}">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= half(b.rating) ? 'on' : n - 0.5 === half(b.rating) ? 'half' : ''}" data-rbp-action="quick-rate" data-key="${esc(key)}" data-n="${n}" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'} (toque no meio para meia)">★</button>`).join('')}</div>`;
+  // A capa da resenha é a do livro hoje (a que a pessoa trocou), não a do dia em que ela avaliou.
+  const revCover = r => (!other && window.rbBookEdits.get(r.bookKey)?.cover) || shelfByKey.get(r.bookKey)?.coverUrl || r.coverUrl;
   function reviewsPanel(read) {
     if (other) {
       const list = [...other.reviews.values()];
       return list.length
-        ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
+        ? card('Resenhas', `${list.length} ${list.length === 1 ? 'resenha escrita' : 'resenhas escritas'}`, byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: revCover(r) })}<div>
             <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${r.rating ? starsHtml(r.rating, lovedIn(read, r.bookKey), lovedIn(read, r.bookKey, 'hated')) : '<span class="rbp-norate">Sem nota</span>'}
             ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
             <div class="meta"><span>${d}</span></div></div></article>`))
@@ -1187,7 +1189,7 @@
     if (list.length) {
       const written = list.filter(r => r.body).length, onlyStars = list.length - written;
       html += card('Suas avaliações', [written && `${written} ${written === 1 ? 'resenha escrita' : 'resenhas escritas'}`, onlyStars && `${onlyStars} ${onlyStars === 1 ? 'nota' : 'notas'} sem texto`].filter(Boolean).join(' • '),
-        byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: r.coverUrl })}<div>
+        byReadYear(list, read, (r, d) => `<article class="rbp-review">${cover({ title: r.title, author: r.author, coverUrl: revCover(r) })}<div>
           <h4>${esc(r.title)}</h4><p class="by">${esc(r.author || '')}</p>${r.rating ? starsHtml(r.rating, lovedIn(read, r.bookKey), lovedIn(read, r.bookKey, 'hated')) : quickStars(r, r.bookKey) + '<span class="rbp-norate">Sem nota</span>'}
           ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : ''}
           <div class="meta"><span>${d}</span>
@@ -2471,7 +2473,7 @@
           if (read && (start !== iso(b.start) || end !== iso(b.date))) await changeBook(k, { start: br(start), date: br(end), year: end ? Number(end.slice(0, 4)) : null, month: end ? Number(end.slice(5, 7)) - 1 : null });
           window.rbRefreshStats && window.rbRefreshStats();
           d.close(); renderProfile(); window.rbSyncLibrary();
-          if (ed || renamed) window.rbReloadFeed?.(); // os posts sobre o livro também mudaram
+          if (ed || renamed || blob || reset) window.rbReloadFeed?.(); // os posts sobre o livro também mudaram
           if (ed && k !== key) window.rbToast?.(`Edição trocada: agora é “${bk.title}”`);
           else if (renamed) window.rbToast?.(`“${bk.title}” foi atualizado`);
           party && party();

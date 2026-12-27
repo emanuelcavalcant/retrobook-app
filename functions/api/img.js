@@ -1,4 +1,5 @@
 import { currentUser, json, publicUser, sha256, canSee, LEAVING } from '../_auth.js';
+import { spreadCovers, originalCover } from '../_capas.js';
 import { putImage, readImage, getImage, deleteImage, moveToR2 } from '../_images.js';
 
 // Foto de perfil e capa enviadas pela pessoa (guardadas pelo _images.js: R2, ou D1 nas antigas).
@@ -43,7 +44,9 @@ export async function onRequestPut({ request, env }) {
       await env.DB.prepare('DELETE FROM book_covers WHERE user_id = ? AND hash = ?').bind(user.id, key.split('/')[2]).run(); // a cópia antiga não serve mais
     } else await env.DB.prepare(`INSERT INTO book_covers (user_id, hash, book_key, mime, data, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
       ON CONFLICT(user_id, hash) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`).bind(user.id, key.split('/')[2], bookKey, mime, buf, now).run();
-    return json({ bookKey, cover: `/api/img?u=${user.id}&k=cover&b=${key.split('/')[2]}&v=${now}` });
+    const cover = `/api/img?u=${user.id}&k=cover&b=${key.split('/')[2]}&v=${now}`;
+    await spreadCovers(env, user.id, [{ bookKey, cover }]).catch(e => console.error('spreadCovers', e.message)); // a capa já está salva; o GET /api/books tenta de novo
+    return json({ bookKey, cover });
   }
   await putImage(env, kind, user.id, mime, buf); // grava por cima da anterior
   const u = { ...user };
@@ -58,9 +61,10 @@ export async function onRequestDelete({ request, env }) {
   if (!user) return json({ error: 'Faça login de novo.' }, 401);
   const q = new URL(request.url).searchParams, kind = q.get('k');
   if (kind === 'cover') { // volta para a capa original do livro
-    const key = await coverKey(user.id, (q.get('book') || '').slice(0, 300));
+    const bookKey = (q.get('book') || '').slice(0, 300), key = await coverKey(user.id, bookKey);
     if (env.IMAGES) await env.IMAGES.delete(key);
     await env.DB.prepare('DELETE FROM book_covers WHERE user_id = ? AND hash = ?').bind(user.id, key.split('/')[2]).run();
+    await spreadCovers(env, user.id, [{ bookKey, cover: await originalCover(env, user.id, bookKey) }]);
     return json({ ok: true });
   }
   if (!(kind in KINDS)) return json({ error: 'Tipo de imagem inválido.' }, 400);

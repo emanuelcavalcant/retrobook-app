@@ -1,4 +1,5 @@
 import { currentUser, json, readJson, whenOf } from '../_auth.js';
+import { coversOf, spreadCovers } from '../_capas.js';
 import { focusOf, noFocus } from './focus.js';
 import { coverKey } from './img.js';
 import { bookKey as shelfKey } from './shelves.js';
@@ -19,7 +20,7 @@ async function recentPages(env, userId) {
 }
 
 // GET /api/books -> as correções da pessoa logada.
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
   const { results } = await env.DB.prepare(
@@ -27,18 +28,8 @@ export async function onRequestGet({ request, env }) {
   ).bind(user.id).all();
   const rows = (await env.DB.prepare('SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(user.id).all()).results;
   const days = rows.map(r => r.day), dayPages = Object.fromEntries(rows.filter(r => r.pages).map(r => [r.day, r.pages]));
-  // Capas trocadas pela pessoa (R2): [{bookKey, cover}]
-  const covers = [];
-  if (env.IMAGES) {
-    let cursor;
-    do {
-      const page = await env.IMAGES.list({ prefix: `cover/${user.id}/`, cursor, include: ['customMetadata'] });
-      for (const o of page.objects) if (o.customMetadata?.bookKey) covers.push({ bookKey: o.customMetadata.bookKey, cover: `/api/img?u=${user.id}&k=cover&b=${o.key.split('/')[2]}&v=${o.uploaded.getTime()}` });
-      cursor = page.truncated ? page.cursor : null;
-    } while (cursor);
-  }
-  const inDb = (await env.DB.prepare('SELECT hash, book_key, updated_at FROM book_covers WHERE user_id = ?').bind(user.id).all()).results;
-  for (const c of inDb) covers.push({ bookKey: c.book_key, cover: `/api/img?u=${user.id}&k=cover&b=${c.hash}&v=${c.updated_at}` });
+  const covers = await coversOf(env, user.id);
+  waitUntil(spreadCovers(env, user.id, covers).catch(e => console.error('spreadCovers', e.message))); // resenhas e posts que ficaram com a capa antiga
   return json({ books: results, days, dayPages, covers, bookDays: await recentPages(env, user.id), focus: await focusOf(env, user.id) });
 }
 
