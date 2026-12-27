@@ -11,6 +11,9 @@ export const today = (now = new Date()) => now.toLocaleDateString('sv-SE', { tim
 // Enquanto a tabela book_days (migrate-007) não existir no banco, só a previsão de término fica de fora; o resto segue normal.
 export const noBookDays = e => { if (!/no such table: book_days/i.test(String(e?.message))) throw e; return { results: [] }; };
 
+// Sem a tabela book_isbn (migrate-024) o resto segue normal.
+export const noIsbn = e => { if (!/no such table: book_isbn/i.test(String(e?.message))) throw e; return { results: [], missing: true }; };
+
 // Páginas avançadas em cada livro nos últimos 14 dias: {bookKey: {dia: páginas}}. Só para a própria pessoa (previsão de término).
 async function recentPages(env, userId) {
   const out = {};
@@ -28,9 +31,9 @@ export async function onRequestGet({ request, env, waitUntil }) {
   ).bind(user.id).all();
   const rows = (await env.DB.prepare('SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800').bind(user.id).all()).results;
   const days = rows.map(r => r.day), dayPages = Object.fromEntries(rows.filter(r => r.pages).map(r => [r.day, r.pages]));
-  const covers = await coversOf(env, user.id);
+  const covers = await coversOf(env, user.id), isbns = (await env.DB.prepare('SELECT book_key AS bookKey, isbn FROM book_isbn WHERE user_id = ?').bind(user.id).all().catch(noIsbn)).results;
   waitUntil(spreadCovers(env, user.id, covers).catch(e => console.error('spreadCovers', e.message))); // resenhas e posts que ficaram com a capa antiga
-  return json({ books: results, days, dayPages, covers, bookDays: await recentPages(env, user.id), focus: await focusOf(env, user.id) });
+  return json({ books: results, days, dayPages, covers, isbns, bookDays: await recentPages(env, user.id), focus: await focusOf(env, user.id) });
 }
 
 // PUT /api/books {bookKey, pages, currentPage, baseline?, ago?} -> salva a correção de um livro.
@@ -78,15 +81,25 @@ export async function onRequestPut({ request, env }) {
 // POST /api/books {action: 'rename' | 'delete', ...} -> troca de edição que muda título/autor, ou livro excluído.
 //   rename {from, to, fromTitle, fromAuthor, title, author, cover?}: leva para a chave nova as páginas, o progresso, os dias, o Foco,
 //     a resenha, a capa trocada, o lugar nas estantes e os posts já publicados. A estante de leituras (user_library) o aparelho salva à parte.
+//   isbn {books: [{bookKey, isbn}], keep?}: ISBN dos livros fora das leituras; keep não mexe no que já tem.
 //   delete {bookKey, title, author}: apaga tudo isso do livro. Os dias de leitura (sequência) e os posts publicados ficam.
 export async function onRequestPost({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
-  const d = await readJson(request, 3000);
+  const d = await readJson(request, 200000);
   const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);
   const DB = env.DB, id = user.id;
   const coverOf = async k => { const key = await coverKey(id, k); return { key, hash: key.split('/')[2] }; };
   const myShelves = 'shelf_id IN (SELECT id FROM shelves WHERE user_id = ?)';
+
+  if (d?.action === 'isbn') {
+    const rows = (Array.isArray(d.books) ? d.books : []).slice(0, 500).map(b => [str(b?.bookKey, 300), str(b?.isbn, 20).replace(/[\s-]/g, '').toUpperCase()]);
+    if (!rows.length || rows.some(([k, i]) => !k || !/^(\d{9}[\dX]|\d{13})?$/.test(i))) return json({ error: 'O ISBN tem 10 ou 13 números.' }, 400);
+    const sql = `INSERT INTO book_isbn (user_id, book_key, isbn) VALUES (?, ?, ?) ON CONFLICT(user_id, book_key) DO ${d.keep === true ? 'NOTHING' : 'UPDATE SET isbn = excluded.isbn'}`;
+    try { for (let i = 0; i < rows.length; i += 50) await DB.batch(rows.slice(i, i + 50).map(r => DB.prepare(sql).bind(id, ...r))); }
+    catch (e) { noIsbn(e); return json({ error: 'Falta criar a tabela do ISBN no banco (migrate-024).' }, 503); }
+    return json({ ok: true });
+  }
 
   if (d?.action === 'delete') {
     const key = str(d.bookKey, 300), sk = shelfKey(str(d.title, 300), str(d.author, 200));
@@ -94,6 +107,7 @@ export async function onRequestPost({ request, env }) {
     const c = await coverOf(key);
     await DB.prepare('DELETE FROM book_days WHERE user_id = ? AND book_key = ?').bind(id, key).run().catch(noBookDays);
     await DB.prepare('DELETE FROM focus_sessions WHERE user_id = ? AND book_key = ?').bind(id, key).run().catch(noFocus);
+    await DB.prepare('DELETE FROM book_isbn WHERE user_id = ? AND book_key = ?').bind(id, key).run().catch(noIsbn);
     await DB.batch([
       DB.prepare('DELETE FROM book_edits WHERE user_id = ? AND book_key = ?').bind(id, key),
       DB.prepare('DELETE FROM reviews WHERE user_id = ? AND book_key = ?').bind(id, key),
@@ -113,6 +127,7 @@ export async function onRequestPost({ request, env }) {
     // OR REPLACE: se a chave nova já tinha algo (raro), fica o que veio do livro antigo.
     await DB.prepare('UPDATE OR REPLACE book_days SET book_key = ? WHERE user_id = ? AND book_key = ?').bind(to, id, from).run().catch(noBookDays);
     await DB.prepare('UPDATE focus_sessions SET book_key = ? WHERE user_id = ? AND book_key = ?').bind(to, id, from).run().catch(noFocus);
+    await DB.prepare('UPDATE OR REPLACE book_isbn SET book_key = ? WHERE user_id = ? AND book_key = ?').bind(to, id, from).run().catch(noIsbn);
     await DB.batch([
       DB.prepare('UPDATE OR REPLACE book_edits SET book_key = ? WHERE user_id = ? AND book_key = ?').bind(to, id, from),
       DB.prepare(`UPDATE OR REPLACE reviews SET book_key = ?1, title = ?2, author = ?3, cover_url = CASE WHEN ?4 <> '' THEN ?4 ELSE cover_url END WHERE user_id = ?5 AND book_key = ?6`).bind(to, title, author, cover, id, from),

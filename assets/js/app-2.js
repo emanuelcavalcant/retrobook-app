@@ -416,6 +416,7 @@
     const e = window.rbBookEdits.get(bookKey(x)); if (!e) return x;
     if (e.pages) x.pages = e.pages;
     if (e.cover) x.coverUrl = e.cover;
+    if (e.isbn != null) x.isbn = e.isbn;
     return x;
   };
   function abandonedOf() {
@@ -498,6 +499,7 @@
       if (want.length) await window.rbShelvesCall({ action: 'addMany', want: true, books: want });
       if (dnf.length) await window.rbShelvesCall({ action: 'addMany', abandoned: true, books: dnf });
     } catch {}
+    await saveIsbns(rows.map(b => ({ bookKey: bookKey(b), isbn: anIsbn(b) })), true).catch(() => {});
     // Páginas: as do CSV; sem elas, busca pelo ISBN. Livro que já tem páginas salvas na conta fica como está.
     const todo = rows.filter(b => !window.rbBookEdits.get(bookKey(b))?.pages);
     for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async b => {
@@ -542,7 +544,7 @@
     const cur = prev?.status === 'reading' ? Math.min(prev.currentPage || 0, pages || Infinity) : 0;
     const today = new Date().toLocaleDateString('sv-SE').split('-').reverse().join('/');
     const book = { title: b.title, author: b.author || '', coverUrl: String(b.cover0 || b.coverUrl || '').startsWith('https://') ? (b.cover0 || b.coverUrl) : (prev?.coverUrl || ''), pages,
-      isbn: prev?.isbn || '', genre: prev?.genre || '', start: prev?.status === 'reading' && prev.start ? prev.start : today, status: 'reading', rating: 0,
+      isbn: prev?.isbn || e.isbn || '', genre: prev?.genre || '', start: prev?.status === 'reading' && prev.start ? prev.start : today, status: 'reading', rating: 0,
       date: '', year: null, month: null, series: prev?.series || '', saga: prev?.saga || null, ...(prev?.past?.length ? { past: prev.past } : {}), currentPage: cur, pct: pages ? Math.round(cur / pages * 100) : null };
     const books = [...myBooks().filter(x => bookKey(x) !== k), book];
     const r = await putLibrary(books);
@@ -560,7 +562,7 @@
     openDialog(b.title, `<div class="rbp-bk">
       <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
-      <dl class="rbp-bk-facts">${b.pages ? `<div><dt>Páginas</dt><dd>${fmt(b.pages)}</dd></div>` : ''}</dl>
+      <dl class="rbp-bk-facts">${bookFacts({ pages: b.pages, isbn: b.isbn, mine: true })}</dl>
       <p class="rbp-hint" style="text-align:center;margin-top:14px">${owned ? 'Está em Meus livros, ainda não lido.' : 'Você abandonou este livro.'}</p>
       <button type="button" class="gf-pill rbp-bk-want" data-start>${owned ? 'Começar a ler' : 'Voltar a ler'}</button>
       ${owned ? '' : '<button type="button" class="gf-apk-pill rbp-bk-want" data-back style="margin-top:8px">Tirar de Abandonados</button>'}
@@ -584,11 +586,23 @@
       const plain = x => bookKey({ title: String(x || '').replace(/\s*[(:].*$/, '') });
       window.rbSearchBooks(`${b.title} ${b.author || ''}`.trim()).then(list => {
         const hit = list.find(x => plain(x.title) === plain(b.title) && x.pages);
-        if (hit) { b.pages = hit.pages; d.querySelector('.rbp-bk-facts').innerHTML = `<div><dt>Páginas</dt><dd>${fmt(hit.pages)}</dd></div>${hit.year ? `<div><dt>Ano</dt><dd>${esc(hit.year)}</dd></div>` : ''}`; }
+        if (hit) { b.pages = hit.pages; d.querySelector('.rbp-bk-facts').innerHTML = bookFacts({ pages: hit.pages, year1: hit.year, isbn: b.isbn, mine: true }); }
       }).catch(() => {});
     });
   }
   const openOwnedBook = openShelfBook, openAbandonedBook = openShelfBook;
+  // ISBN dos livros fora das leituras (o dos lidos e lendo fica no próprio livro). keep: só preenche os que não têm.
+  const anIsbn = b => [b.isbn13, b.isbn, b.isbn10, ...(b.isbns || [])].map(i => String(i || '').replace(/[\s-]/g, '').toUpperCase()).find(i => /^(\d{9}[\dX]|\d{13})$/.test(i)) || '';
+  async function saveIsbns(list, keep) {
+    const books = [...new Map(list.filter(x => x.bookKey && (!keep || (x.isbn && window.rbBookEdits.get(x.bookKey)?.isbn == null))).map(x => [x.bookKey, x])).values()];
+    for (let i = 0; i < books.length; i += 500) {
+      const part = books.slice(i, i + 500);
+      await api('/api/books', { action: 'isbn', books: part, ...(keep ? { keep } : {}) }, 'POST');
+      part.forEach(x => window.rbBookEdits.set(x.bookKey, { ...(window.rbBookEdits.get(x.bookKey) || { bookKey: x.bookKey }), isbn: x.isbn }));
+    }
+  }
+  // Livro que entrou numa lista já com ISBN: guarda junto.
+  window.rbKeepIsbn = b => saveIsbns([{ bookKey: bookKey(b), isbn: anIsbn(b) }], true).catch(() => {});
   // Páginas de um livro que ainda não está sendo lido (Meus livros, Abandonados): fica nas correções, sem página atual.
   async function savePagesOnly(k, pages) {
     try { const { book: ed } = await api('/api/books', { bookKey: k, pages, currentPage: null, baseline: true }); window.rbBookEdits.set(ed.bookKey, { ...(window.rbBookEdits.get(ed.bookKey) || {}), ...ed }); } catch {}
@@ -723,9 +737,10 @@
   }
   // Livro de uma lista sua (Quero ler e as que você criou) que é este volume: mesmo título em alguma edição, ou mesma série e número, e autor parecido.
   function listedVol(v, list, names) {
-    const words = a => nk(a).split(' ').filter(w => w.length > 2), titles = volTitles(v).map(t => nk(cleanTitle(t)));
+    const words = a => nk(a).split(' ').filter(w => w.length > 2), titles = volTitles(v).map(t => nk(cleanTitle(t))), volIsbns = new Set([v.isbn, ...(v.isbns || [])].map(isbn13).filter(Boolean));
     const fits = b => {
       const a = words(b.author), va = words(v.author), t = nk(cleanTitle(b.title)), n = volTitle(b.title);
+      if (b.isbn && volIsbns.has(isbn13(b.isbn))) return true;
       if (a.length && va.length && !a.some(w => va.includes(w))) return false;
       return !!t && (titles.includes(t) || titles.includes(nk(b.title.replace(/\s*\([^)]*\)/g, ''))) || (n?.pos === v.pos && [...names, ...volTitles(v).map(x => volTitle(x)?.name)].some(x => x && nk(x) === nk(n.name))));
     };
@@ -891,7 +906,7 @@
       const locked = cat ? cat.vols.filter(v => !have.has(v.pos)).map(v => {
         // Está numa lista sua: vale o que você editou lá (capa, nome, autor e páginas). Senão, o que você editou no próprio volume.
         const hit = listedVol(v, listed, [name, ...names, base?.name]), b = hit?.b || (other ? null : shelfBook({ title: v.title, author: v.author, cover: v.cover }, {}, 0));
-        return { lock: true, pos: v.pos, title: b?.title || v.title, cover: b?.coverUrl || v.cover, cover0: v.cover, author: b?.author || v.author, pages: b?.pages || v.pages, mine: !!v.mine, renamed: !!hit?.renamed };
+        return { lock: true, pos: v.pos, title: b?.title || v.title, cover: b?.coverUrl || v.cover, cover0: v.cover, author: b?.author || v.author, pages: b?.pages || v.pages, isbn: b?.isbn ?? v.isbn ?? (v.isbns?.length === 1 ? v.isbns[0] : ''), mine: !!v.mine, renamed: !!hit?.renamed };
       }) : [];
       const all = [...vols, ...locked].sort((x, y) => (x.pos || 1e4) - (y.pos || 1e4));
       const done = vols.filter(x => x.b.status === 'read').length;
@@ -1191,7 +1206,7 @@
         <p class="rbp-sub">${g.total > 1 ? `${g.done} de ${g.total} volumes lidos` : `${g.done} ${g.done === 1 ? 'volume lido' : 'volumes lidos'}`}</p>
         ${g.total > 1 ? `<div class="rbp-bar" style="margin:10px 0 2px"><i style="width:${Math.min(100, Math.round(g.done / g.total * 100))}%"></i></div>` : ''}
         <div class="rbp-shelf rbp-estante">${(g.vols.length > sagaMax() && !sagaOpen.has(g.key) ? g.vols.slice(0, sagaMax()) : g.vols).map(x => x.lock
-          ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', cover0: x.cover0 || '', pages: x.pages || 0, ...(other ? {} : { sagaOut: { skey: g.skey, pos: x.pos, mine: x.mine } }) }),
+          ? (lockedVols.set(`${g.id}:${x.pos}`, { title: x.title, author: x.author || '', coverUrl: x.cover || '', cover0: x.cover0 || '', pages: x.pages || 0, isbn: x.isbn || '', ...(other ? {} : { sagaOut: { skey: g.skey, pos: x.pos, mine: x.mine } }) }),
             `<button type="button" class="rbp-shelf-btn rbp-locked" data-rbp-action="saga-vol" data-vol="${g.id}:${x.pos}" title="${esc(x.title)}, você ainda não tem">${cover({ title: x.title, author: x.author || '', coverUrl: x.cover }, `${vol(x)}<span class="rbp-lock">${lockSvg}</span>`)}</button>`)
           : x.b.owned ? `<button type="button" class="rbp-shelf-btn" data-rbp-action="owned-book" data-i="${x.b.i}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))} • não lido"><span class="rbp-etq">Não lido</span>${cover(x.b, vol(x))}</button>`
           : `<button type="button" class="rbp-shelf-btn" data-rbp-action="book" data-key="${esc(bookKey(x.b))}"${sout(g, x.b)} title="${esc(cleanTitle(x.b.title))}">${x.b.status === 'reading' ? '<span class="rbp-etq is-now">Lendo</span>' : readTag(x.b)}${cover(x.b, vol(x))}</button>`).join('')}${other || (g.vols.length > sagaMax() && !sagaOpen.has(g.key)) ? ''
@@ -1890,6 +1905,7 @@
     getMine('/api/books').then(r => r.ok ? r.json() : null).then(d => {
       daysLoaded = Boolean(d); readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; focusData = d?.focus || {}; refreshMyCounts(); paintPend();
       (d?.covers || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), cover: c.cover }));
+      (d?.isbns || []).forEach(c => window.rbBookEdits.set(c.bookKey, { ...(window.rbBookEdits.get(c.bookKey) || { bookKey: c.bookKey }), isbn: c.isbn }));
       const wait = d ? pending() : [];
       if (!d?.books?.length && !d?.covers?.length && !wait.length) return renderProfile();
       (d.books || []).forEach(e => window.rbBookEdits.set(e.bookKey, { ...(window.rbBookEdits.get(e.bookKey) || {}), ...e }));
@@ -2172,7 +2188,8 @@
     const start = dateOf(b.start), end = b.status === 'read' ? dateOf(b.date) : null;
     const days = start && (end || b.status === 'reading') ? Math.max(1, (end ? Math.round((end - start) / 864e5) : Math.floor((new Date() - start) / 864e5)) + 1) : null;
     return [
-      ['Gênero', esc(b.genre || '')], ['Páginas', b.pages ? fmt(b.pages) : ''],
+      ['Gênero', esc(b.genre || '')], ['Páginas', b.pages ? fmt(b.pages) : ''], ['Ano', esc(b.year1 || '')],
+      ['ISBN', esc(b.isbn || '') || (!other && (b.mine || b.status || b.sagaOut) ? 'Não informado' : '')],
       ['Começou', start ? fmtDate(start) : ''],
       ['Terminou', end ? fmtDate(end) : (b.status === 'reading' ? `Lendo${b.pct != null ? ` • ${b.pct}%` : ''}` : '')],
       [end ? 'Levou' : 'Lendo há', days ? `${fmt(days)} ${days === 1 ? 'dia' : 'dias'}` : ''],
@@ -2201,7 +2218,7 @@
         if (e.target.closest('[data-unreread]')) { d.close(); return stopReread(b); }
         if (e.target.closest('[data-abandon]')) {
           d.close();
-          try { await window.rbShelvesCall({ action: 'add', abandoned: true, book: { title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' } }); window.rbToast?.(`“${b.title}” foi para Abandonados`); }
+          try { await window.rbShelvesCall({ action: 'add', abandoned: true, book: { title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' } }); window.rbKeepIsbn(b); window.rbToast?.(`“${b.title}” foi para Abandonados`); }
           catch (ex) { window.rbToast?.(ex.message); }
         }
       });
@@ -2221,7 +2238,7 @@
         if (e.target.closest('[data-out]')) { d.close(); return sagaOut(b); }
         if (e.target.closest('[data-edit]')) { d.close(); return openBookEdit({ ...b, listed: true }); } // volume bloqueado: a edição vale só no seu perfil
         if (!e.target.closest('[data-want]')) return;
-        d.close(); window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.cover0 || b.coverUrl || '' }, 'want');
+        d.close(); window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.cover0 || b.coverUrl || '', isbn: b.isbn || '' }, 'want');
       });
       window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
       if ((b.pages && b.genre) || !window.rbSearchBooks) return;
@@ -2238,12 +2255,13 @@
   window.rbShelfCover = b => cover({ title: b.title, author: b.author || '', coverUrl: b.cover || '' });
   // Livro de uma lista sua: vai para Meus livros como não lido (e sai do Quero ler), muda de lista ou sai dela.
   window.rbOpenMyShelfBook = (sb, shelf) => {
-    const b = { title: sb.title, author: sb.author || '', coverUrl: window.rbMyCover(sb), cover0: sb.cover || '' }, k = bookKey(b), want = shelf.kind === 'want';
+    const b = { title: sb.title, author: sb.author || '', coverUrl: window.rbMyCover(sb), cover0: sb.cover || '', ...(({ pages = 0, isbn = '' } = {}) => ({ pages, isbn }))(window.rbBookEdits.get(bookKey(sb))) }, k = bookKey(b), want = shelf.kind === 'want';
     const mine = (window.rbMyShelves() || []).filter(s => !s.owned && !s.abandoned);
     const have = myBooks().some(x => bookKey(x) === k) || (shelvesNow()?.find(sh => sh.owned)?.books || []).some(x => bookKey(x) === k);
     openDialog(b.title, `<div class="rbp-bk">
       <div class="rbp-bk-bar"><button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
+      <dl class="rbp-bk-facts">${bookFacts({ pages: b.pages, isbn: b.isbn, mine: true })}</dl>
       <p class="rbp-hint" style="text-align:center;margin-top:14px">${have ? 'Este livro já está em Meus livros.' : `Já tem este livro? Ele vai para Meus livros como não lido${want ? ' e sai do Quero ler' : ''}.`}</p>
       ${have ? '' : '<button type="button" class="gf-pill rbp-bk-want" data-own>Adicionar aos Meus livros</button>'}
       <div class="rbp-bk-acts"><button type="button" class="gf-apk-pill" data-move aria-expanded="false">Mover para outra lista</button><button type="button" class="gf-apk-pill is-danger" data-drop>Excluir da lista</button></div>
@@ -2450,6 +2468,8 @@
           <span class="rbp-input"><input name="author" type="text" maxlength="200" autocomplete="off" placeholder="Nome do autor" value="${esc(b.author || '')}"></span></label>
         <label><span class="rbp-flabel">Páginas da sua edição</span>
           <span class="rbp-input"><input name="pages" type="number" inputmode="numeric" min="1" max="20000" step="1" value="${b.pages || ''}"></span></label>
+        <label><span class="rbp-flabel">ISBN</span>
+          <span class="rbp-input"><input name="isbn" type="text" maxlength="20" autocomplete="off" placeholder="10 ou 13 números" value="${esc(b.isbn || '')}"></span></label>
         ${reading ? `<label><span class="rbp-flabel">${isEbook(b) ? 'Quantos % você já leu' : 'Página em que você está'}</span>
           <span class="rbp-input"><input name="cur" type="number" inputmode="numeric" min="0"${isEbook(b) ? ' max="100"' : ''} step="1" value="${isEbook(b) ? pctOf(b.currentPage || 0, b.pages) : b.currentPage || 0}"></span></label>` : ''}
         ${rateOn ? `<fieldset class="rbp-pick" data-rate><legend>Sua nota <span data-rate-l></span></legend><input type="hidden" name="rate" value="${rate0}"><span class="rbp-pick-stars">${MOOD_BTN.odiei}${[1, 2, 3, 4, 5].map(n =>
@@ -2480,6 +2500,7 @@
           if (pick) {
             ed = pick;
             if (ed.pages) f.elements.pages.value = ed.pages;
+            if (anIsbn(ed)) f.elements.isbn.value = anIsbn(ed);
             if (f.elements.cur && ed.pages && Number(f.elements.cur.value) > ed.pages) f.elements.cur.value = ed.pages;
             const { title, author } = edInfo(ed, b);
             f.elements.title.value = title; f.elements.author.value = author;
@@ -2512,6 +2533,8 @@
         e.preventDefault(); err.hidden = true;
         const start = f.elements.start?.value, end = f.elements.end?.value;
         if (start && end && end < start) { err.textContent = 'A data de término é antes do início.'; err.hidden = false; return; }
+        const isbnNow = f.elements.isbn.value.replace(/[\s-]/g, '').toUpperCase();
+        if (isbnNow && isbnNow !== b.isbn && !anIsbn({ isbn: isbnNow })) { err.textContent = 'O ISBN tem 10 ou 13 números.'; err.hidden = false; return f.elements.isbn.focus(); }
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try {
           // Nome, autor ou edição nova (que traz ISBN e capa): nota, resenha, progresso e estantes vão junto.
@@ -2550,6 +2573,9 @@
             Object.assign(next, book);
           }
           window.rbBookEdits.set(k, next);
+          const inReads = myBooks().find(x => bookKey(x) === k);
+          if (inReads && isbnNow !== (inReads.isbn || '')) await changeBook(k, { isbn: isbnNow });
+          if (inReads ? next.isbn != null && next.isbn !== isbnNow : isbnNow !== (b.isbn || '')) await saveIsbns([{ bookKey: k, isbn: isbnNow }]);
           if (cur !== null && b.status === 'reading') await finishBook(bk, pages, cur);
           const ebook = f.elements.fmt?.value === 'ebook';
           if (inLib && ebook !== (b.format === 'ebook')) await changeBook(k, { format: ebook ? 'ebook' : '' });
@@ -2690,7 +2716,7 @@
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         if (st === 'want') {
           try {
-            await window.rbShelvesCall({ action: 'add', want: true, book: { title: picked.title, author: picked.author || '', cover: picked.coverUrl || '' } });
+            await window.rbShelvesCall({ action: 'add', want: true, book: { title: picked.title, author: picked.author || '', cover: picked.coverUrl || '' } }); window.rbKeepIsbn(picked);
             d.close(); onMine?.(); window.rbToast?.(`“${picked.title}” salvo em Quero ler`);
           } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
           return;
@@ -2699,7 +2725,7 @@
           try {
             if ([...myBooks(), ...abandonedList].some(b => bookKey(b) === bookKey(picked))) throw new Error('Esse livro já está na sua biblioteca.');
             if (pages) await savePagesOnly(bookKey(picked), pages);
-            await window.rbShelvesCall({ action: 'add', owned: true, book: { title: picked.title, author: picked.author || '', cover: picked.coverUrl || '' } });
+            await window.rbShelvesCall({ action: 'add', owned: true, book: { title: picked.title, author: picked.author || '', cover: picked.coverUrl || '' } }); await window.rbKeepIsbn(picked);
             landing.set(bookKey(picked), 0); readView = 'mine'; d.close(); renderProfile(); onMine?.(); window.rbToast?.(`“${picked.title}” está em Meus livros`);
           } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
           return;
@@ -2751,13 +2777,13 @@
       const isbn = String(b.isbn || '').replace(/[^0-9X]/gi, ''), r = revBy.get(k);
       const author = b.author || '', parts = author.split(',')[0].trim().split(/\s+/), lf = parts.length > 1 ? `${parts.pop()}, ${parts.join(' ')}` : author;
       rows.push({ 'Title': b.title, 'Author': author.split(',')[0].trim(), 'Author l-f': lf, 'Additional Authors': author.split(',').slice(1).join(',').trim(),
-        'ISBN': isbn.length === 10 ? `="${isbn}"` : '=""', 'ISBN13': isbn.length === 13 ? `="${isbn}"` : '=""',
+        'ISBN': isbn.length === 10 ? `="${isbn}"` : '=""', 'ISBN13': isbn13(isbn) ? `="${isbn13(isbn)}"` : '=""',
         'My Rating': Math.round(b.rating || r?.rating || 0), 'Average Rating': '', 'Number of Pages': b.pages || '', 'Date Read': x.read ? grDate(b.date) : '',
         'Date Added': grDate(b.start), 'Bookshelves': x.shelves || '', 'Exclusive Shelf': x.shelf, 'My Review': r?.body || '', 'Read Count': x.read ? 1 + (b.past?.length || 0) : 0, 'Owned Copies': 0,
         'Autor RetroBook': author, 'Nota RetroBook': b.rating || r?.rating || '' });
     };
     myBooks().forEach(b => add(b, { shelf: b.status === 'read' ? 'read' : 'currently-reading', read: b.status === 'read' }));
-    (sh.shelves || []).forEach(s => s.books.forEach(b => add({ title: b.title, author: b.author }, { shelf: 'to-read', shelves: s.kind === 'want' ? '' : s.name })));
+    (sh.shelves || []).forEach(s => s.books.forEach(b => add(shelfBook({ title: b.title, author: b.author }, s, 0), { shelf: 'to-read', shelves: s.kind === 'want' ? '' : s.name })));
     if (!rows.length) return oops('Você ainda não tem leituras para exportar.', 'Nada para exportar');
     const csv = '\ufeff' + [GR_COLS.join(','), ...rows.map(r => GR_COLS.map(c => c.startsWith('ISBN') ? r[c] : csvCell(r[c])).join(','))].join('\r\n');
     const name = `retrobook-leituras-${new Date().toLocaleDateString('sv-SE')}.csv`;
@@ -3144,7 +3170,7 @@
       const cover0 = b.cover0 || (String(b.coverUrl || '').startsWith('/api/img') ? '' : b.coverUrl || ''); // capa original, para poder voltar
       const pages = e.pages || b.pages, coverUrl = e.cover || (e.cover === '' ? cover0 : b.coverUrl);
       const cur = b.status === 'reading' && e.currentPage != null && !b.csvProgress ? Math.min(e.currentPage, pages) : Math.min(b.currentPage || 0, pages || Infinity);
-      return { ...b, pages, coverUrl, cover0, currentPage: cur, pct: b.status === 'reading' && pages ? Math.round(cur / pages * 100) : b.pct };
+      return { ...b, isbn: b.isbn || e.isbn || '', pages, coverUrl, cover0, currentPage: cur, pct: b.status === 'reading' && pages ? Math.round(cur / pages * 100) : b.pct };
     });
   }
   window.rbMyBooks = () => notAbandoned(myBooks());

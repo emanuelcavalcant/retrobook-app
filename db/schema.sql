@@ -90,6 +90,8 @@ CREATE INDEX IF NOT EXISTS idx_comment_notes_user ON comment_notes(user_id);
 CREATE TABLE IF NOT EXISTS comment_likes (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, comment_id));
 CREATE TABLE IF NOT EXISTS blocks (blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (blocker_id, blocked_id));
 CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_id);
+-- ISBN dos livros fora das leituras; o dos lidos e lendo fica em user_library (migrate-024).
+CREATE TABLE IF NOT EXISTS book_isbn (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, book_key TEXT NOT NULL, isbn TEXT NOT NULL DEFAULT '', PRIMARY KEY (user_id, book_key));
 CREATE TABLE IF NOT EXISTS book_covers (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, hash TEXT NOT NULL, book_key TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, hash));
 -- Páginas avançadas por livro em cada dia (previsão de término).
 CREATE TABLE IF NOT EXISTS book_days (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, book_key TEXT NOT NULL, day TEXT NOT NULL, pages INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, book_key, day));

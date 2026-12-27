@@ -8,7 +8,7 @@ import { currentUser } from '../_auth.js';
 import { seriesByIsbn } from '../_series.js';
 
 const API = 'https://api.hardcover.app/v1/graphql', MAX = 30;
-const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v4/${id}`);
+const cacheKey = id => new Request(`https://retrobook.cache/hardcover-saga-v5/${id}`);
 const SERIES = `query($ids: [Int!]) {
   series(where: {id: {_in: $ids}}) {
     id name
@@ -124,7 +124,7 @@ export async function onRequestGet({ request, env }) {
         const data = s ? { name: s.name, vols: s.vols.map(([pos, b]) => {
           const e = pt.get(b.id);
           return { pos, title: e?.title || b.title || '', alt: e?.title && b.title !== e.title ? b.title : '', cover: e?.image?.url || b.image?.url || '',
-            author: b.contributions?.[0]?.author?.name || '', pages: e?.pages || b.pages || 0,
+            author: b.contributions?.[0]?.author?.name || '', pages: e?.pages || b.pages || 0, isbn: e?.isbn_13 || '', // o da edição mostrada; sem edição em português, vazio
             titles: [...(more.get(b.id)?.titles || [])].filter(t => t !== (e?.title || b.title)), isbns: [...(more.get(b.id)?.isbns || [])] };
         }) } : { name: '', vols: [] };
         out[id] = data;

@@ -2371,7 +2371,7 @@ function getTodayFormatted() {
   if (luckyWantBtn) luckyWantBtn.addEventListener('click', async () => {
     const b = currentLuckyBook; if (!b || !window.rbSaveBook) return;
     luckyWantBtn.disabled = true; luckyWantBtn.textContent = 'Salvando...';
-    await window.rbSaveBook({ title: b.title, author: b.author || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }, 'want');
+    await window.rbSaveBook({ title: b.title, author: b.author || '', isbn: b.isbn || (b.isbns || [])[0] || '', cover: String(b.coverUrl || '').startsWith('https://') ? b.coverUrl : '' }, 'want');
     if (b === currentLuckyBook) paintLuckyWant();
   });
 

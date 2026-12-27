@@ -856,7 +856,7 @@
     if (!book?.title) return;
     try {
       if (!shelves) await shelvesCall();
-      if (pick === 'want' || (!pick && !shelves.some(s => s.kind === 'custom'))) { await shelvesCall({ action: 'add', book }); return toast(`“${book.title}” salvo em Quero ler`); }
+      if (pick === 'want' || (!pick && !shelves.some(s => s.kind === 'custom'))) { await shelvesCall({ action: 'add', book }); window.rbKeepIsbn?.(book); return toast(`“${book.title}” salvo em Quero ler`); }
       window.rbOpenDialog('Salvar livro', `<div class="rbf-pad">
         <div class="rbp-dlg-head"><h3>Salvar em qual estante?</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <p class="rbf-legal" style="margin:4px 0 14px">${esc(book.title)}${book.author ? ` • ${esc(book.author)}` : ''}</p>
@@ -864,7 +864,7 @@
         d.addEventListener('click', async e => {
           const b = e.target.closest('[data-pick]'); if (!b) return;
           d.close();
-          try { await shelvesCall({ action: 'add', shelfId: Number(b.dataset.pick), book }); toast(`Salvo em ${shelves.find(s => s.id === Number(b.dataset.pick))?.name || 'Quero ler'}`); }
+          try { await shelvesCall({ action: 'add', shelfId: Number(b.dataset.pick), book }); window.rbKeepIsbn?.(book); toast(`Salvo em ${shelves.find(s => s.id === Number(b.dataset.pick))?.name || 'Quero ler'}`); }
           catch (ex) { toast(ex.message); }
         });
       });
