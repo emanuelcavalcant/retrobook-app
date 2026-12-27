@@ -80,7 +80,7 @@ export async function onRequestPost({ request, env }) {
         const cover = txt(v?.cover, 1000);
         vols.push({ pos, title, author, cover: /^https:\/\//.test(cover) ? cover : '', pages: Math.max(0, Math.min(20000, Math.round(Number(v?.pages) || 0))), isbn: isbn13(v?.isbn), tkey: tkeyOf(title, author) });
       }
-      if (vols.length < 2) return json({ error: 'Uma saga precisa de 2 volumes ou mais.' }, 400);
+      if (!vols.length) return json({ error: 'Adicione pelo menos 1 livro: busque o livro e toque em Adicionar.' }, 400);
       const mine = await DB.prepare('SELECT COUNT(*) AS n FROM custom_sagas WHERE user_id = ?').bind(user.id).first();
       if ((mine?.n || 0) >= MAX_PER_USER) return json({ error: 'Você já criou o máximo de sagas.' }, 400);
       const used = await owners(DB, vols.map(v => v.isbn).filter(Boolean), vols.map(v => v.tkey).filter(Boolean));

@@ -35,6 +35,8 @@ test('criar, repetir e ver a saga criada', async () => {
   const c = await call({ action: 'create', name: 'Só minha', vols: [{ pos: 1, title: 'X1' }, { pos: 2, title: 'X2' }] }, 1);
   const fim = await call({ action: 'erase', saga: `id:c${c.id}` }, 1, editar); assert.equal(fim.status, 200); assert.equal(tem(c.id), 0);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM custom_saga_vols WHERE saga_id = ?').get(c.id).n, 0);
+  assert.equal((await call({ action: 'create', name: 'Um só', vols: [{ pos: 1, title: 'Y1' }] }, 1)).status, 200); // um volume basta
+  assert.equal((await call({ action: 'create', name: 'Vazia', vols: [] }, 1)).status, 400);
   assert.equal((await call({ action: 'erase', saga: 'id:1' }, 0, editar)).status, 401);
   db.exec('UPDATE users SET private = 1 WHERE id = 2');
   assert.deepEqual((await call({ ...find, handle: 'ana2' })).own, []); // perfil privado não mostra

@@ -861,7 +861,7 @@
       const done = vols.filter(x => x.b.status === 'read').length;
       const total = cat ? Math.max(cat.vols.length, ...vols.map(x => Math.floor(x.pos)))
         : Math.max(0, ...bs.filter(b => !id || b.saga?.id === id).map(b => b.saga?.total || 0), ...vols.map(x => Math.floor(x.pos)));
-      return { key: madeId ? skey : `n:${nk(name)}`, skey, id, names, name: myName || name, auto: name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
+      return { made: !!madeId, key: madeId ? skey : `n:${nk(name)}`, skey, id, names, name: myName || name, auto: name, total, vols: all, done, reading: vols.some(x => x.b.status === 'reading') };
     }).filter(g => !isGone(g)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')); // de A a Z, pelo nome que aparece na tela
   }
   // ---------- Saga dos livros de Meus livros: eles só têm título e autor. Acha a edição (ISBN) pelo nome e pergunta ao catálogo a saga dela. ----------
@@ -1041,7 +1041,7 @@
     madeBy.set(whose, d.own || []); if (whose) goneBy.set(whose, d.gone || []);
     if (d.hits.some(Boolean) || d.own?.length || d.gone?.length || whose !== (other?.handle || '')) rerender();
   }
-  // Criar saga: nome + volumes (os seus livros primeiro, depois a busca). Precisa de 2 volumes ou mais.
+  // Criar saga: nome + volumes (os seus livros primeiro, depois a busca). Pode ter um volume só: os outros entram depois pelo + Volume.
   function openSagaCreate() {
     const vols = []; let found = [];
     const next = () => Math.floor(Math.max(0, ...vols.map(v => v.pos))) + 1;
@@ -1063,7 +1063,7 @@
         picked.innerHTML = vols.length ? vols.map((v, i) => `<div class="rbp-mine-hit">${cover({ title: v.title, author: v.author, coverUrl: v.cover })}
             <div><b>Vol. ${v.pos.toLocaleString('pt-BR')} • ${esc(v.title)}</b><span>${esc(v.author || '')}</span></div>
             <button type="button" class="rbp-chipbtn" data-del="${i}" aria-label="Tirar ${esc(v.title)}">Tirar</button></div>`).join('')
-          : '<p class="rbp-hint rbp-mine-wait">Busque e adicione os livros da saga, cada um com o número do volume.</p>';
+          : '<p class="rbp-hint rbp-mine-wait">Busque e adicione os livros da saga, cada um com o número do volume. Pode começar com um só e pôr os outros depois, mesmo sem ter lido.</p>';
         f.pos.value = next();
         err.hidden = true;
       };
@@ -1101,7 +1101,7 @@
       });
       f.addEventListener('submit', async e => {
         e.preventDefault();
-        const name = f.name.value.trim(), miss = !name ? 'Dê um nome à saga.' : vols.length < 2 ? 'Adicione pelo menos 2 livros: busque o livro e toque em Adicionar.' : '';
+        const name = f.name.value.trim(), miss = !name ? 'Dê um nome à saga.' : !vols.length ? 'Adicione pelo menos 1 livro: busque o livro e toque em Adicionar.' : '';
         if (miss) { err.textContent = miss; err.hidden = false; return (name ? f.q : f.name).focus(); }
         const btn = f.querySelector('[data-save]'); btn.disabled = true; err.hidden = true;
         try {
@@ -1126,7 +1126,7 @@
   }
   function sagasPanel(read, reading) {
     // Pergunta ao catálogo por todas, também a que só tem um livro seu: os outros volumes vêm de lá. Só depois some a que ficou com um livro só.
-    const found = sagaGroups(read, reading), all = found.filter(g => g.total >= 2 && g.vols.length >= 2);
+    const found = sagaGroups(read, reading), all = found.filter(g => g.vols.length >= (g.made ? 1 : 2) && (g.made || g.total >= 2)); // a que a pessoa criou aparece mesmo com um volume
     const rerender = () => { if (activeTab === 'shelf' && shelfView === 'sagas') renderProfile(); };
     window.rbSagaPtFill?.([...new Set(all.flatMap(g => g.names))], rerender);
     loadSagaVols([...new Set(found.map(g => g.id).filter(Boolean))], found);
