@@ -379,7 +379,7 @@
     .rbp-bk { position: relative; padding: 26px 22px 22px; }
     .rbp-bk-bar { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; }
     .rbp-bk-facts:empty { display: none; }
-    .rbp-bk-want { width: 100%; justify-content: center; margin-top: 18px; }
+    .rbp-bk-want { width: 100%; justify-content: center; margin-top: 18px; } html[data-theme] .rbp-bk > .rbp-bk-want:disabled { background: var(--surface-soft) !important; color: var(--text) !important; box-shadow: none; cursor: default; }
     .rbp-bk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; } .rbp-bk-acts button { justify-content: center; min-height: 44px; height: auto; padding: 8px 10px; white-space: normal; } .rbp-bk-acts .is-danger { color: #B3261E; } [data-theme="dark"] .rbp-bk-acts .is-danger { color: #F2B8B5; }
     .rbp-bk-lists { display: grid; gap: 8px; margin-top: 16px; } .rbp-bk-lists[hidden] { display: none; } .rbp-bk-lists .rbf-btn { justify-content: space-between; min-height: 44px; } .rbp-bk-lists span { min-width: 0; overflow-wrap: anywhere; text-align: left; } .rbp-bk-lists small { color: var(--muted); }
     .rbp-ask-un { display: grid; gap: 10px; padding: 24px 22px 20px; } .rbp-ask-un .actions { margin-top: 10px; }
@@ -455,7 +455,7 @@
     .rbp-ppl-tabs { display: grid !important; grid-template-columns: 1fr 1fr; }
     .rbp-ppl-tabs button { border: 0; background: none; padding: 10px; border-radius: 999px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
     /* A pílula e as duas listas deslizam juntas. */
-    :is(.rbp-dialog, .rbf-notes) .rbp-ppl-tabs { position: relative; grid-template-columns: 1fr 1fr; width: 100%; box-sizing: border-box; padding: 4px; border-radius: 99px; } .rbp-ppl-tabs button { transition: color .3s; }
+    :is(.rbp-dialog, .rbf-notes) .rbp-ppl-tabs { position: relative; grid-template-columns: 1fr 1fr; width: 100%; box-sizing: border-box; padding: 4px; border-radius: 99px; } .rbp-ppl-tabs button { position: relative; transition: color .3s; }
     .rbp-ppl-tabs::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 12px) / 2); border-radius: 99px; background: var(--accent); transition: transform .5s cubic-bezier(.3,1.25,.5,1); } .is-2 > .rbp-ppl-tabs::before { transform: translateX(calc(100% + 4px)); }
     html[data-theme] .rbp-seg.rbp-ppl-tabs button[aria-selected="true"] { background: none; box-shadow: none; color: var(--on-accent); }
     .rbp-ppl-win { overflow: hidden; } .rbp-ppl-track { display: grid; grid-template-columns: 50% 50%; width: 200%; transition: transform .45s cubic-bezier(.3,.9,.3,1); } .is-2 .rbp-ppl-track { transform: translateX(-50%); } .rbp-ppl-track .rbp-ppl-list { min-width: 0; padding: 0 2px; }
@@ -2407,7 +2407,7 @@
     .rbf-st-wk-best b { color: var(--st-t); }
     @media (prefers-reduced-motion: reduce) { .rbf-st-week .bar i { transition: none; } }
     .rbf-st-save { margin-top: auto; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 14px; cursor: pointer; backdrop-filter: blur(6px); }
-    .rbf-st-save:hover { background: rgba(255,255,255,.22); }
+    .rbf-st-save:disabled { cursor: default; } .rbf-st-save:not(:disabled):hover { background: rgba(255,255,255,.22); }
     .rbf-story { display: grid; gap: 8px; }
     .rbf-story h3 { font-family: 'Fraunces', Georgia, serif; font-size: 1.35rem; font-weight: 600; text-align: center; margin-top: 10px; }
     .rbf-story-pct { font-family: 'Fraunces', Georgia, serif; font-size: 2.6rem; font-weight: 800; color: var(--accent); text-align: center; line-height: 1; margin-top: 6px; }

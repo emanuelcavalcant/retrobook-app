@@ -520,8 +520,8 @@
   }
   // Etiqueta dos lidos em Meus livros: "Lido - 4,5 ★" ou, sem nota, só "Lido".
   const readTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="Lido, AMEI">Lido <i>♥</i></span>' : odiei(b) ? '<span class="rbp-etq is-odiei" role="img" aria-label="Lido, ODIEI">Lido <i>💔</i></span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Lido, nota ${fmtRate(b.rating)} de 5">Lido - ${fmtRate(b.rating)} <i>★</i></span>` : '<span class="rbp-etq">Lido</span>';
-  // Na aba Lidos o "Lido" sobra: o marca-página traz só a nota (ou o AMEI); sem nota, nada.
-  const rateTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="AMEI"><i>♥</i> AMEI</span>' : odiei(b) ? '<span class="rbp-etq is-odiei" role="img" aria-label="ODIEI"><i>💔</i> ODIEI</span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Nota ${fmtRate(b.rating)} de 5">${fmtRate(b.rating)} <i>★</i></span>` : '';
+  // Na aba Lidos o marca-página traz só a nota (ou o AMEI); sem nota, "Lido".
+  const rateTag = b => amei(b) ? '<span class="rbp-etq is-amei" role="img" aria-label="AMEI"><i>♥</i> AMEI</span>' : odiei(b) ? '<span class="rbp-etq is-odiei" role="img" aria-label="ODIEI"><i>💔</i> ODIEI</span>' : b.rating > 0 ? `<span class="rbp-etq is-nota" role="img" aria-label="Nota ${fmtRate(b.rating)} de 5">${fmtRate(b.rating)} <i>★</i></span>` : '<span class="rbp-etq">Lido</span>';
   function minePanel(read, reading) {
     ownedUnread(read, reading);
     // Ordem: lendo, depois os não lidos, depois os lidos do mais recente ao mais antigo.
@@ -1902,6 +1902,27 @@
   // ---------- Páginas da edição e progresso (salvos na conta) ----------
   window.rbBookEdits = new Map();
   window.rbBookKey = b => bookKey(b);
+  // O mesmo livro, mesmo que a outra pessoa tenha outra edição: ISBN igual, ou título igual (sem o "#1" da série e sem "(edição...)") e autor compatível.
+  const plainTitle = t => nk(cleanTitle(t).replace(/\s*\([^()]*\b(edi[çc][ãa]o|edition|capa)\b[^()]*\)/gi, ''));
+  function sameWork(a, b) {
+    const codes = x => [x.isbn, x.isbn13, x.isbn10].map(isbn13).filter(Boolean), mine = codes(b);
+    if (codes(a).some(c => mine.includes(c))) return true;
+    const x = lastName(a.author), y = lastName(b.author), t = plainTitle(a.title);
+    return Boolean(t.trim()) && t === plainTitle(b.title) && (!x || !y || x === y);
+  }
+  // O que este livro é para você: 'reading', 'read', 'have' (tem e não leu), 'want' ou ''. Vale também no perfil de outra pessoa.
+  window.rbBookState = b => {
+    if (!me) return '';
+    const shelves = window.rbMyShelves?.() || [], now = aliases.get(bookKey(b)), is = x => sameWork(b, x) || (now && bookKey(x) === now);
+    const on = f => shelves.some(s => f(s) && s.books.some(is));
+    const st = on(s => s.abandoned) ? [] : myBooks().filter(is).map(x => x.status); // abandonado: pode voltar para o Quero ler
+    return st.includes('reading') ? 'reading' : st.includes('read') ? 'read' : on(s => s.owned) ? 'have' : on(s => s.kind === 'want') ? 'want' : '';
+  };
+  // Botão Quero ler: se o livro já é seu, diz o que ele é em vez de oferecer de novo.
+  window.rbPaintWant = (btn, b) => {
+    const paint = () => { const st = window.rbBookState(b); if (st) { btn.textContent = { reading: '✓ Você está lendo', read: '✓ Você já leu', have: '✓ Já está nos seus livros', want: '✓ Na sua lista Quero ler' }[st]; btn.disabled = true; } };
+    paint(); if (me && !window.rbMyShelves?.()) window.rbShelvesCall?.().then(paint, () => {});
+  };
   function loadBookEdits() {
     return getMine('/api/books').then(r => r.ok ? r.json() : null).then(d => {
       daysLoaded = Boolean(d); readingDays = d?.days || []; dayPages = d?.dayPages || {}; bookDays = d?.bookDays || {}; focusData = d?.focus || {}; refreshMyCounts(); paintPend();
@@ -2241,6 +2262,7 @@
         if (!e.target.closest('[data-want]')) return;
         d.close(); window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.cover0 || b.coverUrl || '', isbn: b.isbn || '' }, 'want');
       });
+      window.rbPaintWant(d.querySelector('[data-want]'), b);
       window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
       if ((b.pages && b.genre) || !window.rbSearchBooks) return;
       const plain = s => bookKey({ title: String(s || '').replace(/\s*[(:].*$/, '') });

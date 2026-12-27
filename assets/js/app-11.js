@@ -10,6 +10,7 @@ window.rbUpdates = [
     'Editar também os livros bloqueados das sagas',
     'ISBN em todos os livros, para ver, editar e exportar',
     'A capa que você troca aparece em todo lugar: resenhas, posts, listas e sagas',
+    'No perfil dos outros, o site avisa se você já leu ou está lendo o livro',
     'Esta lista de atualizações' ] },
   { v: '3.1', day: '25 e 26 de dezembro de 2026', title: 'AMEI, ODIEI e novos idiomas', items: [
     'AMEI, acima das 5 estrelas, e ODIEI, abaixo de meia estrela',

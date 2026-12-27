@@ -686,7 +686,7 @@
       <button type="button" class="rbf-st-nav prev" data-st-nav="-1" aria-label="Story anterior"></button>
       <button type="button" class="rbf-st-nav next" data-st-nav="1" aria-label="Próximo story"></button>
     </div>`, d => {
-      d.classList.add('rbf-st-dlg'); d.tabIndex = -1;
+      d.classList.add('rbf-st-dlg'); d.tabIndex = -1; if (!p.mine) window.rbPaintWant?.(d.querySelector('[data-save-book]'), p);
       for (const k of ['accent', 'palette']) if (p.theme?.[k]) d.dataset[k] = p.theme[k]; // as cores de quem é o story
       const views = d.querySelectorAll('[data-st]'), bars = d.querySelectorAll('.rbf-st-bars i');
       let at = -1, anim = null;
@@ -859,7 +859,9 @@
     if (!book?.title) return;
     try {
       if (!shelves) await shelvesCall();
-      if (pick === 'want' || (!pick && !shelves.some(s => s.kind === 'custom'))) { await shelvesCall({ action: 'add', book }); window.rbKeepIsbn?.(book); return toast(`“${book.title}” salvo em Quero ler`); }
+      if (pick === 'want' || (!pick && !shelves.some(s => s.kind === 'custom'))) {
+        const st = window.rbBookState?.(book); if (st === 'read' || st === 'reading') return toast(st === 'read' ? 'Você já leu este livro' : 'Você já está lendo este livro');
+        await shelvesCall({ action: 'add', book }); window.rbKeepIsbn?.(book); return toast(`“${book.title}” salvo em Quero ler`); }
       window.rbOpenDialog('Salvar livro', `<div class="rbf-pad">
         <div class="rbp-dlg-head"><h3>Salvar em qual estante?</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <p class="rbf-legal" style="margin:4px 0 14px">${esc(book.title)}${book.author ? ` • ${esc(book.author)}` : ''}</p>
@@ -1039,6 +1041,7 @@
         ${meta ? `<div class="rbf-bk-meta">${meta}</div>` : ''}${b.isbn ? `<p class="rbf-bk-isbn">ISBN ${esc(b.isbn)}</p>` : ''}</div></div>
       <div class="rbf-bk-acts"><button type="button" class="rbf-btn primary" data-act="add">Adicionar à biblioteca</button><button type="button" class="rbf-btn" data-act="want">Quero ler</button><button type="button" class="rbf-btn" data-act="story">Gerar story</button></div>
     </div>`, d => {
+      window.rbPaintWant?.(d.querySelector('[data-act="want"]'), b);
       window.rbSynMount?.(d.querySelector('.rbf-bk-top'), b, b.desc);
       d.addEventListener('click', e => {
         const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
