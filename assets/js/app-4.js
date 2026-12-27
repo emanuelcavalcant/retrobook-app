@@ -458,16 +458,16 @@
     const row = n => { const i = noteItems.push(n) - 1, who = `${av(n, 'sm')}
         <span><p>${noteText(n)}</p><small>${ago(n.at)}</small></span>`; return ['follow_request', 'club_ask'].includes(n.type) ? `<div class="rbf-note is-ask${n.unread ? ' unread' : ''}" data-n="${i}"><button type="button" class="rbf-ask-who">${who}</button>
         <div class="rbf-ask-acts"><button type="button" class="rbf-btn primary sm" data-accept="1">Aceitar</button><button type="button" class="rbf-btn sm" data-accept="">Recusar</button></div></div>` : `<button type="button" class="rbf-note${n.unread ? ' unread' : ''}" data-n="${i}">${who}</button>`; };
-    $('rbfNotes').innerHTML = noteGroups(notes).map(([h, l]) => `<h4>${h}</h4>${l.map(row).join('')}`).join('')
+    $('rbfNotesList').innerHTML = noteGroups(notes).map(([h, l]) => `<h4>${h}</h4>${l.map(row).join('')}`).join('')
       || '<p class="rbp-hint" style="text-align:center;padding:24px 0">Nada por aqui ainda. Quando alguém seguir, curtir, repostar ou comentar, aparece aqui.</p>';
   }
   async function showNotes() {
-    if (notes) drawNotes(); else $('rbfNotes').innerHTML = WAIT;
+    if (notes) drawNotes(); else $('rbfNotesList').innerHTML = WAIT;
     try {
       await loadNotes(); if (!notesOpen()) return;
       drawNotes(); pushNudge();
       if (notes.some(n => n.unread)) call('PUT', '/api/notifications').then(() => setBadge(0)).catch(() => {});
-    } catch (ex) { if (!notes) $('rbfNotes').innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; }
+    } catch (ex) { if (!notes) $('rbfNotesList').innerHTML = `<p class="rbp-hint">${esc(ex.message)}</p>`; }
   }
   $('rbfNotes').addEventListener('click', async e => {
     const el = e.target.closest('[data-n]'); if (!el) return;
@@ -522,7 +522,7 @@
   if (pushOk() && Notification.permission === 'granted') keepLang();
   // No sininho, uma vez: pergunta se quer receber no celular. "Agora não" não pergunta de novo neste aparelho.
   async function pushNudge() {
-    const el = $('rbfNotes'); let no = ''; try { no = localStorage.getItem('rb_push_nao'); } catch {}
+    const el = $('rbfNotesList'); let no = ''; try { no = localStorage.getItem('rb_push_nao'); } catch {}
     if (no || el.querySelector('.rbf-push') || await window.rbPush.state() !== 'off') return;
     el.insertAdjacentHTML('afterbegin', `<div class="rbf-note is-ask rbf-push"><p>Receber estas notificações no celular, mesmo com o RetroBook fechado?</p>
       <div class="rbf-ask-acts"><button type="button" class="rbf-btn primary sm" data-push-yes>Ativar</button><button type="button" class="rbf-btn sm" data-push-no>Agora não</button></div></div>`);
@@ -598,6 +598,7 @@
   $('rbfTabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
     if (b === bell && !signedIn()) return needLogin();
+    if (b === bell) window.rbNotesTab?.('you'); // entrar pelo sininho sempre mostra primeiro as suas
     const again = b.dataset.tab === tab; if (tab === 'notes' && !again) notes = notes?.map(n => ({ ...n, unread: false })) || null; // saiu das notificações: já foram vistas
     tab = b.dataset.tab; if (tab !== 'notes') sessionStorage.setItem('rb_feed_tab', tab); paintTabs();
     const up = (again && tab !== 'notes' ? $('rbfCompose') : feeds[tab].el).getBoundingClientRect().top - $('rbfTabs').getBoundingClientRect().bottom - 14;

@@ -455,7 +455,7 @@
     .rbp-ppl-tabs { display: grid !important; grid-template-columns: 1fr 1fr; }
     .rbp-ppl-tabs button { border: 0; background: none; padding: 10px; border-radius: 999px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
     /* A pílula e as duas listas deslizam juntas. */
-    .rbp-dialog .rbp-ppl-tabs { position: relative; grid-template-columns: 1fr 1fr; width: 100%; box-sizing: border-box; padding: 4px; border-radius: 99px; } .rbp-ppl-tabs button { transition: color .3s; }
+    :is(.rbp-dialog, .rbf-notes) .rbp-ppl-tabs { position: relative; grid-template-columns: 1fr 1fr; width: 100%; box-sizing: border-box; padding: 4px; border-radius: 99px; } .rbp-ppl-tabs button { transition: color .3s; }
     .rbp-ppl-tabs::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 12px) / 2); border-radius: 99px; background: var(--accent); transition: transform .5s cubic-bezier(.3,1.25,.5,1); } .is-2 > .rbp-ppl-tabs::before { transform: translateX(calc(100% + 4px)); }
     html[data-theme] .rbp-seg.rbp-ppl-tabs button[aria-selected="true"] { background: none; box-shadow: none; color: var(--on-accent); }
     .rbp-ppl-win { overflow: hidden; } .rbp-ppl-track { display: grid; grid-template-columns: 50% 50%; width: 200%; transition: transform .45s cubic-bezier(.3,.9,.3,1); } .is-2 .rbp-ppl-track { transform: translateX(-50%); } .rbp-ppl-track .rbp-ppl-list { min-width: 0; padding: 0 2px; }
@@ -2101,7 +2101,16 @@
     .rbf-tabs .rbf-bell { position: relative; border: 0; background: none; color: var(--text); width: 52px; padding: 0; display: grid; place-items: center; cursor: pointer; }
     .rbf-bell b { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px; background: #E0453A; color: #fff; font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; border: 2px solid var(--bg); } .rbf-bell b[hidden] { display: none; }
     .rbf-notes h4 { margin: 16px 10px 4px; font-size: 15px; line-height: 1.3; } .rbf-notes h4:first-child { margin-top: 6px; }
-    .rbf-notes { display: flex; flex-direction: column; padding: 12px; }
+    .rbf-notes { display: flex; flex-direction: column; padding: 12px; } .rbf-notes[hidden] { display: none; }
+    .rbf-notes-in { display: flex; flex-direction: column; margin-top: 10px; } .rbf-notes-in[hidden], .rbf-ups[hidden] { display: none; } .rbf-notes-in, .rbf-ups { animation: rbfNt .35s cubic-bezier(.3,.9,.3,1); --x: -28px; } .rbf-ups { --x: 28px; }
+    @keyframes rbfNt { from { opacity: 0; transform: translateX(var(--x)); } }
+    /* Atualizações: uma versão por bloco, a mais nova já aberta. */
+    .rbf-ups { padding: 10px 10px 4px; } .rbf-ups details + details { border-top: 1px solid var(--border); }
+    .rbf-ups summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; cursor: pointer; list-style: none; } .rbf-ups summary::-webkit-details-marker { display: none; }
+    .rbf-ups summary b { display: block; font-size: 15px; line-height: 1.35; } .rbf-ups summary small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+    .rbf-ups summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .25s; } .rbf-ups [open] > summary::after { transform: rotate(225deg); }
+    .rbf-ups ul { margin: 0; padding: 0 0 16px 18px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; } .rbf-ups li::marker { color: var(--accent); }
+    @media (prefers-reduced-motion: reduce) { .rbf-notes-in, .rbf-ups { animation: none; } .rbf-ups summary::after { transition: none; } }
     .rbf-note { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 0; background: none; padding: 12px 10px; border-radius: 14px; font: inherit; color: var(--text); cursor: pointer; }
     @media (hover: hover) { .rbf-note:hover { background: var(--surface-soft); } }
     .rbf-note p { margin: 0; font-size: 14px; line-height: 1.4; } .rbf-note q { color: var(--muted); } .rbf-note small { color: var(--muted); font-size: 12px; }
@@ -3218,7 +3227,11 @@
           </form>
           <div id="rbfFeed" class="rbf-list"></div>
           <div id="rbfFollowing" class="rbf-list" hidden></div>
-          <div id="rbfNotes" class="rbf-card rbf-notes" hidden></div>
+          <div id="rbfNotes" class="rbf-card rbf-notes" hidden>
+            <div class="rbp-seg rbp-ppl-tabs" role="tablist" aria-label="Notificações"><button type="button" role="tab" data-nt="you" aria-selected="true">Perfil</button><button type="button" role="tab" data-nt="updates" aria-selected="false">Atualizações</button></div>
+            <div id="rbfNotesList" class="rbf-notes-in"></div>
+            <div id="rbfUpdates" class="rbf-ups" hidden></div>
+          </div>
         </div>
       </section>
 
@@ -4022,5 +4035,6 @@
 <script defer src="/assets/js/app-8.js"></script>
 <script defer src="/assets/js/app-9.js"></script>
 <script defer src="/assets/js/app-10.js"></script>
+<script defer src="/assets/js/app-11.js"></script>
 </body>
 </html>
