@@ -638,12 +638,6 @@
   let importToProfile = false;
   let wantedTemplate = null; // modelo escolhido em "Criar o meu" antes de a pessoa trazer os livros: {occasion, index, format}
   window.rbImportForProfile = () => { openStudioUploadModal('maratona'); importToProfile = true; };
-  // Lista que chegou por um link (/importar/…): mesmo caminho do arquivo. Devolve true se entrou no perfil.
-  window.rbImportText = async (text, label) => {
-    window.rbImportForProfile(); await processRawTextWithProgress(text, label);
-    if (importToProfile && errorBox.classList.contains('hidden')) closeStudioUploadModal(); // desistiu na conferência: não deixa a janela de enviar arquivo aberta
-    return !importToProfile;
-  };
   function openStudioUploadModal(preferredMode = null) {
     importToProfile = false; wantedTemplate = null;
     if (preferredMode && typeof setInputSourceMode === 'function') {
