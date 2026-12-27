@@ -4,11 +4,33 @@
   const fmt = n => Number(n).toLocaleString('pt-BR');
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const OUT = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.5,.5,1)';
-  const FLAME_PATHS = ['M33 2c3 13 23 22 23 45 0 18-11 31-24 31S8 65 8 48c0-11 6-18 11-25 1 6 3 9 6 11 0-13 2-23 8-32z', 'M33 38c2 8 11 12 11 23 0 9-5 15-12 15s-12-6-12-14c0-6 3-9 6-13 1 3 2 4 4 5 0-6 1-11 3-16z'];
-  const FLAME = `<svg viewBox="0 0 64 80" aria-hidden="true">${FLAME_PATHS.map((d, i) => `<path class="f${i + 1}" d="${d}"/>`).join('')}</svg>`;
+  // Foguinho da sequência ("Brasa"), numa caixa 64 x 80: pontos do contorno e do miolo (um M e depois curvas C). k alarga.
+  const widen = (p, k) => p.map((v, i) => i % 2 ? v : 32 + (v - 32) * (1 + (k - 1) * Math.min(1, (p[i + 1] + 8) / 42))); // mais no corpo, menos na ponta
+  const BODY = widen([33, 2, 36, 15, 56, 24, 56, 47, 56, 65, 45, 78, 32, 78, 19, 78, 8, 65, 8, 48, 8, 37, 14, 30, 19, 23, 20, 29, 22, 32, 25, 34, 25, 21, 27, 11, 33, 2], 1.2);
+  const CORE = widen([33, 38, 35, 46, 44, 50, 44, 61, 44, 70, 39, 76, 32, 76, 25, 76, 20, 70, 20, 62, 20, 56, 23, 53, 26, 49, 27, 52, 28, 53, 30, 54, 30, 48, 31, 43, 33, 38].map((v, i) => i % 2 ? 78 + (v - 78) * 1.12 : 32 + (v - 32) * 1.12), 1.2);
+  // Um quadro da chama: a onda nasce na base, parada, e cresce até a ponta (top). amp 0 = desenho parado.
+  const wave = (p, amp, t, top) => p.reduce((d, x, i) => {
+    if (i % 2) return d;
+    const y = p[i + 1], f = Math.max(0, (78 - y) / (78 - top)) ** 1.6;
+    return `${d}${i === 0 ? 'M' : i === 2 ? 'C' : ' '}${(x + amp * f * (Math.sin(t + y * .075) + .45 * Math.sin(2 * t + y * .13))).toFixed(1)} ${(y - amp * .7 * f * Math.sin(2 * t + 1 + x * .05)).toFixed(1)}`;
+  }, '') + 'Z';
+  const flamePath = (p, amp, phase, top, fill) => `<path fill="${fill}" d="${wave(p, 0, 0, top)}">${still() ? '' : `<animate attributeName="d" dur="2.4s" repeatCount="indefinite" values="${Array.from({ length: 17 }, (_, n) => wave(p, amp, n / 8 * Math.PI + phase, top)).join(';')}"/>`}</path>`;
+  let flameId = 0; // cada foguinho na tela tem os próprios degradês
+  const flame = () => { const n = ++flameId; return `<svg class="rb-flame" viewBox="-6.4 0 76.8 80" aria-hidden="true"><defs>
+    <linearGradient id="rbfl-a${n}" x1="0" y1="0" x2="0" y2="1"><stop class="deep" offset="0"/><stop class="main" offset=".42"/><stop class="mid" offset="1"/></linearGradient>
+    <radialGradient id="rbfl-b${n}" cx=".5" cy=".72" r=".6"><stop class="core" offset="0"/><stop class="core" offset=".45" stop-opacity=".75"/><stop class="mid" offset="1" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rbfl-c${n}"><stop class="main" offset="0" stop-opacity=".42"/><stop class="main" offset="1" stop-opacity="0"/></radialGradient></defs>
+    <circle class="halo" cx="32" cy="50" r="50" fill="url(#rbfl-c${n})"/><circle class="spark" cx="18" cy="30" r="2"/><circle class="spark" cx="45" cy="28" r="2.4"/><circle class="spark" cx="34" cy="14" r="1.7"/>
+    ${flamePath(BODY, 4.5, 0, 2, `url(#rbfl-a${n})`)}${flamePath(CORE, 3.5, -1, 33, `url(#rbfl-b${n})`)}</svg>`; };
+  // Parado, nas imagens para compartilhar. colors: [ponta, cor principal, base, miolo, base transparente].
+  function drawFlame(c, [deep, main, mid, core, clear]) {
+    const a = c.createLinearGradient(0, 2, 0, 78), b = c.createRadialGradient(32, 64, 0, 32, 64, 26);
+    a.addColorStop(0, deep); a.addColorStop(.42, main); a.addColorStop(1, mid); b.addColorStop(0, core); b.addColorStop(.3, core); b.addColorStop(1, clear);
+    [[BODY, a], [CORE, b]].forEach(([p, fill]) => { c.fillStyle = fill; c.fill(new Path2D(wave(p, 0, 0, 0))); });
+  }
   // Iniciais dos 7 dias que terminam em `at`.
   const lastWeek = (at = Date.now()) => Array.from({ length: 7 }, (_, i) => new Date(at - (6 - i) * 864e5).toLocaleDateString('pt-BR', { weekday: 'narrow', timeZone: 'America/Sao_Paulo' }));
-  window.rbFlame = { svg: FLAME, paths: FLAME_PATHS, week: lastWeek }; // também usada no post e no story da sequência
+  window.rbFlame = { get svg() { return flame(); }, draw: drawFlame, week: lastWeek }; // também usada no post e no story da sequência
   const move = (el, frames, o) => el && !still() && el.animate(frames, { fill: 'backwards', easing: OUT, duration: 500, ...o });
   // Número que sobe de `a` até `b`.
   function count(el, a, b, ms, delay = 0) {
@@ -47,13 +69,12 @@
     },
     streak({ streak }) {
       const on = Math.min(7, streak), week = lastWeek();
-      return { ms: 3200, post: { kind: 'streak' }, share: streak % 7 ? 0 : streak, say: `Sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}`, html: `<div class="rbc-flame">${FLAME}</div>
+      return { ms: 3200, post: { kind: 'streak' }, share: streak % 7 ? 0 : streak, say: `Sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'}`, html: `<div class="rbc-flame">${flame()}</div>
         <p class="rbc-big rbc-roll">${streak > 1 && !still() ? `<span class="old">${fmt(streak - 1)}</span>` : ''}<span class="new">${fmt(streak)}</span></p>
         <p class="rbc-sub">${streak === 1 ? 'dia de leitura. Sua sequência começou!' : 'dias seguidos lendo'}</p>
         <div class="rbc-week" aria-hidden="true">${week.map((w, i) => `<span class="${i >= 7 - on ? 'on' : ''}"><i></i>${w}</span>`).join('')}</div>`,
         play(el) {
           move(el.querySelector('.rbc-flame'), [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.14)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 700 });
-          if (!still()) el.querySelectorAll('.rbc-flame path').forEach((p, i) => p.animate([{ transform: 'scale(1)' }, { transform: 'scale(.95,1.07) skewX(2deg)' }, { transform: 'scale(1.03,.97) skewX(-2deg)' }, { transform: 'scale(1)' }], { duration: 900 + i * 220, iterations: Infinity, easing: 'ease-in-out' }));
           const old = el.querySelector('.old');
           old?.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-70%)', opacity: 0 }], { duration: 420, delay: 620, fill: 'both', easing: OUT });
           move(el.querySelector('.new'), [{ transform: 'translateY(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, delay: old ? 680 : 200, easing: SPRING });

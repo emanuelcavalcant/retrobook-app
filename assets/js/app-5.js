@@ -7,8 +7,8 @@
   const hash = s => [...String(s || '')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   // Cores do story: seguem o tema que a pessoa está usando no site (claro ou escuro).
   const THEMES = {
-    light: { fg: '#1F1B18', muted: '#7A6E64', body: '#3A322C', card: '#FFFFFF', quote: '#F1EBE2', track: '#E9E1D6', ph: '#D9CFC2', bg1: '#F6EEE3', bg2: '#E7D8C6', veil: 'rgba(251,248,243,.55)', brand: '#1F1B18', book: '#C2410C', foot: 'rgba(31,27,24,.8)', foot2: 'rgba(31,27,24,.55)', shadow: 'rgba(80,50,20,.22)' },
-    dark: { fg: '#F5EFE8', muted: '#A89C91', body: '#DDD3C9', card: '#211D1A', quote: '#2D2824', track: '#3A332E', ph: '#3A332E', bg1: '#3A2418', bg2: '#14110F', veil: 'rgba(15,12,10,.45)', brand: 'rgba(255,255,255,.92)', book: '#F2A365', foot: 'rgba(255,255,255,.85)', foot2: 'rgba(255,255,255,.6)', shadow: 'rgba(0,0,0,.45)' }
+    light: { fg: '#1F1B18', muted: '#7A6E64', body: '#3A322C', card: '#FFFFFF', quote: '#F1EBE2', track: '#E9E1D6', ph: '#D9CFC2', bg1: '#F6EEE3', bg2: '#E7D8C6', veil: 'rgba(251,248,243,.55)', brand: '#1F1B18', book: '#C2410C', flame: ['#94300A', '#C2410C', '#FF9A2E', '#FFE08A', '#FF9A2E00'], foot: 'rgba(31,27,24,.8)', foot2: 'rgba(31,27,24,.55)', shadow: 'rgba(80,50,20,.22)' },
+    dark: { fg: '#F5EFE8', muted: '#A89C91', body: '#DDD3C9', card: '#211D1A', quote: '#2D2824', track: '#3A332E', ph: '#3A332E', bg1: '#3A2418', bg2: '#14110F', veil: 'rgba(15,12,10,.45)', brand: 'rgba(255,255,255,.92)', book: '#F2A365', flame: ['#C2410C', '#EA580C', '#FF9A2E', '#FFE08A', '#FF9A2E00'], foot: 'rgba(255,255,255,.85)', foot2: 'rgba(255,255,255,.6)', shadow: 'rgba(0,0,0,.45)' }
   };
   let T = THEMES.dark;
   // Citação: as cores que estão valendo no site (claro/escuro, paleta e cor de destaque), já resolvidas pelo navegador.
@@ -95,7 +95,7 @@
     if (p.kind === 'streak') { // chama, número e os 7 últimos dias
       if (draw) {
         const mid = x + w / 2, sz = f(230) / 80, n = String(p.extra.streak), dot = f(66), step = (w - dot) / 6;
-        c.save(); c.translate(mid - 32 * sz, y + f(20)); c.scale(sz, sz); window.rbFlame.paths.forEach((d, i) => { c.fillStyle = i ? '#F2B24C' : T.book; c.fill(new Path2D(d)); }); c.restore();
+        c.save(); c.translate(mid - 32 * sz, y + f(20)); c.scale(sz, sz); window.rbFlame.draw(c, T.flame); c.restore();
         c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = T.book; c.font = `600 ${f(300)}px "Fraunces", Georgia, serif`; c.fillText(n, mid, y + f(510));
         c.fillStyle = T.fg; c.font = `700 ${f(50)}px "Plus Jakarta Sans", sans-serif`; c.fillText('dias seguidos lendo', mid, y + f(600));
         window.rbFlame.week(p.createdAt).forEach((l, i) => {

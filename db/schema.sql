@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
   notif_seen_at INTEGER NOT NULL DEFAULT 0, -- notificações vistas até (ms)
   private       INTEGER NOT NULL DEFAULT 0, -- 1 = só quem foi aceito vê o perfil
   delete_at     INTEGER,       -- Excluir minha conta: apagada nesta data (ms), se a pessoa não entrar de novo antes
-  shelf_order   TEXT           -- ordem dos blocos de Minhas estantes no perfil (JSON: "top", "read", "ab" e ids de estantes)
+  shelf_order   TEXT,          -- ordem dos blocos de Minhas estantes no perfil (JSON: "top", "read", "ab" e ids de estantes)
+  bio           TEXT           -- biografia do perfil
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_handle ON users(handle);
 

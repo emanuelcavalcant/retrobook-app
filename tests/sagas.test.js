@@ -9,12 +9,14 @@ const corte = (de, ate) => { const i = src.indexOf(de), f = src.indexOf(ate, i);
 const codigo = corte('  // Mangá e HQ trazem', '  // ---------- Saga dos livros de Meus livros') + corte('  const bookKey =', '\n');
 
 // cat: {id: [títulos]}; edits: o que está em saga_vols; devolve a saga com o volume `pos`.
-function saga({ read = [], owned = [], cat = {}, edits = [] }) {
-  const fora = { window: {}, other: null, me: {}, abandonedList: [], ownedUnread: () => owned, ownedSagaOf: () => null, withCustom: b => b, customId: () => false, fetch: () => new Promise(() => {}),
+// made: sagas criadas pela pessoa, {'c7': [[pos, título], ...]}.
+function saga({ read = [], owned = [], cat = {}, edits = [], made = {} }) {
+  const criadas = Object.entries(made).map(([id, vs]) => [id, { name: `Criada ${id}`, vols: vs.map(([pos, title]) => ({ pos, title, author: 'Ana Lima', isbns: [] })) }]);
+  const fora = { window: {}, other: null, me: {}, abandonedList: [], ownedUnread: () => owned, ownedSagaOf: () => null, withCustom: b => b, customId: id => typeof id === 'string', ownSagas: () => criadas, fetch: () => new Promise(() => {}),
     seriesOf: t => (/\(([^()]*?),?\s*#[\d.]+\)\s*$/.exec(t) || [])[1] || '' };
   const run = vm.runInNewContext(`(() => { ${codigo}
-    return (cat, edits, read) => { for (const [id, v] of cat) sagaVols.set(id, v); sagaEdits = edits; return sagaGroups(read, []); }; })()`, fora);
-  return run(Object.entries(cat).map(([id, ts]) => [Number(id), { name: `Saga ${id}`, vols: ts.map((title, k) => ({ pos: k + 1, title, author: 'Ana Lima' })) }]), edits, read);
+    return (cat, edits, read, made) => { for (const [id, v] of cat) sagaVols.set(id, v); for (const [id, v] of made) sagaVols.set(id, v); sagaEdits = edits; return sagaGroups(read, []); }; })()`, fora);
+  return run(Object.entries(cat).map(([id, ts]) => [Number(id), { name: `Saga ${id}`, vols: ts.map((title, k) => ({ pos: k + 1, title, author: 'Ana Lima' })) }]), edits, read, criadas);
 }
 const livro = (title, id, pos, mais) => ({ title, author: 'Ana Lima', status: 'read', date: '', ...(id ? { saga: { id, name: `Saga ${id}`, pos, total: 3 } } : {}), ...mais });
 const posto = (title, pos, mais) => ({ saga: 'id:1', pos, title, author: 'Ana Lima', cover: '', pages: 0, hidden: false, ...mais });
@@ -105,4 +107,43 @@ test('um livro só de cada saga: a saga existe antes de o catálogo chegar, para
   assert.equal(saga({ read: [livro('Alfa', 1, 1)] })[0].id, 1);
   assert.deepEqual([...saga({ read: [livro('Alfa', 1, 1)], cat })[0].vols].map(x => !!x.lock), [false, true, true]);
   assert.match(src, /loadSagaVols\(\[\.\.\.new Set\(found\./); // o painel pergunta por todas, não só pelas que já aparecem
+});
+
+// Sagas que a pessoa criou.
+const ve = g => [...g.vols].map(x => [x.pos, x.lock ? 'falta' : x.b.title]);
+test('saga criada aparece mesmo com os livros em outra saga do catálogo, e fica no lugar dela', () => {
+  const gs = saga({ read: base, cat, made: { c7: [[1, 'Alfa'], [2, 'Beta'], [3, 'Outro']] } });
+  assert.deepEqual(gs.map(g => g.skey).join(), 'id:c7'); assert.equal(gs[0].name, 'Criada c7');
+  assert.equal(JSON.stringify(ve(gs[0])), JSON.stringify([[1, 'Alfa'], [2, 'Beta'], [3, 'falta']]));
+});
+test('saga criada só com livros que a pessoa não tem também aparece', () => {
+  const gs = saga({ made: { c7: [[1, 'Um'], [2, 'Dois']] } });
+  assert.equal(gs.length, 1); assert.equal(gs[0].total, 2);
+});
+test('saga do catálogo com outros livros da pessoa continua', () => {
+  const gs = saga({ read: [...base, livro('Gama', 1, 3)], cat, made: { c7: [[1, 'Alfa'], [2, 'Beta']] } });
+  assert.equal(gs.map(g => g.skey).sort().join(), 'id:1,id:c7');
+});
+test('volume posto pelo + numa saga criada', () => {
+  const gs = saga({ read: [...base, livro('Delta')], cat, edits: [posto('Delta', 3, { saga: 'id:c7' })], made: { c7: [[1, 'Alfa'], [2, 'Beta']] } });
+  assert.equal(JSON.stringify(ve(gs.find(g => g.skey === 'id:c7'))), JSON.stringify([[1, 'Alfa'], [2, 'Beta'], [3, 'Delta']]));
+});
+
+// Busca do Criar saga: só os livros que batem com o texto; livro sem ISBN não pode aparecer para qualquer busca.
+test('busca nos livros da pessoa', () => {
+  const isbn = corte('  const isbn13 = v', '  window.rbIsbn13');
+  const busca = vm.runInNewContext(`(() => { const cleanTitle = t => t; ${isbn} ${corte('  const bookKey =', '\n')} ${corte('  const myMatches =', '  // + Volume')} return myMatches; })()`, {
+    ownedList: [{ title: 'Saga', author: 'Brian K. Vaughan', isbn: '' }],
+    myBooks: () => [{ title: 'Berserk', author: 'Kentaro Miura', isbn: '' }, { title: 'Verity', author: 'Colleen Hoover', isbn: '9788501117847' }, { title: 'Bom Dia, Verônica', author: 'Raphael Montes' }] });
+  const de = q => busca(q).map(b => b.title).join('|');
+  assert.equal(de('ver'), 'Verity|Bom Dia, Verônica'); assert.equal(de('montes veronica'), 'Bom Dia, Verônica');
+  assert.equal(de('harry potter'), ''); assert.equal(de('!!'), ''); assert.equal(de('berserk'), 'Berserk'); assert.equal(de('saga'), 'Saga');
+  assert.equal(de('978-85-01-11784-7'), 'Verity');
+});
+test('saga apagada some, com ou sem o número do catálogo, e pode ser criada de novo', () => {
+  const some = (saga1, title) => ({ saga: saga1, pos: 0, title, hidden: true });
+  assert.equal(saga({ read: base, cat, edits: [some('id:1', 'Saga 1')] }).length, 0);
+  assert.equal(saga({ read: base, cat, edits: [some('n:saga 1', 'Saga 1')] }).length, 0);
+  assert.equal(saga({ read: base, cat, edits: [some('id:1', 'Criada c7')], made: { c7: [[1, 'Alfa'], [2, 'Beta']] } }).map(g => g.skey).join(), 'id:c7');
+  assert.equal(saga({ made: { c7: [[1, 'Alfa'], [2, 'Beta']] }, edits: [some('id:c7', '')] }).length, 0);
 });

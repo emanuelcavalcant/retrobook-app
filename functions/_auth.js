@@ -29,11 +29,12 @@ export async function sha256(text) {
 export async function currentUser(env, request) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
-  return await env.DB.prepare(
-    `SELECT u.id, u.name, u.email, u.avatar_url, u.photo_at, u.handle, u.handle_set_at, u.display_name, u.banner, u.private
+  const hash = await sha256(token), find = bio => env.DB.prepare(
+    `SELECT u.id, u.name, u.email, u.avatar_url, u.photo_at, u.handle, u.handle_set_at, u.display_name, u.banner, u.private${bio}
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?`
-  ).bind(await sha256(token), Date.now()).first();
+  ).bind(hash, Date.now()).first();
+  return find(', u.bio').catch(e => { if (!/no such column/i.test(String(e?.message))) throw e; return find(''); }); // sem a migrate-023, todo mundo continua entrando
 }
 
 export const HANDLE_LOCK_MS = 30 * 24 * 60 * 60 * 1000;
@@ -46,12 +47,13 @@ export function publicUser(u) {
   return {
     name: u.display_name || u.name, email: u.email,
     avatar: u.photo_at ? `/api/img?u=${u.id}&k=avatar&v=${u.photo_at}` : u.avatar_url, hasPhoto: Boolean(u.photo_at),
-    handle: u.handle, banner: u.banner, private: !!u.private, creator: u.id === CREATOR_ID,
+    handle: u.handle, banner: u.banner, bio: u.bio || '', private: !!u.private, creator: u.id === CREATOR_ID,
     handleChangeAt: u.handle && u.handle_set_at ? u.handle_set_at + HANDLE_LOCK_MS : null
   };
 }
 
 // Cores da conta {theme, accent, palette}, ou null se a pessoa nunca escolheu (ou o banco ainda está sem a migrate-010).
+export const bioOf = (env, id) => env.DB.prepare('SELECT bio FROM users WHERE id = ?').bind(id).first().then(r => r?.bio || '', () => ''); // sem a migrate-023: vazia
 export const themeOf = (env, id) => env.DB.prepare('SELECT theme, accent, palette FROM user_theme WHERE user_id = ?').bind(id).first().catch(() => null);
 
 // Reads a small JSON body; returns null if it is not JSON or too big.

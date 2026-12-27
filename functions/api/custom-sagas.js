@@ -1,11 +1,12 @@
-import { currentUser, json, readJson } from '../_auth.js';
+import { currentUser, json, readJson, profileOf } from '../_auth.js';
+import { noSagaVols } from './saga-vols.js';
 
 // Sagas criadas pelos leitores, para quando o catálogo (Hardcover) não acha a saga. Valem para todo mundo:
 // quem tiver um dos livros (mesmo ISBN, ou mesmo título e autor) vê a saga no perfil, com os volumes que faltam bloqueados.
 // A saga criada é a fonte e não muda: renomear, pôr ou tirar volume fica só no perfil de quem mexeu (/api/saga-vols com saga "id:c<id>").
-// POST {action: 'find', books: [{isbn, title, author}]} -> {sagas: {id: {name, mine, vols: [{pos, title, author, cover, pages, isbns}]}}, hits: [[id, pos] | 0]}
+// POST {action: 'find', books: [{isbn, title, author}], handle?} -> {own: [ids das sagas criadas por essa pessoa (sem handle: por você)], gone: [{saga, title}] (com handle: sagas que essa pessoa apagou do perfil), sagas: {id: {name, mine, vols: [{pos, title, author, cover, pages, isbns}]}}, hits: [[id, pos] | 0]}
 // POST {action: 'create', name, vols: [{pos, title, author, cover, pages, isbn}]} (login) -> {id, saga}
-//   Livro que já está numa saga criada -> 409 {error, saga: {id, name}}: cada livro fica em uma saga só (a primeira).
+//   Livro que já está em outra saga SUA -> 409 {error, saga: {id, name}}. Em sagas de outras pessoas pode: no perfil de quem criou vale a dela; para os demais, a primeira.
 // Sem as tabelas (migrate-013), find volta vazio e create avisa.
 const noTable = e => { if (!/no such table: custom_saga/i.test(String(e?.message))) throw e; return { results: [], missing: true }; };
 const MAX_FIND = 600, CHUNK = 90, MAX_VOLS = 60, MAX_PER_USER = 100;
@@ -31,13 +32,14 @@ async function owners(DB, isbns, tkeys) {
   const out = [];
   for (const [col, list] of [['isbn', isbns], ['tkey', tkeys]]) for (let k = 0; k < list.length; k += CHUNK) {
     const part = list.slice(k, k + CHUNK);
-    out.push(...(await DB.prepare(`SELECT saga_id, pos, isbn, tkey FROM custom_saga_vols WHERE ${col} IN (${part.map(() => '?').join(',')})`).bind(...part).all()).results);
+    out.push(...(await DB.prepare(`SELECT saga_id, pos, isbn, tkey FROM custom_saga_vols WHERE ${col} IN (${part.map(() => '?').join(',')}) ORDER BY saga_id DESC`).bind(...part).all()).results);
   }
   return out;
 }
 
 async function sagasById(DB, ids, meId) {
   if (!ids.length) return {};
+  if (ids.length > CHUNK) return { ...await sagasById(DB, ids.slice(0, CHUNK), meId), ...await sagasById(DB, ids.slice(CHUNK), meId) }; // o D1 aceita até 100 valores por consulta
   const q = ids.map(() => '?').join(',');
   const [s, v] = await DB.batch([
     DB.prepare(`SELECT id, name, user_id FROM custom_sagas WHERE id IN (${q})`).bind(...ids),
@@ -60,7 +62,10 @@ export async function onRequestPost({ request, env }) {
       for (const r of rows) { if (r.isbn) byI.set(r.isbn, [r.saga_id, r.pos]); byT.set(r.tkey, [r.saga_id, r.pos]); }
       const hits = books.map(b => (b.i && byI.get(b.i)) || (b.t && byT.get(b.t)) || 0);
       const ids = [...new Set(hits.filter(Boolean).map(h => h[0]))].slice(0, 60);
-      return json({ sagas: await sagasById(DB, ids, user?.id), hits: hits.map(h => (h && ids.includes(h[0]) ? h : 0)) });
+      const who = d.handle ? (await profileOf(env, request, txt(d.handle, 40))).id : user?.id;
+      const own = who ? (await DB.prepare('SELECT id FROM custom_sagas WHERE user_id = ? ORDER BY id LIMIT ?').bind(who, MAX_PER_USER).all()).results.map(r => r.id) : [];
+      const gone = d.handle && who ? (await DB.prepare('SELECT saga, title FROM saga_vols WHERE user_id = ? AND pos = 0 AND hidden = 1').bind(who).all().catch(noSagaVols)).results : [];
+      return json({ own, gone, sagas: await sagasById(DB, [...new Set([...ids, ...own])], user?.id), hits: hits.map(h => (h && ids.includes(h[0]) ? h : 0)) });
     }
     if (d?.action === 'create') {
       if (!user) return json({ error: 'login' }, 401);
@@ -78,11 +83,12 @@ export async function onRequestPost({ request, env }) {
       if (vols.length < 2) return json({ error: 'Uma saga precisa de 2 volumes ou mais.' }, 400);
       const mine = await DB.prepare('SELECT COUNT(*) AS n FROM custom_sagas WHERE user_id = ?').bind(user.id).first();
       if ((mine?.n || 0) >= MAX_PER_USER) return json({ error: 'Você já criou o máximo de sagas.' }, 400);
-      const taken = await owners(DB, vols.map(v => v.isbn).filter(Boolean), vols.map(v => v.tkey).filter(Boolean));
-      if (taken.length) {
-        const r = taken[0], v = vols.find(x => (r.isbn && x.isbn === r.isbn) || x.tkey === r.tkey);
+      const used = await owners(DB, vols.map(v => v.isbn).filter(Boolean), vols.map(v => v.tkey).filter(Boolean));
+      const yours = new Set((await DB.prepare('SELECT id FROM custom_sagas WHERE user_id = ?').bind(user.id).all()).results.map(r => r.id)), r = used.find(x => yours.has(x.saga_id));
+      if (r) {
+        const v = vols.find(x => (r.isbn && x.isbn === r.isbn) || x.tkey === r.tkey);
         const s = await DB.prepare('SELECT id, name FROM custom_sagas WHERE id = ?').bind(r.saga_id).first();
-        return json({ error: `"${v?.title || 'Um dos livros'}" já está na saga "${s?.name || ''}", criada antes. Ela já aparece para quem tem o livro.`, saga: s }, 409);
+        return json({ error: `"${v?.title || 'Um dos livros'}" já está na sua saga "${s?.name || ''}". Tire esse livro daqui ou use a saga que já existe.`, saga: s }, 409);
       }
       const s = await DB.prepare('INSERT INTO custom_sagas (user_id, name, created_at) VALUES (?, ?, ?) RETURNING id').bind(user.id, name, Date.now()).first();
       await DB.batch(vols.map(v => DB.prepare('INSERT INTO custom_saga_vols (saga_id, pos, title, author, cover, pages, isbn, tkey) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')

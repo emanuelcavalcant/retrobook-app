@@ -663,7 +663,7 @@
   function openStories(p) {
     const pages = /Página (\d+) de (\d+)/i.exec(p.body || ''), pct = Math.max(0, Math.min(100, Number(p.pct) || 0));
     const week = weekRows(p), total = week.reduce((s, w) => s + w.n, 0), max = Math.max(...week.map(w => w.n)), best = max > 0 ? week.find(w => w.n === max) : null;
-    const top = (sub, tag) => `<div class="rbf-st-top"><div><b>${esc(p.name)}</b><small>${sub}</small></div>${tag || ''}<button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+    const top = (sub, tag) => `<div class="rbf-st-top"><${p.handle ? 'button type="button" data-st-user' : 'div'} class="rbf-st-who"><b>${esc(p.name)}</b><small>${sub}</small></${p.handle ? 'button' : 'div'}>${tag || ''}<button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
     window.rbOpenDialog(`Stories de ${p.name}`, `<div class="rbf-st">
       <div class="rbf-st-bg" aria-hidden="true">${p.cover ? `<img src="${esc(p.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
       <div class="rbf-st-bars" aria-hidden="true"><span><i></i></span><span><i></i></span></div>
@@ -706,6 +706,9 @@
       };
       d.addEventListener('click', e => {
         if (e.target.closest('[data-save-book]')) { d.close(); window.rbSaveBook && window.rbSaveBook({ title: p.title, author: p.author, cover: p.cover }); return; }
+        if (e.target.closest('[data-st-user]')) { // nome no topo: abre o perfil da pessoa (se já está nele, só fecha o story)
+          d.close(); if (decodeURIComponent(location.pathname).toLowerCase() !== `/@${p.handle.toLowerCase()}`) openUser(p.handle, { name: p.name, avatar: p.avatar }); return;
+        }
         const nav = e.target.closest('[data-st-nav]'); if (nav) show(at + Number(nav.dataset.stNav));
       });
       d.addEventListener('keydown', e => { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
