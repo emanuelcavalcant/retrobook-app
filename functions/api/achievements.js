@@ -1,5 +1,6 @@
 import { currentUser, json, profileOf, readJson } from '../_auth.js';
 import { measure, combine, forVisitors, picksOf, byWeight, isKind, xpFor } from '../_conquistas.js';
+import { withGenres } from '../_catalogo.js';
 import { settleOf } from '../_placar.js';
 import { noFocus } from './focus.js';
 import { noBookDays, today } from './books.js';
@@ -27,7 +28,7 @@ async function load(env, id) {
   ]);
   const hosted = (await env.DB.prepare('SELECT COUNT(*) AS n FROM club_readings r JOIN clubs c ON c.id = r.club_id WHERE c.user_id = ? AND r.finished >= 4').bind(id).first().catch(e => { if (!/no such (table|column)/i.test(String(e?.message))) throw e; }))?.n || 0;
   const bookDays = clubs.some(c => c.over) ? (await all('SELECT book_key AS k, day, pages FROM book_days WHERE user_id = ?').catch(noBookDays)).results : [];
-  const m = measure({ books: lib ? JSON.parse(lib.data) : [], days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results, clubs, bookDays, hosted });
+  const m = measure({ books: await withGenres(env, lib ? JSON.parse(lib.data) : []), days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results, clubs, bookDays, hosted });
   return { state, rows: rows.results, ...combine(m, rows.results) };
 }
 const shape = d => ({ xp: d.xp, level: d.level, from: d.level > 1 ? xpFor(d.level) : 0, to: xpFor(d.level + 1) });

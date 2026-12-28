@@ -2155,7 +2155,7 @@ function getTodayFormatted() {
   };
   window.rbSearchBooks = async q => {
     const hc = await window.rbSearchHardcover(q);
-    if (hc.length) return hc.slice(0, 8).map(b => ({ ...b, genre: b.genre && translateGenre(b.genre) })); // o catálogo responde em inglês
+    if (hc.length) return hc.slice(0, 8).map(b => ({ ...b, genre: b.source === 'RetroBook' ? b.genre : b.genre && translateGenre(b.genre) })); // o catálogo responde em inglês
     const [gb, ol] = await Promise.all([searchGoogleBooksByTitle(q), searchOpenLibraryByTitle(q)]);
     if (!gb.length && !ol.length) return window.rbIsbnBR(q);
     const seen = new Set();
@@ -2432,7 +2432,7 @@ function getTodayFormatted() {
           if (own.author && own.author !== 'Autor Desconhecido' && !book.keepAuthor) book.author = bestAuthor = own.author;
           if (!bestTitle) bestTitle = own.title;
           if (!bestPages) bestPages = own.pages;
-          if (!bestGenre) bestGenre = translateGenre(own.genre);
+          if (own.genre && !book.ownGenre) book.explicitGenre = bestGenre = own.genre; // o gênero do nosso catálogo vale mais que o do arquivo
           const img = bestCover || !own.coverUrl ? null : await loadCorsImage(own.coverUrl);
           if (img) { bestCover = img; bestCoverUrl = own.coverUrl; coverSource = own.source; }
         }
@@ -2859,7 +2859,7 @@ function getTodayFormatted() {
     const cur = Math.min(Number(b.pages) || 0, Math.max(0, Number(b.currentPage) || 0));
     return {
       title: b.title, author: b.author, coverUrl: b.coverUrl || '', pages: Number(b.pages) || 0,
-      rating: Number(b.rating) || 0, genre: b.explicitGenre || b.genreResolved || '', year: b.year, month: b.month, date: b.dateFormatted || '', series: b.series || '', saga: b.saga || null,
+      rating: Number(b.rating) || 0, genre: b.explicitGenre || b.genreResolved || '', ownGenre: !!b.ownGenre, year: b.year, month: b.month, date: b.dateFormatted || '', series: b.series || '', saga: b.saga || null,
       start: b.startDateFormatted || '', isbn: b.isbn13 || b.isbn10 || '', cover0: b.origCover ?? b.coverUrl ?? '',
       status: reading ? 'reading' : (b.status === 'read' ? 'read' : 'other'), csvProgress: !!b.hasCsvProgress, csvPages: !!b.hasExplicitPages,
       currentPage: reading ? cur : Number(b.pages) || 0,
@@ -2946,7 +2946,7 @@ function getTodayFormatted() {
       const k = row.dataset.key;
       const onEdit = () => {
         const gVal = row.querySelector('.ed-genre').value.trim(), rVal = parseFloat(row.querySelector('.ed-rating').value) || 0;
-        state.booksAll.forEach(item => { if (item.key === k) { item.explicitGenre = gVal; item.rating = Math.min(5, Math.max(0, rVal)); } });
+        state.booksAll.forEach(item => { if (item.key === k) { if (gVal !== getBookGenre(item)) item.ownGenre = !!gVal; item.explicitGenre = gVal; item.rating = Math.min(5, Math.max(0, rVal)); } });
         computeStatsDataOnly(); updateSummarySentence(); syncSingleStarsUI(); renderAllThumbnails(); renderMainStory();
       };
       row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', onEdit));
@@ -7363,7 +7363,7 @@ function getActiveFanSpec() {
     b.pages = Math.max(0, parseInt(editSinglePages.value, 10) || 0); b.hasExplicitPages = true;
     if (b.pages > 0 && b.currentPage > b.pages) b.currentPage = b.pages;
   }));
-  editSingleGenre.addEventListener('input', () => updateActiveSingleBook(b => { b.explicitGenre = editSingleGenre.value.trim(); }));
+  editSingleGenre.addEventListener('input', () => updateActiveSingleBook(b => { b.explicitGenre = editSingleGenre.value.trim(); b.ownGenre = !!b.explicitGenre; }));
   editSingleCurrentPage.addEventListener('input', () => updateActiveSingleBook(b => {
     let val = Math.max(0, parseInt(editSingleCurrentPage.value, 10) || 0);
     if (b.pages > 0) val = Math.min(b.pages, val);

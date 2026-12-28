@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { isbn13, rightAuthor, publisherOf } from '../functions/_catalogo.js';
+import { isbn13, rightAuthor, publisherOf, withGenres } from '../functions/_catalogo.js';
 import { onRequestGet as search } from '../functions/api/search.js';
 import { onRequestPost as ask } from '../functions/api/catalogo.js';
 import { onRequestGet as capa } from '../functions/api/capa.js';
@@ -57,4 +57,13 @@ test('importação e etiqueta da editora', async () => {
 test('capa: só lê a pasta do catálogo', async () => {
   const keys = [], env = { IMAGES: { get: async k => (keys.push(k), { body: 'x' }) } }, ver = c => capa({ env, request: new Request(`https://x/api/capa?c=${encodeURIComponent(c)}`) });
   assert.equal((await ver('cia/b.webp')).status, 200); assert.equal((await ver('../cover/1/a.webp')).status, 404); assert.equal((await ver('cia/../../avatar.webp')).status, 404); assert.deepEqual(keys, ['catalogo/cia/b.webp']);
+});
+test('gênero: o nosso nos livros que temos (ISBN ou outra edição); de fora e escrito pela pessoa ficam', async () => {
+  const d = new DatabaseSync(':memory:'); d.exec(readFileSync(new URL('../db/catalogo.sql', import.meta.url), 'utf8'));
+  [['9786555550001', 'A rainha do nada (Vol. 3 O Povo do Ar)', 'Holly Black', 'Jovem Adulto|Fantasia'], [null, 'Senhora', 'José de Alencar', 'Clássico'], [null, 'Sem gênero', 'Ana', ''], [null, 'Crônica', 'Ana', 'Ficção Contemporânea']].forEach((r, i) => d.prepare("INSERT INTO books (id, isbn, title, author, genres, publisher) VALUES (?, ?, ?, ?, ?, 'X')").run(i + 1, ...r));
+  const env = { CATALOG: { prepare: s => ({ bind: (...a) => ({ all: async () => ({ results: d.prepare(s).all(...a) }) }) }) } };
+  const casos = [[{ isbn: '9786555550001', title: 'x', genre: 'Romance' }, 'Fantasia'], [{ title: 'A Rainha do Nada (O Povo do Ar #3)', author: 'Holly Black', genre: '' }, 'Fantasia'], [{ title: 'SENHORA', author: 'José de Alencar', isbn: '9780000000002' }, 'Clássico'],
+    [{ title: 'Senhora', author: 'Outra Pessoa', genre: 'Drama' }, 'Drama'], [{ title: 'Berserk', author: 'Kentaro Miura', genre: 'Manga' }, 'Manga'], [{ title: 'Senhora', author: 'José de Alencar', genre: 'Meu gênero', ownGenre: true }, 'Meu gênero'], [{ title: 'Sem gênero', author: 'Ana', genre: 'Conto' }, 'Conto'], [{ title: 'Crônica', author: 'Ana' }, 'Ficção Contemporânea'], [{ title: 'Senhora', author: '' }, undefined]];
+  assert.deepEqual((await withGenres(env, casos.map(c => c[0]))).map(b => b.genre), casos.map(c => c[1]));
+  assert.deepEqual(await withGenres({}, [{ title: 'A', genre: 'B' }]), [{ title: 'A', genre: 'B' }], 'sem o catálogo, nada muda');
 });

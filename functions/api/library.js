@@ -1,4 +1,5 @@
 import { currentUser, json, profileOf, safeCover, seesDates, themeOf } from '../_auth.js';
+import { withGenres } from '../_catalogo.js';
 import { seriesOfBooks } from '../_series.js';
 
 // Cópia da estante de leituras (lidos e lendo) que o aparelho da pessoa envia depois de importar o CSV.
@@ -16,7 +17,7 @@ export async function onRequestGet({ request, env }) {
   if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
   const [{ results: [lib] }, { results: rows }] = await env.DB.batch(['SELECT data, updated_at FROM user_library WHERE user_id = ?', 'SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800'].map(q => env.DB.prepare(q).bind(id)));
   const dayPages = Object.fromEntries(rows.filter(r => r.pages).map(r => [r.day, r.pages]));
-  const books = lib ? JSON.parse(lib.data) : [], open = !handle || await seesDates(env, me, id);
+  const books = await withGenres(env, lib ? JSON.parse(lib.data) : []), open = !handle || await seesDates(env, me, id);
   return json({ books: open ? books : undated(books), days: rows.map(r => r.day), dayPages, updatedAt: lib?.updated_at || 0, ...(handle && { theme: await themeOf(env, id) }) });
 }
 
@@ -35,6 +36,7 @@ export function cleanBook(b) {
     genre: str(b.genre, 80), year: int(b.year, 3000) || null, month: int(b.month, 12) || null, date: str(b.date, 10), series: str(b.series, 120), saga: cleanSaga(b.saga),
     status: b.status, currentPage, pct: b.status === 'reading' && pages ? Math.round(currentPage / pages * 100) : null,
     ...((b.status === 'read' || past.length) && [1, 2, 3].includes(b.top) ? { top: b.top } : {}), // lugar no Top 3 escolhido pela pessoa
+    ...(b.ownGenre === true ? { ownGenre: true } : {}), // gênero escrito pela pessoa: vale mais que o do catálogo
     ...(b.format === 'ebook' ? { format: 'ebook' } : {}), // lido em e-book (sem o campo: livro físico)
     ...(b.loved === true ? { loved: true } : {}), // AMEI: acima das 5 estrelas
     ...(b.hated === true ? { hated: true } : {}), // ODIEI: abaixo de meia estrela

@@ -3183,6 +3183,7 @@
       if (!m.rating && a.rating) m.rating = a.rating;
       if (!m.saga && a.saga) m.saga = a.saga;
       if (a.top) m.top = a.top; // lugar no Top 3 escolhido pela pessoa
+      if (a.ownGenre && a.genre && !m.ownGenre) { m.genre = a.genre; m.ownGenre = true; } // gênero que a pessoa escreveu
       if (a.format) m.format = a.format; // e-book marcado aqui
       if (a.loved) m.loved = true; // AMEI marcado aqui
       if (a.hated) m.hated = true; // ODIEI marcado aqui

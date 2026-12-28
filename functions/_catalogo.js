@@ -22,10 +22,13 @@ export function rightAuthor(theirs, ours) {
   const found = list.map(who);
   return found.every(Boolean) ? [...new Set(found)].join(', ') : theirs; // outra pessoa: fica o que está; só a revisão das estantes mostra a diferença
 }
+// O gênero que representa o livro: faixa de idade e "Ficção Contemporânea" só quando não há outro mais claro.
+const LOOSE = new Set(['Infantil', 'Infantojuvenil', 'Jovem Adulto', 'Ficção Contemporânea', 'Não Ficção']);
+const mainGenre = list => list.find(g => !LOOSE.has(g)) || list[0] || '';
 // Endereço completo no ar (as estantes só guardam capa https); no teste local, http, vai o caminho curto.
 const shape = (r, origin) => {
   const genres = r.genres.split('|').filter(Boolean);
-  return { title: r.title, author: r.author || 'Autor Desconhecido', pages: r.pages, genre: genres[0] || '', genres, year: r.year, publisher: r.publisher, isbn13: r.isbn || '', isbn10: '', isbns: r.isbn ? [r.isbn] : [],
+  return { title: r.title, author: r.author || 'Autor Desconhecido', pages: r.pages, genre: mainGenre(genres), genres, year: r.year, publisher: r.publisher, isbn13: r.isbn || '', isbn10: '', isbns: r.isbn ? [r.isbn] : [],
     coverUrl: r.cover ? `${origin.startsWith('https:') ? origin : ''}/api/capa?c=${encodeURIComponent(r.cover)}` : '', source: 'RetroBook' };
 };
 const all = async (env, sql, ...args) => {
@@ -37,6 +40,18 @@ export async function byIsbn(env, isbns, origin) {
   const list = [...new Set(isbns.map(isbn13).filter(Boolean))];
   if (!list.length) return new Map();
   return new Map((await all(env, 'SELECT * FROM books WHERE isbn IN (SELECT value FROM json_each(?))', JSON.stringify(list))).map(r => [r.isbn, shape(r, origin)]));
+}
+// Os livros da estante com o gênero do nosso catálogo, pelo ISBN ou, em outra edição, pelo título e autor. Quem não temos fica como está, e o gênero que a pessoa escreveu (ownGenre) também.
+// O gênero entra na leitura e nada é regravado: mudou no catálogo, muda para todo mundo.
+export async function withGenres(env, books) {
+  const bare = t => String(t || '').replace(/\s*\([^)]*\)/g, '').trim(), last = a => flat(people(a)[0]).split(/[^a-z0-9]+/).filter(Boolean).at(-1) || '';
+  const ask = books.filter(b => !b.ownGenre); if (!ask.length) return books;
+  const codes = await byIsbn(env, ask.map(b => b.isbn), ''), names = [...new Set(ask.filter(b => !codes.has(isbn13(b.isbn)) && last(b.author)).map(b => bare(b.title)).filter(Boolean))], titles = new Map();
+  // "A rainha do nada (Vol. 3 …)" também é "A rainha do nada": do " (" até o " )" no índice books_title.
+  const rows = names.length ? await all(env, `WITH q AS MATERIALIZED (SELECT value AS t FROM json_each(?1)) SELECT b.title, b.author, b.genres FROM q CROSS JOIN books b ON b.title = q.t COLLATE NOCASE
+    UNION ALL SELECT b.title, b.author, b.genres FROM q CROSS JOIN books b ON b.title > (q.t || ' (') COLLATE NOCASE AND b.title < (q.t || ' )') COLLATE NOCASE`, JSON.stringify(names)) : [];
+  for (const r of rows) { const k = `${tight(bare(r.title))}|${last(r.author)}`, g = mainGenre(r.genres.split('|').filter(Boolean)); if (g && !titles.has(k)) titles.set(k, g); }
+  return books.map(b => { const g = !b.ownGenre && (codes.get(isbn13(b.isbn))?.genre || titles.get(`${tight(bare(b.title))}|${last(b.author)}`)); return g && g !== b.genre ? { ...b, genre: g } : b; });
 }
 // Busca por nome e autor. A última palavra pode estar pela metade.
 export async function byName(env, q, origin, limit = 60) {
