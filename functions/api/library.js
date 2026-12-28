@@ -1,5 +1,5 @@
 import { currentUser, json, profileOf, safeCover, seesDates, themeOf } from '../_auth.js';
-import { withGenres } from '../_catalogo.js';
+import { withCatalog } from '../_catalogo.js';
 import { seriesOfBooks } from '../_series.js';
 
 // Cópia da estante de leituras (lidos e lendo) que o aparelho da pessoa envia depois de importar o CSV.
@@ -17,7 +17,7 @@ export async function onRequestGet({ request, env }) {
   if (!id) return json({ error: 'Pessoa não encontrada.' }, 404);
   const [{ results: [lib] }, { results: rows }] = await env.DB.batch(['SELECT data, updated_at FROM user_library WHERE user_id = ?', 'SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800'].map(q => env.DB.prepare(q).bind(id)));
   const dayPages = Object.fromEntries(rows.filter(r => r.pages).map(r => [r.day, r.pages]));
-  const books = await withGenres(env, lib ? JSON.parse(lib.data) : []), open = !handle || await seesDates(env, me, id);
+  const books = await withCatalog(env, lib ? JSON.parse(lib.data) : []), open = !handle || await seesDates(env, me, id);
   return json({ books: open ? books : undated(books), days: rows.map(r => r.day), dayPages, updatedAt: lib?.updated_at || 0, ...(handle && { theme: await themeOf(env, id) }) });
 }
 

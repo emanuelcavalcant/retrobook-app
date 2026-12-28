@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { isbn13, rightAuthor, publisherOf, withGenres } from '../functions/_catalogo.js';
+import { isbn13, rightAuthor, publisherOf, withCatalog, isPerson } from '../functions/_catalogo.js';
 import { onRequestGet as search } from '../functions/api/search.js';
 import { onRequestPost as ask } from '../functions/api/catalogo.js';
 import { onRequestGet as capa } from '../functions/api/capa.js';
@@ -64,8 +64,23 @@ test('gênero: o nosso nos livros que temos (ISBN ou outra edição); de fora e 
   const env = { CATALOG: { prepare: s => ({ bind: (...a) => ({ all: async () => ({ results: d.prepare(s).all(...a) }) }) }) } };
   const casos = [[{ isbn: '9786555550001', title: 'x', genre: 'Romance' }, 'Fantasia'], [{ title: 'A Rainha do Nada (O Povo do Ar #3)', author: 'Holly Black', genre: '' }, 'Fantasia'], [{ title: 'SENHORA', author: 'José de Alencar', isbn: '9780000000002' }, 'Clássico'],
     [{ title: 'Senhora', author: 'Outra Pessoa', genre: 'Drama' }, 'Drama'], [{ title: 'Berserk', author: 'Kentaro Miura', genre: 'Manga' }, 'Manga'], [{ title: 'Senhora', author: 'José de Alencar', genre: 'Meu gênero', ownGenre: true }, 'Meu gênero'], [{ title: 'Sem gênero', author: 'Ana', genre: 'Conto' }, 'Conto'], [{ title: 'Crônica', author: 'Ana' }, 'Ficção Contemporânea'], [{ title: 'Senhora', author: '' }, undefined]];
-  assert.deepEqual((await withGenres(env, casos.map(c => c[0]))).map(b => b.genre), casos.map(c => c[1]));
-  assert.deepEqual(await withGenres({}, [{ title: 'A', genre: 'B' }]), [{ title: 'A', genre: 'B' }], 'sem o catálogo, nada muda');
+  assert.deepEqual((await withCatalog(env, casos.map(c => c[0]))).map(b => b.genre), casos.map(c => c[1]));
+  assert.deepEqual(await withCatalog({}, [{ title: 'A', genre: 'B' }]), [{ title: 'A', genre: 'B' }], 'sem o catálogo, nada muda');
+});
+test('páginas: as nossas só quando faltam e com o mesmo ISBN', async () => {
+  const d = new DatabaseSync(':memory:'); d.exec(readFileSync(new URL('../db/catalogo.sql', import.meta.url), 'utf8'));
+  d.prepare("INSERT INTO books (id, isbn, title, author, genres, publisher, pages) VALUES (1, '9786555550001', 'Senhora', 'José de Alencar', 'Clássico', 'X', 300)").run();
+  const env = { CATALOG: { prepare: s => ({ bind: (...a) => ({ all: async () => ({ results: d.prepare(s).all(...a) }) }) }) } }, b = { title: 'Senhora', author: 'José de Alencar' };
+  const r = await withCatalog(env, [{ ...b, isbn: '9786555550001', pages: 0 }, { ...b, isbn: '9786555550001', pages: 280 }, { ...b, pages: 0 }, { ...b, isbn: '9786555550001', pages: 0, genre: 'Meu', ownGenre: true }]);
+  assert.deepEqual(r.map(x => [x.pages, x.genre]), [[300, 'Clássico'], [280, 'Clássico'], [0, 'Clássico'], [300, 'Meu']]);
+});
+test('"Vários autores" não conta como autor: servidor e telas com a mesma lista', () => {
+  const src = readFileSync(new URL('../assets/js/app-1.js', import.meta.url), 'utf8').replace(/\r/g, ''), i = src.indexOf('  const NOBODY ='), window = {};
+  new Function('window', src.slice(i, src.indexOf('\n', src.indexOf('window.rbAuthorOf =', i))))(window);
+  for (const [name, ok] of [['Vários autores', false], ['Vários Autores', false], ['VARIOS', false], ['Diversos autores', false], ['Autor Desconhecido', false], ['Various Authors', false], ['', false], [undefined, false], ['Clarice Lispector', true], ['Editora Planeta S.A.', true], ['Maria Varios', true]]) {
+    assert.equal(isPerson(name), ok, `servidor: ${name}`); assert.equal(!!window.rbAuthorOf({ author: name }), ok, `tela: ${name}`);
+  }
+  assert.equal(rightAuthor('', 'Vários autores'), 'Vários autores'); assert.equal(rightAuthor('Ana Lima', 'Vários autores'), 'Ana Lima');
 });
 test('país do autor: a nossa lista, pelo primeiro nome, sem acento nem pontuação; quem não temos fica de fora', async () => {
   db.exec("INSERT INTO authors VALUES ('jrrtolkien', 'J.R.R. Tolkien', 'Reino Unido'), ('jorgeamado', 'Jorge Amado', 'Brasil')");

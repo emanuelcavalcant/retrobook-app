@@ -1,4 +1,5 @@
 // Conquistas e nível: só as contas, sem banco (as rotas ficam em api/achievements.js). Testes: tests/conquistas.test.js
+import { isPerson } from './_catalogo.js';
 export const GOALS = { livros: [5, 25, 100, 300], paginas: [1000, 10000, 50000, 150000], chama: [7, 30, 100, 365], generos: [3, 6, 10, 15], autor: [3, 5, 7, 15], autores: [10, 30, 75, 150], sagas: [1, 3, 10, 25], foco: [5, 25, 100, 500], critica: [1, 10, 50, 150], clube: [1, 5, 15, 40], podio: [1, 3, 10, 25], anfitriao: [1, 3, 10, 20] };
 export const GRANTED = ['beta']; // só entram pelo banco, dadas a uma pessoa
 export const SECRETS = ['anonovo', 'fenix', 'natal', 'dose', 'semculpa', 'coracao', 'implacavel', 'az', 'obsessao', 'minuto', 'cheia'];
@@ -6,7 +7,6 @@ export const isKind = k => k in GOALS || GRANTED.includes(k) || SECRETS.includes
 const GRADE_XP = [25, 75, 200, 500], SECRET_XP = 150;
 
 export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const NO_AUTHOR = /^(varios( autores)?|autor(a)? desconhecid[oa]|desconhecid[oa]|anonimo|n a|)$/;
 export const xpFor = n => 80 * n * n; // XP para chegar ao nível n
 export const levelOf = xp => Math.min(50, Math.max(1, Math.floor(Math.sqrt(xp / 80))));
 
@@ -59,7 +59,7 @@ export function measure({ books = [], days = [], seconds = 0, reviews = [], aban
   const authors = new Map(), genres = new Set(), letters = new Set(), onDay = new Map(), sagas = new Map();
   for (const b of read) {
     const a = norm(b.author), g = norm(b.genre), l = norm(b.title)[0];
-    if (!NO_AUTHOR.test(a)) { const x = authors.get(a) || authors.set(a, { name: b.author, n: 0 }).get(a); x.n++; }
+    if (isPerson(b.author)) { const x = authors.get(a) || authors.set(a, { name: b.author, n: 0 }).get(a); x.n++; }
     if (g) genres.add(g);
     if (/[a-z]/.test(l || '')) letters.add(l);
     // shortcut: usa a saga gravada no livro; volumes corrigidos à mão e sagas criadas por leitores não entram. Passar a conta de Minhas sagas para cá se fizer falta.

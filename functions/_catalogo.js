@@ -3,7 +3,9 @@
 const flat = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const tight = s => flat(s).replace(/[^a-z0-9]/g, '');
 const people = s => String(s || '').replace(/\s*\(orgs?\.\)/g, '').split(/, | e /).map(x => x.trim()).filter(Boolean);
-const UNKNOWN = new Set(['', 'autordesconhecido', 'desconhecido', 'variosautores', 'varios', 'na']);
+// Autor de verdade ou não. "Vários autores" e "Autor desconhecido" aparecem no livro, mas não contam como pessoa em lugar nenhum. A mesma lista está em rbAuthorOf (app-1.js), para as telas.
+const NOBODY = /^(|na|varios|varias|(varios|varias|diversos|diversas)autor[ea]s|(autora?)?desconhecid[oa]|anonim[oa]|various|variousauthors|unknown|unknownauthor)$/;
+export const isPerson = name => !NOBODY.test(tight(name));
 
 // ISBN com 10 ou 13 números -> sempre 13. Outra coisa: ''.
 export function isbn13(v) {
@@ -15,8 +17,8 @@ export function isbn13(v) {
 }
 // O autor que vale para um livro com o nosso mesmo ISBN: a nossa grafia, sem acrescentar coautor a quem já tem o autor certo (senão "mais lidos por autor" separaria a mesma pessoa).
 export function rightAuthor(theirs, ours) {
-  if (UNKNOWN.has(tight(ours))) return theirs || '';
-  if (UNKNOWN.has(tight(theirs)) || tight(theirs) === tight(ours)) return ours;
+  if (!isPerson(ours)) return !isPerson(theirs) && /^varios/.test(tight(ours)) ? ours : theirs || '';
+  if (!isPerson(theirs) || tight(theirs) === tight(ours)) return ours;
   const mine = people(ours), list = people(theirs), parts = s => flat(s).split(/[^a-z0-9]+/).filter(Boolean);
   const who = n => mine.find(m => tight(m) === tight(n)) || mine.find(m => parts(m).at(-1)?.slice(0, 5) === parts(n).at(-1)?.slice(0, 5) && parts(m)[0]?.[0] === parts(n)[0]?.[0]); // Dostoevsky e Dostoiévski
   const found = list.map(who);
@@ -41,17 +43,21 @@ export async function byIsbn(env, isbns, origin) {
   if (!list.length) return new Map();
   return new Map((await all(env, 'SELECT * FROM books WHERE isbn IN (SELECT value FROM json_each(?))', JSON.stringify(list))).map(r => [r.isbn, shape(r, origin)]));
 }
-// Os livros da estante com o gênero do nosso catálogo, pelo ISBN ou, em outra edição, pelo título e autor. Quem não temos fica como está, e o gênero que a pessoa escreveu (ownGenre) também.
-// O gênero entra na leitura e nada é regravado: mudou no catálogo, muda para todo mundo.
-export async function withGenres(env, books) {
+// Os dados dos livros da estante para tudo que faz conta (estatísticas, conquistas, retrospectiva, sorteio): primeiro o nosso catálogo, depois o que veio de fora. É o único lugar dessa regra.
+// Gênero: pelo ISBN ou, em outra edição, pelo título e autor; o que a pessoa escreveu (ownGenre) fica. Páginas: só as que faltam e só com o mesmo ISBN, porque mudam com a edição e a pessoa pode ter corrigido. ours: o gênero é nosso.
+// Tudo entra na leitura e nada é regravado: mudou no catálogo, muda para todo mundo.
+export async function withCatalog(env, books) {
   const bare = t => String(t || '').replace(/\s*\([^)]*\)/g, '').trim(), last = a => flat(people(a)[0]).split(/[^a-z0-9]+/).filter(Boolean).at(-1) || '';
-  const ask = books.filter(b => !b.ownGenre); if (!ask.length) return books;
+  const ask = books.filter(b => !b.ownGenre || !b.pages); if (!ask.length) return books;
   const codes = await byIsbn(env, ask.map(b => b.isbn), ''), names = [...new Set(ask.filter(b => !codes.has(isbn13(b.isbn)) && last(b.author)).map(b => bare(b.title)).filter(Boolean))], titles = new Map();
   // "A rainha do nada (Vol. 3 …)" também é "A rainha do nada": do " (" até o " )" no índice books_title.
   const rows = names.length ? await all(env, `WITH q AS MATERIALIZED (SELECT value AS t FROM json_each(?1)) SELECT b.title, b.author, b.genres FROM q CROSS JOIN books b ON b.title = q.t COLLATE NOCASE
     UNION ALL SELECT b.title, b.author, b.genres FROM q CROSS JOIN books b ON b.title > (q.t || ' (') COLLATE NOCASE AND b.title < (q.t || ' )') COLLATE NOCASE`, JSON.stringify(names)) : [];
   for (const r of rows) { const k = `${tight(bare(r.title))}|${last(r.author)}`, g = mainGenre(r.genres.split('|').filter(Boolean)); if (g && !titles.has(k)) titles.set(k, g); }
-  return books.map(b => { const g = !b.ownGenre && (codes.get(isbn13(b.isbn))?.genre || titles.get(`${tight(bare(b.title))}|${last(b.author)}`)); return g && g !== b.genre ? { ...b, genre: g } : b; });
+  return books.map(b => {
+    const c = codes.get(isbn13(b.isbn)), genre = !b.ownGenre && (c?.genre || titles.get(`${tight(bare(b.title))}|${last(b.author)}`)), pages = !b.pages && c?.pages;
+    return genre || pages ? { ...b, ...(genre && { genre, ours: true }), ...(pages && { pages }) } : b;
+  });
 }
 // País de cada autor que temos: {nome como veio: país}. Com vários autores, vale o primeiro.
 export async function countriesOf(env, names) {
@@ -68,7 +74,7 @@ export async function byName(env, q, origin, limit = 60) {
 export async function publisherOf(env, { isbn, title, author }) {
   if (isbn13(isbn)) return (await byIsbn(env, [isbn], '')).get(isbn13(isbn))?.publisher || '';
   const bare = s => tight(String(s || '').replace(/\s*\([^)]*\)/g, '')), first = people(author)[0] || '';
-  if (!bare(title) || UNKNOWN.has(tight(first))) return '';
+  if (!bare(title) || !isPerson(first)) return '';
   const same = (await byName(env, `${String(title).replace(/\s*\([^)]*\)/g, '')} ${first}`, '')).filter(b => bare(b.title) === bare(title)), pubs = new Set(same.map(b => b.publisher));
   return pubs.size === 1 ? [...pubs][0] : '';
 }

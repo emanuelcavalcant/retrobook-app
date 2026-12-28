@@ -2657,6 +2657,9 @@ function getTodayFormatted() {
   // Arte de um livro só: sem gênero conhecido, o espaço dele mostra o ano da leitura.
   const genreTag = b => b.genreResolved || String(b.year || 'Minha estante');
   const genreLabel = b => b.genreResolved ? 'Gênero' : b.year ? 'Ano' : 'Estante';
+  // Autor que conta como pessoa, ou ''. Vale para toda conta de autor do site: "Vários autores" e "Autor desconhecido" aparecem no livro, mas ficam de fora. A mesma lista está em functions/_catalogo.js.
+  const NOBODY = /^(|na|varios|varias|(varios|varias|diversos|diversas)autor[ea]s|(autora?)?desconhecid[oa]|anonim[oa]|various|variousauthors|unknown|unknownauthor)$/;
+  window.rbAuthorOf = b => NOBODY.test(String(b.author || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')) ? '' : b.author;
   // Fatos que dá para afirmar no período: { label, value }, ou null quando há empate ou falta o dado.
   // Livros com páginas e duração, do mais rápido ao mais demorado.
   const timedBooks = s => s.readBooks.map(b => ({ b, days: getSingleReadingMetrics(b).days })).filter(x => x.b.pages && x.days > 0).sort((x, z) => x.days - z.days || z.b.pages - x.b.pages);
@@ -2707,7 +2710,7 @@ function getTodayFormatted() {
     }
     const totalBooks = readBooks.length, totalPages = readBooks.reduce((acc, b) => acc + b.pages, 0), withPages = readBooks.filter(b => b.pages > 0).length, avgPages = withPages ? Math.round(totalPages / withPages) : 0; // livro sem páginas não derruba a média
     const rated = readBooks.filter(b => b.rating > 0), avgRating = rated.length ? rated.reduce((a, b) => a + b.rating, 0) / rated.length : 0;
-    const authorAcc = {}; readBooks.forEach(b => { if (!b.author || b.author === 'Autor Desconhecido') return; if (!authorAcc[b.author]) authorAcc[b.author] = { name: b.author, count: 0, pages: 0 }; authorAcc[b.author].count++; authorAcc[b.author].pages += b.pages; });
+    const authorAcc = {}; readBooks.forEach(b => { if (!window.rbAuthorOf(b)) return; if (!authorAcc[b.author]) authorAcc[b.author] = { name: b.author, count: 0, pages: 0 }; authorAcc[b.author].count++; authorAcc[b.author].pages += b.pages; });
     const topAuthors = Object.values(authorAcc).sort((a, b) => b.count - a.count || b.pages - a.pages);
     const genreAcc = {}; readBooks.forEach(b => { const g = getBookGenre(b); if (!g) return; if (!genreAcc[g]) genreAcc[g] = { name: g, count: 0, pages: 0 }; genreAcc[g].count++; genreAcc[g].pages += b.pages; });
     const topGenres = Object.values(genreAcc).sort((a, b) => b.count - a.count || b.pages - a.pages);

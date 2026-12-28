@@ -10,7 +10,11 @@ window.rbUpdates = [
     'As estatísticas mostram o gênero certo dos livros que estão no nosso catálogo',
     'O gênero aparece também nos livros que estavam sem',
     'O mapa mostra de cara o país de mais de 6 mil autores do nosso catálogo',
-    'O país mais lido ficou mais certo' ] },
+    'O país mais lido ficou mais certo',
+    'Mais de 1.400 capas novas nos livros da busca',
+    'A editora do livro agora mostra o selo certo',
+    'Ao trocar a edição, as do nosso catálogo aparecem primeiro',
+    '“Vários autores” não conta mais como seu autor mais lido' ] },
   { v: '3.2', day: '27 de dezembro de 2026', title: 'Seu perfil do seu jeito', items: [
     'Biografia no perfil',
     'Tocar no nome, no story, abre o perfil da pessoa',

@@ -5,6 +5,7 @@
 // Fica em cache: o sorteio de cada pessoa, 10 minutos.
 import { currentUser, json } from '../_auth.js';
 import { hc } from './search.js';
+import { isPerson, withCatalog } from '../_catalogo.js';
 
 // Nome no site e como o gênero aparece no catálogo ou na estante. A ordem importa: "Ficção científica" antes de "Ficção histórica" antes de "História".
 const GENRES = [
@@ -34,7 +35,7 @@ export function tasteOf(library, editions) {
   const byTitle = b => { const last = words(b.author).at(-1); return last && editions.find(e => base(e.title) === base(b.title) && who(e.book).includes(last))?.book; };
   const genres = new Map(), authors = new Map(), read = new Set(), ids = new Set(), series = new Map(), add = (m, k, w) => m.set(k, (m.get(k) || 0) + w);
   for (const b of library) {
-    const c = known.get(b.isbn) || byTitle(b), own = labelOf(b.genre), gs = genresOf(c), s = seriesOf(c);
+    const c = known.get(b.isbn) || byTitle(b), own = labelOf(b.genre), gs = b.ours && own ? [own] : genresOf(c), s = seriesOf(c);
     if (c) ids.add(c.id);
     if (s && b.status === 'read') series.set(s.id, Math.max(series.get(s.id) || 0, s.pos));
     if (!gs.length && own) gs.push(own);
@@ -42,7 +43,7 @@ export function tasteOf(library, editions) {
     const w = b.rating ? Math.max(0, b.rating - 2) : 1; // nota 1 ou 2: não é o gosto dela
     if (!w) continue;
     gs.forEach((g, i) => add(genres, g, i ? w / 2 : w));
-    const a = c?.contributions?.[0]?.author; if (a) add(authors, a.id, w);
+    const a = c?.contributions?.[0]?.author; if (a && (!b.author || isPerson(b.author))) add(authors, a.id, w);
   }
   const top = m => [...m].sort((a, b) => b[1] - a[1]);
   // Autor preferido: pelo menos um livro com nota 4 ou dois livros.
@@ -109,7 +110,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   ]);
   const key = new Request(`https://retrobook.cache/sorteio-v3/${user.id}/${lib?.updated_at || 0}/${shelf.results.length}`), hit = await caches.default.match(key);
   if (hit) return json(await hit.json());
-  const library = lib ? JSON.parse(lib.data) : [], today = new Date().toISOString().slice(0, 10);
+  const library = await withCatalog(env, lib ? JSON.parse(lib.data) : []), today = new Date().toISOString().slice(0, 10);
   try {
     const list = popular(token, waitUntil); list.catch(() => {}); // já vai buscando; o erro é tratado em `some`
     // shortcut: numa estante enorme, o gosto sai dos 300 livros com maior nota, os mais recentes primeiro; subir se alguém reclamar.

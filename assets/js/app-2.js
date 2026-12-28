@@ -2375,6 +2375,8 @@
   window.rbPickCover = { find: pickFoundCover, photo: () => pickAndCrop({ aspect: 2 / 3, w: 800, h: 1200, title: 'Ajustar capa do livro' }) };
   // Título e autor da edição escolhida (sem autor no catálogo, fica o que o livro já tinha).
   const edInfo = (ed, b) => ({ title: String(ed.title || b.title).trim(), author: ed.author && ed.author !== 'Autor Desconhecido' ? String(ed.author).trim() : (b.author || '') });
+  // Trocar edição: as do nosso catálogo, do mesmo autor, antes das de fora. Livro nosso de outro autor não passa na frente.
+  const oursFirst = (list, author) => { const by = a => nk(String(a || '').split(/, | e /)[0]).trim().split(' ').pop(), mine = e => e.source === 'RetroBook' && !!by(e.author) && by(e.author) === by(author); return [...list.filter(mine), ...list.filter(e => !mine(e))]; };
   // Trocar edição: busca as edições pelo nome ou ISBN, cada uma com páginas, editora e ano. Devolve a edição escolhida.
   function pickEdition(b) {
     return new Promise(resolve => {
@@ -2391,7 +2393,7 @@
           const q = f.q.value.trim(); if (!q) return;
           box.innerHTML = '<p class="rbp-hint rbp-mine-wait">Buscando edições…</p>';
           try { found = await window.rbSearchHardcover(q, true); if (!found.length && window.rbSearchBooks) found = await window.rbSearchBooks(q); } catch { found = []; }
-          found = found.slice(0, 12);
+          found = oursFirst(found, b.author).slice(0, 12);
           box.innerHTML = found.length ? found.map((e, i) => `<div class="rbp-mine-hit">${cover({ title: e.title, author: e.author, coverUrl: e.coverUrl })}
               <div><b>${esc(e.title)}</b><span>${esc(e.author || '')}</span>
                 <span class="rbp-mine-ed">${e.pages ? `<strong>${fmt(e.pages)} páginas</strong>` : 'Páginas não informadas'}${e.publisher ? ` • ${esc(e.publisher)}` : ''}${e.year ? ` • ${esc(e.year)}` : ''}</span></div>
@@ -2986,7 +2988,7 @@
   }
   async function fillCountries(read) {
     const el = $('rbpCountries'); if (!el) return;
-    const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
+    const authors = countBy(read, window.rbAuthorOf);
     if (!authors.length) return;
     el.innerHTML = card('Mapa de leituras', T('De onde vêm seus autores', 'De onde vêm os autores'), '<p class="rbp-sub">Procurando o país de cada autor…</p>');
     const [map, world] = await Promise.all([authorCountries(authors.map(a => a[0])).catch(() => ({})), loadWorld()]);
@@ -3101,7 +3103,7 @@
          <p class="rbp-sub" style="margin-top:12px">Melhor sequência: ${best} ${best === 1 ? 'mês' : 'meses seguidos'}</p>`);
     }
 
-    const authors = countBy(read, b => b.author && b.author !== 'Autor Desconhecido' ? b.author : '');
+    const authors = countBy(read, window.rbAuthorOf);
     if (authors.length && authors[0][1] > 1) {
       const [name, n] = authors[0];
       group.taste += card('Autor favorito', `${T('Seu', 'O')} autor favorito é <em>${esc(name)}</em>, com ${num(n)} livros lidos`,
