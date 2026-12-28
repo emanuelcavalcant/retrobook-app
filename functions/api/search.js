@@ -1,7 +1,10 @@
+// Primeiro o nosso catálogo (_catalogo.js); o Hardcover completa a lista, ou nem é consultado quando já temos o livro pedido.
 // GET /api/search?q=... -> {books}; com mais de um q -> {lists}, uma lista por busca, na mesma ordem. Livros pelo nome, autor ou ISBN, no catálogo do Hardcover, já na edição em português quando existe
 // (edição brasileira primeiro). Fica no servidor porque a chave do Hardcover não pode ir para o navegador.
 // Cada busca por nome gasta 1 consulta das 5.000 do dia do plano grátis, e cada pedido (de 1 a 10 buscas) mais 1 ou 2 (autor: mais 1); o resultado fica 7 dias em cache.
 // shortcut: depende só do Hardcover; se ele falhar, o navegador volta para Google Books/Open Library. Somar outra fonte se faltar livro.
+import { byIsbn, byName, isbn13 } from '../_catalogo.js';
+
 const API = 'https://api.hardcover.app/v1/graphql', MAX = 10;
 const ED = 'title isbn_13 isbn_10 pages release_date image { url } publisher { name } language { language }';
 
@@ -109,12 +112,39 @@ async function lookup(token, qs, all) {
   return qs.map((_, n) => isbns[n] ? (d.byIsbn || []).filter(e => [e.isbn_13, e.isbn_10].includes(isbns[n])).slice(0, 1).map(e => book({ title: e.book?.title, pages: e.book?.pages, author: e.book?.contributions?.[0]?.author?.name }, e)) : pick(qs[n], docs[n], pt, all));
 }
 
+// O nosso catálogo para uma busca: {books, done}. done = já é a resposta inteira (ISBN que temos, ou importação que achou o título com o autor).
+const plain = t => words(String(t || '').replace(/\s*\([^)]*\)/g, '').replace(/ - .*$/, '')).join(' ');
+const idOf = b => `${plain(b.title)}|${words(String(b.author || '').split(/, | e /)[0]).join(' ')}`;
+// "Harry Potter: o livro de receitas" só cita "Harry Potter": título inteiro ou autor igual vale 3; só o começo, antes dos dois-pontos, vale 2.
+const level = (q, b) => {
+  const by = b.author.split(/, | e /), n = fit(q, [b.title], [], by, []), ask = words(q);
+  return n === 3 && plain(b.title) !== ask.join(' ') && !by.some(a => same(words(a), ask)) ? 2 : n;
+};
+async function ours(env, q, many, all, origin) {
+  const code = q.replace(/[-\s]/g, '');
+  if (/^(97[89])?\d{9}[\dX]$/i.test(code)) { const b = (await byIsbn(env, [code], origin)).get(isbn13(code)); return { books: b ? [b] : [], exact: 1, done: !!b }; }
+  const seen = new Set(), rows = (await byName(env, q, origin)).map(b => ({ b, n: level(q, b) })).filter(x => x.n > 1)
+    .sort((x, y) => y.n - x.n || !!y.b.coverUrl - !!x.b.coverUrl || (y.n > 2 ? y.b.year.localeCompare(x.b.year) : 0)); // edição mais nova antes, só entre títulos iguais
+  const books = rows.filter(({ b }) => { const k = idOf(b) + (all ? `|${b.pages}|${b.publisher}` : ''); return !seen.has(k) && seen.add(k); }).slice(0, 12).map(x => x.b);
+  return { books, exact: books.filter(b => rows.some(x => x.b === b && x.n > 2)).length, done: many && rows[0]?.n === 4 && !!books[0].isbn13 };
+}
+// Os nossos de nome exato na frente; depois a ordem do Hardcover, trocando pelo nosso o livro que também temos; no fim, os nossos que só citam a busca ("Harry Potter: o livro de receitas").
+function merge({ books: own, exact = 0 }, more, all) {
+  const out = own.slice(0, exact), rest = own.slice(exact), same = (a, b) => (b.isbns || []).some(i => a.isbns.includes(i)) || (!all && idOf(a) === idOf(b));
+  for (const b of more) {
+    if (out.some(o => o.source === 'RetroBook' && same(o, b))) continue;
+    const at = rest.findIndex(o => same(o, b)); out.push(at < 0 ? b : rest.splice(at, 1)[0]);
+  }
+  return [...out, ...rest];
+}
+
 export async function onRequestGet({ request, env }) {
   const params = new URL(request.url).searchParams, qs = params.getAll('q').map(q => q.trim().slice(0, 120)).slice(0, MAX);
   const all = params.get('ed') === '1'; // ed=1: cada edição em português vira um resultado (para escolher pela quantidade de páginas)
   const token = (env.HARDCOVER_TOKEN || '').trim();
   const keyOf = q => new Request(`https://retrobook.cache/search-v8${all ? '-ed' : ''}/${encodeURIComponent(q.toLowerCase())}`);
-  const lists = await Promise.all(qs.map(async q => q.length < 2 || !token ? [] : (await (await caches.default.match(keyOf(q)))?.json())?.books));
+  const mine = await Promise.all(qs.map(q => ours(env, q, qs.length > 1, all, new URL(request.url).origin)));
+  const lists = await Promise.all(qs.map(async (q, n) => q.length < 2 || !token || mine[n].done ? [] : (await (await caches.default.match(keyOf(q)))?.json())?.books));
   const todo = qs.map((_, n) => n).filter(n => !lists[n]);
   let failed = false;
   if (todo.length) {
@@ -126,6 +156,7 @@ export async function onRequestGet({ request, env }) {
       }));
     } catch { failed = true; } // sem cache: tenta de novo na próxima busca
   }
-  const body = qs.length > 1 ? { lists: lists.map(l => l || []) } : { books: lists[0] || [] };
+  lists.forEach((l, n) => { lists[n] = merge(mine[n], l || [], all); });
+  const body = qs.length > 1 ? { lists } : { books: lists[0] || [] };
   return Response.json(failed ? { ...body, error: 'hardcover' } : body, failed || !qs.length ? {} : { headers: { 'Cache-Control': 'public, max-age=3600' } });
 }

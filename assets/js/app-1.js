@@ -2084,13 +2084,28 @@ function getTodayFormatted() {
     return fetch(`/api/search?${qs.map(q => `q=${encodeURIComponent(q)}`).join('&')}${ed}`, { credentials: 'same-origin', signal: ctrl.signal }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t));
   };
   // O catálogo limita as consultas por minuto: na importação vai um pedido por vez, com até 6 buscas; as outras esperam na fila.
+  // Livro do nosso catálogo que está sem capa: pergunta ao Goodreads pelo ISBN, sem segurar a busca mais que 3 segundos.
+  const missingCovers = list => Promise.race([new Promise(ok => setTimeout(ok, 3000)), Promise.all(list.filter(b => b.source === 'RetroBook' && !b.coverUrl && b.isbn13).slice(0, 8)
+    .map(async b => { b.coverUrl = (await tryGoodreads(b.isbn13))?.coverUrl || ''; }))]);
+  // Os livros que têm ISBN no nosso catálogo, numa pergunta só: Map(livro -> dados certos). Fora do ar: Map vazio e a importação segue com as outras fontes.
+  async function askCatalog(books) {
+    const out = new Map(), ask = books.filter(b => b.isbns.length);
+    for (let i = 0; i < ask.length; i += 500) {
+      const part = ask.slice(i, i + 500), ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 9000);
+      const d = await fetch('/api/catalogo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify({ books: part.map(b => ({ isbn: b.isbn13 || b.isbns[0], author: b.author === 'Autor Desconhecido' ? '' : b.author || '' })) }) }).then(r => r.ok ? r.json() : null).catch(() => null);
+      clearTimeout(t); (d?.books || []).forEach((c, n) => c && out.set(part[n], c));
+    }
+    return out;
+  }
   const hcQueue = []; let hcBusy = false;
   const flushHardcover = async () => {
     if (hcBusy) return;
     hcBusy = true; await new Promise(ok => setTimeout(ok, 60)); // junta as buscas feitas quase no mesmo instante
     while (hcQueue.length) {
       const jobs = hcQueue.splice(0, 6), d = await askHardcover(jobs.map(j => j.q));
-      jobs.forEach((j, n) => j.done((jobs.length > 1 ? d?.lists?.[n] : d?.books) || []));
+      const lists = jobs.map((_, n) => (jobs.length > 1 ? d?.lists?.[n] : d?.books) || []);
+      if (jobs.length === 1) await missingCovers(lists[0]);
+      jobs.forEach((j, n) => j.done(lists[n]));
     }
     hcBusy = false;
   };
@@ -2132,7 +2147,7 @@ function getTodayFormatted() {
     const raw = String(q || '').replace(/[-\s.]/g, '').toUpperCase(); if (!/^(97[89])?\d{9}[\dX]$/.test(raw)) return null;
     const { isbn10, isbn13, list } = extractIsbnPair(raw.length === 10 ? raw : '', raw.length === 13 ? raw : '');
     const hc = await askHardcover(list).then(d => (list.length > 1 ? (d?.lists || []).flat() : d?.books) || [], () => []);
-    if (hc[0]?.title) return [{ ...hc[0], isbn10, isbn13, isbns: list }];
+    if (hc[0]?.title) { await missingCovers(hc.slice(0, 1)); return [{ ...hc[0], isbn10, isbn13, isbns: list }]; }
     const tries = await Promise.all(list.flatMap(i => [tryBrasilAPI, tryGoogleBooks, tryOpenLibrary, tryAppleBooks].map(f => f(i).catch(() => null))));
     const got = tries.filter(r => r?.title); if (!got.length) return [];
     const first = k => (got.find(r => r[k]) || {})[k] || '';
@@ -2257,14 +2272,27 @@ function getTodayFormatted() {
     return synCache.get(k);
   };
   // Põe a sinopse depois de `after` quando ela chega, presa em 4 linhas, com Ver mais só quando não cabe.
+  // Etiqueta da editora ao lado do autor, nos pop-ups de livro. A editora é a da edição do ISBN (nosso catálogo, depois o Hardcover); sem saber, não aparece nada.
+  const pubCache = new Map();
+  const publisherOf = b => {
+    if (b.publisher) return Promise.resolve(b.publisher);
+    const isbn = String(b.isbn || b.isbn13 || (b.isbns || [])[0] || '').replace(/[^0-9X]/gi, ''), k = isbn || `${b.title}|${b.author || ''}`;
+    if (!pubCache.has(k)) pubCache.set(k, fetch(`/api/catalogo?isbn=${isbn}&title=${encodeURIComponent(b.title || '')}&author=${encodeURIComponent(b.author || '')}`).then(r => r.ok ? r.json() : null)
+      .then(async d => d?.publisher || (isbn && (await window.rbSearchHardcover(isbn))[0]?.publisher) || '').catch(() => { pubCache.delete(k); return ''; }));
+    return pubCache.get(k);
+  };
+  const putPublisher = (hero, b) => publisherOf(b).then(name => {
+    const au = hero.isConnected && hero.querySelector('.rbf-bk-au, h3 + p'); if (!name || !au || au.querySelector('.rb-pub')) return;
+    const tag = document.createElement('span'); tag.className = 'rb-pub'; tag.translate = false; tag.textContent = name; au.append('\u2002', tag);
+  });
   let synN = 0;
-  window.rbSynMount = (after, b, known) => window.rbSynopsis(b, known).then(text => {
+  window.rbSynMount = (after, b, known) => { putPublisher(after, b); return window.rbSynopsis(b, known).then(text => {
     if (!text || !after.isConnected) return;
     const p = document.createElement('p'), btn = document.createElement('button');
     p.className = 'rb-syn'; p.id = `rbSyn${++synN}`; p.textContent = text;
     btn.type = 'button'; btn.className = 'lucky-mais'; btn.setAttribute('aria-controls', p.id); btn.setAttribute('aria-expanded', 'false'); btn.textContent = 'Ver mais';
     after.after(p, btn); btn.hidden = p.scrollHeight <= p.clientHeight + 1;
-  });
+  }); };
   // Ver mais / Ver menos de todas as sinopses (sorteio e pop-ups).
   document.addEventListener('click', e => {
     const btn = e.target.closest('.lucky-mais'), p = btn && document.getElementById(btn.getAttribute('aria-controls')); if (!p) return;
@@ -2392,12 +2420,22 @@ function getTodayFormatted() {
     if (!targets.length) return;
     let done = 0; const totalBooks = targets.length, providers = [tryGoodreads, tryBrasilAPI, tryGoogleBooks, tryAppleBooks, tryOpenLibrary, tryAlicerce];
     // Seis livros por vez, cada vaga pega o próximo da lista: um livro demorado não segura os outros.
-    const queue = targets.values();
+    const queue = targets.values(), catalog = await askCatalog(targets);
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (const book of queue) {
         let bestGenre = book.explicitGenre || '', bestCover = book.coverImg || null, bestCoverUrl = book.coverUrl || '', coverSource = book.coverSource || '';
         let bestTitle = book.hasExplicitTitle ? book.title : '', bestAuthor = book.hasExplicitAuthor ? book.author : '';
         let bestPages = book.hasExplicitPages ? (book.pages || 0) : 0;
+        // Primeiro o nosso catálogo, pelo ISBN: autor na grafia certa, capa, páginas e gênero. O título continua o da pessoa. Sem capa lá: Goodreads e as outras fontes, abaixo.
+        const own = catalog.get(book);
+        if (own) {
+          if (own.author && own.author !== 'Autor Desconhecido' && !book.keepAuthor) book.author = bestAuthor = own.author;
+          if (!bestTitle) bestTitle = own.title;
+          if (!bestPages) bestPages = own.pages;
+          if (!bestGenre) bestGenre = translateGenre(own.genre);
+          const img = bestCover || !own.coverUrl ? null : await loadCorsImage(own.coverUrl);
+          if (img) { bestCover = img; bestCoverUrl = own.coverUrl; coverSource = own.source; }
+        }
         // Sem ISBN no CSV: acha a edição pelo nome e segue o caminho do ISBN (capa e páginas em todas as fontes).
         let byName = null;
         if (!book.isbns.length && book.title) {
@@ -2570,6 +2608,7 @@ function getTodayFormatted() {
       if (!toProfile && window.rbConfirmImport && !(await window.rbConfirmImport())) { keepTarget(); loadingPanel.classList.add('hidden'); return; }
       showBusyModal(toProfile ? 'Importando sua estante...' : 'Gerando seu layout...', 'Buscando capas...', 40);
       state.singleOnlyMode = false; state.singleFormat = want?.format || 'story';
+      await window.rbKeepAuthors?.(parsed);
       state.booksAll = parsed; window.rbShelfFromCsv = true;
       window.rbSyncNow?.(true); // já salva na conta: buscar as capas demora, e a pessoa pode fechar o app antes do fim
       await enrichBooksCascade(parsed, 40, 84, fileLabel, startTime, false);
@@ -6412,6 +6451,8 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     const specialHits = searchSpecialCatalog(query);
     if (isIsbn) {
       const pair = extractIsbnPair(cleanDigits, cleanDigits), targetIsbn = pair.list[0] || cleanDigits;
+      const own = (await window.rbSearchHardcover(targetIsbn)).find(b => b.source === 'RetroBook'); // o nosso catálogo tem esta edição
+      if (own && !specialHits.length) return [{ ...own, genre: translateGenre(own.genre), isbn10: pair.isbn10, isbns: pair.list }];
       const settled = await Promise.allSettled([tryBrasilAPI(targetIsbn), tryGoogleBooks(targetIsbn), tryAppleBooks(targetIsbn), tryOpenLibrary(targetIsbn)]);
       const hits = settled.filter(r => r.status === 'fulfilled' && r.value).map(r => r.value);
       if (specialHits.length) {

@@ -476,6 +476,21 @@
     }
     if (rows.length) { window.rbRefreshStats?.(); window.rbSyncLibrary(); }
   }
+  // O autor faz parte da chave do livro: o que a conta já tem (mesmo nome, ou mesmo título e ISBN) entra com o autor de lá, senão viraria um segundo livro, sem a resenha e os dias.
+  // keepAuthor: a busca de capas não troca o autor pela grafia do nosso catálogo.
+  function keepAuthors(list, mine) {
+    const keys = new Set(mine.map(bookKey)), code = b => isbn13(anIsbn(b) || window.rbBookEdits.get(bookKey(b))?.isbn), same = b => `${code(b)}|${bookKey({ title: b.title })}`;
+    const byIsbn = new Map(mine.filter(code).map(b => [same(b), b.author || '']));
+    for (const b of list) {
+      if (!keys.has(bookKey(b)) && !aliases.has(bookKey(b))) { if (!code(b) || !byIsbn.has(same(b))) continue; b.author = byIsbn.get(same(b)); }
+      b.keepAuthor = true;
+    }
+  }
+  window.rbKeepAuthors = async list => {
+    if (!me) return;
+    if (!window.rbMyShelves?.()) await window.rbShelvesCall?.().catch(() => {});
+    keepAuthors(list, [...(mergeBase || []), ...(shelvesNow() || []).flatMap(sh => sh.books)]);
+  };
   window.rbImportExtras = async (list, withReviews) => {
     if (!me || !window.rbShelvesCall) return;
     if (!window.rbMyShelves()) await window.rbShelvesCall().catch(() => {});

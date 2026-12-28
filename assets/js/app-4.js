@@ -1034,7 +1034,7 @@
   });
 
   function openBook(b) {
-    const meta = [b.year, b.pages ? `${b.pages} páginas` : '', b.publisher].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
+    const meta = [b.year, b.pages ? `${b.pages} páginas` : ''].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
     window.rbOpenDialog(b.title, `<div class="rbf-bk">
       <button type="button" class="rbp-x rbf-bk-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="rbf-bk-top">${cover(b)}<div class="rbf-bk-info"><h3>${esc(b.title)}</h3>${b.author ? `<p class="rbf-bk-au">${esc(b.author)}</p>` : ''}

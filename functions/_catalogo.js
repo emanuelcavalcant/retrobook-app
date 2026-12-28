@@ -1,0 +1,54 @@
+// O nosso catálogo de livros (db/catalogo.sql). No route: this file exports no onRequest handler.
+// Sem o banco ligado (binding CATALOG) ou com erro nele, tudo devolve vazio e o site segue com as outras fontes.
+const flat = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const tight = s => flat(s).replace(/[^a-z0-9]/g, '');
+const people = s => String(s || '').replace(/\s*\(orgs?\.\)/g, '').split(/, | e /).map(x => x.trim()).filter(Boolean);
+const UNKNOWN = new Set(['', 'autordesconhecido', 'desconhecido', 'variosautores', 'varios', 'na']);
+
+// ISBN com 10 ou 13 números -> sempre 13. Outra coisa: ''.
+export function isbn13(v) {
+  const s = String(v || '').replace(/[^0-9X]/gi, '').toUpperCase();
+  if (/^97[89]\d{10}$/.test(s)) return s;
+  if (!/^\d{9}[\dX]$/.test(s)) return '';
+  const b = '978' + s.slice(0, 9);
+  return b + (10 - [...b].reduce((n, c, i) => n + c * (i % 2 ? 3 : 1), 0) % 10) % 10;
+}
+// O autor que vale para um livro com o nosso mesmo ISBN: a nossa grafia, sem acrescentar coautor a quem já tem o autor certo (senão "mais lidos por autor" separaria a mesma pessoa).
+export function rightAuthor(theirs, ours) {
+  if (UNKNOWN.has(tight(ours))) return theirs || '';
+  if (UNKNOWN.has(tight(theirs)) || tight(theirs) === tight(ours)) return ours;
+  const mine = people(ours), list = people(theirs), parts = s => flat(s).split(/[^a-z0-9]+/).filter(Boolean);
+  const who = n => mine.find(m => tight(m) === tight(n)) || mine.find(m => parts(m).at(-1)?.slice(0, 5) === parts(n).at(-1)?.slice(0, 5) && parts(m)[0]?.[0] === parts(n)[0]?.[0]); // Dostoevsky e Dostoiévski
+  const found = list.map(who);
+  return found.every(Boolean) ? [...new Set(found)].join(', ') : theirs; // outra pessoa: fica o que está; só a revisão das estantes mostra a diferença
+}
+// Endereço completo no ar (as estantes só guardam capa https); no teste local, http, vai o caminho curto.
+const shape = (r, origin) => {
+  const genres = r.genres.split('|').filter(Boolean);
+  return { title: r.title, author: r.author || 'Autor Desconhecido', pages: r.pages, genre: genres[0] || '', genres, year: r.year, publisher: r.publisher, isbn13: r.isbn || '', isbn10: '', isbns: r.isbn ? [r.isbn] : [],
+    coverUrl: r.cover ? `${origin.startsWith('https:') ? origin : ''}/api/capa?c=${encodeURIComponent(r.cover)}` : '', source: 'RetroBook' };
+};
+const all = async (env, sql, ...args) => {
+  if (!env.CATALOG) return [];
+  try { return (await env.CATALOG.prepare(sql).bind(...args).all()).results; } catch (e) { console.error('catalogo', e.message); return []; }
+};
+// Vários ISBNs numa consulta só -> Map(isbn13 -> livro).
+export async function byIsbn(env, isbns, origin) {
+  const list = [...new Set(isbns.map(isbn13).filter(Boolean))];
+  if (!list.length) return new Map();
+  return new Map((await all(env, 'SELECT * FROM books WHERE isbn IN (SELECT value FROM json_each(?))', JSON.stringify(list))).map(r => [r.isbn, shape(r, origin)]));
+}
+// Busca por nome e autor. A última palavra pode estar pela metade.
+export async function byName(env, q, origin, limit = 60) {
+  const w = flat(q).split(/[^a-z0-9]+/).filter(Boolean).slice(0, 14); if (w.join('').length < 2) return [];
+  const match = w.map((x, i) => `"${x}"${i === w.length - 1 && x.length > 2 ? '*' : ''}`).join(' ');
+  return (await all(env, 'SELECT b.* FROM books_fts f JOIN books b ON b.id = f.rowid WHERE books_fts MATCH ? ORDER BY f.rank LIMIT ?', match, limit)).map(r => shape(r, origin));
+}
+// Editora de um livro: pelo ISBN; sem ISBN, pelo nome e autor, e só se todas as edições que temos são da mesma editora.
+export async function publisherOf(env, { isbn, title, author }) {
+  if (isbn13(isbn)) return (await byIsbn(env, [isbn], '')).get(isbn13(isbn))?.publisher || '';
+  const bare = s => tight(String(s || '').replace(/\s*\([^)]*\)/g, '')), first = people(author)[0] || '';
+  if (!bare(title) || UNKNOWN.has(tight(first))) return '';
+  const same = (await byName(env, `${String(title).replace(/\s*\([^)]*\)/g, '')} ${first}`, '')).filter(b => bare(b.title) === bare(title)), pubs = new Set(same.map(b => b.publisher));
+  return pubs.size === 1 ? [...pubs][0] : '';
+}
