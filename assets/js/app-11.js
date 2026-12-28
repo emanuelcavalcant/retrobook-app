@@ -2,15 +2,15 @@
 // Cada versão vale por 5 dias, contando o dia dela: novidade nesse prazo entra nos itens da versão do topo; só depois dele abre versão nova.
 // Versão nova: some mais uma no topo (v, dia, título, itens) e ponha os textos nos dicionários de assets/i18n.
 window.rbUpdates = [
-  { v: '3.4', day: '28 de dezembro de 2026', title: 'Gêneros e mapa de leituras mais certos', items: [
+  { v: '3.3', day: '28 de dezembro de 2026', title: 'Nosso catálogo de livros', items: [
+    'Mais de 23 mil livros na busca',
+    'Mais de 1.300 livros adicionados na busca',
+    'A editora aparece ao lado do autor quando você abre um livro',
+    'Autor, capa e páginas mais certos ao importar seus livros pelo ISBN',
     'As estatísticas mostram o gênero certo dos livros que estão no nosso catálogo',
     'O gênero aparece também nos livros que estavam sem',
-    'O mapa mostra de cara o país de quase 6 mil autores do nosso catálogo',
+    'O mapa mostra de cara o país de mais de 6 mil autores do nosso catálogo',
     'O país mais lido ficou mais certo' ] },
-  { v: '3.3', day: '28 de dezembro de 2026', title: 'Nosso catálogo de livros', items: [
-    'Mais de 23 mil livros de editoras brasileiras na busca',
-    'A editora aparece ao lado do autor quando você abre um livro',
-    'Autor, capa e páginas mais certos ao importar seus livros pelo ISBN' ] },
   { v: '3.2', day: '27 de dezembro de 2026', title: 'Seu perfil do seu jeito', items: [
     'Biografia no perfil',
     'Tocar no nome, no story, abre o perfil da pessoa',
