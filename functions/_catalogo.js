@@ -53,6 +53,11 @@ export async function withGenres(env, books) {
   for (const r of rows) { const k = `${tight(bare(r.title))}|${last(r.author)}`, g = mainGenre(r.genres.split('|').filter(Boolean)); if (g && !titles.has(k)) titles.set(k, g); }
   return books.map(b => { const g = !b.ownGenre && (codes.get(isbn13(b.isbn))?.genre || titles.get(`${tight(bare(b.title))}|${last(b.author)}`)); return g && g !== b.genre ? { ...b, genre: g } : b; });
 }
+// País de cada autor que temos: {nome como veio: país}. Com vários autores, vale o primeiro.
+export async function countriesOf(env, names) {
+  const key = n => tight(people(n)[0]), rows = await all(env, 'SELECT key, country FROM authors WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify([...new Set(names.map(key).filter(Boolean))]));
+  const at = new Map(rows.map(r => [r.key, r.country])); return Object.fromEntries(names.filter(n => at.has(key(n))).map(n => [n, at.get(key(n))]));
+}
 // Busca por nome e autor. A última palavra pode estar pela metade.
 export async function byName(env, q, origin, limit = 60) {
   const w = flat(q).split(/[^a-z0-9]+/).filter(Boolean).slice(0, 14); if (w.join('').length < 2) return [];

@@ -1,9 +1,12 @@
 // Registro de atualizações: Feed > sininho > Atualizações. A mais nova em cima. Só entra o que está valendo hoje e que a pessoa pode usar: mudança só de visual fica de fora.
-// Publicou uma novidade: some mais uma versão no topo (v, dia, título, itens) e ponha os textos nos dicionários de assets/i18n.
+// Cada versão vale por 5 dias, contando o dia dela: novidade nesse prazo entra nos itens da versão do topo; só depois dele abre versão nova.
+// Versão nova: some mais uma no topo (v, dia, título, itens) e ponha os textos nos dicionários de assets/i18n.
 window.rbUpdates = [
-  { v: '3.4', day: '28 de dezembro de 2026', title: 'Gêneros mais certos', items: [
+  { v: '3.4', day: '28 de dezembro de 2026', title: 'Gêneros e mapa de leituras mais certos', items: [
     'As estatísticas mostram o gênero certo dos livros que estão no nosso catálogo',
-    'O gênero aparece também nos livros que estavam sem' ] },
+    'O gênero aparece também nos livros que estavam sem',
+    'O mapa mostra de cara o país de quase 6 mil autores do nosso catálogo',
+    'O país mais lido ficou mais certo' ] },
   { v: '3.3', day: '28 de dezembro de 2026', title: 'Nosso catálogo de livros', items: [
     'Mais de 23 mil livros de editoras brasileiras na busca',
     'A editora aparece ao lado do autor quando você abre um livro',

@@ -2916,11 +2916,12 @@
   const seriesOf = t => (/\(([^()#]+?),?\s*#\s*[\d.]+\)\s*$/.exec(t || '') || [])[1]?.trim() || '';
   const dateOf = s => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
 
-  // País de cada autor pelo Wikidata (cidadania, P27). Guardado no aparelho para não perguntar de novo.
+  // País de cada autor: a nossa lista (api/catalogo) e, para quem não está nela, o Wikidata (cidadania, P27), guardado no aparelho para não perguntar de novo.
   const COUNTRY_KEY = 'rb_author_country';
   async function authorCountries(names) {
+    const ours = await fetch('/api/catalogo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ authors: names.slice(0, 2000) }) }).then(r => r.ok ? r.json() : null).then(d => d?.countries || {}, () => ({}));
     const cache = JSON.parse(localStorage.getItem(COUNTRY_KEY) || '{}');
-    const todo = names.filter(n => !(n in cache)).slice(0, 25); // shortcut: só os 25 autores mais lidos por vez
+    const todo = names.filter(n => !(n in ours) && !(n in cache)).slice(0, 25); // shortcut: só os 25 autores mais lidos por vez
     if (todo.length) {
       const wd = q => fetch(`https://www.wikidata.org/w/api.php?format=json&origin=*&${q}`).then(r => r.json());
       const found = await Promise.all(todo.map(n => wd(`action=wbsearchentities&type=item&limit=5&language=pt&uselang=pt&search=${encodeURIComponent(n)}`)
@@ -2938,7 +2939,7 @@
       });
       try { localStorage.setItem(COUNTRY_KEY, JSON.stringify(cache)); } catch {}
     }
-    return cache;
+    return { ...cache, ...ours };
   }
   // Contornos dos países (Natural Earth, domínio público), pelo nome que o Wikidata usa em português; alias: países antigos -> atuais.
   let worldLoad;

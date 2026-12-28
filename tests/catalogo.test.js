@@ -67,3 +67,9 @@ test('gênero: o nosso nos livros que temos (ISBN ou outra edição); de fora e 
   assert.deepEqual((await withGenres(env, casos.map(c => c[0]))).map(b => b.genre), casos.map(c => c[1]));
   assert.deepEqual(await withGenres({}, [{ title: 'A', genre: 'B' }]), [{ title: 'A', genre: 'B' }], 'sem o catálogo, nada muda');
 });
+test('país do autor: a nossa lista, pelo primeiro nome, sem acento nem pontuação; quem não temos fica de fora', async () => {
+  db.exec("INSERT INTO authors VALUES ('jrrtolkien', 'J.R.R. Tolkien', 'Reino Unido'), ('jorgeamado', 'Jorge Amado', 'Brasil')");
+  const post = async (body, env = { CATALOG }) => (await ask({ env, request: new Request('https://x/api/catalogo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) })).json();
+  assert.deepEqual(await post({ authors: ['J. R. R. Tolkien', 'Jorge Amado, Outra Pessoa', 'Ninguém', '', null] }), { countries: { 'J. R. R. Tolkien': 'Reino Unido', 'Jorge Amado, Outra Pessoa': 'Brasil' } });
+  assert.deepEqual(await post({ authors: ['Jorge Amado'] }, {}), { countries: {} }, 'sem o catálogo, o mapa segue só com o Wikidata');
+});
