@@ -1940,8 +1940,9 @@
     return st.includes('reading') ? 'reading' : st.includes('read') ? 'read' : on(s => s.owned) ? 'have' : on(s => s.kind === 'want') ? 'want' : '';
   };
   // Botão Quero ler: se o livro já é seu, diz o que ele é em vez de oferecer de novo.
+  const BOOK_STATE = { reading: '✓ Você está lendo', read: '✓ Você já leu', have: '✓ Já está nos seus livros', want: '✓ Na sua lista Quero ler' };
   window.rbPaintWant = (btn, b) => {
-    const paint = () => { const st = window.rbBookState(b); if (st) { btn.textContent = { reading: '✓ Você está lendo', read: '✓ Você já leu', have: '✓ Já está nos seus livros', want: '✓ Na sua lista Quero ler' }[st]; btn.disabled = true; } };
+    const paint = () => { const st = window.rbBookState(b); if (st) { btn.textContent = BOOK_STATE[st]; btn.disabled = true; } };
     paint(); if (me && !window.rbMyShelves?.()) window.rbShelvesCall?.().then(paint, () => {});
   };
   function loadBookEdits() {
@@ -2268,22 +2269,31 @@
       window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
     });
   }
-  // Livro no perfil de outra pessoa: só ver e guardar em Quero ler. As datas só vêm do servidor para quem segue a pessoa. Livro de estante não traz páginas nem gênero: busca na hora.
+  // Livro de um post, da busca de estantes ou do perfil de outra pessoa: ver o resumo e escolher em qual estante sua guardar. As datas só vêm do servidor para quem segue a pessoa. Livro de estante não traz páginas nem gênero: busca na hora.
   function openOtherBook(b) {
     openDialog(b.title, `<div class="rbp-bk">
       <div class="rbp-bk-bar">${b.sagaOut ? `<button type="button" class="rbp-x" data-edit aria-label="Editar livro" title="Editar livro">${PENCIL}</button>` : ''}${X_BTN}</div>
       <div class="rbp-bk-hero">${cover(b)}<h3>${esc(b.title)}</h3>${b.author ? `<p>${esc(b.author)}</p>` : ''}</div>
       ${readingNow(b)}<dl class="rbp-bk-facts">${bookFacts(b)}</dl>
-      <button type="button" class="gf-pill rbp-bk-want" data-want>Quero ler</button>
+      <form class="rbp-bk-save"><label><span class="rbp-flabel">Salvar em qual estante?</span><span class="rbp-input"><select name="shelf"></select></span></label><p class="rbp-hint" data-state hidden></p><button class="gf-pill rbp-bk-want">Salvar</button></form>
       ${b.sagaOut ? '<button type="button" class="rbp-bk-out" data-out>Não é desta saga</button>' : ''}
     </div>`, d => {
       d.addEventListener('click', e => {
         if (e.target.closest('[data-out]')) { d.close(); return sagaOut(b); }
         if (e.target.closest('[data-edit]')) { d.close(); return openBookEdit({ ...b, listed: true }); } // volume bloqueado: a edição vale só no seu perfil
-        if (!e.target.closest('[data-want]')) return;
-        d.close(); window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.cover0 || b.coverUrl || '', isbn: b.isbn || '' }, 'want');
       });
-      window.rbPaintWant(d.querySelector('[data-want]'), b);
+      const form = d.querySelector('.rbp-bk-save'), sel = form.elements.shelf;
+      const fill = () => { // Quero ler, Meus livros e Abandonados aparecem sempre; depois, as estantes que a pessoa criou
+        const all = window.rbMyShelves?.() || [], st = window.rbBookState(b), k = bookKey(b), has = s => s?.books.some(x => bookKey(x) === k), was = sel.value;
+        const rows = [['want', 'Quero ler', all.find(s => s.kind === 'want')], ['owned', 'Meus livros', all.find(s => s.owned)], ['abandoned', 'Abandonados', all.find(s => s.abandoned)], ...all.filter(s => s.kind !== 'want' && !s.owned && !s.abandoned).map(s => [String(s.id), s.name, s])];
+        sel.innerHTML = rows.map(([v, name, s]) => `<option value="${v}"${(was ? was === v : v === 'want') ? ' selected' : ''}>${has(s) ? '✓ ' : ''}${esc(name)}${s?.private ? ' 🔒' : ''}</option>`).join('');
+        const p = form.querySelector('[data-state]'); p.hidden = !st; if (st) p.textContent = BOOK_STATE[st];
+      };
+      fill(); if (me && !window.rbMyShelves?.()) window.rbShelvesCall?.().then(fill, () => {});
+      form.addEventListener('submit', async e => {
+        e.preventDefault(); const btn = form.querySelector('button'); btn.disabled = true;
+        if (await window.rbSaveBook({ title: b.title, author: b.author || '', cover: b.cover0 || b.coverUrl || '', isbn: b.isbn || '' }, sel.value)) d.close(); else btn.disabled = false;
+      });
       window.rbSynMount?.(d.querySelector('.rbp-bk-hero'), b);
       if ((b.pages && b.genre) || !window.rbSearchBooks) return;
       const plain = s => bookKey({ title: String(s || '').replace(/\s*[(:].*$/, '') });

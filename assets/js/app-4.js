@@ -205,7 +205,7 @@
       const art = e.target.closest('article[data-id]'); if (!art) return;
       const t = find(Number(art.dataset.id)); if (!t) return;
       const qc = e.target.closest('[data-qcm]'); if (qc) return openPost(Number(qc.dataset.qpost), Number(qc.dataset.qcm));
-      if (e.target.closest('[data-save], .rbf-book .rbf-cover')) return window.rbSaveBook({ title: t.title, author: t.author, cover: t.cover }, Boolean(e.target.closest('.rbf-cover')));
+      if (e.target.closest('[data-save], .rbf-book .rbf-cover')) return window.rbSaveBook({ title: t.title, author: t.author, cover: t.cover });
       if (e.target.closest('[data-like]')) {
         const on = !t.liked; t.liked = on; t.likes += on ? 1 : -1; L.render();
         try { const d = await call('PUT', '/api/likes', { postId: t.id, on }); t.likes = d.likes; L.render(); }
@@ -854,25 +854,16 @@
   const shelfCover = b => window.rbShelfCover ? window.rbShelfCover(b) : cover(b); // capa em pé, igual à estante de Lidos e Meus livros
   window.rbShelvesCall = body => shelvesCall(body);
   window.rbToast = msg => toast(msg);
-  window.rbSaveBook = async (book, pick) => { // pick: true = sempre perguntar a estante (toque na capa); 'want' = direto em Quero ler
-    if (!signedIn()) return needLogin();
+  // to: 'want', 'owned', 'abandoned' ou o número da estante. Sem to, abre o resumo do livro para a pessoa escolher. Devolve true quando salvou.
+  window.rbSaveBook = async (book, to) => {
     if (!book?.title) return;
+    if (!to) return window.rbOpenOtherBook({ title: book.title, author: book.author || '', coverUrl: book.cover || '', isbn: book.isbn || '' });
+    if (!signedIn()) return void needLogin();
     try {
       if (!shelves) await shelvesCall();
-      if (pick === 'want' || (!pick && !shelves.some(s => s.kind === 'custom'))) {
-        const st = window.rbBookState?.(book); if (st === 'read' || st === 'reading') return toast(st === 'read' ? 'Você já leu este livro' : 'Você já está lendo este livro');
-        await shelvesCall({ action: 'add', book }); window.rbKeepIsbn?.(book); return toast(`“${book.title}” salvo em Quero ler`); }
-      window.rbOpenDialog('Salvar livro', `<div class="rbf-pad">
-        <div class="rbp-dlg-head"><h3>Salvar em qual estante?</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-        <p class="rbf-legal" style="margin:4px 0 14px">${esc(book.title)}${book.author ? ` • ${esc(book.author)}` : ''}</p>
-        <div style="display:grid;gap:8px">${[...(shelves.some(s => s.kind === 'want') ? [] : [{ id: '', name: 'Quero ler', books: [] }]), ...shelves].map(s => `<button type="button" class="rbf-btn" data-pick="${s.id}" style="justify-content:space-between">${esc(s.name)}${s.private ? ' 🔒' : ''}<small class="rbf-legal">${s.books.length}</small></button>`).join('')}</div></div>`, d => {
-        d.addEventListener('click', async e => {
-          const b = e.target.closest('[data-pick]'); if (!b) return;
-          d.close();
-          try { await shelvesCall({ action: 'add', shelfId: Number(b.dataset.pick), book }); window.rbKeepIsbn?.(book); toast(`Salvo em ${shelves.find(s => s.id === Number(b.dataset.pick))?.name || 'Quero ler'}`); }
-          catch (ex) { toast(ex.message); }
-        });
-      });
+      const st = to === 'want' && window.rbBookState?.(book); if (st === 'read' || st === 'reading') return void toast(st === 'read' ? 'Você já leu este livro' : 'Você já está lendo este livro');
+      await shelvesCall({ action: 'add', ...(to === 'want' ? {} : /^\d+$/.test(to) ? { shelfId: Number(to) } : { [to]: true }), book }); window.rbKeepIsbn?.(book);
+      toast(to === 'want' ? `“${book.title}” salvo em Quero ler` : `Salvo em ${shelves.find(s => to === 'owned' || to === 'abandoned' ? s[to] : s.id === Number(to))?.name}`); return true;
     } catch (ex) { toast(ex.message); }
   };
   // Estantes de outra pessoa (a API já tira as privadas): só ver e salvar o livro numa estante sua.

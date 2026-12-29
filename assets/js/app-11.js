@@ -4,7 +4,7 @@
 window.rbUpdates = [
   { v: '3.3', day: '28 de dezembro de 2026', title: 'Nosso catálogo de livros', items: [
     'Mais de 34 mil livros com capa, na busca e no sorteio',
-    'A editora aparece ao lado do autor',
+    'Toque no livro de um post para ver o resumo, a editora e escolher a estante',
     'Estatísticas mais certas: gênero, país e autor mais lido',
     'Autor, capa e páginas mais certos ao importar pelo ISBN',
     'Estatísticas com todos os países e gêneros que você leu, e quantos livros de cada um' ] },
