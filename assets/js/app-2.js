@@ -170,8 +170,14 @@
     list.forEach(b => { const k = fn(b); if (k) m.set(k, (m.get(k) || 0) + 1); });
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   };
+  // Gênero que veio em inglês de outra fonte soma no nome que o nosso catálogo usa; os que não estão aqui ficam como vieram.
+  const GENRE_PT = { fantasy: 'Fantasia', 'epic fantasy': 'Fantasia', 'sword and sorcery': 'Fantasia', 'dark fantasy': 'Fantasia Sombria', 'young adult': 'Jovem Adulto', 'young adult fiction': 'Jovem Adulto', 'juvenile fiction': 'Infantojuvenil',
+    manga: 'Mangá', comics: 'Quadrinhos', 'graphic novels': 'Quadrinhos', 'comics & graphic novels': 'Quadrinhos', classics: 'Clássico', 'clássicos': 'Clássico', mystery: 'Mistério', thriller: 'Suspense', horror: 'Terror', 'science fiction': 'Ficção Científica',
+    adventure: 'Aventura', lgbtq: 'LGBTQIA+', 'historical fiction': 'Ficção Histórica', 'contemporary': 'Ficção Contemporânea', psychology: 'Psicologia', philosophy: 'Filosofia', history: 'História', poetry: 'Poesia', essays: 'Ensaios e Crítica',
+    biography: 'Biografia e Memórias', 'biografia & memórias': 'Biografia e Memórias', religion: 'Religião', 'self-help': 'Desenvolvimento Pessoal', nonfiction: 'Não Ficção', fiction: 'Ficção', dystopian: 'Distopia', 'literatura infanto-juvenil': 'Infantojuvenil' };
+  const genrePt = g => GENRE_PT[(g || '').trim().toLowerCase()] || g;
   const hbars = (rows, total) => rows.map(([name, n], i) => `
-    <div class="rbp-hbar"><strong>${esc(name)}</strong><small>${num(n)} • ${num(Math.round(n / total * 100))}%</small>
+    <div class="rbp-hbar"><strong>${esc(name)}</strong><small>${num(n)} • ${n / total < 0.005 ? '&lt;1' : num(Math.round(n / total * 100))}%</small>
       <div class="rbp-bar"><i style="width:${Math.max(4, n / rows[0][1] * 100)}%;background:${COLORS[i % COLORS.length]}"></i></div></div>`).join('');
   const card = (label, title, body) => `<section class="rbp-card"><p class="rbp-label">${label}</p><h3 class="rbp-title">${title}</h3>${body}</section>`;
   // Texto do seu perfil ou do perfil de outra pessoa.
@@ -2920,15 +2926,18 @@
 
   // País de cada autor: a nossa lista (api/catalogo) e, para quem não está nela, o Wikidata (cidadania, P27), guardado no aparelho para não perguntar de novo.
   const COUNTRY_KEY = 'rb_author_country';
-  async function authorCountries(names) {
+  async function authorCountries(names, step) { // step(mapa) a cada lote; devolve false para parar (a pessoa saiu da tela)
     const ours = await fetch('/api/catalogo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ authors: names.slice(0, 2000) }) }).then(r => r.ok ? r.json() : null).then(d => d?.countries || {}, () => ({}));
     const cache = JSON.parse(localStorage.getItem(COUNTRY_KEY) || '{}');
-    const todo = names.filter(n => !(n in ours) && !(n in cache)).slice(0, 25); // shortcut: só os 25 autores mais lidos por vez
-    if (todo.length) {
+    const left = names.filter(n => !(n in ours) && !(n in cache));
+    while (left.length) {
+      if (step({ ...cache, ...ours }) === false) break;
+      const todo = left.splice(0, 25); // 25 por vez, dos mais lidos aos menos lidos, para não sobrecarregar o Wikidata
       const wd = q => fetch(`https://www.wikidata.org/w/api.php?format=json&origin=*&${q}`).then(r => r.json());
       const found = await Promise.all(todo.map(n => wd(`action=wbsearchentities&type=item&limit=5&language=pt&uselang=pt&search=${encodeURIComponent(n)}`)
         .then(d => { const r = d.search || []; return (r.find(x => /escrit|autor|romanc|poet|novel|writer|author|jornal|dramat|quadrinh/i.test(x.description || '')) || r[0])?.id || null; })
         .catch(() => undefined)));
+      if (found.every(f => f === undefined)) break; // sem internet ou o Wikidata pediu para esperar: o resto fica para a próxima visita
       const ids = found.filter(Boolean);
       const claims = ids.length ? (await wd(`action=wbgetentities&props=claims&ids=${ids.slice(0, 50).join('|')}`).catch(() => ({}))).entities || {} : {};
       const countryOf = id => claims[id]?.claims?.P27?.[0]?.mainsnak?.datavalue?.value?.id || null;
@@ -2974,7 +2983,7 @@
   }
   function watchStats(root) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    statIO ||= new IntersectionObserver((es, io) => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); e.target.rbPlay(); } }), { threshold: 0.3 });
+    statIO ||= new IntersectionObserver((es, io) => es.forEach(e => { if (e.intersectionRatio >= 0.3 || e.intersectionRect.height > 200) { io.unobserve(e.target); e.target.rbPlay(); } }), { threshold: [0, 0.05, 0.1, 0.2, 0.3] }); // cartão mais alto que a tela nunca mostra 30% de si
     root.querySelectorAll('.rbp-card').forEach(el => {
       const draw = statDrawer(el), key = el.querySelector('.rbp-label').textContent; if (!draw) return;
       const play = el.rbPlay = () => {
@@ -2991,15 +3000,19 @@
     const authors = countBy(read, window.rbAuthorOf);
     if (!authors.length) return;
     el.innerHTML = card('Mapa de leituras', T('De onde vêm seus autores', 'De onde vêm os autores'), '<p class="rbp-sub">Procurando o país de cada autor…</p>');
-    const [map, world] = await Promise.all([authorCountries(authors.map(a => a[0])).catch(() => ({})), loadWorld()]);
-    if (!el.isConnected) return;
+    const world = await loadWorld();
+    const draw = (map, done) => { if (el.isConnected) drawCountries(el, authors, map, world, done); return el.isConnected; };
+    draw(await authorCountries(authors.map(a => a[0]), draw).catch(() => ({})), true);
+  }
+  function drawCountries(el, authors, map, world, done) {
     const tally = new Map();
     // País antigo soma no atual (Império Russo -> Rússia). shortcut: nome fora do world.json fica só na lista, sem cor no mapa; incluir lá se aparecer.
     authors.forEach(([a, n]) => { const c = world?.alias[map[a]] || map[a]; if (c) tally.set(c, (tally.get(c) || 0) + n); });
     const rows = [...tally.entries()].sort((a, b) => b[1] - a[1]), total = rows.reduce((s, r) => s + r[1], 0);
+    if (!rows.length && !done) return; // ainda procurando: fica o aviso
     el.innerHTML = rows.length
-      ? card('Mapa de leituras', `País mais lido: <em>${esc(rows[0][0])}</em>`, worldMap(world, rows.slice(0, 6)) + hbars(rows.slice(0, 6), total)
-          + `<p class="rbp-sub" style="margin-top:10px">${rows.length} ${rows.length === 1 ? 'país' : 'países'} • base: ${fmt(total)} livros com país do autor encontrado (Wikidata)</p>`)
+      ? card('Mapa de leituras', `País mais lido: <em>${esc(rows[0][0])}</em>`, worldMap(world, rows) + hbars(rows, total)
+          + `<p class="rbp-sub" style="margin-top:10px">${done ? `${rows.length} ${rows.length === 1 ? 'país' : 'países'} • base: ${fmt(total)} livros com país do autor encontrado (Wikidata)` : 'Procurando o país de cada autor…'}</p>`)
       : '';
     watchStats(el);
   }
@@ -3110,9 +3123,9 @@
         `<div class="rbp-authorrow">${read.filter(b => b.author === name).slice(0, 4).map(b => cover(b)).join('')}</div>`);
     }
 
-    const genres = countBy(read, b => b.genre);
+    const genres = countBy(read, b => genrePt(b.genre));
     if (genres.length) {
-      group.taste += card('Gêneros', `${T('Você', first())} lê principalmente <em>${esc(genres[0][0])}</em>`, hbars(genres.slice(0, 5), genres.reduce((s, g) => s + g[1], 0)));
+      group.taste += card('Gêneros', `${T('Você', first())} lê principalmente <em>${esc(genres[0][0])}</em>`, hbars(genres, genres.reduce((s, g) => s + g[1], 0)));
     }
 
     const ebooks = read.filter(b => b.format === 'ebook').length;

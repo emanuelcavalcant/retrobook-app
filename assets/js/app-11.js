@@ -3,10 +3,11 @@
 // Versão nova: some mais uma no topo (v, dia, título, itens) e ponha os textos nos dicionários de assets/i18n.
 window.rbUpdates = [
   { v: '3.3', day: '28 de dezembro de 2026', title: 'Nosso catálogo de livros', items: [
-    'Mais de 23 mil livros na busca, com mais de 1.400 capas novas',
+    'Mais de 33 mil livros na busca, com mais de 1.400 capas novas',
     'A editora aparece ao lado do autor',
     'Estatísticas mais certas: gênero, país e autor mais lido',
-    'Autor, capa e páginas mais certos ao importar pelo ISBN' ] },
+    'Autor, capa e páginas mais certos ao importar pelo ISBN',
+    'Estatísticas com todos os países e gêneros que você leu, e quantos livros de cada um' ] },
   { v: '3.2', day: '27 de dezembro de 2026', title: 'Seu perfil do seu jeito', items: [
     'Biografia no perfil',
     'Criar saga com um volume só, editar e apagar',
