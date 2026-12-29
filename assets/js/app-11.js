@@ -6,8 +6,7 @@ window.rbUpdates = [
     'Mais de 34 mil livros com capa, na busca e no sorteio',
     'Toque no livro de um post para ver o resumo, a editora e escolher a estante',
     'Estatísticas mais certas: gênero, país e autor mais lido',
-    'Autor, capa e páginas mais certos ao importar pelo ISBN',
-    'Estatísticas com todos os países e gêneros que você leu, e quantos livros de cada um' ] },
+    'Autor, capa e páginas mais certos ao importar pelo ISBN' ] },
   { v: '3.2', day: '27 de dezembro de 2026', title: 'Seu perfil do seu jeito', items: [
     'Biografia no perfil',
     'Criar saga com um volume só, editar e apagar',
