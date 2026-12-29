@@ -1,8 +1,10 @@
 import { sha256 } from '../_auth.js';
+import { browse, publishers } from '../_catalogo.js';
 import { currentReads } from './posts.js';
 
 // Painel do dono: contas novas, posts novos e quem atualizou os stories, para um HTML guardado fora do site.
 // GET /api/painel?aba=contas|posts|stories&limit=50 com o cabeçalho "Authorization: Bearer <chave>".
+// GET /api/painel?aba=catalogo&q=&editora=&pagina=1 -> {total, livros}; com editoras=1, também {editoras: [{nome, n}]}.
 // A chave fica só na variável ADMIN_KEY do Cloudflare (nunca no repositório). Sem ela, a rota não existe.
 // Devolve só o que o painel mostra. Nunca e-mail nem outros dados da conta.
 const SITE = 'https://retrobookapp.pages.dev';
@@ -83,6 +85,12 @@ export async function onRequestGet({ request, env }) {
       const b = lendo.get(u.id);
       return { ...pessoa(u), em: u.t, livro: b?.title || null, pct: b ? Math.round(b.pct || 0) : null, diaLeitura: u.dia_leitura || null };
     }) });
+  }
+
+  if (aba === 'catalogo') {
+    const get = k => (q.get(k) || '').slice(0, 200), pagina = Math.min(Math.max(Math.floor(Number(q.get('pagina'))) || 1, 1), 5000);
+    const [found, editoras] = await Promise.all([browse(env, { q: get('q'), editora: get('editora'), pagina }), q.get('editoras') === '1' ? publishers(env) : null]);
+    return reply({ now, ...found, ...(editoras && { editoras }) });
   }
 
   return reply({ error: 'Aba desconhecida.' }, 400);

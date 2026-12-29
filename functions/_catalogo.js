@@ -70,6 +70,21 @@ export async function byName(env, q, origin, limit = 60) {
   const match = w.map((x, i) => `"${x}"${i === w.length - 1 && x.length > 2 ? '*' : ''}`).join(' ');
   return (await all(env, 'SELECT b.* FROM books_fts f JOIN books b ON b.id = f.rowid WHERE books_fts MATCH ? ORDER BY f.rank LIMIT ?', match, limit)).map(r => shape(r, origin));
 }
+// O catálogo inteiro para o painel do dono, 50 por vez, em ordem de título. q: nome, autor ou ISBN (pode estar pela metade). editora: o nome exato. Diferente das buscas do site, um erro no banco aparece.
+// shortcut: filtrar por editora lê o catálogo todo; criar um índice em publisher se passar de uns 200 mil livros.
+export async function browse(env, { q = '', editora = '', pagina = 1 }) {
+  const code = q.replace(/[-\s]/g, '').toUpperCase(), where = [], args = [];
+  if (/^(97[89]\d{1,10}|\d{9}[\dX])$/.test(code)) { where.push('b.isbn LIKE ?'); args.push(`${/^97[89]/.test(code) ? code : isbn13(code)}%`); } // "1984" é nome de livro, não ISBN
+  const isCode = where.length > 0, w = isCode ? [] : flat(q).split(/[^a-z0-9]+/).filter(Boolean).slice(0, 14);
+  if (q.trim() && !isCode && !w.length) return { total: 0, livros: [] };
+  if (w.length) { where.push('b.id IN (SELECT rowid FROM books_fts WHERE books_fts MATCH ?)'); args.push(w.map(x => `"${x}"*`).join(' ')); }
+  if (editora) { where.push('b.publisher = ?'); args.push(editora); }
+  const from = `FROM books b ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`;
+  const [n, rows] = await env.CATALOG.batch([env.CATALOG.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...args),
+    env.CATALOG.prepare(`SELECT b.* ${from} ORDER BY b.title COLLATE NOCASE, b.id LIMIT 50 OFFSET ?`).bind(...args, (pagina - 1) * 50)]);
+  return { total: n.results[0].n, livros: rows.results.map(r => ({ isbn: r.isbn || '', titulo: r.title, autor: r.author, editora: r.publisher, paginas: r.pages, generos: r.genres.split('|').filter(Boolean), saga: r.saga, volume: r.volume, capa: r.cover })) };
+}
+export const publishers = async env => (await env.CATALOG.prepare('SELECT publisher AS nome, COUNT(*) AS n FROM books GROUP BY publisher ORDER BY publisher COLLATE NOCASE').all()).results;
 // Editora de um livro: pelo ISBN; sem ISBN, pelo nome e autor, e só se todas as edições que temos são da mesma editora.
 export async function publisherOf(env, { isbn, title, author }) {
   if (isbn13(isbn)) return (await byIsbn(env, [isbn], '')).get(isbn13(isbn))?.publisher || '';
