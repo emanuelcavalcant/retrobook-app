@@ -112,7 +112,7 @@
     });
   }
 
-  card.addEventListener('click', () => { if (metas) document.querySelector('.app-nav-item[data-view="goals"]').click(); });
+  card.addEventListener('click', () => { document.querySelector('.app-nav-item[data-view="goals"]').click(); });
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const x = b.dataset;
     if ('back' in x) document.querySelector('.app-nav-item[data-view="menu"]').click();
@@ -132,7 +132,7 @@
   const doPerfil = (other, books) => { const a = anoAtual(), g = other ? other.goal : doAno(a).find(m => !m.hidden); return g && { y: a, n: g.n, lidos: lidosEm(books, g.year) }; };
   const [META, DE] = { en: ['Goal', 'of'], fr: ['Objectif', 'sur'], it: ['Obiettivo', 'su'], ru: ['Цель', 'из'] }[window.rbLang] || ['Meta', 'de']; // curtos demais para o tradutor (i18n.js)
   window.rbGoals = {
-    set: l => { if (Array.isArray(l)) { metas = l; card.hidden = false; paint(); } },
+    set: l => { if (Array.isArray(l)) { metas = l; paint(); } },
     show: () => { feito = ''; ano = 0; if (metas) paint(); else root.innerHTML = `${topo}<p class="mt-dica">Não foi possível abrir as metas agora. Tente de novo.</p>`; },
     paint,
     line: (other, books) => { const g = doPerfil(other, books); return g ? `<button type="button" class="rbp-goal" data-rbp-action="goal" aria-haspopup="dialog" style="--p:${Math.min(100, g.lidos.length / g.n * 100)}%"><span>${META} ${g.y}</span><i aria-hidden="true"></i><b>${nf(g.lidos.length)} ${DE} ${nf(g.n)}</b></button>` : ''; },
