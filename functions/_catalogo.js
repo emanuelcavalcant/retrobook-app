@@ -59,6 +59,14 @@ export async function withCatalog(env, books) {
     return genre || pages ? { ...b, ...(genre && { genre, ours: true }), ...(pages && { pages }) } : b;
   });
 }
+// O nosso livro para cada livro de fora: list = [{isbns, titles, author}] -> [livro ou undefined], na mesma ordem. Primeiro o mesmo ISBN; sem ele, o mesmo título com o mesmo sobrenome. Só os que têm capa.
+export async function oursFor(env, list, origin) {
+  const bare = t => String(t || '').replace(/\s*\([^)]*\)/g, '').trim(), last = a => flat(people(a)[0]).split(/[^a-z0-9]+/).filter(Boolean).at(-1) || '', name = (t, a) => `${tight(bare(t))}|${last(a)}`;
+  const names = [...new Set(list.flatMap(b => b.titles).map(bare).filter(Boolean))], named = new Map();
+  const [codes, rows] = await Promise.all([byIsbn(env, list.flatMap(b => b.isbns), origin), names.length ? all(env, "SELECT b.* FROM json_each(?) q CROSS JOIN books b ON b.title = q.value COLLATE NOCASE WHERE b.cover <> '' ORDER BY b.id", JSON.stringify(names)) : []]);
+  for (const r of rows) if (!named.has(name(r.title, r.author))) named.set(name(r.title, r.author), shape(r, origin));
+  return list.map(b => b.isbns.map(i => codes.get(isbn13(i))).find(x => x?.coverUrl) || (last(b.author) ? b.titles.map(t => named.get(name(t, b.author))).find(Boolean) : undefined));
+}
 // País de cada autor que temos: {nome como veio: país}. Com vários autores, vale o primeiro.
 export async function countriesOf(env, names) {
   const key = n => tight(people(n)[0]), rows = await all(env, 'SELECT key, country FROM authors WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify([...new Set(names.map(key).filter(Boolean))]));

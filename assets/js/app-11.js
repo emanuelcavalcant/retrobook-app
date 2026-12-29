@@ -1,9 +1,9 @@
 // Registro de atualizações: Feed > sininho > Atualizações. A mais nova em cima. Só entra o que está valendo hoje e que a pessoa pode usar: mudança só de visual fica de fora.
-// Cada versão vale por 5 dias, contando o dia dela: novidade nesse prazo entra nos itens da versão do topo; só depois dele abre versão nova. No máximo 5 itens por versão, um por assunto: o que passar disso se junta a outro item ou fica de fora.
+// Cada versão vale por 5 dias, contando o dia dela: novidade nesse prazo entra nos itens da versão do topo; só depois dele abre versão nova. Livros que entram no catálogo dentro da mesma versão se somam no mesmo item, com o total, em vez de virar outro item. No máximo 5 itens por versão, um por assunto: o que passar disso se junta a outro item ou fica de fora.
 // Versão nova: some mais uma no topo (v, dia, título, itens) e ponha os textos nos dicionários de assets/i18n.
 window.rbUpdates = [
   { v: '3.3', day: '28 de dezembro de 2026', title: 'Nosso catálogo de livros', items: [
-    'Mais de 33 mil livros na busca, com mais de 1.400 capas novas',
+    'Mais de 34 mil livros com capa, na busca e no sorteio',
     'A editora aparece ao lado do autor',
     'Estatísticas mais certas: gênero, país e autor mais lido',
     'Autor, capa e páginas mais certos ao importar pelo ISBN',

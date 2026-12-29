@@ -48,3 +48,18 @@ test('sem estante: um pouco de cada gênero, sem inventar motivo', () => {
   const p = poolOf({ taste: nada, byGenre: { Terror: lista(1, 9, 'Horror'), Romance: lista(20, 9, 'Romance') }, byAuthor: {}, owned: new Set(), today: HOJE });
   assert.equal(p.length, 6); assert.ok(p.every(b => b.why === ''));
 });
+test('livro do nosso catálogo vem na frente e com os nossos dados', () => {
+  const ours = { title: 'O Nosso', author: 'Autora Nossa', genre: 'Terror', pages: 321, isbn13: '9788500000001', coverUrl: 'https://r/api/capa?c=x.webp' }, byGenre = { Terror: [...lista(1, 40, 'Horror'), { ...livro(90, 'Horror'), ours, editions: [] }] };
+  const p = poolOf({ taste: { ...nada, genres: ['Terror'] }, byGenre, byAuthor: {}, owned: new Set(), today: HOJE });
+  assert.equal(p.length, 30); assert.deepEqual([p[0].title, p[0].author, p[0].pages, p[0].isbn, p[0].cover], ['O Nosso', 'Autora Nossa', 321, '9788500000001', ours.coverUrl]);
+  assert.ok(!usable({ ...livro(90, 'Horror'), ours }, nada, new Set(['o nosso']), HOJE)); // já é dela
+  assert.ok(!usable({ ...livro(90, 'Horror'), ours: { ...ours, title: 'Mangá Vol. 15' } }, nada, new Set(), HOJE)); // volume do meio
+});
+test('acha o nosso livro pelo ISBN ou pelo título com o mesmo sobrenome', async () => {
+  const { DatabaseSync } = await import('node:sqlite'), { readFileSync } = await import('node:fs'), { oursFor } = await import('../functions/_catalogo.js');
+  const d = new DatabaseSync(':memory:'); d.exec(readFileSync(new URL('../db/catalogo.sql', import.meta.url), 'utf8'));
+  const add = d.prepare("INSERT INTO books (id, isbn, title, author, publisher, cover) VALUES (?, ?, ?, ?, 'E', ?)"); add.run(1, '9788500000001', 'Duna', 'Frank Herbert', 'a/1.webp'); add.run(2, '9788500000002', 'Emma', 'Jane Austen', 'a/2.webp'); add.run(3, '9788500000003', 'Sem Capa', 'Ana Lima', '');
+  const env = { CATALOG: { prepare: s => ({ bind: (...a) => ({ all: async () => ({ results: d.prepare(s).all(...a) }) }) }) } }, b = (isbns, titles, author) => ({ isbns, titles, author });
+  const r = await oursFor(env, [b(['9788500000001'], ['Dune'], 'X'), b([], ['emma (Clássicos)'], 'J. Austen'), b([], ['Emma'], 'Outra Pessoa'), b(['9788500000003'], ['Sem Capa'], 'Ana Lima')], 'https://r');
+  assert.deepEqual(r.map(x => x?.title), ['Duna', 'Emma', undefined, undefined]);
+});
