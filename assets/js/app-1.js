@@ -189,6 +189,7 @@
     feed: { title: 'Feed', sub: 'O que os leitores estão lendo' },
     focus: { title: 'Foco', sub: 'Seu tempo de leitura' },
     menu: { title: 'Menu', sub: 'Busque um livro, crie uma arte' },
+    goals: { title: 'Metas', sub: 'Suas metas de leitura' },
     club: { title: 'Clube do Livro', sub: 'Leia junto com outros leitores' },
     home: { title: 'Início', sub: 'Conheça o RetroBook' },
     studio: { title: 'Estúdio', sub: 'Suas leituras em Stories e adesivos' },
@@ -227,6 +228,7 @@
     feed: document.getElementById('viewFeed'),
     focus: document.getElementById('viewFocus'),
     menu: document.getElementById('viewMenu'),
+    goals: document.getElementById('viewGoals'),
     club: document.getElementById('viewClub'),
     home: document.getElementById('viewHome'),
     studio: document.getElementById('viewStudio'),
@@ -414,8 +416,8 @@
   // =========================================================================
   // NAVEGAÇÃO DO APP SHELL (SIDEBAR, TOPBAR & MOBILE TAB BAR)
   // =========================================================================
-  // Com login, o Estúdio fica dentro do Menu: é ele que acende na barra. O Clube tem botão próprio.
-  const navKey = () => document.body.classList.contains('is-member') && state.activeView === 'studio' ? 'menu' : state.activeView;
+  // Com login, o Estúdio e as Metas ficam dentro do Menu: é ele que acende na barra. O Clube tem botão próprio.
+  const navKey = () => document.body.classList.contains('is-member') && ['studio', 'goals'].includes(state.activeView) ? 'menu' : state.activeView;
   const markNav = window.rbMarkNav = (instant = false) => {
     document.querySelectorAll('.app-nav-item[data-view], .mtb-btn[data-view]').forEach(btn => btn.classList.toggle('is-active', btn.dataset.view === navKey()));
     requestAnimationFrame(() => positionMobileTabIndicator(instant));
@@ -464,7 +466,7 @@
     const toGallery = viewKey === 'gallery';
     if (toGallery) viewKey = 'studio';
     // Feed, Menu, Foco e Clube são de quem tem conta: sem login, volta para a página inicial.
-    if (['feed', 'menu', 'focus', 'club'].includes(viewKey) && !document.body.classList.contains('is-member')) viewKey = 'home';
+    if (['feed', 'menu', 'goals', 'focus', 'club'].includes(viewKey) && !document.body.classList.contains('is-member')) viewKey = 'home';
     if (!viewEls[viewKey]) viewKey = 'home';
     state.activeView = viewKey;
     if (viewKey === 'home' || toGallery) ensureLandingDemos();
@@ -508,6 +510,7 @@
     }
 
     if (box && viewKey === 'menu') openMenuBox(box);
+    if (viewKey === 'goals') window.rbGoals?.show(); else if (viewKey === 'menu') window.rbGoals?.paint();
     if (toGallery) { openVitrine(); requestAnimationFrame(() => document.getElementById('vitrine')?.scrollIntoView()); }
     else if (!opts.keepScroll) {
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (_) { window.scrollTo(0, 0); }
@@ -568,7 +571,7 @@
   const startView = () => document.body.classList.contains('is-member') ? 'feed' : 'home';
   window.rbStartView = () => switchAppView(startView());
   // Cada página tem o seu link. "/" é a tela inicial de cada um: o Feed para quem entrou, o Início para visitantes. Perfis (/@usuario): app-2.
-  const PAGE_PATHS = { feed: '/feed', menu: '/menu', books: '/livros', focus: '/foco', club: '/clube', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
+  const PAGE_PATHS = { feed: '/feed', menu: '/menu', goals: '/metas', books: '/livros', focus: '/foco', club: '/clube', studio: '/estudio', gallery: '/galeria', about: '/perfil', sobre: '/sobre', home: '/inicio' };
   const viewInUrl = () => { const p = window.location.pathname.toLowerCase().replace(/\/+$/, ''); return Object.keys(PAGE_PATHS).find(k => PAGE_PATHS[k] === p) || startView(); };
   window.rbPagePath = view => view === 'home' && startView() === 'home' ? '/' : PAGE_PATHS[view] || '/';
   window.rbOpenPageInUrl = () => { if (viewInUrl() !== state.activeView) switchAppView(viewInUrl()); };

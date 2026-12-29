@@ -99,7 +99,7 @@
   getMine('/api/me')
     .then(r => r.ok ? r.json() : { user: null, down: true })
     .then(async ({ user, theme, down }) => {
-      if (!user) { if (!down) dropCopy(); document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|menu|books|focus|club)$/.test(document.body.dataset.view)) window.rbStartView(); else { window.rbMarkNav(); window.rbSyncUrl(); } return; } // a sessão venceu: Feed, Menu, Livros, Foco e Clube são só de quem entrou
+      if (!user) { if (!down) dropCopy(); document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|menu|goals|books|focus|club)$/.test(document.body.dataset.view)) window.rbStartView(); else { window.rbMarkNav(); window.rbSyncUrl(); } return; } // a sessão venceu: Feed, Menu, Livros, Foco e Clube são só de quem entrou
       if (user.avatar) {
         $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
         $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
@@ -109,7 +109,7 @@
       document.querySelector('.rb-profile-card').hidden = true;
       $('rbProfile').hidden = false;
       renderProfile(); window.rbSyncUrl();
-      if (stale && !routing && /^(feed|menu|club|home)$/.test(document.body.dataset.view)) openFocusView(); // sem internet, só o Foco e o Perfil têm o que mostrar
+      if (stale && !routing && /^(feed|menu|goals|club|home)$/.test(document.body.dataset.view)) openFocusView(); // sem internet, só o Foco e o Perfil têm o que mostrar
       if (!stale && pending().length) await flushPend().catch(() => {}); // antes de carregar, para já vir tudo certo
       loadBookEdits(); loadLibrary(); booted = true; saidSent();
       window.rbOnLogin && window.rbOnLogin();
@@ -1619,6 +1619,8 @@
   addEventListener('online', tryFlush); document.addEventListener('visibilitychange', tryFlush); setInterval(tryFlush, 20e3); // o aviso de "online" do celular nem sempre vem
   function loadLibrary() {
     return getMine('/api/library').then(r => r.ok ? r.json() : null).then(d => {
+      const goals = () => window.rbGoals?.set(d.goals);
+      if (d?.goals) window.rbGoals ? goals() : addEventListener('DOMContentLoaded', () => { goals(); renderProfile(); }, { once: true }); // a resposta chegou antes do app-12
       if (d?.books?.length) { myLibrary = withPendEnds(d.books); renderProfile(); }
       else if (d && !lsGet('rb_guide')) { lsSet('rb_guide', 'on'); renderProfile(); } // conta nova: mostra os primeiros passos
       window.rbMenuFan?.(); // capas da pessoa nas cartas do Menu
@@ -3249,6 +3251,16 @@
     });
   }
   window.rbMyBooks = () => notAbandoned(myBooks());
+  // Metas (app-12): as suas sagas com o quanto já foi lido, e o país de cada autor com o nome de hoje.
+  window.rbMySagas = rerender => {
+    const was = other; other = null; // com o perfil de outra pessoa aberto, as contas de saga seriam as dela
+    try {
+      const list = notAbandoned(myBooks()), groups = sagaGroups(booksOnce(readingsOf(list)), list.filter(b => b.status === 'reading'));
+      loadSagaEdits(rerender); loadSagaVols([...new Set(groups.map(g => g.id).filter(Boolean))], groups);
+      return groups.filter(g => g.total >= 2).map(g => ({ ref: g.skey, name: g.name, done: g.done, total: g.total }));
+    } finally { other = was; }
+  };
+  window.rbAuthorLands = async (names, here) => { const [map, world] = [await authorCountries(names, here), await loadWorld()]; return Object.fromEntries(Object.entries(map).map(([a, c]) => [a, world?.alias[c] || c])); };
   // Envia sua estante para a conta: é o que os outros veem no seu perfil. Nunca envia o exemplo nem uma estante vazia.
   let syncTimer;
   // Sagas que o servidor achou ao salvar ({series, sagas}, por ISBN ou "título|autor") entram na estante deste aparelho. Devolve se entrou alguma.
@@ -3307,7 +3319,7 @@
       now.b.style.cssText = `--de:${s.de}px;--dd:${s.dd}px;--dt:${-Math.round(t)}ms`; now.b.classList.add('desliza');
     }
   }
-  function renderProfile() { const before = tabSpots(); drawProfile(); slideTabs(before); }
+  function renderProfile() { const before = tabSpots(); drawProfile(); slideTabs(before); window.rbGoals?.paint(); }
   function drawProfile() {
     if (!me && !other) return;
     const P = other || me;
@@ -3366,7 +3378,7 @@
             ${[['var(--sage)', '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v12H6.5a1.5 1.5 0 0 0 0 3H20v2H6.5A2.5 2.5 0 0 1 4 18.5z"/>', fmt(st.read), 'lidos'],
               ['var(--accent)', '<path d="M6 2h8v6h6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M15.5 2 20 6.5h-4.5z"/>', fmt(st.pages), 'páginas'],
               ['var(--amber)', '<path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>', avg, 'nota média']].map(([color, icon, n, label]) =>
-              `<div><svg viewBox="0 0 24 24" fill="currentColor" style="color:${color}" aria-hidden="true">${icon}</svg><p><b>${n}</b><span>${label}</span></p></div>`).join('')}
+              `<div><svg viewBox="0 0 24 24" fill="currentColor" style="color:${color}" aria-hidden="true">${icon}</svg><p><b>${n}</b><span>${label}</span></p></div>`).join('')}${locked ? '' : window.rbGoals?.line(other, books) || ''}
           </div>
           <div class="rbp-actions">${other ? followBtn : me.handle ? '<button type="button" class="rbp-chipbtn on" data-rbp-action="share">Compartilhar perfil</button>'
             : '<button type="button" class="rbp-chipbtn on" data-rbp-action="pick-handle">Escolher meu @usuário</button>'}<button type="button" class="rbp-chipbtn rbp-dots" data-rbp-action="menu" aria-haspopup="menu" aria-label="Mais opções" title="Mais opções"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
@@ -3449,7 +3461,7 @@
     routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
     aw?.();
-    const full = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, shelves: sh.shelves || [], shelfOrder: sh.order || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
+    const full = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, goal: lib.goal, shelves: sh.shelves || [], shelfOrder: sh.order || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
     if (quick) { other = full; renderProfile(); window.rbSyncTheme(); } else showOther(full);
     pollLive();
   };
@@ -3700,6 +3712,7 @@
     if (action === 'saga-create') return openSagaCreate();
     if (action === 'saga-add') return openSagaAdd(sagaAdd.get(e.target.closest('[data-saga]').dataset.saga));
     if (action === 'creator') return openCreator(other || me);
+    if (action === 'goal') return window.rbGoals.open(other, notAbandoned(other ? other.books : myBooks()));
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return history.state?.rbProfile ? history.back() : closeOther(true);
       if (action === 'follow') return other.followed ? askUnfollow() : toggleFollow();

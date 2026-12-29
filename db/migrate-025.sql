@@ -1,0 +1,4 @@
+-- Metas de leitura. Pode rodar mais de uma vez. Sem esta tabela o site segue igual, só sem guardar metas.
+-- kind: ano (livros no ano), paginas (por dia), dias (na semana), paises e generos (novos no ano), saga (terminar). year: 0 nas que não têm ano.
+-- ref: o que torna a meta única. No ano, o próprio número (dá para ter mais de uma); na saga, a chave dela; nas outras, vazio. title: nome da saga. hidden 1 = a meta do ano não aparece no perfil.
+CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, year INTEGER NOT NULL DEFAULT 0, n INTEGER NOT NULL, ref TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', hidden INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, UNIQUE (user_id, kind, year, ref));

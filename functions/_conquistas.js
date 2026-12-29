@@ -4,7 +4,8 @@ import { ONU, paisOnu } from './_paises.js';
 export const GOALS = { livros: [5, 25, 100, 300], paginas: [1000, 10000, 50000, 150000], chama: [7, 30, 100, 365], generos: [3, 6, 10, 15], autor: [3, 5, 7, 15], autores: [10, 30, 75, 150], sagas: [1, 3, 10, 25], foco: [5, 25, 100, 500], critica: [1, 10, 50, 150], clube: [1, 5, 15, 40], podio: [1, 3, 10, 25], anfitriao: [1, 3, 10, 20], paises: [5, 15, 40, 90] };
 export const WORLD = 'mundo'; // rara que se ganha lendo: um autor de cada país da ONU
 export const GRANTED = ['beta']; // só entram pelo banco, dadas a uma pessoa
-export const SECRETS = ['anonovo', 'fenix', 'natal', 'dose', 'semculpa', 'coracao', 'implacavel', 'az', 'obsessao', 'minuto', 'cheia'];
+export const SECRETS = ['anonovo', 'fenix', 'natal', 'dose', 'semculpa', 'coracao', 'implacavel', 'az', 'obsessao', 'minuto', 'cheia', 'palavra'];
+export const PALAVRA = 2027; // Palavra Cumprida: completar a meta deste ano, e só dele. Invisível até ser ganha (app-9.js) e fora do registro de atualizações.
 export const isKind = k => k in GOALS || k === WORLD || GRANTED.includes(k) || SECRETS.includes(k);
 const GRADE_XP = [25, 75, 200, 500], SECRET_XP = 150, WORLD_XP = 1000;
 
@@ -52,8 +53,8 @@ export function clubXp(books, clubs, bookDays) {
   return xp;
 }
 
-// books: user_library. days: AAAA-MM-DD. seconds: total do Foco. reviews: [{title, author, rating, body}]. abandoned: [{title, author}]. clubs: participações {title, author, since, until, over, place, last: último dia do prazo, full: todos concluíram}. hosted: leituras dos clubes que a pessoa criou concluídas por 4 ou mais. bookDays: [{k, day, pages}]. countries: {nome do autor: país}.
-export function measure({ books = [], days = [], seconds = 0, reviews = [], abandoned = [], clubs = [], bookDays = [], hosted = 0, countries = {} }) {
+// books: user_library. days: AAAA-MM-DD. seconds: total do Foco. reviews: [{title, author, rating, body}]. abandoned: [{title, author}]. clubs: participações {title, author, since, until, over, place, last: último dia do prazo, full: todos concluíram}. hosted: leituras dos clubes que a pessoa criou concluídas por 4 ou mais. bookDays: [{k, day, pages}]. countries: {nome do autor: país}. promise: a menor meta de livros de 2027, ou 0.
+export function measure({ books = [], days = [], seconds = 0, reviews = [], abandoned = [], clubs = [], bookDays = [], hosted = 0, countries = {}, promise = 0 }) {
   const key = b => `${norm(b.title)}|${norm(b.author)}`, left = new Set(abandoned.map(key)), rate = new Map(reviews.map(r => [key(r), r.rating]));
   const list = books.filter(b => !left.has(key(b))), read = list.filter(b => b.status === 'read' || b.past?.length);
   // Cada leitura terminada: as antigas (past) e a de agora, se já acabou.
@@ -80,6 +81,7 @@ export function measure({ books = [], days = [], seconds = 0, reviews = [], aban
     anonovo: days.some(d => d.endsWith('-01-01')), natal: days.some(d => d.endsWith('-12-25')), fenix: phoenix, dose: [...onDay.values()].some(s => s.size > 1), semculpa: abandoned.length > 0,
     coracao: read.filter(b => rating(b) === 5).length >= 20, implacavel: reviews.some(r => r.rating === .5) || read.some(b => rating(b) === .5), az: letters.size >= 20,
     obsessao: list.some(b => (b.past?.length || 0) + (b.status === 'read') >= 3),
+    palavra: promise > 0 && list.filter(b => [...(b.past || []), ...(b.status === 'read' ? [b] : [])].some(r => r.year === PALAVRA)).length >= promise,
     minuto: closed.some(c => c.last && ends(c).includes(c.last)), cheia: closed.some(c => c.full),
   };
   return { values, author: top?.name || '', secrets: SECRETS.filter(k => secret[k]), base: values.paginas + readings.length * 50 + new Set(days).size * 5 + written * 20 + values.sagas * 200 + clubXp(list, clubs, bookDays) };

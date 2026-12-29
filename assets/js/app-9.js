@@ -120,6 +120,19 @@ Object.assign(ART, {
     tinta('M-44-4Q-60 10-42 26M44-4Q60 10 42 26', AZ, 6) + at(0, 22, 0, .66, aberto(O)) + ci(-42, 26, 7, C, 3.5) + ci(42, 26, 7, C, 3.5) + star5(-63, -50, 9, Y) + star5(63, -50, 9, Y) + star(-60, -18, 8) + star(61, -20, 8),
 });
 }
+{ // Palavra Cumprida: o calendário de 2027 todo marcado e um livro de medalha
+const alg = { 2: 'M0 5Q1-2 8-2 16-2 15 6 14 12 0 21H16', 0: 'M8-2Q0-2 0 10T8 21 16 10 8-2Z', 7: 'M0-2H16L6 21' };
+const num = [...'2027'].map((n, i) => at(-46 + i * 25, -52, 0, 1, p(alg[n], 'none', 9.5) + p(alg[n], 'none', 4.5, 'style="stroke:var(--c)"'))).join('');
+const dia = (x, y) => p('M' + x + ' ' + y + 'l4 5 8-10', 'none', 4, 'style="stroke:#3f8a63"');
+ART.palavra = rc(-60, -62, 126, 124, 10, '#a98f6a') + rc(-64, -68, 126, 124, 10, C) + p('M-64-24V-58Q-64-68-54-68H52Q62-68 62-58V-24Z', '#d8452f') + num +
+  [-42, -14, 14, 42].map(x => rc(x - 4, -80, 8, 20, 4, Y, 3)).join('') + p('M-64 2H62M-64 28H62M-32-24V56M-1-24V56M30-24V56', 'none', 1.6, 'stroke-opacity=".35"') +
+  [[-54, -11], [-23, -11], [9, -11], [41, -11], [-54, 15], [41, 15], [-54, 42], [41, 42]].map(d => dia(...d)).join('') +
+  p('M-24 26Q-42 18-44-2M28 26Q46 18 48-2', 'none', 11) + p('M-24 26Q-42 18-44-2M28 26Q46 18 48-2', 'none', 5, 'style="stroke:var(--o)"') + ci(-44, -5, 7, C, 3.5) + ci(48, -5, 7, C, 3.5) +
+  p('M-10 66V80H-18M14 66V80H22', 'none', 8) + rc(-28, -8, 60, 78, 7, O) + p('M-17-8V70', 'none', 3) + p('M-17 58H32V63Q32 70 25 70H-17Z', C, 3) +
+  ci(-4, 9, 7.5, '#fff', 3) + ci(18, 9, 7.5, '#fff', 3) + ci(-3, 8, 3.8, K, 0) + ci(19, 8, 3.8, K, 0) + ci(-1.5, 6.5, 1.4, '#fff', 0) + ci(20.5, 6.5, 1.4, '#fff', 0) + ci(-10, 20, 4, '#e88fa0', 0) + ci(25, 20, 4, '#e88fa0', 0) + p('M-1 20Q7 31 15 20Z', K, 2.5) +
+  p('M-1 32L4 44 10 44 15 32Z', '#4f7fa8', 2.5) + ci(7, 48, 9, Y, 3) + star5(7, 48, 5, C) +
+  star(-68, -30, 9, Y, .2) + star(74, -44, 10, C, .2) + star(74, 34, 8, Y, .2) + star(-72, 62, 8, C, .2);
+}
 let DEFS = '';
 { // moldura
   let raios = ''; for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, b = a + Math.PI / 20; raios += `M0 0L${(260 * Math.cos(a)).toFixed(1)} ${(260 * Math.sin(a)).toFixed(1)}L${(260 * Math.cos(b)).toFixed(1)} ${(260 * Math.sin(b)).toFixed(1)}Z`; }
@@ -171,7 +184,9 @@ const SEC = { // nome, dica, como ganhou
   semculpa: ['Sem Culpa', 'Nem todo livro é para você', 'Colocou o primeiro livro em Abandonados'], coracao: ['Coração Mole', 'Tudo é cinco estrelas', 'Deu nota 5 a 20 livros'],
   implacavel: ['Implacável', 'Sem piedade', 'Deu meia estrela a um livro'], az: ['Do A ao Z', 'Quase o alfabeto inteiro', 'Leu títulos que começam com 20 letras diferentes'], obsessao: ['Obsessão', 'Um só, mas que livro', 'Leu o mesmo livro 3 vezes'],
   minuto: ['No Último Minuto', 'Por um triz', 'Concluiu o livro do clube no último dia do prazo'], cheia: ['Casa Cheia', 'Ninguém ficou para trás', 'Participou de uma leitura de clube que todos concluíram'],
+  palavra: ['Palavra Cumprida', 'Prometeu e leu', 'Completou a meta de leitura de 2027'],
 };
+const INVISIVEL = ['palavra']; // nem como "???" nem na conta das secretas: só aparece para quem já ganhou
 const iniciais = nome => { const w = String(nome || '').split(/[,;&]/)[0].match(/[\p{L}]+/gu) || []; return ((w[0]?.[0] || '') + (w.length > 1 ? w.at(-1)[0] : '')).toUpperCase(); };
 // Do que o servidor mandou para as cartas da tela. visita: perfil de outra pessoa, só as que ela tem; a secreta chega como "s0", sem nome, se você não tiver a mesma.
 function lista(d, visita) {
@@ -181,7 +196,7 @@ function lista(d, visita) {
   const r = Object.entries(RARAS).map(([k, [nome, como]]) => ({ k, art: k, tipo: 'r', g: 5, nome, como, tem: tem.has(k) }));
   const mu = tem.get('mundo'); if (mu) r.push({ ...MUNDO, k: 'mundo', art: 'mundo', tipo: 'm', g: 5, v: mu.v, f: Q.paises[2], tem: mu.g > 0 });
   const s = visita ? d.items.filter(i => SEC[i.k] || /^s\d+$/.test(i.k)).map(({ k }) => ({ k, tipo: 's', g: 6, tem: true, ...(SEC[k] ? { art: k, nome: SEC[k][0], como: SEC[k][2] } : { art: 'segredo', nome: 'Conquista secreta', oculta: true }) }))
-    : Object.entries(SEC).map(([k, [nome, dica, como]]) => tem.has(k) ? { k, art: k, tipo: 's', g: 6, nome, como, tem: true } : { k, art: 'verso', tipo: 's', g: 6, nome: '???', dica, tem: false });
+    : Object.entries(SEC).filter(([k]) => tem.has(k) || !INVISIVEL.includes(k)).map(([k, [nome, dica, como]]) => tem.has(k) ? { k, art: k, tipo: 's', g: 6, nome, como, tem: true } : { k, art: 'verso', tipo: 's', g: 6, nome: '???', dica, tem: false });
   return [...q, ...r, ...s].filter(a => a.tem || (!visita && a.tipo !== 'r'));
 }
 const cartas = a => !a.tem ? [['verso', 0]] : a.tipo === 'q' ? Array.from({ length: a.g }, (_, i) => [a.k === 'paises' ? `paises${a.g - i}` : a.art, a.g - i, a.ini]) : [[a.art, a.g]];

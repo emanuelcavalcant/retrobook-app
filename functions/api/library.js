@@ -1,12 +1,14 @@
 import { currentUser, json, profileOf, safeCover, seesDates, themeOf } from '../_auth.js';
 import { fillCovers, withCatalog } from '../_catalogo.js';
 import { seriesOfBooks } from '../_series.js';
+import { goalsOf, shownGoal } from './goals.js';
 
 // Cópia da estante de leituras (lidos e lendo) que o aparelho da pessoa envia depois de importar o CSV.
 // É o que outras pessoas veem no perfil dela: estante, resenhas para fazer e estatísticas.
 const MAX_BYTES = 1_500_000, MAX_BOOKS = 5000;
 
-// GET /api/library?handle=<@> -> {books, days}. Público, menos em perfil privado (só quem foi aceito). Sem handle: a sua.
+// GET /api/library?handle=<@> -> {books, days, goal: a meta do ano que a pessoa deixa aparecer}. A sua traz goals, todas as metas.
+// Público, menos em perfil privado (só quem foi aceito). Sem handle: a sua.
 // Quem não segue recebe os livros sem as datas (start, date), já do mais recente ao mais antigo; seq guarda essa ordem.
 const when = b => /^\d{2}\/\d{2}\/\d{4}$/.test(b.date || '') ? b.date.split('/').reverse().join('') : '';
 const undated = books => books.sort((a, b) => when(b).localeCompare(when(a))).map((b, seq) => ({ ...b, seq, start: '', date: '', ...(b.past && { past: b.past.map(p => ({ year: p.year })) }) }));
@@ -18,7 +20,7 @@ export async function onRequestGet({ request, env }) {
   const [{ results: [lib] }, { results: rows }] = await env.DB.batch(['SELECT data, updated_at FROM user_library WHERE user_id = ?', 'SELECT day, pages FROM reading_days WHERE user_id = ? ORDER BY day DESC LIMIT 800'].map(q => env.DB.prepare(q).bind(id)));
   const dayPages = Object.fromEntries(rows.filter(r => r.pages).map(r => [r.day, r.pages]));
   const books = await withCatalog(env, await fillCovers(env, lib ? JSON.parse(lib.data) : [], new URL(request.url).origin, 'coverUrl')), open = !handle || await seesDates(env, me, id);
-  return json({ books: open ? books : undated(books), days: rows.map(r => r.day), dayPages, updatedAt: lib?.updated_at || 0, ...(handle && { theme: await themeOf(env, id) }) });
+  return json({ books: open ? books : undated(books), days: rows.map(r => r.day), dayPages, updatedAt: lib?.updated_at || 0, ...(handle ? { theme: await themeOf(env, id), goal: await shownGoal(env, id) } : { goals: await goalsOf(env, id) }) });
 }
 
 const str = (v, max) => (typeof v === 'string' ? v.trim() : '').slice(0, max);

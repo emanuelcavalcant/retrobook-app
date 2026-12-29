@@ -1,9 +1,10 @@
 import { currentUser, json, profileOf, readJson } from '../_auth.js';
-import { measure, combine, forVisitors, picksOf, byWeight, isKind, xpFor } from '../_conquistas.js';
+import { measure, combine, forVisitors, picksOf, byWeight, isKind, xpFor, PALAVRA } from '../_conquistas.js';
 import { countriesOf, withCatalog } from '../_catalogo.js';
 import { settleOf } from '../_placar.js';
 import { noFocus } from './focus.js';
 import { noBookDays, today } from './books.js';
+import { noGoals } from './goals.js';
 
 // Banco ainda sem a migrate-018: o site segue sem as conquistas.
 export const noAwards = e => { if (!/no such table: achievement/i.test(String(e?.message))) throw e; return null; };
@@ -29,9 +30,11 @@ async function load(env, id, found = {}) {
   ]);
   const hosted = (await env.DB.prepare('SELECT COUNT(*) AS n FROM club_readings r JOIN clubs c ON c.id = r.club_id WHERE c.user_id = ? AND r.finished >= 4').bind(id).first().catch(e => { if (!/no such (table|column)/i.test(String(e?.message))) throw e; }))?.n || 0;
   const bookDays = clubs.some(c => c.over) ? (await all('SELECT book_key AS k, day, pages FROM book_days WHERE user_id = ?').catch(noBookDays)).results : [];
+  // Um mês a mais para quem terminou no fim de dezembro e só abriu o site depois.
+  const promise = today() <= `${PALAVRA + 1}-01-31` ? (await env.DB.prepare("SELECT MIN(n) AS n FROM goals WHERE user_id = ? AND kind = 'ano' AND year = ?").bind(id, PALAVRA).all().catch(noGoals)).results[0]?.n || 0 : 0;
   const books = await withCatalog(env, lib ? JSON.parse(lib.data) : []);
   const countries = { ...found, ...await countriesOf(env, [...new Set(books.map(b => String(b.author || '')))]) };
-  const m = measure({ books, countries, days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results, clubs, bookDays, hosted });
+  const m = measure({ books, countries, days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results, clubs, bookDays, hosted, promise });
   return { state, rows: rows.results, ...combine(m, rows.results) };
 }
 const shape = d => ({ xp: d.xp, level: d.level, from: d.level > 1 ? xpFor(d.level) : 0, to: xpFor(d.level + 1) });
@@ -61,13 +64,13 @@ async function answer({ request, env }, handle, found) {
   return json({ ...shape(d), items: d.items, picks, news, up: !first && d.level > d.state.level ? d.level : null });
 }
 
-// PUT /api/achievements {seen: [conquistas], level} -> as animações dessas apareceram. seen: true vem de aba aberta com o site antigo, que não conhece as de países: essas ficam para depois. {picks: [até 3]} -> destaques do perfil.
+// PUT /api/achievements {seen: [conquistas], level} -> as animações dessas apareceram. seen: true vem de aba aberta com o site antigo, que não conhece as mais novas: essas ficam para depois. {picks: [até 3]} -> destaques do perfil.
 export async function onRequestPut({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
   const d = await readJson(request, 1000);
   if (d?.seen === true || Array.isArray(d?.seen)) {
-    const kinds = JSON.stringify(d.seen === true ? ['paises', 'mundo'] : d.seen.filter(k => typeof k === 'string' && isKind(k)));
+    const kinds = JSON.stringify(d.seen === true ? ['paises', 'mundo', 'palavra'] : d.seen.filter(k => typeof k === 'string' && isKind(k)));
     const level = Math.min(50, Math.max(1, Math.round(Number(d.level)) || 1));
     await env.DB.batch([
       env.DB.prepare(`UPDATE achievements SET seen = 1 WHERE user_id = ? AND seen = 0 AND kind ${d.seen === true ? 'NOT IN' : 'IN'} (SELECT value FROM json_each(?))`).bind(user.id, kinds),
