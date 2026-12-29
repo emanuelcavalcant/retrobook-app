@@ -2,7 +2,7 @@
 (() => {
   const root = document.getElementById('goalsRoot'), card = document.getElementById('menuGoals');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])), nf = n => Number(n).toLocaleString('pt-BR');
-  const dia = d => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), hoje = () => dia(new Date()), anoAtual = () => Number(hoje().slice(0, 4));
+  const dia = d => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), hoje = () => dia(new Date()), anoReal = () => Number(hoje().slice(0, 4)), anoAtual = () => Math.max(2027, anoReal()); // as metas começam em 2027 (goalYear, em functions/api/goals.js)
   let metas = null, ano = 0, terras = null, terrasDe = ''; // metas: null até a conta responder. terras: {autor: país}
   const icone = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const X = icone('M6 6l12 12M18 6L6 18'), LIXO = icone('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5');
@@ -39,15 +39,15 @@
 
   // ---------- Página ----------
   const topo = `<div class="cb-topo"><button type="button" data-back aria-label="Voltar para o Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 tabindex="-1">Metas</h1></div>`;
-  function anos() { const a = anoAtual(), l = new Set([a, ...(metas || []).filter(g => g.kind === 'ano').map(g => g.year)]); if (hoje().slice(5, 7) === '12') l.add(a + 1); return [...l].sort().slice(-3); }
+  function anos() { const a = anoAtual(), l = new Set([a, ...(metas || []).filter(g => g.kind === 'ano' && g.year >= 2027).map(g => g.year)]); if (hoje().slice(5, 7) === '12') l.add(anoReal() + 1); return [...l].sort().slice(-3); }
   function html() {
     const l = anos(), a = anoAtual(); if (!l.includes(ano)) ano = a;
     const g = doAno(ano), lidos = lidosEm(meus(), ano), tem = lidos.length, m = g[0], pequenas = ano === a ? diaADia() : [];
     return `${topo}${l.length > 1 ? `<div class="mt-anos" style="--q:${l.length};--i:${l.indexOf(ano)}">${l.map(y => `<button type="button" data-ano="${y}" aria-pressed="${y === ano}">${y}</button>`).join('')}</div>` : ''}
-      ${m ? `<div class="mt-ano"><h2>Meta do ano</h2><button type="button" class="mt-tira" data-tira="${m.id}" aria-label="Excluir a meta de ${m.n} livros">${LIXO}</button><p class="mt-num"><b>${nf(tem)}</b> <span>${deLivros(m.n)}</span></p>${vagas(lidos, m.n)}<p>${ano > a ? 'Começa em 1º de janeiro' : falta(tem, m.n)}</p></div>
-        ${g.length > 1 ? `<div class="mt-lista">${g.slice(1).map(x => `<div class="mt-item">${anel(tem / x.n, 48, 5, nf(tem))}<span><b>${x.n === 1 ? `Ler 1 livro em ${ano}` : `Ler ${nf(x.n)} livros em ${ano}`}</b><small>${falta(tem, x.n)}</small></span><button type="button" class="mt-lixo" data-tira="${x.id}" aria-label="Excluir a meta de ${x.n} livros">${LIXO}</button></div>`).join('')}</div>` : ''}
+      ${m ? `<div class="mt-ano"><h2>${META} ${ano}</h2><button type="button" class="mt-tira" data-tira="${m.id}" aria-label="Excluir a meta de ${m.n} livros">${LIXO}</button><p class="mt-num"><b>${nf(tem)}</b> <span>${deLivros(m.n)}</span></p>${vagas(lidos, m.n)}<p>${ano > anoReal() ? 'Começa em 1º de janeiro' : falta(tem, m.n)}</p></div>
+        ${g.length > 1 ? `<div class="mt-lista">${g.slice(1).map(x => `<div class="mt-item">${anel(tem / x.n, 48, 5, nf(tem))}<span><b>${x.n === 1 ? `Ler 1 livro em ${ano}` : `Ler ${nf(x.n)} livros em ${ano}`}</b><small>${ano > anoReal() ? 'Começa em 1º de janeiro' : falta(tem, x.n)}</small></span><button type="button" class="mt-lixo" data-tira="${x.id}" aria-label="Excluir a meta de ${x.n} livros">${LIXO}</button></div>`).join('')}</div>` : ''}
         ${ano >= a ? `<button type="button" class="mt-mais" data-ano-novo>Criar uma meta maior</button><label class="mt-chave"><span><b>Mostrar no meu perfil</b><small>Desligada, só você vê a meta</small></span><input type="checkbox" data-mostra ${m.hidden ? '' : 'checked'}></label>` : ''}`
-        : `<div class="mt-ano"><h2>Meta do ano</h2><p class="mt-pergunta">Quantos livros você quer ler em ${ano}?</p><p>${leu(ano > a ? a : ano)}</p><button type="button" class="mt-bt" data-ano-novo>Escolher minha meta</button></div>`}
+        : `<div class="mt-ano"><h2>${META} ${ano}</h2><p class="mt-pergunta">Quantos livros você quer ler em ${ano}?</p><p>${ano > anoReal() ? 'Começa em 1º de janeiro' : leu(ano)}</p><button type="button" class="mt-bt" data-ano-novo>Escolher minha meta</button></div>`}
       ${ano === a ? `<h2 class="mt-sub">No dia a dia</h2>${pequenas.length ? `<div class="mt-lista">${pequenas.map(x => { const t = TIPOS[x.kind], f = t.feito(x); return `<button type="button" class="mt-item" data-meta="${x.id}">${anel(f / x.n, 48, 5, nf(f))}<span><b>${esc(t.t(x))}</b><small>${t.f(Math.max(0, x.n - f), x)}</small></span></button>`; }).join('')}</div>` : ''}
         <button type="button" class="mt-mais" data-outra>Criar outra meta</button><p class="mt-dica">Estas só você vê. No perfil aparece apenas a meta do ano.</p>` : ''}`;
   }
@@ -55,7 +55,7 @@
   function paint() {
     if (!metas || !window.rbMe) return;
     const a = anoAtual(), m = doAno(a)[0], tem = m ? lidosEm(meus(), a).length : 0;
-    const c = `<span><strong>Metas</strong><small>${m ? `${nf(tem)} ${deLivros(m.n)} em ${a}` : 'Quantos livros você quer ler?'}</small></span>${anel(m ? tem / m.n : 0, 72, 8, m ? nf(tem) : icone('M12 5v14M5 12h14'))}`;
+    const c = `<span><strong>Metas</strong><small>${m ? `${nf(tem)} ${deLivros(m.n)} em ${a}` : `Quantos livros você quer ler em ${a}?`}</small></span>${anel(m ? tem / m.n : 0, 72, 8, m ? nf(tem) : icone('M12 5v14M5 12h14'))}`;
     if (c !== feitoCartao) card.innerHTML = feitoCartao = c;
     if (document.body.dataset.view !== 'goals') return;
     const h = html(); if (h === feito) return;
@@ -83,7 +83,7 @@
     vai(n); return () => { vai(parseInt(i.value, 10) || min); return n; };
   }
   function criarAno() {
-    const a = anoAtual(), y = ano, maior = doAno(y)[0]?.n || 0, min = Math.max(maior, lidosEm(meus(), y).length) + 1;
+    const a = anoReal(), y = ano, maior = doAno(y)[0]?.n || 0, min = Math.max(maior, lidosEm(meus(), y).length) + 1;
     janela(maior ? `Uma meta maior para ${y}` : `Quantos livros em ${y}?`, `${passos}<p class="mt-dica"><span data-ritmo></span> <span>${y > a ? leu(a) : ''}</span></p><p class="mt-aviso"><b>Depois de criada, a meta do ano não pode ser editada, só excluída.</b> <span>Se quiser ler mais, crie outra meta maior.</span></p><button type="button" class="mt-bt" data-ok>Criar meta</button>`, d => {
       const n = contador(d, maior ? min : Math.max(min, 12), min, 1000, 1, v => { const mes = v / 12; d.querySelector('[data-ritmo]').textContent = y > a ? mes >= 1.95 || mes === 1 ? mes === 1 ? 'Dá 1 livro por mês.' : `Dá uns ${mes.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} livros por mês.` : `Dá um livro a cada ${Math.round(365 / v)} dias.` : ''; });
       d.querySelector('[data-ok]').onclick = e => envia(d, { action: 'add', kind: 'ano', year: y, n: n() }, e.currentTarget);
@@ -137,6 +137,6 @@
     paint,
     line: (other, books) => { const g = doPerfil(other, books); return g ? `<button type="button" class="rbp-goal" data-rbp-action="goal" aria-haspopup="dialog" style="--p:${Math.min(100, g.lidos.length / g.n * 100)}%"><span>${META} ${g.y}</span><i aria-hidden="true"></i><b>${nf(g.lidos.length)} ${DE} ${nf(g.n)}</b></button>` : ''; },
     open: (other, books) => { const g = doPerfil(other, books); if (!g) return;
-      janela(other ? `Meta de ${other.name || `@${other.handle}`} em ${g.y}` : `Minha meta de ${g.y}`, `<p class="mt-num"><b>${nf(g.lidos.length)}</b> <span>${deLivros(g.n)}</span></p>${vagas(g.lidos, g.n)}<p class="mt-dica is-esq">${falta(g.lidos.length, g.n)}</p>${window.rbMe && metas ? `<button type="button" class="mt-bt" data-ir>${other ? 'Ver minhas metas' : 'Abrir Metas'}</button>` : ''}`, d => { const b = d.querySelector('[data-ir]'); if (b) b.onclick = () => { d.close(); document.querySelector('.app-nav-item[data-view="goals"]').click(); }; }); },
+      janela(other ? `Meta de ${other.name || `@${other.handle}`} em ${g.y}` : `Minha meta de ${g.y}`, `<p class="mt-num"><b>${nf(g.lidos.length)}</b> <span>${deLivros(g.n)}</span></p>${vagas(g.lidos, g.n)}<p class="mt-dica is-esq">${g.y > anoReal() ? 'Começa em 1º de janeiro' : falta(g.lidos.length, g.n)}</p>${window.rbMe && metas ? `<button type="button" class="mt-bt" data-ir>${other ? 'Ver minhas metas' : 'Abrir Metas'}</button>` : ''}`, d => { const b = d.querySelector('[data-ir]'); if (b) b.onclick = () => { d.close(); document.querySelector('.app-nav-item[data-view="goals"]').click(); }; }); },
   };
 })();

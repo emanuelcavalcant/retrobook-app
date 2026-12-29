@@ -8,8 +8,10 @@ export const noGoals = e => { if (!/no such table: goals/i.test(String(e?.messag
 const MAX = { ano: 1000, paginas: 2000, dias: 7, paises: 193, generos: 100, saga: 1000 }, YEARLY = ['ano', 'paises', 'generos'];
 
 export const goalsOf = async (env, id) => (await env.DB.prepare('SELECT id, kind, year, n, ref, title, hidden FROM goals WHERE user_id = ? ORDER BY id').bind(id).all().catch(noGoals)).results.map(g => ({ ...g, hidden: !!g.hidden }));
+// As metas começam em 2027: em 2026 já se cria a de 2027, que só conta a partir de 1º de janeiro.
+const goalYear = () => Math.max(2027, Number(today().slice(0, 4)));
 // A que os outros veem no perfil: a maior deste ano, se a pessoa deixou aparecer.
-export const shownGoal = async (env, id, year = Number(today().slice(0, 4))) => (await env.DB.prepare("SELECT year, n FROM goals WHERE user_id = ? AND kind = 'ano' AND year = ? AND hidden = 0 ORDER BY n DESC LIMIT 1").bind(id, year).all().catch(noGoals)).results[0] || null;
+export const shownGoal = async (env, id, year = goalYear()) => (await env.DB.prepare("SELECT year, n FROM goals WHERE user_id = ? AND kind = 'ano' AND year = ? AND hidden = 0 ORDER BY n DESC LIMIT 1").bind(id, year).all().catch(noGoals)).results[0] || null;
 // Livros diferentes terminados no ano: a releitura conta, mas uma vez por livro. A mesma conta do app-12.js.
 export const readIn = (books, year) => books.filter(b => [...(b.past || []), ...(b.status === 'read' ? [b] : [])].some(r => r.year === year)).length;
 
@@ -28,7 +30,7 @@ export async function onRequestPost({ request, env }) {
     } else if (d?.action === 'add' && Object.hasOwn(MAX, d.kind)) {
       const day = today(), now = Number(day.slice(0, 4)), n = int(d.n), year = YEARLY.includes(d.kind) ? int(d.year) : 0;
       if (n < 1 || n > MAX[d.kind]) return bad('Escolha outro número.');
-      if (year && year !== now && !(d.kind === 'ano' && year === now + 1 && day.slice(5, 7) === '12') || YEARLY.includes(d.kind) && !year) return bad('Este ano ainda não aceita metas.');
+      if (year && year !== goalYear() && !(d.kind === 'ano' && year === now + 1 && day.slice(5, 7) === '12') || YEARLY.includes(d.kind) && !year) return bad('Este ano ainda não aceita metas.');
       let ref = '', title = '', hidden = 0;
       const mine = await goalsOf(env, user.id);
       if (mine.length >= 60) return bad('Você já tem muitas metas. Exclua uma para criar outra.');

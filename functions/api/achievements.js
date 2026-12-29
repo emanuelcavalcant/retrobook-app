@@ -31,7 +31,7 @@ async function load(env, id, found = {}) {
   const hosted = (await env.DB.prepare('SELECT COUNT(*) AS n FROM club_readings r JOIN clubs c ON c.id = r.club_id WHERE c.user_id = ? AND r.finished >= 4').bind(id).first().catch(e => { if (!/no such (table|column)/i.test(String(e?.message))) throw e; }))?.n || 0;
   const bookDays = clubs.some(c => c.over) ? (await all('SELECT book_key AS k, day, pages FROM book_days WHERE user_id = ?').catch(noBookDays)).results : [];
   // Um mês a mais para quem terminou no fim de dezembro e só abriu o site depois.
-  const promise = today() <= `${PALAVRA + 1}-01-31` ? (await env.DB.prepare("SELECT MIN(n) AS n FROM goals WHERE user_id = ? AND kind = 'ano' AND year = ?").bind(id, PALAVRA).all().catch(noGoals)).results[0]?.n || 0 : 0;
+  const promise = today() >= `${PALAVRA}-01-01` && today() <= `${PALAVRA + 1}-01-31` ? (await env.DB.prepare("SELECT MIN(n) AS n FROM goals WHERE user_id = ? AND kind = 'ano' AND year = ?").bind(id, PALAVRA).all().catch(noGoals)).results[0]?.n || 0 : 0;
   const books = await withCatalog(env, lib ? JSON.parse(lib.data) : []);
   const countries = { ...found, ...await countriesOf(env, [...new Set(books.map(b => String(b.author || '')))]) };
   const m = measure({ books, countries, days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results, clubs, bookDays, hosted, promise });
