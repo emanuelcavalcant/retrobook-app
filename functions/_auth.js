@@ -30,7 +30,7 @@ export async function currentUser(env, request) {
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const hash = await sha256(token), find = bio => env.DB.prepare(
-    `SELECT u.id, u.name, u.email, u.avatar_url, u.photo_at, u.handle, u.handle_set_at, u.display_name, u.banner, u.private${bio}
+    `SELECT u.id, u.name, u.email, u.avatar_url, u.photo_at, u.handle, u.handle_set_at, u.display_name, u.banner, u.private, u.created_at${bio}
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?`
   ).bind(hash, Date.now()).first();

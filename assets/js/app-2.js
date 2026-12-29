@@ -128,7 +128,7 @@
     await window.rbPush?.off().catch(() => {}); // o celular para de receber as notificações desta conta
     try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { return oops(NO_NET, 'Você ainda está na conta'); }
     await dropCopy();
-    lsSet('rb_guide', ''); lsSet('rb_awards', ''); // os primeiros passos são de quem estava na conta
+    lsSet('rb_guide', ''); lsSet('rb_tour', ''); lsSet('rb_awards', ''); // os primeiros passos são de quem estava na conta
     if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // as cores estão na conta: não passam para a próxima pessoa que entrar aqui
     location.replace('/'); // o endereço ainda é o do perfil: recarregar abriria o perfil como visitante
   }
@@ -1623,6 +1623,7 @@
       if (d?.goals) window.rbGoals ? goals() : addEventListener('DOMContentLoaded', () => { goals(); renderProfile(); }, { once: true }); // a resposta chegou antes do app-12
       if (d?.books?.length) { myLibrary = withPendEnds(d.books); renderProfile(); }
       else if (d && !lsGet('rb_guide')) { lsSet('rb_guide', 'on'); renderProfile(); } // conta nova: mostra os primeiros passos
+      if (d && !d.books?.length && me?.isNew) window.rbTour ? window.rbTour.first() : addEventListener('DOMContentLoaded', () => window.rbTour?.first(), { once: true });
       window.rbMenuFan?.(); // capas da pessoa nas cartas do Menu
       window.rbClubShelf?.();
     }).catch(() => {});
@@ -1666,7 +1667,7 @@
       </div>
       ${me ? `<div class="rbp-set-panel" data-panel="account" hidden>
       <div class="rbp-form-sec"><h4>Perfil</h4><div class="rbp-row-btns">
-        <button type="button" data-act="edit">Editar perfil, @usuário e capa</button></div></div>
+        <button type="button" data-act="edit">Editar perfil, @usuário e capa</button><button type="button" data-act="tour">Ver os primeiros passos</button><button type="button" data-act="where">Onde fica cada coisa</button></div></div>
       <div class="rbp-form-sec"><h4>Privacidade do perfil</h4>
         <fieldset class="rbp-seg is-two"><legend style="position:absolute;left:-9999px">Privacidade do perfil</legend>
           ${[['0', 'Público'], ['1', 'Privado']].map(([v, t]) => `<label><input type="radio" name="priv" value="${v}" ${me.private === (v === '1') ? 'checked' : ''}>${t}</label>`).join('')}
@@ -1711,6 +1712,8 @@
       d.addEventListener('click', e => {
         const act = e.target.closest('[data-act]')?.dataset.act;
         if (act === 'edit') { d.close(); openEditProfile(); }
+        if (act === 'tour') { d.close(); window.rbTour?.open(); }
+        if (act === 'where') { d.close(); window.rbTour?.where(); }
         if (act === 'logout') { d.close(); logout(); }
         if (act === 'import') { d.close(); importCsv(); }
         if (act === 'export') exportCsv();
@@ -1921,6 +1924,7 @@
     });
   }
   $('settingsBtn').addEventListener('click', openSettings);
+  window.rbOpenSettings = openSettings; window.rbOpenEditProfile = () => openEditProfile(); // para o guia do app-13
 
   // ---------- Páginas da edição e progresso (salvos na conta) ----------
   window.rbBookEdits = new Map();
@@ -2911,7 +2915,7 @@
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         try {
           await api('/api/account', { confirm: 'EXCLUIR' }, 'POST'); await dropCopy();
-          lsSet('rb_guide', ''); lsSet('rb_awards', ''); if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // igual a Sair: o resto fica, caso a pessoa volte nos 30 dias
+          lsSet('rb_guide', ''); lsSet('rb_tour', ''); lsSet('rb_awards', ''); if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // igual a Sair: o resto fica, caso a pessoa volte nos 30 dias
           location.replace('/');
         } catch (ex) { err.textContent = ex.message || 'Não foi possível excluir. Tente de novo.'; err.hidden = false; btn.disabled = false; }
       });
@@ -3319,7 +3323,7 @@
       now.b.style.cssText = `--de:${s.de}px;--dd:${s.dd}px;--dt:${-Math.round(t)}ms`; now.b.classList.add('desliza');
     }
   }
-  function renderProfile() { const before = tabSpots(); drawProfile(); slideTabs(before); window.rbGoals?.paint(); }
+  function renderProfile() { const before = tabSpots(); drawProfile(); slideTabs(before); window.rbGoals?.paint(); window.rbTour?.books(); }
   function drawProfile() {
     if (!me && !other) return;
     const P = other || me;

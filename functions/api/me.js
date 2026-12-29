@@ -5,7 +5,7 @@ import { purgeDue } from './account.js';
 export async function onRequestGet({ request, env, waitUntil }) {
   waitUntil?.(purgeDue(env)); // o Pages não tem tarefa agendada: as contas vencidas são apagadas aos poucos, nas visitas
   const user = await currentUser(env, request);
-  if (user) return json({ user: publicUser(user), theme: await themeOf(env, user.id) });
+  if (user) return json({ user: { ...publicUser(user), isNew: Date.now() - user.created_at < 864e5 }, theme: await themeOf(env, user.id) });
   // Expired/unknown session: drop the flag so the page stops calling /api/me on every visit.
   const res = json({ user: null });
   res.headers.append('Set-Cookie', cookie(FLAG_COOKIE, '', 0, false));
