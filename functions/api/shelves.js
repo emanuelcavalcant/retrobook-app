@@ -1,6 +1,8 @@
 import { currentUser, json, readJson, profileOf, safeCover } from '../_auth.js';
 import { coversOf } from '../_capas.js';
+import { fillCovers } from '../_catalogo.js';
 import { deviceKey } from '../_conquistas.js';
+import { noIsbn } from './books.js';
 
 // Estantes da pessoa: "Quero ler" (nasce no primeiro livro salvo e some quando esvazia) + as criadas por ela, cada uma com sua ordem.
 const MAX_SHELVES = 30, MAX_BOOKS = 1000;
@@ -33,7 +35,7 @@ async function mergeWants(env, userId) {
   ].map(sql => DB.prepare(sql).bind(userId)));
 }
 // Estante privada (private = 1) só aparece para a dona; para os outros, só as públicas.
-async function list(env, userId, onlyPublic = false) {
+async function list(env, userId, origin, onlyPublic = false) {
   const load = async () => (await env.DB.prepare('SELECT id, name, kind, position, private FROM shelves WHERE user_id = ? ORDER BY position, id').bind(userId).all()).results;
   let shelves = await load();
   if (shelves.filter(s => s.kind === 'want').length > 1) { await mergeWants(env, userId); shelves = await load(); }
@@ -41,6 +43,11 @@ async function list(env, userId, onlyPublic = false) {
   const books = (await env.DB.prepare(
     `SELECT b.shelf_id AS shelfId, b.book_key AS key, b.title, b.author, b.cover, b.position FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id
       WHERE s.user_id = ? ORDER BY b.position, b.added_at DESC`).bind(userId).all()).results;
+  if (books.some(b => !b.cover)) { // sem capa: a do nosso catálogo, pelo ISBN que a pessoa tem no livro ou pelo nome
+    const codes = new Map((await env.DB.prepare('SELECT book_key AS k, isbn FROM book_isbn WHERE user_id = ?').bind(userId).all().catch(noIsbn)).results.map(r => [r.k, r.isbn]));
+    const bald = books.filter(b => !b.cover), full = await fillCovers(env, bald.map(b => ({ title: b.title, author: b.author, isbn: codes.get(deviceKey(b)) || '', cover: '' })), origin);
+    bald.forEach((b, i) => { b.cover = full[i].cover; });
+  }
   return shelves.map(s => ({ ...s, private: !!s.private, owned: isOwned(s), abandoned: isAbandoned(s), books: books.filter(b => b.shelfId === s.id).map(({ shelfId, ...b }) => b) }))
     .filter(s => s.kind !== 'want' || s.books.length);
 }
@@ -53,7 +60,7 @@ async function orderOf(env, userId, shelves) {
     return cleanOrder(JSON.parse(r?.shelf_order || '[]')).filter(k => !/^\d/.test(k) || ids.has(k)); // estante privada não entra na ordem que os outros veem
   } catch { return []; } // coluna ainda não criada: ordem de sempre
 }
-const reply = async (env, userId, onlyPublic) => { const shelves = await list(env, userId, onlyPublic); return { shelves, order: await orderOf(env, userId, shelves) }; };
+const reply = async (env, userId, origin, onlyPublic) => { const shelves = await list(env, userId, origin, onlyPublic); return { shelves, order: await orderOf(env, userId, shelves) }; };
 const own = (env, userId, id) => env.DB.prepare('SELECT id, kind FROM shelves WHERE id = ? AND user_id = ?').bind(id, userId).first();
 
 // GET /api/shelves -> as suas. GET /api/shelves?handle=<@> -> as públicas dessa pessoa (todas, se for você).
@@ -62,7 +69,7 @@ export async function onRequestGet({ request, env }) {
   if (handle) {
     const { id, me, error } = await profileOf(env, request, handle);
     if (error) return error;
-    const out = await reply(env, id, id !== me);
+    const out = await reply(env, id, new URL(request.url).origin, id !== me);
     if (id !== me) { // quem visita vê a capa que a pessoa escolheu; a própria pessoa já troca no aparelho e precisa da original
       const own = new Map((await coversOf(env, id)).map(c => [c.bookKey, c.cover]));
       for (const s of out.shelves) for (const b of s.books) b.cover = own.get(deviceKey(b)) || b.cover;
@@ -71,7 +78,7 @@ export async function onRequestGet({ request, env }) {
   }
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
-  return json(await reply(env, user.id));
+  return json(await reply(env, user.id, new URL(request.url).origin));
 }
 
 // POST /api/shelves {action, ...}
@@ -152,5 +159,5 @@ export async function onRequestPost({ request, env }) {
     }
   } else return json({ error: 'Ação inválida.' }, 400);
 
-  return json({ ok: true, ...(await reply(env, user.id)) });
+  return json({ ok: true, ...(await reply(env, user.id, new URL(request.url).origin)) });
 }

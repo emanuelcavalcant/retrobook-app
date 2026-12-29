@@ -61,15 +61,16 @@ async function answer({ request, env }, handle, found) {
   return json({ ...shape(d), items: d.items, picks, news, up: !first && d.level > d.state.level ? d.level : null });
 }
 
-// PUT /api/achievements {seen: true, level} -> as animações apareceram. {picks: [até 3]} -> destaques do perfil.
+// PUT /api/achievements {seen: [conquistas], level} -> as animações dessas apareceram. seen: true vem de aba aberta com o site antigo, que não conhece as de países: essas ficam para depois. {picks: [até 3]} -> destaques do perfil.
 export async function onRequestPut({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
   const d = await readJson(request, 1000);
-  if (d?.seen === true) {
+  if (d?.seen === true || Array.isArray(d?.seen)) {
+    const kinds = JSON.stringify(d.seen === true ? ['paises', 'mundo'] : d.seen.filter(k => typeof k === 'string' && isKind(k)));
     const level = Math.min(50, Math.max(1, Math.round(Number(d.level)) || 1));
     await env.DB.batch([
-      env.DB.prepare('UPDATE achievements SET seen = 1 WHERE user_id = ? AND seen = 0').bind(user.id),
+      env.DB.prepare(`UPDATE achievements SET seen = 1 WHERE user_id = ? AND seen = 0 AND kind ${d.seen === true ? 'NOT IN' : 'IN'} (SELECT value FROM json_each(?))`).bind(user.id, kinds),
       env.DB.prepare('UPDATE achievement_state SET level = MAX(level, ?) WHERE user_id = ?').bind(level, user.id),
     ]);
     return json({ ok: true });

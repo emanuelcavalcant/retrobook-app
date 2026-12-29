@@ -2632,6 +2632,7 @@
           const inReads = myBooks().find(x => bookKey(x) === k);
           if (inReads && isbnNow !== (inReads.isbn || '')) await changeBook(k, { isbn: isbnNow });
           if (inReads ? next.isbn != null && next.isbn !== isbnNow : isbnNow !== (b.isbn || '')) await saveIsbns([{ bookKey: k, isbn: isbnNow }]);
+          if (isbnNow && isbnNow !== b.isbn && !bk.coverUrl && !next.cover) await Promise.all([loadLibrary(), window.rbShelvesCall?.().catch(() => {})]); // livro sem capa: com o ISBN, o servidor já devolve a do nosso catálogo
           if (cur !== null && b.status === 'reading') await finishBook(bk, pages, cur);
           const ebook = f.elements.fmt?.value === 'ebook';
           if (inLib && ebook !== (b.format === 'ebook')) await changeBook(k, { format: ebook ? 'ebook' : '' });

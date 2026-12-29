@@ -67,6 +67,30 @@ export async function oursFor(env, list, origin) {
   for (const r of rows) if (!named.has(name(r.title, r.author))) named.set(name(r.title, r.author), shape(r, origin));
   return list.map(b => b.isbns.map(i => codes.get(isbn13(i))).find(x => x?.coverUrl) || (last(b.author) ? b.titles.map(t => named.get(name(t, b.author))).find(Boolean) : undefined));
 }
+// A nossa capa para cada livro que está sem: list = [{isbn, title, author}] -> [endereço ou ''], na mesma ordem. Primeiro o mesmo ISBN; sem ele, outra edição do mesmo título e autor.
+// Capa de outro volume é pior que nenhuma: número diferente no nome não serve, nem quadrinhos ou adaptação de um livro que não diz ser isso.
+const OTHER_WORK = /quadrinhos|graphic novel|\bhq\b|manga\b|adapta|\bbox\b|colorir/;
+export async function coversFor(env, list, origin) {
+  const bare = t => String(t || '').replace(/\s*\([^)]*\)/g, '').trim(), last = a => flat(people(a)[0]).split(/[^a-z0-9]+/).filter(Boolean).at(-1) || '', words = t => flat(bare(t)).split(/[^a-z0-9]+/).filter(Boolean).join(' ');
+  const nums = t => (String(t || '').match(/\d+/g) || []).map(Number), codes = await byIsbn(env, list.map(b => b.isbn), origin), rows = [];
+  const names = [...new Set(list.filter(b => !codes.get(isbn13(b.isbn))?.coverUrl && last(b.author)).map(b => words(b.title)).filter(Boolean))];
+  for (let i = 0; i < names.length; i += 50) rows.push(...await all(env, "SELECT b.* FROM books_fts f JOIN books b ON b.id = f.rowid WHERE books_fts MATCH ? AND b.cover <> ''", names.slice(i, i + 50).map(n => `(title : ^ "${n}")`).join(' OR ')));
+  const named = new Map(); for (const r of rows) { const k = `${tight(bare(r.title))}|${last(r.author)}`; named.set(k, [...(named.get(k) || []), r]); }
+  return list.map(b => {
+    const own = codes.get(isbn13(b.isbn))?.coverUrl; if (own) return own;
+    const mine = nums(b.title), vol = r => [...nums(r.title), ...nums(r.volume)], plain = r => (tight(r.title) === tight(b.title) ? 0 : 2) + (r.title.includes('(') ? 1 : 0) + (/Infant|Quadrinhos|Mangá/.test(r.genres) ? 4 : 0); // a edição adulta antes da infantil e da em quadrinhos
+    let hits = (last(b.author) && named.get(`${tight(bare(b.title))}|${last(b.author)}`) || []).filter(r => (!OTHER_WORK.test(flat(`${r.title} ${r.publisher}`)) || OTHER_WORK.test(flat(b.title))) && (!mine.length || !vol(r).length || vol(r).some(n => mine.includes(n))));
+    if (!mine.length && new Set(hits.map(r => vol(r).join())).size > 1) hits = hits.filter(r => !vol(r).length); // o nome serve para vários volumes e a pessoa não disse qual
+    const r = hits.sort((x, y) => plain(x) - plain(y) || x.id - y.id)[0];
+    return r ? shape(r, origin).coverUrl : '';
+  });
+}
+// Põe a nossa capa só nos livros sem nenhuma. field: onde a capa fica. Nada é regravado.
+export async function fillCovers(env, books, origin, field = 'cover') {
+  const bald = books.filter(b => !b[field] && b.title); if (!bald.length) return books;
+  (await coversFor(env, bald, origin)).forEach((c, i) => { if (c) bald[i][field] = c; });
+  return books;
+}
 // País de cada autor que temos: {nome como veio: país}. Com vários autores, vale o primeiro.
 export async function countriesOf(env, names) {
   const key = n => tight(people(n)[0]), rows = await all(env, 'SELECT key, country FROM authors WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify([...new Set(names.map(key).filter(Boolean))]));

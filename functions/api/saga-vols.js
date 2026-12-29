@@ -1,4 +1,5 @@
 import { currentUser, json, readJson } from '../_auth.js';
+import { fillCovers } from '../_catalogo.js';
 
 // Volumes de saga que a pessoa corrigiu: pôs um que o catálogo não conhecia (Absolute Batman 6) ou tirou um que não é da saga.
 // GET /api/saga-vols -> {vols: [{saga, pos, title, author, cover, pages, hidden}]}
@@ -9,15 +10,15 @@ import { currentUser, json, readJson } from '../_auth.js';
 // saga: "id:123" (saga do catálogo), "id:c5" (saga criada por um leitor, /api/custom-sagas) ou "n:nome". Sem a tabela saga_vols (migrate-012), GET volta vazio e POST avisa.
 export const noSagaVols = e => { if (!/no such table: saga_vols/i.test(String(e?.message))) throw e; return { results: [], missing: true }; };
 
-async function list(env, userId) {
+async function list(env, userId, origin) {
   const r = await env.DB.prepare('SELECT saga, pos, title, author, cover, pages, hidden FROM saga_vols WHERE user_id = ? ORDER BY saga, pos').bind(userId).all().catch(noSagaVols);
-  return { vols: r.results.map(v => ({ ...v, hidden: !!v.hidden })), ...(r.missing ? { missing: true } : {}) };
+  return { vols: await fillCovers(env, r.results.map(v => ({ ...v, hidden: !!v.hidden })), origin), ...(r.missing ? { missing: true } : {}) };
 }
 
 export async function onRequestGet({ request, env }) {
   const user = await currentUser(env, request);
   if (!user) return json({ error: 'login' }, 401);
-  return json(await list(env, user.id));
+  return json(await list(env, user.id, new URL(request.url).origin));
 }
 
 export async function onRequestPost({ request, env }) {
@@ -37,13 +38,13 @@ export async function onRequestPost({ request, env }) {
           await env.DB.prepare('UPDATE custom_sagas SET user_id = NULL WHERE id = ?').bind(own).run();
         else {
           await env.DB.batch(['DELETE FROM custom_saga_vols WHERE saga_id = ?', 'DELETE FROM custom_sagas WHERE id = ?'].map(q => env.DB.prepare(q).bind(own)).concat(env.DB.prepare('DELETE FROM saga_vols WHERE saga = ? AND user_id = ?').bind(saga, user.id)));
-          return json({ ok: true, ...(await list(env, user.id)) });
+          return json({ ok: true, ...(await list(env, user.id, new URL(request.url).origin)) });
         }
       }
       await env.DB.batch([env.DB.prepare('DELETE FROM saga_vols WHERE user_id = ? AND saga = ?').bind(user.id, saga),
         env.DB.prepare('INSERT INTO saga_vols (user_id, saga, pos, title, hidden, created_at) VALUES (?, ?, 0, ?, 1, ?)').bind(user.id, saga, own ? '' : txt(d.title, 120), Date.now())]);
     } catch (e) { if (!/no such table: (custom_sagas|saga_vols)/i.test(String(e?.message))) throw e; return json({ error: 'Falta criar a tabela das sagas no banco (migrate-012).' }, 503); }
-    return json({ ok: true, ...(await list(env, user.id)) });
+    return json({ ok: true, ...(await list(env, user.id, new URL(request.url).origin)) });
   }
   let st;
   if (d.action === 'name') { // nome que a pessoa deu à saga: linha com pos 0; vazio volta ao nome automático
@@ -65,11 +66,11 @@ export async function onRequestPost({ request, env }) {
       else await env.DB.batch([del, env.DB.prepare('INSERT INTO saga_vols (user_id, saga, pos, title, hidden, created_at) SELECT ?, ?, COALESCE(MIN(pos), 0) - 1, ?, 1, ? FROM saga_vols WHERE user_id = ? AND saga = ? AND pos < 0')
         .bind(user.id, saga, key, Date.now(), user.id, saga)]);
     } catch (e) { noSagaVols(e); return json({ error: 'Falta criar a tabela das sagas no banco (migrate-012).' }, 503); }
-    return json({ ok: true, ...(await list(env, user.id)) });
+    return json({ ok: true, ...(await list(env, user.id, new URL(request.url).origin)) });
   } else if (d.action === 'undo') {
     st = env.DB.prepare('DELETE FROM saga_vols WHERE user_id = ? AND saga = ? AND pos = ?').bind(user.id, saga, pos);
   } else return json({ error: 'Ação inválida.' }, 400);
   try { await st.run(); }
   catch (e) { noSagaVols(e); return json({ error: 'Falta criar a tabela das sagas no banco (migrate-012).' }, 503); }
-  return json({ ok: true, ...(await list(env, user.id)) });
+  return json({ ok: true, ...(await list(env, user.id, new URL(request.url).origin)) });
 }

@@ -369,8 +369,9 @@ const redesenha = () => { quieto = true; try { redesenho?.(); } finally { quieto
 // Abre a fila quando a tela estiver livre: depois da abertura do site e sem outra janela por cima.
 let espera = 0;
 const mostrar = d => { clearTimeout(espera); if (ocupada() || pedindo) return espera = setTimeout(() => mostrar(d), 500);
-  const l = lista(d, false); fila = d.news.map(k => l.find(a => a.k === k && a.tem)).filter(Boolean).map(a => () => abrir(a, false, true)); if (d.up) fila.push(() => subir(d.up, d.xp, d.to));
-  gravar({ seen: true, level: d.level }).catch(() => {}); proxima();
+  const l = lista(d, false), novas = d.news.map(k => l.find(a => a.k === k && a.tem)).filter(Boolean); fila = novas.map(a => () => abrir(a, false, true)); if (d.up) fila.push(() => subir(d.up, d.xp, d.to));
+  if (!fila.length) return;
+  proxima(); gravar({ seen: novas.map(a => a.k), level: d.level }).catch(() => {}); // só as que esta versão do site sabe mostrar; as outras esperam a próxima
 };
 // Depois de cada mudança no perfil, confere se há novidade. Espera fecharem as janelas abertas (livro concluído, sequência...) para nunca cobrir uma com outra.
 const conferir = (ms = 1200) => { clearTimeout(timer); timer = setTimeout(() => document.querySelector('dialog[open]') || pedindo ? conferir(700) : carregar(), ms); };
