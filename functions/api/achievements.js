@@ -1,6 +1,6 @@
 import { currentUser, json, profileOf, readJson } from '../_auth.js';
 import { measure, combine, forVisitors, picksOf, byWeight, isKind, xpFor } from '../_conquistas.js';
-import { withCatalog } from '../_catalogo.js';
+import { countriesOf, withCatalog } from '../_catalogo.js';
 import { settleOf } from '../_placar.js';
 import { noFocus } from './focus.js';
 import { noBookDays, today } from './books.js';
@@ -13,7 +13,8 @@ export const clubReads = (env, id) => settleOf(env, id).then(() => env.DB.prepar
     (r.closed OR p.left_day IS NOT NULL OR COALESCE(r.end_day, '9999') < ?2) AS over FROM club_readers p JOIN club_readings r ON r.id = p.reading_id WHERE p.user_id = ?1`).bind(id, today()).all())
   .then(r => r.results, e => { if (!/no such table: club/i.test(String(e?.message))) throw e; return []; });
 
-async function load(env, id) {
+// found: país dos autores que o aparelho da pessoa achou no Wikidata; o nosso catálogo vale primeiro. É a mesma conta do Mapa de leituras.
+async function load(env, id, found = {}) {
   const all = (sql) => env.DB.prepare(sql).bind(id).all();
   const rows = await all('SELECT kind, grade, note, seen FROM achievements WHERE user_id = ?').catch(noAwards);
   if (!rows) return null;
@@ -28,7 +29,9 @@ async function load(env, id) {
   ]);
   const hosted = (await env.DB.prepare('SELECT COUNT(*) AS n FROM club_readings r JOIN clubs c ON c.id = r.club_id WHERE c.user_id = ? AND r.finished >= 4').bind(id).first().catch(e => { if (!/no such (table|column)/i.test(String(e?.message))) throw e; }))?.n || 0;
   const bookDays = clubs.some(c => c.over) ? (await all('SELECT book_key AS k, day, pages FROM book_days WHERE user_id = ?').catch(noBookDays)).results : [];
-  const m = measure({ books: await withCatalog(env, lib ? JSON.parse(lib.data) : []), days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results, clubs, bookDays, hosted });
+  const books = await withCatalog(env, lib ? JSON.parse(lib.data) : []);
+  const countries = { ...found, ...await countriesOf(env, [...new Set(books.map(b => String(b.author || '')))]) };
+  const m = measure({ books, countries, days: days.results.map(d => d.day), seconds: focus.results[0]?.s || 0, reviews: reviews.results, abandoned: left.results, clubs, bookDays, hosted });
   return { state, rows: rows.results, ...combine(m, rows.results) };
 }
 const shape = d => ({ xp: d.xp, level: d.level, from: d.level > 1 ? xpFor(d.level) : 0, to: xpFor(d.level + 1) });
@@ -36,12 +39,17 @@ const shape = d => ({ xp: d.xp, level: d.level, from: d.level > 1 ? xpFor(d.leve
 // GET /api/achievements -> as suas: {xp, level, from, to, items, picks, news, up}. Guarda as que você acabou de ganhar.
 //   news: conquistas cuja animação ainda não apareceu. up: nível novo, ou null.
 // GET /api/achievements?handle=<@> -> as de outra pessoa, sem dizer quais são as secretas que você não tem. Mesmas regras de privacidade do perfil.
-export async function onRequestGet({ request, env }) {
-  const handle = new URL(request.url).searchParams.get('handle');
+// POST /api/achievements {countries: {autor: país}} -> o mesmo do GET das suas, contando também os autores que não estão no nosso catálogo.
+export async function onRequestPost({ request, env }) {
+  const d = await readJson(request, 200000), c = d?.countries;
+  return answer({ request, env }, '', c && typeof c === 'object' && !Array.isArray(c) ? c : {});
+}
+export const onRequestGet = ({ request, env }) => answer({ request, env }, new URL(request.url).searchParams.get('handle'));
+async function answer({ request, env }, handle, found) {
   const { id, me, error } = handle ? await profileOf(env, request, handle) : { id: (await currentUser(env, request))?.id };
   if (error) return error;
   if (!id) return json({ error: 'login' }, 401);
-  const [d, mine] = await Promise.all([load(env, id), me ? env.DB.prepare('SELECT kind FROM achievements WHERE user_id = ?').bind(me).all().catch(noAwards) : null]);
+  const [d, mine] = await Promise.all([load(env, id, found), me ? env.DB.prepare('SELECT kind FROM achievements WHERE user_id = ?').bind(me).all().catch(noAwards) : null]);
   if (!d) return json({ off: true });
   const picks = picksOf(d.state?.picks, d.items);
   if (handle) return json({ ...shape(d), ...forVisitors(d.items, picks, (mine?.results || []).map(r => r.kind)) });

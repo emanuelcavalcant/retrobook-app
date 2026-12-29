@@ -1,10 +1,12 @@
 // Conquistas e nível: só as contas, sem banco (as rotas ficam em api/achievements.js). Testes: tests/conquistas.test.js
 import { isPerson } from './_catalogo.js';
-export const GOALS = { livros: [5, 25, 100, 300], paginas: [1000, 10000, 50000, 150000], chama: [7, 30, 100, 365], generos: [3, 6, 10, 15], autor: [3, 5, 7, 15], autores: [10, 30, 75, 150], sagas: [1, 3, 10, 25], foco: [5, 25, 100, 500], critica: [1, 10, 50, 150], clube: [1, 5, 15, 40], podio: [1, 3, 10, 25], anfitriao: [1, 3, 10, 20] };
+import { ONU, paisOnu } from './_paises.js';
+export const GOALS = { livros: [5, 25, 100, 300], paginas: [1000, 10000, 50000, 150000], chama: [7, 30, 100, 365], generos: [3, 6, 10, 15], autor: [3, 5, 7, 15], autores: [10, 30, 75, 150], sagas: [1, 3, 10, 25], foco: [5, 25, 100, 500], critica: [1, 10, 50, 150], clube: [1, 5, 15, 40], podio: [1, 3, 10, 25], anfitriao: [1, 3, 10, 20], paises: [5, 15, 40, 90] };
+export const WORLD = 'mundo'; // rara que se ganha lendo: um autor de cada país da ONU
 export const GRANTED = ['beta']; // só entram pelo banco, dadas a uma pessoa
 export const SECRETS = ['anonovo', 'fenix', 'natal', 'dose', 'semculpa', 'coracao', 'implacavel', 'az', 'obsessao', 'minuto', 'cheia'];
-export const isKind = k => k in GOALS || GRANTED.includes(k) || SECRETS.includes(k);
-const GRADE_XP = [25, 75, 200, 500], SECRET_XP = 150;
+export const isKind = k => k in GOALS || k === WORLD || GRANTED.includes(k) || SECRETS.includes(k);
+const GRADE_XP = [25, 75, 200, 500], SECRET_XP = 150, WORLD_XP = 1000;
 
 export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 export const xpFor = n => 80 * n * n; // XP para chegar ao nível n
@@ -50,16 +52,16 @@ export function clubXp(books, clubs, bookDays) {
   return xp;
 }
 
-// books: user_library. days: AAAA-MM-DD. seconds: total do Foco. reviews: [{title, author, rating, body}]. abandoned: [{title, author}]. clubs: participações {title, author, since, until, over, place, last: último dia do prazo, full: todos concluíram}. hosted: leituras dos clubes que a pessoa criou concluídas por 4 ou mais. bookDays: [{k, day, pages}].
-export function measure({ books = [], days = [], seconds = 0, reviews = [], abandoned = [], clubs = [], bookDays = [], hosted = 0 }) {
+// books: user_library. days: AAAA-MM-DD. seconds: total do Foco. reviews: [{title, author, rating, body}]. abandoned: [{title, author}]. clubs: participações {title, author, since, until, over, place, last: último dia do prazo, full: todos concluíram}. hosted: leituras dos clubes que a pessoa criou concluídas por 4 ou mais. bookDays: [{k, day, pages}]. countries: {nome do autor: país}.
+export function measure({ books = [], days = [], seconds = 0, reviews = [], abandoned = [], clubs = [], bookDays = [], hosted = 0, countries = {} }) {
   const key = b => `${norm(b.title)}|${norm(b.author)}`, left = new Set(abandoned.map(key)), rate = new Map(reviews.map(r => [key(r), r.rating]));
   const list = books.filter(b => !left.has(key(b))), read = list.filter(b => b.status === 'read' || b.past?.length);
   // Cada leitura terminada: as antigas (past) e a de agora, se já acabou.
   const readings = list.flatMap(b => [...(b.past || []).map(p => ({ b, date: p.date })), ...(b.status === 'read' ? [{ b, date: b.date }] : [])]);
-  const authors = new Map(), genres = new Set(), letters = new Set(), onDay = new Map(), sagas = new Map();
+  const authors = new Map(), genres = new Set(), letters = new Set(), lands = new Set(), onDay = new Map(), sagas = new Map();
   for (const b of read) {
     const a = norm(b.author), g = norm(b.genre), l = norm(b.title)[0];
-    if (isPerson(b.author)) { const x = authors.get(a) || authors.set(a, { name: b.author, n: 0 }).get(a); x.n++; }
+    if (isPerson(b.author)) { const x = authors.get(a) || authors.set(a, { name: b.author, n: 0 }).get(a); x.n++; const land = Object.hasOwn(countries, b.author) && paisOnu(countries[b.author]); if (land) lands.add(land); }
     if (g) genres.add(g);
     if (/[a-z]/.test(l || '')) letters.add(l);
     // shortcut: usa a saga gravada no livro; volumes corrigidos à mão e sagas criadas por leitores não entram. Passar a conta de Minhas sagas para cá se fizer falta.
@@ -72,7 +74,7 @@ export function measure({ books = [], days = [], seconds = 0, reviews = [], aban
   const values = {
     livros: read.length, paginas: readings.reduce((s, r) => s + (r.b.pages || 0), 0), chama: best, generos: genres.size, autor: top?.n || 0, autores: authors.size,
     sagas: [...sagas.values()].filter(s => s.pos.size >= s.total).length, foco: Math.floor(seconds / 3600), critica: written,
-    clube: closed.length, podio: clubs.filter(c => c.place).length, anfitriao: hosted,
+    clube: closed.length, podio: clubs.filter(c => c.place).length, anfitriao: hosted, paises: lands.size,
   };
   const secret = {
     anonovo: days.some(d => d.endsWith('-01-01')), natal: days.some(d => d.endsWith('-12-25')), fenix: phoenix, dose: [...onDay.values()].some(s => s.size > 1), semculpa: abandoned.length > 0,
@@ -94,8 +96,10 @@ export function combine(m, rows = []) {
     items.push({ k, g, v: Math.max(m.values[k], goals[g - 1] || 0), ...(k === 'autor' ? { author: (kept && kept.note) || m.author } : {}) });
   }
   for (const k of SECRETS) { if (m.secrets.includes(k)) add(k, 1); if (m.secrets.includes(k) || had.has(`${k}:1`)) items.push({ k, g: 1 }); }
+  const world = m.values.paises >= ONU.size; if (world) add(WORLD, 1);
+  items.push(world || had.has(`${WORLD}:1`) ? { k: WORLD, g: 1, v: ONU.size } : { k: WORLD, g: 0, v: m.values.paises });
   for (const k of GRANTED) if (had.has(`${k}:1`)) items.push({ k, g: 1 });
-  const xp = m.base + items.reduce((s, i) => s + (i.k in GOALS ? GRADE_XP.slice(0, i.g).reduce((a, b) => a + b, 0) : SECRETS.includes(i.k) ? SECRET_XP : 0), 0);
+  const xp = m.base + items.reduce((s, i) => s + (i.k in GOALS ? GRADE_XP.slice(0, i.g).reduce((a, b) => a + b, 0) : SECRETS.includes(i.k) ? SECRET_XP : i.k === WORLD && i.g ? WORLD_XP : 0), 0);
   return { items, fresh, xp, level: levelOf(xp) };
 }
 
@@ -105,7 +109,7 @@ export function forVisitors(items, picks, seen = []) {
   return { items: items.filter(i => i.g).map(i => alias.has(i.k) ? { k: alias.get(i.k), g: 1 } : i), picks: picks.map(k => alias.get(k) || k) };
 }
 // Da mais importante para a menos: rara, Diamante, Ouro, secreta, Prata, Bronze. Empate: a que passou mais da meta do grau.
-const weight = i => GRANTED.includes(i.k) ? 6 : SECRETS.includes(i.k) ? 2.5 : i.g;
+const weight = i => GRANTED.includes(i.k) || i.k === WORLD ? 6 : SECRETS.includes(i.k) ? 2.5 : i.g;
 const over = i => GOALS[i.k] ? i.v / GOALS[i.k][i.g - 1] : 0;
 export const byWeight = items => items.filter(i => i.g).sort((a, b) => weight(b) - weight(a) || over(b) - over(a));
 // Destaques: os escolhidos que a pessoa ainda tem; sem escolha, os 3 mais importantes (mudam sozinhos conforme ela ganha outros).

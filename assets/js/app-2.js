@@ -3005,6 +3005,14 @@
       if (statStart.has(key)) play(); else { draw(0); statIO.observe(el); }
     });
   }
+  // Nas suas Conquistas: acha os países que faltam para a Passaporte Literário mostrar o mesmo número do mapa. Uma vez por quantidade de autores.
+  let landsFor = 0;
+  async function seekCountries(read) {
+    const names = countBy(read, window.rbAuthorOf).map(a => a[0]); if (names.length === landsFor) return; landsFor = names.length;
+    const here = () => !other && activeTab === 'shelf' && shelfView === 'awards';
+    await authorCountries(names, here).catch(() => {});
+    if (here()) window.rbAwards?.check(); else landsFor = 0; // saiu no meio: continua na próxima vez
+  }
   async function fillCountries(read) {
     const el = $('rbpCountries'); if (!el) return;
     const authors = countBy(read, window.rbAuthorOf);
@@ -3013,6 +3021,7 @@
     const world = await loadWorld();
     const draw = (map, done) => { if (el.isConnected) drawCountries(el, authors, map, world, done); return el.isConnected; };
     draw(await authorCountries(authors.map(a => a[0]), draw).catch(() => ({})), true);
+    if (!other) window.rbAwards?.check();
   }
   function drawCountries(el, authors, map, world, done) {
     const tally = new Map();
@@ -3376,6 +3385,7 @@
     else if (activeTab === 'shelf' && $('rbpShelves') && !other && window.rbMountShelves) window.rbMountShelves($('rbpShelves'));
     statIO?.disconnect(); statIO = null;
     if (activeTab === 'stats') watchStats($('rbProfile').querySelector('.rbp-panel'));
+    if (!other && activeTab === 'shelf' && shelfView === 'awards') seekCountries(read);
     if (activeTab === 'stats') fillCountries(statsYear === 'all' ? read : booksOnce(readings.filter(b => b.year === Number(statsYear))));
   }
   window.rbRenderProfile = () => { statStart.clear(); renderProfile(); }; // ao entrar no Perfil, as estatísticas animam de novo

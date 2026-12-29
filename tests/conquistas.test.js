@@ -1,7 +1,9 @@
 // Conquistas: contas, o que fica guardado e o que o visitante recebe. Roda com: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { measure, combine, forVisitors, picksOf, runs, levelOf } from '../functions/_conquistas.js';
+import { readFileSync } from 'node:fs';
+import { ONU, paisOnu } from '../functions/_paises.js';
+import { GOALS, measure, combine, forVisitors, picksOf, runs, levelOf } from '../functions/_conquistas.js';
 
 const book = (title, author, o = {}) => ({ title, author, status: 'read', pages: 100, ...o });
 const seq = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10));
@@ -52,3 +54,25 @@ test('sem escolha, destaca as 3 mais importantes; com escolha, respeita', () => 
   assert.deepEqual(picksOf(null, items), ['beta', 'autor', 'livros']); assert.deepEqual(picksOf('["dose"]', items), ['dose']);
 });
 test('níveis', () => assert.deepEqual([0, 2000, 8000, 32000, 1e7].map(levelOf), [1, 5, 10, 20, 50]));
+test('Passaporte Literário: país do autor, uma vez cada, só livro lido e só país da ONU', () => {
+  const books = [book('A', 'Ana'), book('B', 'Ana'), book('C', 'Bia'), book('D', 'Cid'), book('E', 'Edu'), book('F', 'Fê', { status: 'reading' }), book('G', 'Gil'), book('H', 'constructor')];
+  const countries = { Ana: 'Brasil', Bia: 'União Soviética', Cid: 'Rússia', Edu: 'Palestina', 'Fê': 'Japão', Gil: '' };
+  const c = combine(measure({ books, countries }));
+  assert.deepEqual(item(c, 'paises'), { k: 'paises', g: 0, v: 2 }); assert.deepEqual(item(c, 'mundo'), { k: 'mundo', g: 0, v: 2 });
+});
+test('Volta ao Mundo Completa só com os 193, e não some depois', () => {
+  const all = [...ONU], of = n => ({ books: all.slice(0, n).map((p, i) => book(`L${i}`, `Autor ${i}`)), countries: Object.fromEntries(all.map((p, i) => [`Autor ${i}`, p])) });
+  const quase = combine(measure(of(192))), tudo = combine(measure(of(193)));
+  assert.equal(all.length, 193); assert.equal(item(quase, 'paises').g, 4); assert.equal(item(quase, 'mundo').g, 0); assert.equal(item(tudo, 'mundo').g, 1);
+  assert.ok(tudo.fresh.some(f => f.kind === 'mundo')); assert.equal(tudo.xp - quase.xp, 1000 + 150); // a conquista, mais as páginas e a conclusão do livro que faltava
+  assert.deepEqual(item(combine(measure({}), [{ kind: 'mundo', grade: 1 }]), 'mundo'), { k: 'mundo', g: 1, v: 193 });
+  assert.ok(!forVisitors(quase.items, []).items.some(i => i.k === 'mundo'));
+});
+test('os países antigos do mapa valem igual na conquista', () => {
+  const { alias } = JSON.parse(readFileSync(new URL('../assets/world.json', import.meta.url), 'utf8'));
+  for (const [a, b] of Object.entries(alias)) assert.equal(paisOnu(a), ONU.has(b) ? b : '', a);
+});
+test('as metas da tela são as mesmas do servidor', () => {
+  const s = readFileSync(new URL('../assets/js/app-9.js', import.meta.url), 'utf8');
+  assert.match(s, /paises: \['Passaporte Literário', \[5, 15, 40, 90\]/); assert.deepEqual(GOALS.paises, [5, 15, 40, 90]);
+});

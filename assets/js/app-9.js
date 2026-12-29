@@ -73,6 +73,53 @@ const ART = {
   cheia: p('M-54-16Q-54-34-36-34H36Q54-34 54-16V40H-54Z', '#7d9cc4') + carinha(-33, -13, -5, O) + carinha(33, -13, 5, G) + carinha(0, -20, 0, Y) + rc(-48, 18, 96, 28, 8, '#a9c3e0') + p('M0 18V46', 'none', 3) + mir(p('M-70 14Q-70 0-58 0-46 0-46 14V54H-70Z', '#7d9cc4') + p('M-60 54V66', 'none', 8)) + rc(-50, 42, 100, 13, 4, '#7d9cc4') + star(-44, -66, 9, C, .2) + star(2, -74, 11, Y, .2) + star(46, -64, 8, C, .2),
   verso: at(0, 16, 0, 1.05, p('M0 46C-20 32-44 32-66 40V-10C-44-18-20-18 0-4 20-18 44-18 66-10V40C44 32 20 32 0 46Z', K) + mir(p('M0 36C-18 24-38 24-58 30V-18C-38-25-18-24 0-9Z', 'var(--ln)'))) + star(0, -46, 26, 'var(--ln)', .2) + star(-38, -38, 9, 'var(--ln)') + star(38, -38, 9, 'var(--ln)')
 };
+{ // Passaporte Literário (um desenho para cada grau) e Volta ao Mundo Completa. terra: contornos do assets/world.json num globo visto de cima do Atlântico, raio 100.
+const terra = 'M97 4L98 7L98 12L98 15L97 19L96 22L96 19L95 15L94 11L95 8L95 5ZM49 -38L45 -35L46 -32L45 -28L39 -28L43 -28L43 -32L45 -36L48 -38ZM-65 -74L-62 -78L-59 -80L-56 -82L-53 -84L-50 -86L-40 -92L-34 -94L-36 -91L-33 -91L-30 -90L-26 -92L-27 -89L-24 -91L-26 -88L-30 -87L-33 -86L-36 -85L-39 -83L-41 -81L-39 -78L-39 -75L-35 -76L-32 -78L-31 -81L-27 -84L-24 -84L-23 -81L-20 -81L-18 -78L-16 -76L-15 -72L-18 -71L-21 -70L-26 -70L-29 -69L-33 -66L-30 -68L-26 -69L-26 -65L-23 -65L-27 -63L-30 -64L-30 -67L-33 -65L-37 -64L-40 -63L-43 -63L-47 -61L-46 -64L-47 -67L-49 -69L-52 -71L-56 -72L-59 -72L-63 -73ZM-15 -71L-13 -68L-16 -66L-20 -67L-17 -71ZM-18 -92L-15 -91L-13 -88L-16 -87L-18 -84L-22 -84L-25 -86L-22 -87L-19 -89L-23 -91L-21 -93L-18 -93ZM-65 -74L-61 -73L-58 -72L-54 -71L-51 -70L-48 -69L-46 -67L-47 -63L-49 -61L-46 -61L-42 -63L-39 -64L-35 -64L-32 -66L-30 -64L-33 -62L-35 -61L-38 -59L-41 -57L-43 -55L-45 -51L-48 -49L-51 -48L-54 -45L-55 -42L-55 -38L-56 -35L-57 -38L-57 -42L-60 -44L-63 -44L-66 -43L-71 -43L-73 -39L-75 -42L-75 -45L-77 -48L-80 -50L-81 -53L-79 -58L-78 -60L-75 -63L-73 -66L-71 -69L-68 -72ZM-23 59L-23 63L-21 66L-21 69L-26 70L-28 73L-28 76L-27 80L-29 83L-32 83L-34 80L-35 76L-37 73L-38 70L-39 67L-39 63L-41 59L-41 56L-40 52L-39 49L-38 46L-35 47L-30 49L-26 51L-26 54L-22 55L-20 52L-21 57ZM-44 39L-42 42L-41 45L-39 49L-40 52L-41 56L-41 59L-40 62L-38 66L-38 69L-37 73L-35 76L-34 80L-33 83L-28 84L-32 85L-34 83L-37 80L-38 77L-38 74L-40 71L-42 67L-42 63L-42 59L-43 54L-44 48L-44 45L-45 40ZM94 11L94 15L94 18L93 22L92 26L90 23L89 20L87 17L82 16L84 13L85 10L86 6L87 2L87 -1L87 -4L91 -4L93 -6L95 -3L95 0L95 3L95 7ZM99 9L97 4L97 0L97 -3L97 -6L99 -4L99 3L99 6L99 9ZM91 -10L90 -13L88 -16L88 -19L87 -23L86 -30L85 -34L89 -35L92 -32L94 -28L95 -24L95 -20L95 -17L96 -13L95 -16L94 -19L94 -16L92 -13L90 -11ZM86 -30L88 -23L87 -19L88 -16L88 -12L86 -9L82 -10L82 -13L81 -16L80 -19L80 -23L79 -29L77 -33L82 -32ZM69 -72L71 -70L74 -67L72 -68L69 -69L67 -72L64 -75L61 -76L57 -78L55 -80L51 -81L48 -83L45 -86L41 -88L37 -90L33 -92L37 -92L40 -90L43 -89L40 -91L36 -92L40 -91L36 -93L32 -95L29 -96L32 -95L37 -93L34 -94L30 -95L26 -96L23 -97L20 -98L16 -99L13 -99L9 -100L6 -100L3 -100L-0 -100L-6 -100L-11 -99L-14 -99L-18 -98L-21 -98L-24 -97L-29 -96L-25 -97L-22 -97L-19 -98L-22 -97L-18 -98L-15 -99L-11 -99L-7 -100L-4 -100L-1 -100L3 -100L-0 -100L-4 -100L-1 -100L4 -100L8 -100L12 -99L8 -100L4 -100L8 -100L12 -99L16 -99L20 -98L24 -97L27 -96L32 -95L35 -94L38 -93L41 -91L44 -90L47 -88L50 -87L53 -85L56 -83L59 -81L62 -79L64 -76L67 -74ZM33 -92L34 -89L36 -87L39 -84L41 -82L37 -82L34 -84L33 -88L30 -92ZM-1 -97L3 -98L6 -97L9 -95L10 -92L9 -89L6 -88L2 -86L-1 -84L-2 -81L-5 -82L-7 -85L-8 -88L-5 -90L-7 -93L-10 -94L-7 -96L-4 -97ZM75 52L80 46L83 46L86 43L88 40L87 45L86 48L84 51L81 54L79 57L76 59L73 60L74 56ZM-81 -51L-79 -49L-76 -48L-77 -44L-75 -42L-75 -39L-75 -36L-76 -33L-76 -29L-75 -25L-72 -26L-70 -29L-66 -30L-67 -26L-69 -24L-72 -23L-74 -20L-76 -22L-79 -22L-82 -25L-84 -27L-84 -31L-83 -35L-83 -38L-83 -41L-82 -44L-81 -48L-83 -45L-84 -41L-85 -37L-85 -41L-85 -44L-83 -48ZM-23 59L-20 60L-17 61L-17 65L-20 65L-23 63L-24 60ZM-16 64L-19 61L-22 59L-20 55L-18 53L-20 49L-22 47L-25 47L-26 43L-26 40L-27 37L-31 35L-32 33L-36 31L-39 29L-41 26L-44 28L-47 28L-50 26L-52 23L-51 20L-49 17L-46 12L-47 8L-44 6L-41 8L-38 7L-38 3L-34 2L-31 1L-31 5L-29 8L-26 6L-23 6L-20 6L-18 4L-15 7L-15 10L-11 11L-8 12L-4 14L1 16L6 17L9 19L12 20L13 23L11 27L8 29L6 32L5 37L5 40L2 45L0 48L-4 49L-7 50L-10 53L-10 56L-13 60L-15 63ZM-45 28L-42 27L-39 26L-37 31L-34 32L-31 33L-30 37L-27 38L-25 42L-29 42L-33 44L-35 46L-38 46L-42 43L-43 40L-44 35L-44 32ZM-47 16L-51 18L-52 21L-51 24L-48 26L-45 28L-44 31L-45 34L-44 37L-47 39L-50 36L-53 34L-55 32L-58 26L-60 23L-62 19L-63 16L-59 16L-57 13L-55 10L-52 13L-48 13ZM-42 7L-47 6L-47 9L-47 16L-48 13L-52 13L-53 10L-56 8L-60 6L-58 2L-58 -1L-58 -5L-55 -8L-52 -11L-48 -13L-50 -10L-51 -7L-50 -4L-47 -3L-44 -2L-43 1L-43 5ZM-57 -7L-60 -7L-62 -5L-65 -7L-62 -8L-59 -8ZM-65 -11L-68 -12L-70 -16L-67 -17L-64 -18L-65 -15L-65 -12ZM-63 -19L-66 -18L-69 -15L-71 -18L-69 -20L-66 -20ZM-74 -19L-73 -22L-72 -24L-71 -21L-72 -18ZM-32 1L-35 2L-39 2L-36 5L-40 7L-43 5L-43 1L-43 -2L-46 -2L-50 -3L-50 -7L-51 -10L-48 -11L-49 -8L-46 -11L-43 -9L-39 -8L-35 -9L-32 -7L-31 -4L-33 -1ZM-25 6L-28 7L-31 5L-30 2L-33 -1L-31 -2L-28 -3L-26 -0L-27 3ZM-21 6L-24 6L-27 4L-26 1L-23 -0L-21 3ZM-16 3L-18 5L-21 6L-21 3L-21 -0L-17 2ZM48 -71L51 -69L53 -66L55 -63L51 -62L47 -62L45 -66L42 -68L41 -71L44 -73L46 -72ZM-55 9L-57 13L-59 16L-62 15L-61 12L-63 9L-61 6L-58 7ZM-60 -32L-56 -31L-53 -29L-51 -27L-55 -26L-56 -29L-59 -30L-63 -30L-60 -32ZM89 40L88 36L90 33L91 30L92 33L90 37ZM88 40L86 43L84 46L81 48L82 41L85 36L88 34L88 38ZM80 46L77 52L75 50L76 47L77 43L77 39L77 35L83 34L86 34L83 41ZM42 -15L41 -18L44 -20L47 -17L49 -14L44 -13ZM50 -13L48 -16L51 -18L57 -19L55 -28L53 -34L60 -31L65 -28L67 -26L69 -22L66 -19L63 -18L61 -15L58 -12L57 -9L54 -11L51 -13ZM40 -27L45 -28L46 -32L45 -35L49 -36L55 -34L55 -28L57 -20L51 -18L48 -17L46 -19L43 -19L41 -22L41 -25ZM70 -4L68 -9L67 -12L68 -14L71 -12L70 -9ZM77 -33L79 -31L80 -26L80 -21L81 -18L77 -17L74 -17L70 -17L70 -13L67 -15L65 -18L68 -20L68 -26L72 -30L74 -34ZM70 -4L70 -7L70 -11L70 -15L73 -17L76 -16L79 -17L82 -15L81 -11L80 -8L78 -5L77 -2L74 -0L72 -4ZM81 -16L82 -13L82 -10L83 -7L83 -4L84 -1L85 3L81 2L78 -0L77 -3L78 -6L80 -9L81 -12L81 -15ZM66 -11L67 -8L67 -5L66 -1L63 -1L63 -5L62 -9L64 -11ZM55 -9L58 -10L61 -9L63 -6L62 -3L59 -0L56 -2L55 -6L55 -9ZM46 -13L50 -13L53 -13L55 -10L55 -6L52 -6L50 -9L47 -6L46 -9L46 -12ZM55 -5L56 -1L53 -1L51 -4L54 -4ZM47 -6L49 -9L52 -7L51 -3L48 -5ZM59 -10L60 -14L62 -17L65 -18L67 -15L67 -12L62 -11L60 -8ZM93 -6L91 -4L87 -4L87 -1L85 1L84 -2L83 -5L84 -8L86 -10L88 -14L90 -11L92 -8ZM87 -1L87 2L86 5L85 10L84 13L81 14L80 11L83 9L83 5L82 2L85 -0ZM80 2L83 3L83 7L83 10L81 12L78 10L78 6ZM94 18L95 21L95 24L92 28L90 32L89 34L86 31L88 26L90 23L92 26L93 22L93 19ZM95 22L98 19L97 23L96 27L95 30L93 34L91 37L90 41L88 44L86 47L88 43L89 40L90 37L91 34L93 31L94 26L93 30L95 27L95 24ZM81 16L85 16L85 19L88 17L89 21L89 24L86 31L85 35L79 35L78 31L79 28L81 25L81 22L81 18ZM67 -45L66 -48L63 -50L62 -54L65 -52L68 -48L68 -45ZM49 -38L50 -42L52 -44L54 -46L53 -49L54 -52L57 -54L60 -55L63 -52L63 -49L67 -45L69 -41L70 -38L72 -36L72 -30L70 -27L66 -27L60 -31L55 -34ZM41 -82L39 -84L37 -86L34 -89L31 -91L36 -89L39 -87L42 -84L46 -81L43 -81ZM59 -77L62 -75L65 -74L67 -71L66 -68L64 -71L61 -71L58 -74L59 -77ZM53 -78L56 -76L58 -74L55 -73L52 -75L49 -77L52 -78ZM66 -68L68 -66L65 -66L62 -68L60 -71L63 -71ZM49 -77L52 -75L53 -72L55 -69L52 -70L48 -71L46 -74L45 -77L48 -77ZM79 -60L79 -57L76 -57L73 -59L71 -62L72 -65L75 -64L78 -61ZM45 -53L43 -57L43 -60L40 -61L43 -63L47 -63L51 -62L51 -58L52 -55L49 -53ZM54 -68L57 -68L60 -64L62 -62L66 -61L67 -57L64 -60L61 -61L58 -63L55 -65L53 -66ZM37 -75L34 -77L32 -79L36 -78L39 -77L42 -75L40 -72L37 -73ZM33 -92L37 -90L40 -89L44 -87L46 -85L42 -85L40 -87L37 -89L34 -91ZM-26 43L-25 47L-22 47L-20 49L-20 52L-22 55L-26 54L-24 51L-28 49L-33 46L-32 43L-28 42ZM85 -47L84 -50L87 -48L89 -45L91 -42L92 -39L93 -36L95 -32L96 -29L94 -32L92 -35L90 -39L88 -42L86 -45ZM52 -51L55 -47L53 -44L51 -42L48 -41L48 -37L45 -34L43 -30L39 -28L40 -32L41 -35L43 -38L45 -40L46 -44L46 -47L48 -50L52 -51ZM91 -36L88 -35L83 -39L80 -45L79 -48L81 -50L84 -48L86 -44L83 -47L85 -44L88 -41L90 -37ZM85 -34L86 -30L82 -32L78 -35L74 -34L72 -36L70 -40L68 -44L67 -47L70 -49L72 -47L76 -46L75 -49L78 -49L80 -45L83 -39ZM99 -14L99 -8L99 -5L97 -8L96 -10L96 -14L95 -17L95 -21L97 -19L98 -15ZM95 -3L93 -6L92 -8L90 -11L91 -15L94 -14L94 -18L95 -15L96 -11L97 -8L97 -4ZM27 -17L30 -14L31 -7L31 -4L35 -4L29 -4ZM73 7L75 10L75 16L74 19ZM-34 -14L-32 -11L-32 -4L-32 -1L-29 -1L-34 -1ZM-32 -13L-29 -10L-30 -3L-30 0L-26 0L-32 -0ZM-35 -17L-32 -14L-32 -8L-33 -4L-29 -4L-35 -4ZM-35 -20L-33 -17L-33 -11L-34 -8L-30 -7L-36 -8ZM49 -61L52 -60L54 -55L57 -53L54 -52ZM-36 -11L-33 -8L-33 -1L-33 2L-30 2L-36 2ZM-35 -13L-32 -10L-33 -3L-33 -0L-29 0L-35 -0Z';
+const AZ = '#4f7fa8', MAR = '#8fbdd0', VM = '#c9402f', VD = '#3f8a63', RX = '#7b62ab';
+const globo = (x, y, r, mar = MAR, t = G, w = 4) => at(x, y, 0, 1, ci(0, 0, r, mar, 0) + `<g transform="scale(${r / 100})"><path d="${terra}" fill="${t}" stroke="${K}" stroke-width="${250 / r}" stroke-linejoin="round"/><path d="${terra}" fill="${t}" stroke="${t}" stroke-width="${90 / r}" stroke-linejoin="round"/></g>` +
+  `<path d="M${-r * .72} ${-r * .3}A${r * .78} ${r * .78} 0 0 1 ${-r * .3} ${-r * .72}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${r * .09}" stroke-linecap="round"/>` + ci(0, 0, r, 'none', w));
+// Carimbo: só a tinta, sem o contorno preto das cartas. Caixa de ±16.
+const FIG = {
+  torre: 'M-7 9L0-10 7 9M-4 2H4M-5.5 5.5H5.5', torii: 'M-10-7Q0-10 10-7M-8-2H8M-6-7V9M6-7V9', piramide: 'M-10 7L-2-8 6 7ZM3 1L6-4 11 7H6',
+  aviao: 'M0-10C2-10 2-6 2-3L10 3V5.5L2 3V7L5 9.5H-5L-2 7V3L-10 5.5V3L-2-3C-2-6-2-10 0-10Z', palmeira: 'M-1 10Q-2 2 1-4M1-4Q-6-9-9-2M1-4Q8-9 10-2M1-4Q-3-11-8-9M1-4Q5-11 9-9', monte: 'M-10 7Q-6 7-4-1T2-7 6 3 10 7Z' };
+const carimbo = (x, y, a, s, cor, fig, forma = 'o', w = 2.6) => { const cheio = fig === 'aviao';
+  const b = { o: '<circle r="16"/><circle r="12.5" stroke-width="1.2"/>', q: '<rect x="-17" y="-14" width="34" height="28" rx="3"/><rect x="-14" y="-11" width="28" height="22" rx="1.5" stroke-width="1.2"/>', h: '<path d="M-9-15H9L18 0 9 15H-9L-18 0Z"/>' }[forma] || '';
+  return `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})" fill="none" stroke="${cor}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round">${b}<path d="${FIG[fig]}" transform="scale(.9)" ${cheio ? `fill="${cor}" stroke-width="1"` : ''}/></g>`; };
+const aberto = f => p('M0 46C-20 32-44 32-66 40V-10C-44-18-20-18 0-4 20-18 44-18 66-10V40C44 32 20 32 0 46Z', f, 5) + mir(p('M0 36C-18 24-38 24-58 30V-18C-38-25-18-24 0-9Z', C, 5) + p('M-48-6q18-4 36 5M-48 6q18-4 36 5M-48 18q18-4 36 5', 'none', 3));
+const tinta = (d, cor, w = 5) => p(d, 'none', w + 6) + p(d, 'none', w, `style="stroke:${cor}"`); // traço colorido com contorno
+const fechado = rc(-41, -58, 88, 122, 8, C, 3.5) + p('M-38 58H44M-38 54H45', 'none', 1.5) + rc(-46, -64, 88, 122, 9, AZ) + p('M-35-64V58', 'none', 3) +
+  ci(3, -14, 25, Y, 3.5) + at(3, -14, 45, 1.7, p(FIG.aviao, C, 2)) + p('M-17 24H23', 'none', 6, 'style="stroke:var(--y)"') + p('M-9 35H15', 'none', 4, 'style="stroke:var(--y)"') + p('M-14-50H20', 'none', 4, 'style="stroke:var(--y)"');
+const olhos = (x, y, d, r) => [-d, d].map(k => ci(x + k, y, r, '#fff', 3) + ci(x + k + r * .15, y + r * .1, r * .55, K, 0) + ci(x + k + r * .35, y - r * .2, r * .2, '#fff', 0)).join('');
+const bochecha = (x, y, d, r) => ci(x - d, y, r, '#e88fa0', 0) + ci(x + d, y, r, '#e88fa0', 0);
+const nuvem = (x, y, e) => at(x, y, 0, e, p('M-22 9Q-31 8-29-1-27-9-18-8-14-20-2-18 8-17 11-9 23-12 26-2 27 9 17 9Z', C, 3.5));
+const lombada = (x, y, a, w, h, f) => at(x, y, a, 1, rc(-w / 2, -h, w, h, 2.5, f, 3.5) + p(`M${-w / 2} ${-h + 9}H${w / 2}M${-w / 2} ${-h + 15}H${w / 2}`, 'none', 2));
+const passageiro = (x, y, a, f) => at(x, y, a, .7, rc(-15, -28, 30, 58, 5, f) + p('M-8-28V30', 'none', 3) + ci(-1, -12, 2.8, K, 0) + ci(9, -12, 2.8, K, 0) + p('M-1-4Q4 3 9-4', 'none', 3));
+Object.assign(ART, {
+  // Bronze: o único passaporte
+  paises1: at(-3, 2, -7, 1, fechado) + at(37, 44, 0, 1, ci(0, 0, 27, C, 4) + carimbo(0, 0, -14, 1.25, VM, 'torre')) + at(-50, 62, 0, .9, ramo),
+  // Prata: a mala cheia de livros, dando tchau
+  paises2: at(-2, 2, -5, 1, tinta('M-22-20V-76H22V-20', Y, 4) + lombada(-29, -14, -9, 15, 40, VM) + lombada(-12, -14, -2, 14, 50, G) + lombada(5, -14, 3, 16, 43, AZ) + lombada(25, -14, 11, 15, 47, Y) +
+    tinta('M46 22Q66 18 64-6', O, 6) + ci(64, -10, 7.5, O, 3.5) + tinta('M-46 24Q-62 30-58 46', O, 6) + ci(-57, 48, 7, O, 3.5) +
+    ci(-26, 67, 8, '#77727f') + ci(26, 67, 8, '#77727f') + rc(-48, -20, 96, 84, 15, O) + p('M-48-3H48', 'none', 3) + rc(-9, -10, 18, 13, 3, Y, 3) + olhos(0, 18, 16, 9.5) + bochecha(0, 32, 29, 5) + p('M-10 32Q0 46 10 32Z', VM, 3) +
+    at(-32, 50, -12, .55, star5(0, 0, 17, Y)) + at(33, 50, 10, .62, ci(0, 0, 16, C, 4) + carimbo(0, 0, 0, .75, AZ, 'palmeira', 'x', 3.4))) + p('M74-22L79-29M77-10H84', 'none', 4),
+  // Ouro: livros passeando de balão
+  paises3: nuvem(-52, 2, .9) + p('M-12 9L-29 56M12 9L29 56', 'none', 3.5) + passageiro(-10, 46, -5, G) + passageiro(11, 45, 6, AZ) + rc(-28, 58, 56, 28, 7, '#a86b42') + p('M-28 67H28M-28 76H28M-10 58V86M10 58V86', 'none', 2) + rc(-31, 54, 62, 8, 4, Y, 3.5) +
+    at(0, -12, 0, .87, p('M0-88C44-88 64-60 58-32 52-8 25 10 15 26H-15C-25 10-52-8-58-32-64-60-44-88 0-88Z', VM) + mir(p('M0-88C-26-88-42-60-38-32-34-6-16 12-10 26H0Z', C, 3.5)) + p('M0-88C16-88 22-60 20-32 17-6 8 12 5 26H-5C-8 12-17-6-20-32-22-60-16-88 0-88Z', VM, 3.5) +
+    p('M-57-30Q-47-20-38-30-28-18-19-30-9-18 0-30 9-18 19-30 28-18 38-30 47-20 57-30', 'none', 8) + p('M-57-30Q-47-20-38-30-28-18-19-30-9-18 0-30 9-18 19-30 28-18 38-30 47-20 57-30', 'none', 3, 'style="stroke:var(--y)"')) + nuvem(57, 26, .85) + nuvem(-52, 64, .75) + p('M52-2q5-6 9 0 5-6 9 0M-74-50q4-5 7 0 4-5 7 0', 'none', 3),
+  // Diamante: livro de dobradura, com o mundo saltando das páginas
+  paises4: nuvem(-52, -44, .72) + '<path d="M-14-64Q12-58 34-68" fill="none" stroke="var(--c)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 7"/>' + at(53, -72, 66, 1.6, p(FIG.aviao, '#fff', 2.4)) +
+    at(0, 48, 0, 1, p('M0 40C-22 26-50 26-76 34V2C-50-8-22-6 0 8 22-6 50-8 76 2V34C50 26 22 26 0 40Z', VM) + mir(p('M0 31C-20 19-42 19-67 25V-6C-42-15-20-13 0 1Z', C, 3.5)) + p('M0 1V31', 'none', 3)) +
+    at(0, 42, 0, 1.12, p('M-30 6C-18-6-13-34 0-36 13-34 18-6 30 6Q0 12-30 6Z', G, 3.5) + p('M-6-34L-5-59-28-61V-68L-6-71H6L28-68V-61L5-59 6-34Z', C, 3.2) + ci(0, -77, 6, C, 3.2) + p('M0-58V-38', 'none', 1.8)) +
+    at(-46, 50, 0, 1, p('M-19 0C-10-20-5-42-3-70H3C5-42 10-20 19 0H9Q0-18-9 0Z', O, 3.5) + p('M-11-22H11M-6-42H6M0-70V-80', 'none', 3.5)) +
+    at(47, 50, 0, 1, rc(-11, -62, 22, 62, 2, '#e3bd77', 3.5) + p('M-4-30V-6M4-30V-6', 'none', 2.2) + ci(0, -47, 8, C, 3) + p('M0-52V-47H4', 'none', 2.2) + p('M-14-62L0-86 14-62Z', VD, 3.5)) +
+    at(-20, 64, 0, 1, p('M-21 0L-2-27 19 0Z', Y, 3.5) + p('M-2-27L4 0M-11-13H1M-17-6H3', 'none', 1.8)) + at(23, 63, 0, 1, tinta('M-10-20V0M10-20V0M-11-12H11M-16-23Q0-19 16-23', VM, 3.5)),
+  // Rara: o próprio planeta, de capa e coroa, lendo
+  mundo: p('M-24-46C-58-14-70 26-66 62-52 54-40 58-30 66-18 56 18 56 30 66 40 58 52 54 66 62 70 26 58-14 24-46Z', VM) + p('M-46 6C-54 24-56 40-55 52M46 6C54 24 56 40 55 52', 'none', 2.5) +
+    tinta('M-15 26V62M15 26V62', AZ, 6) + mir(p('M-6 74V64Q-8 58-15 58-22 58-22 64-34 65-34 74Z', Y, 3.5)) + globo(0, -18, 47) + ci(-17, -26, 13, '#fff', 3.5) + ci(17, -26, 13, '#fff', 3.5) + ci(-14, -21, 7, K, 0) + ci(14, -21, 7, K, 0) + ci(-11.5, -24, 2.5, '#fff', 0) + ci(16.5, -24, 2.5, '#fff', 0) +
+    bochecha(0, -8, 32, 5.5) + p('M-8-9Q0 0 8-9', 'none', 4) + p('M-25-59L-31-86-14-74 0-92 14-74 31-86 25-59Q0-67-25-59Z', Y) + ci(-31, -87, 4, VM, 3) + ci(0, -93, 4.5, G, 3) + ci(31, -87, 4, VM, 3) +
+    tinta('M-44-4Q-60 10-42 26M44-4Q60 10 42 26', AZ, 6) + at(0, 22, 0, .66, aberto(O)) + ci(-42, 26, 7, C, 3.5) + ci(42, 26, 7, C, 3.5) + star5(-63, -50, 9, Y) + star5(63, -50, 9, Y) + star(-60, -18, 8) + star(61, -20, 8),
+});
+}
 let DEFS = '';
 { // moldura
   let raios = ''; for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, b = a + Math.PI / 20; raios += `M0 0L${(260 * Math.cos(a)).toFixed(1)} ${(260 * Math.sin(a)).toFixed(1)}L${(260 * Math.cos(b)).toFixed(1)} ${(260 * Math.sin(b)).toFixed(1)}Z`; }
@@ -111,8 +158,13 @@ const Q = { // metas: as mesmas de GOALS em functions/_conquistas.js
   critica: ['Crítico Literário', [1, 10, 50, 150], um('resenha escrita', 'resenhas escritas')],
   clube: ['Leitor de Clube', [1, 5, 15, 40], um('leitura de clube concluída', 'leituras de clube concluídas')], podio: ['Pódio', [1, 3, 10, 25], um('pódio em leitura de clube', 'pódios em leituras de clube')],
   anfitriao: ['Anfitrião', [1, 3, 10, 20], um('leitura do seu clube concluída por 4 pessoas ou mais', 'leituras dos seus clubes concluídas por 4 pessoas ou mais')],
+  paises: ['Passaporte Literário', [5, 15, 40, 90], um('país lido', 'países diferentes lidos')],
 };
+// Frase de cada grau.
+const FRASES = { paises: ['', 'O primeiro carimbo a gente não esquece', 'A mala já vive pronta', 'Cada livro leva para mais longe', 'Abriu o livro, saiu o mundo'] };
 const RARAS = { beta: ['Beta Tester', 'Testou o RetroBook antes de todo mundo'] };
+// Rara que se ganha lendo: aparece para todos, com o quanto falta.
+const MUNDO = { nome: 'Volta ao Mundo Completa', como: 'Leu autores dos 193 países da ONU', frase: 'O planeta inteiro virou seu fã', m: [193] };
 const SEC = { // nome, dica, como ganhou
   anonovo: ['Ano Novo, Livro Novo', 'Começou com o pé direito', 'Leu no dia 1º de janeiro'], fenix: ['Fênix', 'Todo fim tem volta', 'Voltou depois de 30 dias parado e leu 7 dias seguidos'],
   natal: ['Noite Feliz', 'Uma data especial', 'Leu no dia 25 de dezembro'], dose: ['Dose Dupla', 'Dois de uma vez', 'Terminou dois livros no mesmo dia'],
@@ -125,15 +177,16 @@ const iniciais = nome => { const w = String(nome || '').split(/[,;&]/)[0].match(
 function lista(d, visita) {
   const tem = new Map(d.items.map(i => [i.k, i])), ia = tem.get('autor'), autor = ia?.v > 1 ? ia.author : ''; // com um livro de cada, ainda não há autor preferido
   const q = Object.entries(Q).map(([k, [nome, m, f]]) => { const i = tem.get(k) || { g: 0, v: 0 };
-    return { k, art: k, tipo: 'q', g: i.g, v: i.v, m, tem: i.g > 0, ini: k === 'autor' ? iniciais(autor) : '', nome: k !== 'autor' ? nome : autor ? `Discípulo de ${autor}` : 'Discípulo de um autor', f: f || um(`livro ${autor ? `de ${autor}` : 'do mesmo autor'} lido`, `livros ${autor ? `de ${autor}` : 'do mesmo autor'} lidos`) }; });
+    return { k, art: k, tipo: 'q', frase: FRASES[k]?.[i.g], g: i.g, v: i.v, m, tem: i.g > 0, ini: k === 'autor' ? iniciais(autor) : '', nome: k !== 'autor' ? nome : autor ? `Discípulo de ${autor}` : 'Discípulo de um autor', f: f || um(`livro ${autor ? `de ${autor}` : 'do mesmo autor'} lido`, `livros ${autor ? `de ${autor}` : 'do mesmo autor'} lidos`) }; });
   const r = Object.entries(RARAS).map(([k, [nome, como]]) => ({ k, art: k, tipo: 'r', g: 5, nome, como, tem: tem.has(k) }));
+  const mu = tem.get('mundo'); if (mu) r.push({ ...MUNDO, k: 'mundo', art: 'mundo', tipo: 'm', g: 5, v: mu.v, f: Q.paises[2], tem: mu.g > 0 });
   const s = visita ? d.items.filter(i => SEC[i.k] || /^s\d+$/.test(i.k)).map(({ k }) => ({ k, tipo: 's', g: 6, tem: true, ...(SEC[k] ? { art: k, nome: SEC[k][0], como: SEC[k][2] } : { art: 'segredo', nome: 'Conquista secreta', oculta: true }) }))
     : Object.entries(SEC).map(([k, [nome, dica, como]]) => tem.has(k) ? { k, art: k, tipo: 's', g: 6, nome, como, tem: true } : { k, art: 'verso', tipo: 's', g: 6, nome: '???', dica, tem: false });
   return [...q, ...r, ...s].filter(a => a.tem || (!visita && a.tipo !== 'r'));
 }
-const cartas = a => !a.tem ? [['verso', 0]] : a.tipo === 'q' ? Array.from({ length: a.g }, (_, i) => [a.art, a.g - i, a.ini]) : [[a.art, a.g]];
+const cartas = a => !a.tem ? [['verso', 0]] : a.tipo === 'q' ? Array.from({ length: a.g }, (_, i) => [a.k === 'paises' ? `paises${a.g - i}` : a.art, a.g - i, a.ini]) : [[a.art, a.g]];
 // No perfil, no máximo 2 cartas: a mais recente na frente e a anterior atrás.
-const tile = (a, { barra = false, attr = '' } = {}) => { const prox = a.m?.[a.g];
+const tile = (a, { barra = false, attr = '' } = {}) => { const prox = a.m?.[a.tem ? a.g : 0];
   const sub = a.tipo === 's' && !a.tem ? a.dica : a.tem ? GR[a.g] : `${nf(a.v)} de ${nf(a.m[0])}`;
   return `<button type="button" class="rba-t${a.tem ? '' : ' is-off'}" data-rba="${a.k}" ${attr}><span class="rba-fan" data-n="${esc(JSON.stringify(cartas(a).slice(0, 2)))}"></span><b>${esc(a.nome)}</b><small>${esc(sub)}</small>${barra && prox ? `<span class="rba-bar" role="img" aria-label="${nf(a.v)} de ${nf(prox)}"><i style="width:${Math.min(100, a.v / prox * 100)}%"></i></span>` : ''}</button>`; };
 // Brilho na carta da frente das que a pessoa tem. Dentro da carta, para balançar junto (CSS em index.html).
@@ -167,7 +220,7 @@ function abrir(a, visita, naFila = false) {
     (n > 1 ? `<svg id="rba-rb" viewBox="0 0 340 84" style="width:${rw}px;height:${rh}px;margin-left:${-rw / 2}px;top:${cy + L.h * .5 - rh * .45}px;z-index:20;overflow:visible"><g fill="#131218" stroke="${FA[a.g]}" stroke-opacity=".55" stroke-width="1.2" stroke-linejoin="round"><path d="M60 24L4 20 18 41 6 64 60 66Z"/><path d="M280 24L336 20 322 41 334 64 280 66Z"/><path d="M34 56L60 66V54Z"/><path d="M306 56L280 66V54Z"/><path d="M34 9Q170 31 306 9V56Q170 80 34 56Z" fill="#1c1a21"/></g><path id="rba-rp" d="M40 39Q170 62 300 39" fill="none"/><text fill="#fbf0dd" font-family="Inter,sans-serif" font-weight="700" font-size="${fs}" text-anchor="middle"><textPath href="#rba-rp" startOffset="50%">${esc(a.nome)}</textPath></text></svg>` : '');
   const prox = a.m && a.m[a.g], falta = prox && `Próximo grau: ${GR[a.g + 1]}, com ${a.f(nf(prox))}`;
   const como = a.oculta ? 'O motivo é segredo.' : !a.tem ? (a.tipo === 's' ? a.dica : `Ganhe com ${a.f(nf(a.m[0]))}`) : a.como || a.f(nf(a.v));
-  $('tx').innerHTML = (n > 1 ? '' : `<h2>${esc(a.nome)}</h2>`) + `<div id="rba-gr">${a.tem ? GR[a.g] : a.tipo === 's' ? 'Secreta' : 'Ainda não ganhou'}</div><p>${como}</p>` + (a.oculta ? '<small>Continue lendo para descobrir como ganhar.</small>' : a.tem && falta && !visita ? `<small>${falta}</small>` : '') + (a.tem && !visita ? '<button id="rba-sh">Compartilhar conquista</button>' : '');
+  $('tx').innerHTML = (n > 1 ? '' : `<h2>${esc(a.nome)}</h2>`) + `<div id="rba-gr">${a.tem ? GR[a.g] : a.tipo === 's' ? 'Secreta' : 'Ainda não ganhou'}</div>${a.tem && a.frase ? `<p class="rba-fr">${a.frase}</p>` : ''}<p>${como}</p>` + (a.oculta ? '<small>Continue lendo para descobrir como ganhar.</small>' : a.tem && falta && !visita ? `<small>${falta}</small>` : '') + (a.tem && !visita ? '<button id="rba-sh">Compartilhar conquista</button>' : '');
   if (naFila) { $('tx').insertAdjacentHTML('beforeend', '<button class="rba-go" id="rba-co">Continuar</button>'); $('co').onclick = () => { S.segue = true; fechar(); }; }
   if ($('sh')) $('sh').onclick = () => compartilhar(() => story(a, como), 'conquista', a.tipo === 's' ? 'Story: Conquista secreta' : `Story: ${a.nome}, ${GR[a.g]}. ${como}`);
   $('tx').style.top = cy + L.h / 2 + (n > 1 ? rh * .55 + 26 : 34) + 'px';
@@ -245,7 +298,9 @@ async function story(a, como) {
   const linhas = (txt, max) => { txt = globalThis.rbT ? rbT(txt) : txt; const o = ['']; for (const p of txt.split(' ')) { const t = (o.at(-1) + ' ' + p).trim(); if (o.at(-1) && x.measureText(t).width > max) o.push(p); else o[o.length - 1] = t; } return o; };
   let y = 1346; x.font = '800 82px Inter'; for (const l of linhas(s.nome, 900)) { x.fillText(l, W / 2, y); y += 92; }
   x.font = '700 38px Inter'; const gw = x.measureText(GR[a.g]).width + 76; y -= 32; x.strokeStyle = x.fillStyle = cor; x.lineWidth = 3; x.beginPath(); x.roundRect(W / 2 - gw / 2, y, gw, 70, 35); x.stroke(); x.fillText(GR[a.g], W / 2, y + 48);
-  y += 132; x.fillStyle = '#fbf0dd'; x.font = '600 44px Inter'; for (const l of linhas(motivo, 860)) { x.fillText(l, W / 2, y); y += 58; }
+  y += 132; x.fillStyle = '#fbf0dd'; x.font = '600 44px Inter'; const texto = [a.frase, motivo].filter(Boolean).map(t => linhas(t, 860));
+  if (y + 58 * texto.flat().length > 1720) texto.shift(); // nome em duas linhas: a frase sai para não encostar na marca
+  for (const l of texto.flat()) { x.fillText(l, W / 2, y); y += 58; }
   marca(x, W / 2, 1758, '#fbf0dd', '#E08A62');
   return new Promise(ok => c.toBlob(ok, 'image/png'));
 }
@@ -304,7 +359,10 @@ const proxima = () => fila.shift()?.();
 // ---------- Dados ----------
 let minhas = null, delas = { handle: null, d: null }, timer = 0, pedindo = false, redesenho = null, quieto = false;
 const VAZIO = { level: 1, xp: 0, from: 0, to: 320, items: [], picks: [] };
-const pegar = q => fetch(`/api/achievements${q}`, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => d && !d.off ? d : null).catch(() => null);
+const pegar = (q, op) => fetch(`/api/achievements${q}`, { credentials: 'same-origin', ...op }).then(r => r.ok ? r.json() : null).then(d => d && !d.off ? d : null).catch(() => null);
+// As suas: junto vai o país dos autores que não estão no nosso catálogo, já achado pelo Mapa de leituras neste aparelho (rb_author_country, app-2.js).
+const pegarMinhas = () => { let c = []; try { c = Object.entries(JSON.parse(localStorage.getItem('rb_author_country') || '{}')).filter(x => x[1]).slice(-2000); } catch {}
+  return c.length ? pegar('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ countries: Object.fromEntries(c) }) }) : pegar(''); };
 const gravar = body => fetch('/api/achievements', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const ocupada = () => document.querySelector('dialog[open]') || document.body.classList.contains('is-splashing');
 const redesenha = () => { quieto = true; try { redesenho?.(); } finally { quieto = false; } };
@@ -317,7 +375,7 @@ const mostrar = d => { clearTimeout(espera); if (ocupada() || pedindo) return es
 // Depois de cada mudança no perfil, confere se há novidade. Espera fecharem as janelas abertas (livro concluído, sequência...) para nunca cobrir uma com outra.
 const conferir = (ms = 1200) => { clearTimeout(timer); timer = setTimeout(() => document.querySelector('dialog[open]') || pedindo ? conferir(700) : carregar(), ms); };
 async function carregar() {
-  pedindo = true; const d = await pegar(''); pedindo = false; if (!d) return;
+  pedindo = true; const d = await pegarMinhas(); pedindo = false; if (!d) return;
   const mudou = JSON.stringify({ ...d, news: 0, up: 0 }) !== JSON.stringify({ ...minhas, news: 0, up: 0 }); minhas = d; guardar(); if (mudou) redesenha();
   if (!d.news.length && !d.up) return;
   mostrar(d);
@@ -352,7 +410,7 @@ function explicar() {
     <p class="rba-xe"><b>Exemplo:</b> um livro de 300 páginas dá 600 + 100 = <b>700 XP</b>, em vez de 350.</p>
     <p>No fim da leitura, o pódio do ranking do clube ganha ainda mais em cima desse XP: 25% para o 1º lugar, 15% para o 2º e 10% para o 3º. Vale a partir de 4 participantes.</p>
     <p>Não concluiu a tempo? Quando a leitura do clube acaba, as páginas que você leu nela contam como XP normal, sem dobrar. Dias de leitura, resenha e conquistas não dobram, e o mesmo livro em dois clubes dobra uma vez só.</p>
-    <h4>Conquistas também dão XP</h4>${linhas([['Bronze', '', 25], ['Prata', '', 75], ['Ouro', '', 200], ['Diamante', '', 500], ['Secreta', '', 150]])}
+    <h4>Conquistas também dão XP</h4>${linhas([['Bronze', '', 25], ['Prata', '', 75], ['Ouro', '', 200], ['Diamante', '', 500], ['Secreta', '', 150], ['Volta ao Mundo Completa', '', 1000]])}
     <p>Cada grau soma com o anterior: quem chega ao Ouro ganhou 25 + 75 + 200 = 300 XP. As insígnias de edição limitada, como a Beta Tester, não dão XP.</p>
     <h4>Os níveis</h4><p>São 50 níveis, e cada um pede um pouco mais que o anterior. No caminho, seu título muda:</p>
     <ol>${[...TITULOS].reverse().map(([m, t]) => `<li${m === atual ? ' aria-current="true"' : ''}><span>${t}${m === atual ? '<small>Você está aqui</small>' : ''}</span><small>${m ? `Nível ${m}, ${nf(xpDe(m))} XP` : 'Nível 1'}</small></li>`).join('')}</ol>
@@ -364,6 +422,7 @@ function explicar() {
 
 const LAPIS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
 window.rbAwards = {
+  check: () => conferir(300), // o Mapa de leituras achou país novo
   // Perfil de outra pessoa: vem junto com a estante e as resenhas, para o perfil já abrir completo.
   load: handle => pegar(`?handle=${encodeURIComponent(handle)}`).then(d => () => { delas = { handle, d: d || VAZIO }; }),
   // Selo "Nv 14" no avatar.
@@ -372,11 +431,11 @@ window.rbAwards = {
   highlights: handle => { const d = dados(handle); if (!d?.picks.length) return ''; const l = lista(d, !!handle), p = d.picks.map(k => l.find(a => a.k === k)).filter(Boolean);
     return `<section class="rbp-card rba rba-hl" data-rba-box><div class="rba-head"><h3>Destaques</h3>${handle ? '' : `<button type="button" class="rba-pen" data-rba-pick aria-label="Escolher destaques">${LAPIS}</button>`}</div><div class="rba-grid">${p.map(a => tile(a)).join('')}</div></section>`; },
   panel: (handle, nome) => { const d = dados(handle); if (!d) return '<section class="rbp-card"><p class="rbp-sub" role="status">Carregando as conquistas…</p></section>';
-    const l = lista(d, !!handle), de = t => l.filter(a => a.tipo === t), q = de('q'), r = de('r'), s = de('s'), n = x => x.filter(a => a.tem).length, op = { barra: !handle };
+    const l = lista(d, !!handle), de = t => l.filter(a => a.tipo === t), q = de('q'), r = de('r'), m = de('m'), s = de('s'), n = x => x.filter(a => a.tem).length, op = { barra: !handle };
     const caixa = (h, x) => x.length ? `<section class="rbp-card rba" data-rba-box><h3>${h}</h3><div class="rba-grid">${x.map(a => tile(a, op)).join('')}</div></section>` : '';
     const nivel = `<section class="rbp-card rba-lv"><h3>Nível ${d.level}, ${titulo(d.level)}</h3>${handle ? '' : d.level < 50 ? `<div class="rbp-bar"><i style="width:${Math.max(0, Math.min(100, (d.xp - d.from) / (d.to - d.from) * 100))}%"></i></div><p class="rbp-sub">${nf(d.xp)} de ${nf(d.to)} XP. Faltam ${nf(d.to - d.xp)} para o nível ${d.level + 1}.</p>` : `<p class="rbp-sub">${nf(d.xp)} XP. Você chegou ao nível mais alto.</p>`}${handle ? '' : '<button type="button" class="rba-xpq" data-rba-xp>Como funciona o XP?</button>'}</section>`;
     if (handle && !l.length) return nivel + `<section class="rbp-card"><p class="rbp-sub">${nome} ainda não ganhou conquistas.</p></section>`;
-    return nivel + caixa(handle ? `${n(q)} ${n(q) === 1 ? 'conquista' : 'conquistas'}` : `${n(q)} de ${q.length} conquistas`, q) + caixa('Edição limitada', r) + caixa(handle ? `${s.length} ${s.length === 1 ? 'secreta' : 'secretas'}` : `${n(s)} de ${s.length} secretas`, s); },
+    return nivel + caixa(handle ? `${n(q)} ${n(q) === 1 ? 'conquista' : 'conquistas'}` : `${n(q)} de ${q.length} conquistas`, q) + caixa('Rara', m) + caixa('Edição limitada', r) + caixa(handle ? `${s.length} ${s.length === 1 ? 'secreta' : 'secretas'}` : `${n(s)} de ${s.length} secretas`, s); },
   // Chamado no fim de cada desenho do perfil. handle: perfil de outra pessoa, ou null no seu.
   mount(box, handle, desenha) {
     redesenho = desenha; defs(); ajustar(box);
