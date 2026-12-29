@@ -120,12 +120,16 @@ const level = (q, b) => {
   const by = b.author.split(/, | e /), n = fit(q, [b.title], [], by, []), ask = words(q);
   return n === 3 && plain(b.title) !== ask.join(' ') && !by.some(a => same(words(a), ask)) ? 2 : n;
 };
+// Edição especial de um livro: na busca comum, a normal vem no lugar dela.
+const SPECIAL = /\bedicao\b.*\b(colecionador|luxo|especial|comemorativa|ilustrada|limitada)\b|\bcapa dura\b/;
+const special = b => SPECIAL.test(b.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
 async function ours(env, q, many, all, origin) {
   const code = q.replace(/[-\s]/g, '');
   if (/^(97[89])?\d{9}[\dX]$/i.test(code)) { const b = (await byIsbn(env, [code], origin)).get(isbn13(code)); return { books: b ? [b] : [], exact: 1, done: !!b }; }
   const seen = new Set(), rows = (await byName(env, q, origin)).map(b => ({ b, n: level(q, b) })).filter(x => x.n > 1)
-    .sort((x, y) => y.n - x.n || !!y.b.coverUrl - !!x.b.coverUrl || (y.n > 2 ? y.b.year.localeCompare(x.b.year) : 0)); // edição mais nova antes, só entre títulos iguais
-  const books = rows.filter(({ b }) => { const k = idOf(b) + (all ? `|${b.pages}|${b.publisher}` : ''); return !seen.has(k) && seen.add(k); }).slice(0, 12).map(x => x.b);
+    .sort((x, y) => y.n - x.n || !!y.b.coverUrl - !!x.b.coverUrl || special(x.b) - special(y.b) || (y.n > 2 ? y.b.year.localeCompare(x.b.year) : 0)); // edição mais nova antes, só entre títulos iguais
+  // Trocar edição (all): cada ISBN é uma edição, mesmo com as mesmas páginas e editora.
+  const books = rows.filter(({ b }) => { const k = idOf(b) + (all ? `|${b.isbn13 || `${b.pages}|${b.publisher}`}` : ''); return !seen.has(k) && seen.add(k); }).slice(0, 12).map(x => x.b);
   return { books, exact: books.filter(b => rows.some(x => x.b === b && x.n > 2)).length, done: many && rows[0]?.n === 4 && !!books[0].isbn13 };
 }
 // Os nossos de nome exato na frente; depois a ordem do Hardcover, trocando pelo nosso o livro que também temos; no fim, os nossos que só citam a busca ("Harry Potter: o livro de receitas").
