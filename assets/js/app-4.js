@@ -442,6 +442,7 @@
       quote: `${who} repostou com comentário: <q>${esc(snip(n.text))}</q>`, comment: `${who} comentou: <q>${esc(snip(n.text))}</q>`,
       mention: `${who} mencionou você em um comentário: <q>${esc(snip(n.text, 40))}</q>`, reply: `${who} respondeu seu comentário: <q>${esc(snip(n.text, 40))}</q>`, comment_quote: `${who} repostou seu comentário: <q>${esc(snip(n.text, 40))}</q>`,
       comment_like: `${who} curtiu seu comentário <q>${esc(snip(n.text, 50))}</q>`,
+      contact: `${who} mandou uma mensagem pelo Contato: <q>${esc(snip(n.text))}</q>`,
       club_ask: `${who} pediu para entrar no clube <b>${esc(n.clubName)}</b>`, club_in: `Seu pedido foi aceito: você está no clube ${who}`, club_poll: `${who} abriu uma enquete para escolher a próxima leitura`,
       club_reading: `${who} começou a ler ${what}`, club_place: `Você ficou em <b>${n.place}º lugar</b> na leitura de ${what} no ${who} e ganhou ${[0, 25, 15, 10][n.place]}% de XP a mais`, club_end: `${who}: a leitura de ${what} ${n.end && endsIn(n.end)}` }[n.type] || who;
   }
@@ -479,7 +480,7 @@
       return;
     }
     if (e.target.closest('.rbf-ask-acts')) return;
-    if (n.club && n.type !== 'club_ask') window.rbOpenClub(n.club); else if (n.open) openPost(n.open, n.cid); else openUser(n.handle, n);
+    if (n.club && n.type !== 'club_ask') window.rbOpenClub(n.club); else if (n.open) openPost(n.open, n.cid); else if (n.handle) openUser(n.handle, n);
   });
 
   // ---------- Notificação no celular (Web Push; servidor em functions/_push.js, texto montado no sw.js) ----------

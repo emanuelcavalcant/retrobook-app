@@ -1667,7 +1667,7 @@
       </div>
       ${me ? `<div class="rbp-set-panel" data-panel="account" hidden>
       <div class="rbp-form-sec"><h4>Perfil</h4><div class="rbp-row-btns">
-        <button type="button" data-act="edit">Editar perfil, @usuário e capa</button><button type="button" data-act="tour">Ver os primeiros passos</button><button type="button" data-act="where">Onde fica cada coisa</button></div></div>
+        <button type="button" data-act="edit">Editar perfil, @usuário e capa</button><button type="button" data-act="tour">Ver os primeiros passos</button><button type="button" data-act="where">Onde fica cada coisa</button><button type="button" data-act="contact">Contato</button></div></div>
       <div class="rbp-form-sec"><h4>Privacidade do perfil</h4>
         <fieldset class="rbp-seg is-two"><legend style="position:absolute;left:-9999px">Privacidade do perfil</legend>
           ${[['0', 'Público'], ['1', 'Privado']].map(([v, t]) => `<label><input type="radio" name="priv" value="${v}" ${me.private === (v === '1') ? 'checked' : ''}>${t}</label>`).join('')}
@@ -1714,6 +1714,7 @@
         if (act === 'edit') { d.close(); openEditProfile(); }
         if (act === 'tour') { d.close(); window.rbTour?.open(); }
         if (act === 'where') { d.close(); window.rbTour?.where(); }
+        if (act === 'contact') { d.close(); window.rbContact?.(); }
         if (act === 'logout') { d.close(); logout(); }
         if (act === 'import') { d.close(); importCsv(); }
         if (act === 'export') exportCsv();

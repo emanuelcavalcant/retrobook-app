@@ -1,4 +1,5 @@
-import { currentUser, json, NOT_BLOCKED, CAN_SEE } from '../_auth.js';
+import { currentUser, json, NOT_BLOCKED, CAN_SEE, CREATOR_ID } from '../_auth.js';
+import { noContact } from './contact.js';
 import { finishedIn, sameBook } from '../_conquistas.js';
 import { clubReads } from './achievements.js';
 import { settleOf } from '../_placar.js';
@@ -65,9 +66,11 @@ export async function onRequestGet({ request, env }) {
      FROM (${from}) e JOIN users u ON u.id = e.actor LEFT JOIN posts p ON p.id = e.post
      WHERE ${NOT_BLOCKED('e.actor')} ${also} ORDER BY e.at DESC LIMIT 60`
   ).bind(user.id);
+  // Mensagens do Contato: só para quem criou o site. Leem-se no painel.
+  const contact = user.id === CREATOR_ID ? (await DB.prepare(`SELECT 'contact' AS type, m.created_at AS at, m.body AS text, u.handle, COALESCE(u.display_name, u.name) AS name, ${AV} AS avatar FROM contact_messages m JOIN users u ON u.id = m.user_id ORDER BY m.id DESC LIMIT 20`).all().catch(noContact)).results : [];
   const [club, [{ results: [me] }, { results: asks }, { results: events }, { results: talks }]] = await Promise.all([clubNotes(DB, env, user.id), DB.batch([DB.prepare('SELECT notif_seen_at AS t FROM users WHERE id = ?').bind(user.id), asksQ, list(EVENTS), list(TALKS, `AND ${NOT_BLOCKED('p.user_id')} AND ${CAN_SEE('p.user_id')}`)])]);
   const seen = me?.t || 0;
-  const results = [...asks, ...club.asks, ...[...events, ...talks, ...club.events].sort((a, b) => b.at - a.at).slice(0, 60)];
+  const results = [...asks, ...club.asks, ...[...events, ...talks, ...club.events, ...contact].sort((a, b) => b.at - a.at).slice(0, 60)];
   return json({ items: results.map(r => ({ ...r, unread: r.at > seen })), unread: results.filter(r => r.at > seen).length });
 }
 

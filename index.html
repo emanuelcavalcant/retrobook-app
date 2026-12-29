@@ -3019,6 +3019,15 @@
     @media (max-width: 960px) and (max-height: 780px) { .mn-meta .mt-roda { zoom: .8; } } @media (max-width: 960px) and (max-height: 620px) { .mn-meta .mt-roda { zoom: .66; } .mn-meta small { margin-top: 2px; } }
     @media (min-width: 961px) { #viewMenu .mn:has(.mn-meta:not([hidden])) { row-gap: 14px; } #viewMenu .mn:has(.mn-meta:not([hidden])) .mn-livro { grid-row: span 2; min-height: calc(var(--a) * .53 + 137px); } #viewMenu .mn:has(.mn-meta:not([hidden])) .mn-estudio { position: relative; top: 0; } .mn-meta { min-height: 130px; padding: 20px 28px; border-radius: 40px; } .mn-meta strong { font-size: 1.75rem; } .mn-meta small { font-size: 15px; } #viewGoals { padding-top: 30px; } #goalsRoot { gap: 18px; } }
     @media (prefers-reduced-motion: reduce) { .mt-anos::before, .mt-chave input, .mt-chave input::after { transition: none; } }
+    /* Contato (app-14.js): no celular o botão fica no alto do Menu, porque os cartões já ocupam a tela toda; no computador, embaixo deles. */
+    .ct-bt { display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    @media (max-width: 960px) { body.is-member[data-view="menu"] .topbar-actions .ct-bt { display: inline-flex; } } @media (min-width: 961px) { .mn > .ct-bt { display: inline-flex; grid-column: 1 / -1; justify-self: end; padding: 0 20px; } }
+    .rbp-dialog form.ct { display: grid; gap: 14px; padding: 20px; } .ct > * { min-width: 0; } .ct .rbp-seg { border-radius: 99px; } .ct .rbp-seg label { border-radius: 99px; } html[data-theme] .ct .rbp-seg label:has(input:checked) { background: var(--c); color: var(--t); box-shadow: none; }
+    .ct textarea { width: 100%; box-sizing: border-box; min-height: 132px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; } .ct textarea::placeholder { color: var(--muted); opacity: 1; } .ct textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .ct-fotos { display: flex; flex-wrap: wrap; gap: 10px; } .ct-fotos span { position: relative; } .ct-fotos img { display: block; width: 76px; height: 96px; border-radius: 14px; object-fit: cover; border: 1px solid var(--border); } .ct-fotos button { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #0E0B0A; color: #fff; cursor: pointer; } .ct-fotos button::after { content: ""; position: absolute; inset: -6px; } .ct-fotos button svg { width: 15px; height: 15px; }
+    .ct-mais { position: relative; flex: 1 1 130px; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 0 14px; border: 1.5px dashed var(--border-strong); border-radius: 18px; color: var(--text); font-size: 15px; cursor: pointer; } .ct-mais b { font-weight: 600; } .ct-mais input { position: absolute; inset: 0; opacity: 0; pointer-events: none; } .ct-mais:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .ct-mail span { display: block; margin: 0 0 6px 4px; font-size: 14px; font-weight: 600; } .ct-mail input { width: 100%; box-sizing: border-box; min-height: 50px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; } .ct-mail input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .ct-nota { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; } .ct-nota b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
     /* Primeiros passos (app-13.js): cartão com uma cena curta por aba; a setinha aponta para a aba na barra. */
     .pp { --c: var(--accent-base, #EA580C); --t: #fff; } :root:is([data-accent="lilas"], [data-accent="ambar"]) .pp { --t: #1C1A17; }
     html.pp-on { overflow: hidden; } html.pp-on .mobile-tabbar { transform: none !important; }
@@ -3264,6 +3273,7 @@
       </div>
 
       <div class="topbar-actions">
+        <button type="button" class="ct-bt" data-contato><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Contato</button>
         <button type="button" class="topbar-project-chip hidden" id="topbarProjectChip" title="Voltar ao Estúdio ativo">
           <span>●</span>
           <span id="topbarProjectLabel">Estúdio ativo</span>
@@ -3375,6 +3385,7 @@
             </div></div></div>
           </div>
           </div>
+          <button type="button" class="ct-bt" data-contato><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Contato</button>
         </div>
       </section>
 
@@ -4120,5 +4131,6 @@
 <script defer src="/assets/js/app-11.js"></script>
 <script defer src="/assets/js/app-12.js"></script>
 <script defer src="/assets/js/app-13.js"></script>
+<script defer src="/assets/js/app-14.js"></script>
 </body>
 </html>
