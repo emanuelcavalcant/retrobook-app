@@ -34,6 +34,11 @@ test('busca: exatos nossos primeiro, depois o Hardcover, no fim os que só citam
   const { lists } = await get('q=9788535914849&q=dom+casmurro+machado+de+assis', env);
   assert.equal(globalThis.fetch.mock.callCount(), n, 'já temos: não gasta consulta do Hardcover'); assert.equal(lists[0][0].coverUrl, 'https://x/api/capa?c=cia%2Fb.webp'); assert.equal(lists[1][0].publisher, 'Companhia das Letras');
 });
+test('capa por link: vai o próprio link, sem passar pelo nosso endereço', async () => {
+  db.exec("UPDATE books SET cover = 'https://loja/x.webp?v=1' WHERE id = 1");
+  assert.equal((await get('q=9788532511010')).books[0].coverUrl, 'https://loja/x.webp?v=1');
+  db.exec("UPDATE books SET cover = 'rocco/a.webp' WHERE id = 1");
+});
 test('Hardcover fora do ar ou sem token: os nossos continuam aparecendo', async t => {
   const casos = [async () => { throw new TypeError('rede'); }, async () => new Response('x', { status: 500 })];
   for (const f of casos) { t.mock.method(globalThis, 'fetch', f); const d = await get('q=dom+casmurro', { CATALOG, HARDCOVER_TOKEN: 't' }); assert.equal(d.books[0].title, 'Dom Casmurro'); assert.equal(d.error, 'hardcover'); }

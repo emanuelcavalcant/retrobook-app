@@ -31,7 +31,7 @@ const mainGenre = list => list.find(g => !LOOSE.has(g)) || list[0] || '';
 const shape = (r, origin) => {
   const genres = r.genres.split('|').filter(Boolean);
   return { title: r.title, author: r.author || 'Autor Desconhecido', pages: r.pages, genre: mainGenre(genres), genres, year: r.year, publisher: r.publisher, isbn13: r.isbn || '', isbn10: '', isbns: r.isbn ? [r.isbn] : [],
-    coverUrl: r.cover ? `${origin.startsWith('https:') ? origin : ''}/api/capa?c=${encodeURIComponent(r.cover)}` : '', source: 'RetroBook' };
+    coverUrl: r.cover?.startsWith('https://') ? r.cover : r.cover ? `${origin.startsWith('https:') ? origin : ''}/api/capa?c=${encodeURIComponent(r.cover)}` : '', source: 'RetroBook' };
 };
 const all = async (env, sql, ...args) => {
   if (!env.CATALOG) return [];
