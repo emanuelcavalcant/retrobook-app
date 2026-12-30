@@ -183,7 +183,7 @@
     occasion: 'annual', singleFormat: 'story', oursFormat: 'story', selectedYear: null, selectedMonth: null, selectedBookKey: null,
     readerName: '', activeIndex: 0, templatePicked: false, suggestedFor: -1, activeSpecialKey: null, showStats: true, showStars: true, stats: null
   };
-  const demoLanding = { booksAll: [], demoMonth: 9, demoSingleKey: '', statsByOccasion: { annual: null, monthly: null, single: null }, showcaseFilter: 'annual', homeFanMode: 'mix' };
+  const demoLanding = { booksAll: [], demoMonth: 9, demoSingleKey: '', statsByOccasion: { annual: null, monthly: null, single: null }, showcaseFilter: 'annual' };
 
   const VIEW_META = {
     feed: { title: 'Feed', sub: 'O que os leitores estão lendo' },
@@ -207,7 +207,6 @@
   const scrollProgressFill = document.getElementById('scrollProgressFill');
   const appSidebar = document.getElementById('appSidebar');
   const sidebarBrandBtn = document.getElementById('sidebarBrandBtn');
-  const sidebarCreateBtn = document.getElementById('sidebarCreateBtn');
   const sidebarStudioBadge = document.getElementById('sidebarStudioBadge');
   const sidebarApkBtn = document.getElementById('sidebarApkBtn');
 
@@ -217,7 +216,6 @@
   const topbarSubtitle = document.getElementById('topbarSubtitle');
   const topbarProjectChip = document.getElementById('topbarProjectChip');
   const topbarProjectLabel = document.getElementById('topbarProjectLabel');
-  const topbarOpenStudioBtn = document.getElementById('topbarOpenStudioBtn');
   const topbarApkBtn = document.getElementById('topbarApkBtn');
 
   const mobileTabBar = document.getElementById('mobileTabBar');
@@ -236,25 +234,15 @@
     sobre: document.getElementById('viewSobre')
   };
 
-  const gfStoryRoot = document.getElementById('gfStoryRoot');
   const studioEmptyState = document.getElementById('studioEmptyState');
   const emptyOpenStudioBtn = document.getElementById('emptyOpenStudioBtn');
   const studioGrid = document.getElementById('studioGrid');
 
-  const launchMaratonaBtn = document.getElementById('launchMaratonaBtn');
-  const launchGenericBtn = document.getElementById('launchGenericBtn');
-  const launchSingleBtn = document.getElementById('launchSingleBtn');
-  const homeGoGalleryBtn = document.getElementById('homeGoGalleryBtn');
-  const homeGoLuckyBtn = document.getElementById('homeGoLuckyBtn');
-  const homeStickerPreview0 = document.getElementById('homeStickerPreview0');
-  const homeStickerPreview1 = document.getElementById('homeStickerPreview1');
-  const homeFanModePills = document.getElementById('homeFanModePills');
 
   const copyInstaBtn = document.getElementById('copyInstaBtn');
   const downloadApkBtn = document.getElementById('downloadApkBtn');
   const apkVersionTag = document.getElementById('apkVersionTag');
   const apkDownloadFeedback = document.getElementById('apkDownloadFeedback');
-  const heroApkBtn = document.getElementById('heroApkBtn');
   const studioUploadModal = document.getElementById('studioUploadModal');
   const studioModalBody = document.getElementById('studioModalBody');
   const closeStudioModalBtn = document.getElementById('closeStudioModalBtn');
@@ -469,7 +457,7 @@
     if (['feed', 'menu', 'goals', 'focus', 'club'].includes(viewKey) && !document.body.classList.contains('is-member')) viewKey = 'home';
     if (!viewEls[viewKey]) viewKey = 'home';
     state.activeView = viewKey;
-    if (viewKey === 'home' || toGallery) ensureLandingDemos();
+    if (toGallery) ensureLandingDemos();
 
     Object.entries(viewEls).forEach(([k, el]) => {
       if (el) el.classList.toggle('hidden', k !== viewKey);
@@ -495,13 +483,6 @@
 
     refreshStudioProjectUI();
 
-    if (viewKey === 'home' && window.__rbResizeGf) {
-      requestAnimationFrame(() => {
-        window.__rbResizeGf();
-        if (typeof renderIntroFanCanvases === 'function') renderIntroFanCanvases();
-        if (typeof renderHomeStickerCanvases === 'function') renderHomeStickerCanvases();
-      });
-    }
     if (viewKey === 'studio' && state.stats) {
       requestAnimationFrame(() => {
         if (typeof renderAllThumbnails === 'function') renderAllThumbnails();
@@ -579,19 +560,7 @@
   if (topbarBrandBtn) topbarBrandBtn.addEventListener('click', (e) => { e.preventDefault(); switchAppView(startView()); });
   if (topbarProjectChip) topbarProjectChip.addEventListener('click', () => switchAppView('studio'));
 
-  if (launchMaratonaBtn) launchMaratonaBtn.addEventListener('click', () => openStudioUploadModal('maratona'));
-  if (launchGenericBtn) launchGenericBtn.addEventListener('click', () => openStudioUploadModal('generic'));
-  if (launchSingleBtn) launchSingleBtn.addEventListener('click', () => openStudioUploadModal('single-search'));
-  if (homeGoGalleryBtn) homeGoGalleryBtn.addEventListener('click', () => switchAppView('gallery'));
-  if (homeGoLuckyBtn) homeGoLuckyBtn.addEventListener('click', () => switchAppView('lucky'));
-  if (homeStickerPreview0) {
-    homeStickerPreview0.addEventListener('click', () => openTemplatePreviewModal('sticker', 0));
-    homeStickerPreview0.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTemplatePreviewModal('sticker', 0); } });
-  }
-  if (homeStickerPreview1) {
-    homeStickerPreview1.addEventListener('click', () => openTemplatePreviewModal('sticker', 7));
-    homeStickerPreview1.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTemplatePreviewModal('sticker', 7); } });
-  }
+  document.querySelectorAll('.rbs-src[data-src], #viewHome [data-src]').forEach(b => b.addEventListener('click', () => openStudioUploadModal(b.dataset.src)));
   if (emptyOpenStudioBtn) emptyOpenStudioBtn.addEventListener('click', () => openStudioUploadModal());
   document.querySelectorAll('.rbs-acc').forEach(b => b.addEventListener('click', () => loadAccountInStudio(b.dataset.acc)));
 
@@ -610,7 +579,7 @@
     });
   }
 
-  [downloadApkBtn, heroApkBtn, topbarApkBtn, sidebarApkBtn].forEach(el => {
+  [downloadApkBtn, topbarApkBtn, sidebarApkBtn].forEach(el => {
     if (!el) return;
     el.href = APK_CONFIG.url;
     el.download = APK_CONFIG.filename;
@@ -628,14 +597,6 @@
       setTimeout(() => apkDownloadFeedback.classList.add('hidden'), 4500);
     });
   }
-  if (heroApkBtn) {
-    heroApkBtn.addEventListener('click', (e) => {
-      if (!APK_CONFIG.url || APK_CONFIG.url.includes('SEU-USUARIO') || APK_CONFIG.url.includes('SEU-REPOSITORIO')) { e.preventDefault(); return; }
-      const labelSpan = heroApkBtn.querySelector('span');
-      if (labelSpan) { labelSpan.textContent = 'Baixando APK...'; setTimeout(() => { labelSpan.textContent = 'Baixar APK'; }, 2800); }
-    });
-  }
-
   let savedModalScrollY = null;
   // Importar pelo Perfil: só traz as leituras (perfil e estatísticas). Os modelos só são montados quando a pessoa cria no Estúdio.
   let importToProfile = false;
@@ -668,8 +629,15 @@
     } else { savedModalScrollY = null; scheduleScrollSync(); }
   }
   if (heroOpenStudioBtn) heroOpenStudioBtn.addEventListener('click', () => openStudioUploadModal());
-  if (sidebarCreateBtn) sidebarCreateBtn.addEventListener('click', () => openStudioUploadModal());
-  if (topbarOpenStudioBtn) topbarOpenStudioBtn.addEventListener('click', () => openStudioUploadModal());
+  document.querySelectorAll('[data-entrar]').forEach(b => b.addEventListener('click', () => document.querySelector('.app-nav-item[data-view="about"]').click())); // o app-2 cuida desse botão
+  // Entrada: curtir e seguir das postagens de exemplo só mudam na tela, e o relógio do Foco anda enquanto ela está aberta.
+  viewEls.home.addEventListener('click', e => {
+    const like = e.target.closest('[data-curte]'), follow = e.target.closest('[data-segue]');
+    if (like) { const on = like.getAttribute('aria-pressed') !== 'true', n = like.querySelector('span'); like.setAttribute('aria-pressed', on); n.textContent = Number(n.textContent) + (on ? 1 : -1); }
+    if (follow) follow.textContent = follow.classList.toggle('is-on') ? 'Seguindo' : 'Seguir';
+  });
+  let enSeg = 1450;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (state.activeView !== 'home' || document.hidden) return; enSeg++; document.getElementById('enRelogio').textContent = [enSeg / 60 | 0, enSeg % 60].map(n => String(n).padStart(2, '0')).join(':'); }, 1000);
   if (closeStudioModalBtn) closeStudioModalBtn.addEventListener('click', () => closeStudioUploadModal(true));
   if (studioUploadModal) studioUploadModal.addEventListener('click', (e) => { if (e.target === studioUploadModal) closeStudioUploadModal(true); });
 
@@ -1890,8 +1858,6 @@ function getTodayFormatted() {
     const promise = loadCorsImage(url).then((img) => {
       state.specialArtCache.set(url, { img, promise: null });
       if (img) {
-        if (typeof renderIntroFanCanvases === 'function') renderIntroFanCanvases();
-        if (typeof renderHomeStickerCanvases === 'function') renderHomeStickerCanvases();
         if (typeof renderRealShowcaseCanvases === 'function' && (demoLanding.showcaseFilter === 'special' || demoLanding.showcaseFilter === 'sticker' || demoLanding.showcaseFilter === 'all')) {
           renderRealShowcaseCanvases();
         }
@@ -6748,24 +6714,11 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     return `<svg viewBox="0 0 10 10" shape-rendering="crispEdges">${rects}</svg>`;
   }
 
-  const GF_FAN_PRESETS = {
-    mix: [
-      { occ: 'annual', idx: 0 }, { occ: 'annual', idx: 1 }, { occ: 'annual', idx: 2 },
-      { occ: 'special', idx: 1 }, { occ: 'annual', idx: 7 }, { occ: 'special', idx: 2 },
-      { occ: 'single', idx: 1 }, { occ: 'special', idx: 0 }
-    ],
-    annual: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ occ: 'annual', idx: i })),
-    monthly: [0, 1, 2, 3, 4, 5, 6, 8].map(i => ({ occ: 'monthly', idx: i })),
-    single: [0, 1, 2, 3, 4, 0, 1, 2].map(i => ({ occ: 'single', idx: i })),
-    special: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ occ: 'special', idx: i }))
-  };
-  const STRIP_SLOT = [0, 1, 2, 3, -3, -2, -1, -4];
   const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
   const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
   const easeBack = (t) => { const c = 1.4, x = clamp(t) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
   const put = (el, prop, v) => { if (!el.__gf) el.__gf = {}; if (el.__gf[prop] === v) return; el.__gf[prop] = v; el.style.setProperty(prop, v); };
-  function wrapSlot(start, off) { return ((((start - off + 4) % 8) + 8) % 8) - 4; }
 
   function runSplashIntro() {
     const chars = Array.from('RetroBook');
@@ -6811,7 +6764,6 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
       document.body.classList.remove('is-splashing');
       setTimeout(() => {
         rbSplash.classList.add('hidden');
-        if (window.__rbResizeGf) window.__rbResizeGf();
       }, 380);
     };
 
@@ -6849,129 +6801,6 @@ if (spec.renderer === 'jogos-vorazes-amanhecer') {
     };
     requestAnimationFrame(step);
   }
-function getActiveFanSpec() {
-    return GF_FAN_PRESETS[demoLanding.homeFanMode] || GF_FAN_PRESETS.mix;
-  }
-
-  function buildHomeFanDOM() {
-    const cardsMount = document.getElementById('gfCardsMount');
-    if (!cardsMount) return [];
-    const specs = getActiveFanSpec();
-    cardsMount.innerHTML = specs.map((sp, i) => `<figure class="gf-card" data-occ="${sp.occ}" data-idx="${sp.idx}" title="Clique para ampliar"><canvas width="270" height="480" id="gfCardCanvas-${i}"></canvas></figure>`).join('');
-    const cards = Array.from(cardsMount.querySelectorAll('.gf-card'));
-    cards.forEach(el => {
-      let tx = 0, ty = 0, moved = false;
-      el.addEventListener('touchstart', (e) => { if (e.touches[0]) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; moved = false; } }, { passive: true });
-      el.addEventListener('touchmove', (e) => { if (e.touches[0] && (Math.abs(e.touches[0].clientX - tx) > 10 || Math.abs(e.touches[0].clientY - ty) > 10)) moved = true; }, { passive: true });
-      el.addEventListener('click', () => { if (!moved) openTemplatePreviewModal(el.dataset.occ, Number(el.dataset.idx)); moved = false; });
-    });
-    return cards;
-  }
-
-  function startHomeFanMotion() {
-    const deckStrip = document.getElementById('gfDeckStrip');
-    if (!deckStrip) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let Wv = 0, cw = 128, ch = 228, stepX = 152, stripW = 900, stripH = 258, narrow = false, lastMeasuredW = 0;
-    let cards = buildHomeFanDOM();
-    let t0 = performance.now(), running = true, rafId = 0;
-
-    const measure = (force = false) => {
-      if (state.activeView !== 'home') return;
-      const curW = deckStrip.clientWidth || window.innerWidth;
-      if (!curW || (!force && lastMeasuredW === curW)) return;
-      lastMeasuredW = curW; Wv = curW; narrow = Wv < 680;
-      cw = narrow ? Math.min(Wv * 0.32, 132) : Math.min(Wv * 0.15, 168);
-      ch = cw * (16 / 9);
-      stepX = cw + (narrow ? 14 : 24);
-      stripH = Math.round(ch + (narrow ? 26 : 38));
-      document.documentElement.style.setProperty('--gf-cw', cw.toFixed(1) + 'px');
-      document.documentElement.style.setProperty('--gf-strip-h', stripH + 'px');
-      stripW = deckStrip.clientWidth || Wv;
-    };
-
-    const scheduleFrame = () => { if (!rafId && running && state.activeView === 'home') rafId = requestAnimationFrame(frame); };
-    const frame = (now) => {
-      rafId = 0; if (!running || state.activeView !== 'home') return;
-      const yScroll = window.scrollY || document.documentElement.scrollTop || 0;
-      const off = (reduce ? 0 : (now - t0) * 0.0002) + yScroll * 0.0045;
-      const curStripW = deckStrip.clientWidth || stripW;
-      cards.forEach((el, i) => {
-        const slot = wrapSlot(STRIP_SLOT[i], off);
-        const x = curStripW / 2 + slot * stepX;
-        const waveY = Math.sin(slot * 0.85 + off * 0.45) * (narrow ? 4 : 7);
-        const y = stripH / 2 + waveY;
-        const tilt = 0; // artes retas na página inicial nova
-        const op = 1 - smooth(3.15, 3.85, Math.abs(slot));
-        put(el, 'opacity', op.toFixed(3));
-        put(el, 'z-index', String(10 + Math.round(4 - Math.abs(slot))));
-        put(el, 'transform', `translate3d(${(x - cw / 2).toFixed(1)}px,${(y - ch / 2).toFixed(1)}px,0) rotate(${tilt.toFixed(2)}deg)`);
-      });
-      scheduleFrame();
-    };
-
-    measure(true);
-    scheduleFrame();
-    new ResizeObserver(() => measure(false)).observe(deckStrip);
-    new IntersectionObserver(es => {
-      const vis = es.some(e => e.isIntersecting); running = vis;
-      if (vis) scheduleFrame();
-    }, { rootMargin: '120px 0px' }).observe(deckStrip);
-
-    window.__rbResizeGf = () => { measure(true); running = true; scheduleFrame(); };
-    window.__rbRebuildHomeFan = () => {
-      cards = buildHomeFanDOM();
-      renderIntroFanCanvases();
-      measure(true);
-      scheduleFrame();
-    };
-  }
-
-  if (homeFanModePills) {
-    homeFanModePills.querySelectorAll('.home-mode-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        homeFanModePills.querySelectorAll('.home-mode-pill').forEach(b => b.classList.remove('is-active'));
-        btn.classList.add('is-active');
-        demoLanding.homeFanMode = btn.dataset.fan || 'mix';
-        if (window.__rbRebuildHomeFan) window.__rbRebuildHomeFan();
-      });
-    });
-  }
-
-  function renderIntroFanCanvases() {
-    if (!landingReady) return;
-    getActiveFanSpec().forEach((sp, i) => {
-      const cv = document.getElementById(`gfCardCanvas-${i}`); if (!cv) return;
-      const ctx = cv.getContext('2d'); ctx.save(); ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.scale(0.25, 0.25);
-      if (sp.occ === 'special') {
-        const spec = SPECIAL_BOOKS_CATALOG[sp.idx];
-        if (spec) { preloadSpecialArt(spec, false); renderSpecialBookTemplate(ctx, buildSpecialPreviewStats(spec), spec, true, true); }
-      } else renderTemplateByOccasion(ctx, sp.occ, sp.idx, demoLanding.statsByOccasion[sp.occ], true, true, false);
-      ctx.restore();
-    });
-  }
-
-  function renderHomeStickerCanvases() {
-    if (!landingReady) return;
-    const cv0 = document.getElementById('homeStickerCanvas0');
-    if (cv0 && demoLanding.statsByOccasion.single) {
-      const c0 = cv0.getContext('2d'); c0.save(); c0.clearRect(0, 0, cv0.width, cv0.height);
-      c0.imageSmoothingEnabled = true; c0.imageSmoothingQuality = 'high'; c0.scale(0.4, 0.4);
-      renderTemplateByOccasion(c0, 'single', 0, demoLanding.statsByOccasion.single, true, true, true);
-      c0.restore();
-    }
-    const cv1 = document.getElementById('homeStickerCanvas1');
-    const sp1 = SPECIAL_BOOKS_CATALOG[1];
-    if (cv1 && sp1) {
-      preloadSpecialArt(sp1, true);
-      const c1 = cv1.getContext('2d'); c1.save(); c1.clearRect(0, 0, cv1.width, cv1.height);
-      c1.imageSmoothingEnabled = true; c1.imageSmoothingQuality = 'high'; c1.scale(0.4, 0.4);
-      renderSingleStickerTemplate(c1, 5, buildSpecialPreviewStats(sp1), true, true, sp1);
-      c1.restore();
-    }
-  }
-
   // GALERIA REAL & MODAL DE PREVIEW
   function getShowcaseItems(filter) {
     const specialItems = SPECIAL_BOOKS_CATALOG.map((sp, i) => ({ occ: 'special', idx: i, name: sp.shortTitle, title: 'Edição Especial', occLabel: 'Especial', specialSpec: sp }));
@@ -7099,8 +6928,7 @@ function getActiveFanSpec() {
     wantedTemplate = { occasion, index, format };
   });
 
-  // Demonstrações da página inicial e da Galeria: só na primeira vez que alguém abre uma delas
-  // (quem já entrou na conta abre no Feed e não paga esse custo ao recarregar).
+  // Demonstrações da Galeria: só na primeira vez que alguém abre.
   var landingReady = false;
   function ensureLandingDemos() { if (!landingReady) { landingReady = true; initLandingDemos(); } }
   // No Estúdio, os modelos da galeria só são desenhados quando a pessoa rola até perto deles.
@@ -7120,12 +6948,9 @@ function getActiveFanSpec() {
       if (demoLanding.statsByOccasion.single?.singleBook) demoLanding.statsByOccasion.single.singleBook.review = 'Aqui entra a sua resenha: o que você achou da história, dos personagens e do final.';
     };
     rebuild();
-    startHomeFanMotion();
-    renderIntroFanCanvases();
-    renderHomeStickerCanvases();
     buildRealShowcaseGrid();
     enrichBooksCascade(books, 0, 100, 'Demo ISBN', performance.now(), true, () => {
-      rebuild(); renderIntroFanCanvases(); renderHomeStickerCanvases(); renderRealShowcaseCanvases();
+      rebuild(); renderRealShowcaseCanvases();
     });
   }
 // =========================================================================
@@ -7764,13 +7589,12 @@ function getActiveFanSpec() {
   });
 
   runSplashIntro();
-  if (startView() === 'home') ensureLandingDemos();
   // Abre a página do link; sem página no link, quem já entrou na conta vê o Feed e visitantes, a página inicial.
   switchAppView(viewInUrl(), { instant: true, keepScroll: true });
   scheduleScrollSync();
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
-      renderIntroFanCanvases(); renderHomeStickerCanvases(); renderRealShowcaseCanvases();
+      renderRealShowcaseCanvases();
       if (state.stats) { renderAllThumbnails(); renderMainStory(); }
     });
   }

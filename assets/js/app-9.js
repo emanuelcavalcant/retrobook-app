@@ -210,6 +210,8 @@ const ajustar = r => r.querySelectorAll('.rba-fan[data-n]').forEach(f => { if (!
 
 // Janela da animação e os desenhos que as cartas usam: entram na página uma vez só.
 const defs = () => { if ($('df')) return; const s = document.createElement('div'); s.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="rba-df">${DEFS}</defs></svg>`; document.body.append(s.firstChild); };
+// Entrada (sem login): as três cartas de exemplo
+if (!document.body.classList.contains('is-member')) { defs(); document.querySelectorAll('#viewHome [data-carta]').forEach(e => { const [art, g] = e.dataset.carta.split(','); e.innerHTML = carta(art, +g); }); }
 function montar() {
   defs(); if ($('ov')) return $('ov');
   const ov = document.createElement('dialog'); ov.id = 'rba-ov'; ov.className = 'rba'; ov.setAttribute('aria-label', 'Conquista');

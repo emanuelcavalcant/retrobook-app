@@ -101,9 +101,9 @@
     .then(async ({ user, theme, down }) => {
       if (!user) { if (!down) dropCopy(); document.body.classList.remove('is-member'); if (!other && !routing && /^(feed|menu|goals|books|focus|club)$/.test(document.body.dataset.view)) window.rbStartView(); else { window.rbMarkNav(); window.rbSyncUrl(); } return; } // a sessão venceu: Feed, Menu, Livros, Foco e Clube são só de quem entrou
       if (user.avatar) {
-        $('profileAvatar').src = $('mtbProfileAvatar').src = user.avatar;
-        $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
-        $('profileIcon').style.display = $('mtbProfileIcon').style.display = 'none';
+        $('mtbProfileAvatar').src = user.avatar;
+        $('mtbProfileAvatar').hidden = false;
+        $('mtbProfileIcon').style.display = 'none';
       }
       me = user; window.rbMe = user; window.rbLoadNotes?.(); useAccountTheme(theme); syncLive();
       document.querySelector('.rb-profile-card').hidden = true;
@@ -128,7 +128,7 @@
     await window.rbPush?.off().catch(() => {}); // o celular para de receber as notificações desta conta
     try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { return oops(NO_NET, 'Você ainda está na conta'); }
     await dropCopy();
-    lsSet('rb_guide', ''); lsSet('rb_tour', ''); lsSet('rb_awards', ''); // os primeiros passos são de quem estava na conta
+    lsSet('rb_guide', ''); lsSet('rb_tour', ''); lsSet('rb_awards', ''); lsSet('rb_visita', ''); // os primeiros passos são de quem estava na conta
     if (themeSaved) THEME_KEYS.forEach(k => lsSet(k, '')); // as cores estão na conta: não passam para a próxima pessoa que entrar aqui
     location.replace('/'); // o endereço ainda é o do perfil: recarregar abriria o perfil como visitante
   }
@@ -1477,6 +1477,7 @@
   // Uma por vez, sempre com a escolha mais nova, para uma resposta atrasada não gravar a cor antiga. Devolve true se salvou.
   const saveTheme = () => (themeQueue = themeQueue.then(() => api('/api/profile', { theme: myTheme() })).then(() => (themeSaved = true), () => false));
   function useAccountTheme(t) {
+    lsSet('rb_visita', '');
     if (!t) { if (THEME_KEYS.some(lsGet)) saveTheme(); return; } // escolheu antes de as cores irem para a conta: envia as deste aparelho
     themeSaved = true;
     lsSet('rb_theme', t.theme === 'auto' ? '' : t.theme); lsSet('rb_accent', t.accent); lsSet('rb_palette', t.palette);
@@ -1631,7 +1632,8 @@
 
 
   function openSettings() {
-    const theme = lsGet('rb_theme') || 'auto', accent = lsGet('rb_accent') || '', palette = lsGet('rb_palette') || '';
+    const guest = !document.body.classList.contains('is-member'), own = !guest || lsGet('rb_visita'); // sem login, a entrada é clara e laranja até a pessoa escolher
+    const theme = own ? lsGet('rb_theme') || 'auto' : 'light', accent = own && lsGet('rb_accent') || (guest ? 'laranja' : ''), palette = own && lsGet('rb_palette') || '';
     openDialog('Configurações', `<form method="dialog">
       <div class="rbp-dlg-head"><h3>Configurações</h3>${X_BTN}</div>
       ${me ? `<fieldset class="rbp-seg rbp-set-tabs"><legend style="position:absolute;left:-9999px">Parte das configurações</legend>
@@ -1659,7 +1661,7 @@
       </div>
       <div class="rbp-form-sec"><h4>Cor de destaque</h4>
         <fieldset class="rbp-accents"><legend style="position:absolute;left:-9999px">Cor de destaque</legend>
-          ${ACCENTS.map(([v, t, c]) => `<label><input type="radio" name="accent" value="${v}" ${accent === v ? 'checked' : ''}><span class="dot" style="--c:${c}"></span>${t}</label>`).join('')}
+          ${ACCENTS.filter(([v]) => v || !guest).map(([v, t, c]) => `<label><input type="radio" name="accent" value="${v}" ${accent === v ? 'checked' : ''}><span class="dot" style="--c:${c}"></span>${t}</label>`).join('')}
         </fieldset>
         <p class="rbp-hint">Troca todos os tons de destaque do app pela cor escolhida. Seus Stories do Estúdio não mudam; a citação compartilhada no modelo Padrão usa essas cores.</p>
       </div>
@@ -1693,6 +1695,7 @@
     </form>`, d => {
       d.addEventListener('change', e => {
         if (e.target.name === 'tab') return d.querySelectorAll('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== e.target.value; });
+        if (guest && !lsGet('rb_visita') && /^(theme|accent|palette)$/.test(e.target.name)) { lsSet('rb_theme', 'light'); lsSet('rb_accent', ''); lsSet('rb_palette', ''); lsSet('rb_visita', '1'); }
         if (e.target.name === 'theme') lsSet('rb_theme', e.target.value === 'auto' ? '' : e.target.value);
         if (e.target.name === 'accent') lsSet('rb_accent', e.target.value);
         if (e.target.name === 'palette') lsSet('rb_palette', e.target.value);
@@ -1824,9 +1827,9 @@
 
   function syncAvatar() {
     if (!me.avatar) return;
-    $('profileAvatar').src = $('mtbProfileAvatar').src = me.avatar;
-    $('profileAvatar').hidden = $('mtbProfileAvatar').hidden = false;
-    $('profileIcon').style.display = $('mtbProfileIcon').style.display = 'none';
+    $('mtbProfileAvatar').src = me.avatar;
+    $('mtbProfileAvatar').hidden = false;
+    $('mtbProfileIcon').style.display = 'none';
   }
 
   // Escolhe uma imagem e deixa a pessoa arrastar/dar zoom dentro do quadro. Devolve um JPEG do tamanho pedido.

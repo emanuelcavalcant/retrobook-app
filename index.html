@@ -13,6 +13,11 @@
       function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
       function apply() {
         var pref = get('rb_theme') || 'auto', accent = get('rb_accent'), palette = get('rb_palette'), v = window.rbVisitTheme;
+        // Sem login: claro e laranja, até a pessoa escolher outra cor aqui (rb_visita). As cores da conta que saiu não ficam na entrada.
+        if (!/(?:^|;\s*)rb_in=1/.test(document.cookie)) {
+          if (!get('rb_visita')) { pref = 'light'; accent = palette = null; }
+          accent = accent || 'laranja';
+        }
         if (v) { if (v.theme !== 'auto') pref = v.theme; accent = v.accent; palette = v.palette; } // visitando um perfil: as cores dessa pessoa; no automático dela, vale o seu claro/escuro
         var theme = pref === 'auto' ? (mq.matches ? 'dark' : 'light') : pref;
         d.setAttribute('data-theme', theme);
@@ -32,7 +37,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="RetroBook" />
   <link rel="manifest" href="/manifest.webmanifest" /><!-- no iPhone, a notificação no celular só funciona pelo ícone da Tela de Início -->
-  <title>RetroBook — Estúdio Editorial de Stories Literários</title>
+  <title>RetroBook: a rede social de quem lê</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F1B18'/%3E%3Cpath d='M16 18c6 0 12 2.5 16 7 4-4.5 10-7 16-7v28c-6 0-12 2-16 6.5C28 48 22 46 16 46V18z' fill='%23FAF9F6'/%3E%3Cpath d='M32 25v27.5' stroke='%231F1B18' stroke-width='2.5'/%3E%3Cpath d='M39 14h8v16l-4-3.5-4 3.5V14z' fill='%23B85D3B'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F1B18'/%3E%3Cpath d='M16 18c6 0 12 2.5 16 7 4-4.5 10-7 16-7v28c-6 0-12 2-16 6.5C28 48 22 46 16 46V18z' fill='%23FAF9F6'/%3E%3Cpath d='M32 25v27.5' stroke='%231F1B18' stroke-width='2.5'/%3E%3Cpath d='M39 14h8v16l-4-3.5-4 3.5V14z' fill='%23B85D3B'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -966,25 +971,6 @@
       color: var(--muted);
     }
 
-    .gf-deck-strip {
-      position: relative; width: 100%; margin-inline: auto;
-      height: var(--gf-strip-h, 248px); overflow: hidden; z-index: 15;
-      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
-      mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
-    }
-    .gf-cards-mount { position: relative; width: 100%; height: 100%; }
-    .gf-card {
-      position: absolute; z-index: 10; left: 0; top: 0;
-      width: var(--gf-cw, 128px); aspect-ratio: 9 / 16;
-      border-radius: calc(var(--gf-cw, 128px) * 0.095); padding: 4px; overflow: hidden;
-      background: var(--surface); border: 1px solid var(--border-strong);
-      box-shadow: 0 16px 32px -12px rgba(31,27,24,0.28);
-      will-change: transform, opacity; cursor: pointer;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-    .gf-card:hover { border-color: var(--accent); box-shadow: 0 22px 42px -10px color-mix(in srgb, var(--accent) 34%, transparent); }
-    .gf-card canvas { width: 100%; height: 100%; display: block; border-radius: calc(var(--gf-cw, 128px) * 0.065); pointer-events: none; }
-
     /* TRILHO DE AÇÃO RÁPIDA (PÍLULAS FLUIDAS, SEM CAIXAS PESADAS) */
     .quick-dock-section {
       display: flex; flex-direction: column; gap: 12px;
@@ -1501,7 +1487,7 @@
     .app-nav-item[hidden], .mtb-btn[hidden] { display: none !important; } /* páginas que ficam dentro do Menu */
     body.is-app [data-site-only], body.is-app:not(.app-login) [data-login] { display: none !important; }
     body:not(.is-member) [data-member-only], body.is-member [data-guest-only] { display: none !important; }
-    body.is-member :is(#sidebarApkBtn, #topbarApkBtn, #heroApkBtn) { display: none !important; }
+    body.is-member :is(#sidebarApkBtn, #topbarApkBtn) { display: none !important; }
     html body:is([data-view="feed"], [data-view="about"], [data-view="club"]) .m-large-title { display: none !important; }
     /* =========================================================================
        REDESIGN 2026 — CAMADA VISUAL (APP NATIVO NO CELULAR, SITE FLUIDO NO PC)
@@ -2754,56 +2740,7 @@
     @media (min-width: 961px) { #viewMenu .mn-lado { display: contents; } #viewMenu .mn-livro { order: -1; } #viewMenu .mn-leque { width: min(34%, 190px); } #viewMenu .mn-estudio { position: sticky; top: 104px; min-height: calc(var(--a) * .53 - 7px); } }
     @media (min-width: 961px) and (max-height: 800px) { .mn-mesa { --w: 122px; height: 192px; } .mn-dentro { padding: 16px 20px; } .mn-dentro .lucky-synopsis { -webkit-line-clamp: 2; } }
 
-    /* Início: apresentação do site (ht-) */
     .home-hero-sub { text-wrap: balance; }
-    .ht { display: grid; gap: 22px; min-width: 0; }
-    .ht-head { max-width: 720px; } .ht-head p { margin-top: var(--t-texto); color: var(--muted); line-height: var(--lh-texto); text-wrap: pretty; }
-    .ht-head h2, .ht-h, .ht-copy h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; letter-spacing: -.03em; line-height: var(--lh-titulo); text-wrap: balance; }
-    .ht-head h2, .ht-h { font-size: clamp(1.6rem, 3.2vw, 2.4rem); } .ht-h { margin-bottom: 18px; }
-    .ht-copy h3 { font-size: clamp(1.45rem, 2.6vw, 2rem); } :is(.ht-head, .ht-copy) em { color: var(--accent); font-weight: 500; }
-    .ht-rows { display: grid; gap: 22px; min-width: 0; }
-    .ht-row { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 22px; padding: 22px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
-    .ht-copy > p { margin-top: var(--t-texto); line-height: var(--lh-texto); }
-    .ht-copy ul { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 14.5px; color: var(--muted); }
-    .ht-copy li { position: relative; padding-left: 18px; line-height: var(--lh-texto); } .ht-copy li::before { content: ''; position: absolute; left: 0; top: .42em; width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
-    .ht-art { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: center; padding: 16px; border-radius: 20px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--surface-soft)), var(--surface-soft)); min-width: 0; }
-    .ht-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-sm); min-width: 0; }
-    .ht-card :is(small, span) { font-size: 12.5px; color: var(--muted); line-height: 1.3; } .ht-card strong { font-size: 15px; line-height: 1.25; } .ht-card .ht-t { font-family: 'Fraunces', Georgia, serif; font-size: 1.3rem; font-weight: 600; }
-    .ht-now { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; } .ht-now > div { display: grid; gap: 6px; } .ht-now p { font-size: 13.5px; line-height: 1.3; }
-    .ht-bar { height: 7px; border-radius: 99px; background: var(--surface-soft); overflow: hidden; } .ht-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-    .ht-books { display: flex; gap: 8px; } .ht-books > * { flex: 1 1 0; }
-    @media (max-width: 560px) { .ht-books.is-saga { display: grid; grid-template-columns: 1fr 1fr; width: 208px; max-width: 100%; margin: 4px auto 0; } }
-    .ht-bk { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-width: 0; aspect-ratio: 2 / 3; padding: 8px 7px 8px 10px; border-radius: 4px 8px 8px 4px; overflow: hidden; font-style: normal; color: #FFF8EC; background: var(--bk-art), var(--bk); box-shadow: inset 3px 0 0 rgba(0,0,0,.22), 0 4px 10px rgba(31,27,24,.22); }
-    .ht-bk b { font-family: 'Fraunces', Georgia, serif; font-size: 11.5px; font-weight: 600; line-height: 1.12; letter-spacing: -.01em; } .ht-bk u { font-size: 8px; text-decoration: none; opacity: .85; line-height: 1.2; }
-    .ht-bk q { position: absolute; top: 6px; left: 8px; padding: 2px 6px; border-radius: 99px; background: rgba(20,16,14,.72); font-size: 9px; font-weight: 700; quotes: none; white-space: nowrap; }
-    .ht-bk img { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: cover; } .ht-bk.is-off img { filter: grayscale(1) brightness(.55); } .ht-bk q { z-index: 1; } /* capa real (Open Library); o desenho de baixo só aparece se ela não carregar */
-    .k1 { --bk: #1F4A43; --bk-art: radial-gradient(circle at 32% 40%, #E8C27A 0 11%, transparent 11.5%), radial-gradient(circle at 70% 40%, #E8C27A 0 11%, transparent 11.5%), radial-gradient(circle at 70% 40%, #16352F 0 5%, transparent 5.5%); }
-    .k2 { --bk: #B5622E; --bk-art: radial-gradient(circle at 66% 34%, #F6D08A 0 17%, transparent 17.5%), linear-gradient(168deg, transparent 54%, #7A3A1B 54.5% 70%, #4F2412 70.5%); }
-    .k3 { --bk: #7C1F27; --bk-art: linear-gradient(90deg, transparent 47%, #E9D3B0 47% 53%, transparent 53%) 0 12% / 100% 46% no-repeat, linear-gradient(transparent 26%, #E9D3B0 26% 30%, transparent 30%) center / 50% 100% no-repeat; }
-    .k4 { --bk: #C28A2C; --bk-art: linear-gradient(90deg, #5A3414 20%, transparent 20% 30%, #5A3414 30% 52%, transparent 52% 62%, #5A3414 62% 86%, transparent 86%) 0 34% / 100% 30% no-repeat, linear-gradient(transparent 60%, #43260E 60%); }
-    .k5 { --bk: #26365E; --bk-art: conic-gradient(from 45deg at 50% 36%, #D9B25F 25%, #3F5490 0 50%, #D9B25F 0 75%, #3F5490 0) center 24% / 56% 38% no-repeat; }
-    .k6 { --bk: #8A2A2A; --bk-art: radial-gradient(circle at 46% 36%, transparent 0 15%, #F0D9B5 15.5% 20%, transparent 20.5%), linear-gradient(-135deg, transparent 47%, #F0D9B5 47% 53%, transparent 53%) 78% 56% / 24% 16% no-repeat; }
-    .ht-bk.is-off { color: var(--muted); background: transparent; box-shadow: none; border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent); } .ht-bk.is-off q { background: var(--surface-soft); color: var(--muted); }
-    .ht-rings { display: flex; gap: 14px; } .ht-rings i, .ht-who > i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font-style: normal; font-weight: 700; font-size: 15px; }
-    .ht-rings i { background: radial-gradient(var(--surface-soft) 0 59%, var(--surface) 60% 64%, transparent 65%), conic-gradient(var(--accent) var(--p), var(--border-strong) 0); }
-    .ht-who { display: flex; align-items: center; gap: 10px; } .ht-who > i { width: 36px; height: 36px; background: var(--accent); color: #fff; } .ht-who div { display: grid; }
-    .ht-card .ht-stars { color: var(--amber); font-size: 14px; } .ht-acts { display: flex; gap: 16px; padding-top: 8px; border-top: 1px solid var(--border); }
-    .ht-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .ht-card .ht-big { font-family: 'Fraunces', Georgia, serif; font-size: 2.4rem; font-weight: 600; line-height: 1; color: var(--accent); font-variant-numeric: lining-nums; }
-    .ht-chart { display: flex; gap: 8px; height: 120px; } .ht-chart i { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; font-style: normal; font-size: 12px; color: var(--muted); }
-    .ht-chart i::before { content: ''; width: 100%; height: calc(var(--h) - 20px); border-radius: 6px; background: color-mix(in srgb, var(--accent) 35%, var(--surface-soft)); min-height: 0; flex-shrink: 1; } .ht-chart .on::before { background: var(--accent); }
-    .ht-faq details { border-bottom: 1px solid var(--border); } .ht-faq summary { display: flex; justify-content: space-between; gap: 16px; padding: 16px 2px; font-weight: 700; line-height: 1.3; cursor: pointer; list-style: none; }
-    .ht-faq summary::-webkit-details-marker { display: none; } .ht-faq summary::after { content: '+'; color: var(--accent); font-size: 1.3em; line-height: 1; } .ht-faq [open] summary::after { content: '–'; }
-    .ht-faq details p { max-width: 680px; padding: 0 2px 18px; color: var(--muted); line-height: 1.35; }
-    @media (min-width: 961px) {
-      .ht-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } .ht-row { padding: 28px; } .ht-art { padding: 24px; }
-      .ht-copy ul { font-size: 15px; } .ht-bk b { font-size: 13px; } .ht-bk u { font-size: 9px; } .ht-now { grid-template-columns: 84px minmax(0, 1fr); }
-      .ht-faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px; }
-    }
-    @media (max-width: 960px) { /* no celular as quatro áreas passam de lado */
-      .ht-rows { display: flex; gap: 12px; margin-inline: calc(var(--ht-fora, 14px) * -1); padding: 0 var(--ht-fora, 14px) 4px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--ht-fora, 14px); scrollbar-width: none; }
-      .ht-rows::-webkit-scrollbar { display: none; }
-      .ht-row { flex: 0 0 min(86%, 420px); scroll-snap-align: start; gap: 16px; } .ht-copy ul { display: none; }
-    }
 
     /* Ritmo dos textos: a mesma distância, no site todo, entre a linha de cima, o título, o texto e o que vem depois */
     :root { --t-cima: 10px; --t-texto: 12px; --t-acao: 22px; --lh-titulo: 1.12; --lh-texto: 1.19; --lh-nota: 1.2; }
@@ -2855,139 +2792,75 @@
     }
 
     /* =========================================================================
-       PÁGINA INICIAL NOVA (22/12/2026): tudo dentro de #viewHome.hn
+       ENTRADA (30/12/2026): tudo dentro de #viewHome.en
        ========================================================================= */
-    #viewHome.hn { gap: 0; }
-    #viewHome .hn-big { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1.02; letter-spacing: -0.03em; text-wrap: balance; }
-    #viewHome .hn-about .hn-big { display: flex; align-items: center; gap: 16px; }
-    #viewHome :is(.hn-big, .hn-title, .hn-card h3, .hn-talk h2) em { color: var(--accent); font-weight: 500; }
-    #viewHome .hn-pill { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 24px; border-radius: 999px; border: 1.5px solid var(--text); background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; cursor: pointer; }
-    #viewHome .hn-pill.is-ink { background: var(--text); color: var(--bg); }
-    #viewHome .hn-g { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; }
-    #viewHome .hn-circle { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--text); color: var(--text); }
-    #viewHome .hn-circle.is-big { width: 48px; height: 48px; text-decoration: none; }
-    #viewHome .hn-big .hn-circle { font-size: 0; }
+    #viewHome { --c: var(--accent); --sai: calc(50% - 50vw); --volta: calc(50vw - 50%); gap: 0; } /* --sai: leva o bloco até a borda da tela */
+    #viewHome :is(h1, h2, h3) { margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; text-wrap: balance; }
+    #viewHome h1 { font-size: clamp(2.75rem, 7.4vw, 6rem); line-height: .98; letter-spacing: -.045em; }
+    #viewHome h2 { font-size: clamp(1.9rem, 3.9vw, 3.1rem); line-height: 1.06; letter-spacing: -.045em; }
+    #viewHome h3 { font-size: 1.25rem; line-height: 1.2; letter-spacing: -.03em; }
+    #viewHome :is(.en-tx, .en-hero-t) p { margin: 0; color: var(--muted); font-size: 1.06rem; line-height: 1.5; max-width: 44ch; }
+    .en-bt { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 12px 26px; box-sizing: border-box; border: 0; border-radius: 99px; background: var(--c); color: var(--on-accent); font: inherit; font-size: 1rem; font-weight: 700; letter-spacing: -.01em; text-align: center; text-decoration: none; cursor: pointer; transition: transform .2s var(--ease); }
+    .en-bt:active { transform: scale(.97); } .en :is(.en-bt, a, summary, .en-fontes button, .en-pe button):focus-visible { outline: 3px solid var(--c); outline-offset: 3px; }
+    .en-bt svg { flex: none; background: #fff; border-radius: 50%; padding: 4px; margin-left: -12px; }
+    .en-bt.is-leve { background: color-mix(in srgb, var(--c) 13%, var(--surface)); color: var(--text); font-weight: 600; } .en-bt.is-claro { background: #fff; color: #1C1917; }
 
-    /* topo: título gigante com capas entre as palavras */
-    #viewHome .hn-hero { position: relative; isolation: isolate; text-align: center; padding: clamp(28px, 5vw, 64px) 0 clamp(80px, 9vw, 120px); }
-    #viewHome .hn-hero::before { content: ''; position: absolute; z-index: -1; inset: -40px calc(50% - 50vw) 0; pointer-events: none;
-      background: radial-gradient(38% 50% at 8% 22%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), radial-gradient(30% 45% at 92% 78%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%), radial-gradient(22% 32% at 56% 18%, color-mix(in srgb, var(--sage) 14%, transparent), transparent 70%); }
-    #viewHome .hn-title { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(2.9rem, 8.2vw, 6.5rem); line-height: 1.02; letter-spacing: -0.035em; margin: 24px auto 0; max-width: 1120px; text-wrap: balance; }
-    #viewHome .hn-chip { display: inline-block; width: 0.68em; vertical-align: middle; margin: -0.12em 0.06em 0; transform: rotate(-7deg); filter: drop-shadow(0 0.12em 0.16em rgba(31,27,24,0.25)); }
-    #viewHome .hn-chip:nth-of-type(2) { transform: rotate(6deg); } #viewHome .hn-chip:nth-of-type(3) { transform: rotate(-4deg); }
-    #viewHome .hn-chip .ht-bk { width: 100%; padding: 0.08em; border-radius: 0.06em; outline: 0.035em solid #fff; }
-    #viewHome .hn-chip .ht-bk b { font-size: max(6px, 0.09em); line-height: 1.1; letter-spacing: 0; }
-    #viewHome .hn-sub { max-width: 620px; margin: 28px auto 0; font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.55; color: var(--muted); text-wrap: pretty; }
-    #viewHome .hn-cta { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
-    #viewHome .hn-side { position: absolute; right: 0; bottom: clamp(90px, 10vw, 140px); margin: 0; padding: 0; list-style: none; text-align: right; font-size: 13px; font-weight: 600; line-height: 2; }
+    .en-hero-t { display: grid; gap: 18px; padding-block: 26px 30px; } .en-hero-t > div { display: grid; gap: 20px; }
+    .en-acoes { display: grid; gap: 10px; }
+    /* a estante do perfil, de ponta a ponta da tela */
+    #viewHome .en-est { --col: 4; --vao: 8px; grid-template-columns: repeat(var(--col), minmax(0, 1fr)); margin-inline: var(--sai); padding: 30px calc(var(--volta) - 3px) 0; row-gap: 22px; border-radius: 0; box-shadow: inset 0 14px 20px -14px var(--est-sombra); }
+    #viewHome .en-est .rbp-shelf-btn:nth-child(4n+1)::after { left: -100vw; } #viewHome .en-est .rbp-shelf-btn:is(:nth-child(4n), :last-child)::after { right: -100vw; }
+    #viewHome .is-cheia .rbp-shelf-btn:nth-child(n+9) { display: none; }
+    #viewHome .rbp-cover img, .rb-profile-card .rbp-cover img { display: block; width: 100%; object-fit: fill; min-height: 0 !important; max-height: none !important; aspect-ratio: auto !important; }
+    @media (prefers-reduced-motion: no-preference) { .is-cheia .rbp-cover { animation: enCai .6s cubic-bezier(.3, 1.25, .5, 1) backwards; } }
+    @keyframes enCai { from { transform: translateY(-46px); opacity: 0; } }
+    .is-cheia .rbp-shelf-btn:nth-child(2) .rbp-cover { animation-delay: .07s; } .is-cheia .rbp-shelf-btn:nth-child(3) .rbp-cover { animation-delay: 0.14s; } .is-cheia .rbp-shelf-btn:nth-child(4) .rbp-cover { animation-delay: 0.21s; } .is-cheia .rbp-shelf-btn:nth-child(5) .rbp-cover { animation-delay: 0.28s; } .is-cheia .rbp-shelf-btn:nth-child(6) .rbp-cover { animation-delay: 0.35s; } .is-cheia .rbp-shelf-btn:nth-child(7) .rbp-cover { animation-delay: 0.42s; } .is-cheia .rbp-shelf-btn:nth-child(8) .rbp-cover { animation-delay: 0.49s; } .is-cheia .rbp-shelf-btn:nth-child(9) .rbp-cover { animation-delay: 0.56s; } .is-cheia .rbp-shelf-btn:nth-child(10) .rbp-cover { animation-delay: 0.63s; }
 
-    /* faixa inclinada */
-    #viewHome .hn-strips { position: relative; height: max(150px, calc(80px + 4.8vw)); /* cresce com a tela: a inclinação sobe mais nas telas largas */ margin: -60px calc(50% - 50vw) 0; overflow: hidden; pointer-events: none; }
-    #viewHome .hn-strip { position: absolute; left: -5%; width: 110%; display: flex; gap: 34px; padding: 16px 0; white-space: nowrap; font-family: 'Fraunces', Georgia, serif; font-size: 28px; font-weight: 600; }
-    #viewHome .hn-strip.is-back { top: calc(50% - 38px); transform: rotate(2.2deg); background: color-mix(in srgb, var(--accent) 14%, var(--surface-soft)); color: var(--muted); }
-    #viewHome .hn-strip.is-front { top: calc(50% - 24px); transform: rotate(-2.4deg); background: var(--text); color: var(--bg); }
-    #viewHome .hn-strip span::after { content: '✦'; margin-left: 34px; font-size: 20px; color: var(--accent); }
+    .en-feed, .en-leitura, .en-traz, .en-faq { padding-block: 72px 0; } .en-tx { display: grid; gap: 14px; align-content: start; }
+    .en-feed { display: grid; gap: 28px; } .en-posts { display: grid; gap: 14px; } .en-posts .rbf-post { box-shadow: 0 18px 40px -26px rgba(60, 35, 15, .4); }
+    .en-posts .rbf-cover img { display: block; width: 100%; height: auto; border-radius: 6px; } .en-posts .rbf-cover { aspect-ratio: auto; height: auto; }
+    .en-posts .rbf-follow.is-on { background: var(--c); color: var(--on-accent); } .en-nota { color: var(--c); letter-spacing: .06em; margin-top: 4px; } .en-posts .rbf-foot { display: flex; gap: 22px; } .en-posts .rbf-foot :is(button, .en-ic) { flex: none; display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; }
+    .en-posts [data-curte][aria-pressed="true"] { color: #E0453A; } .en-posts [data-curte][aria-pressed="true"] path { fill: currentColor; }
+    .en-barra { height: 7px; margin-top: 10px; border-radius: 9px; background: color-mix(in srgb, var(--c) 15%, var(--surface)); overflow: hidden; } .en-barra i { display: block; height: 100%; border-radius: 9px; background: var(--c); } .en-peq { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
 
-    /* sobre + números */
-    #viewHome .hn-about { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 40px; align-items: end; padding-top: 72px; scroll-margin-top: 90px; }
-    #viewHome .hn-about > p { color: var(--muted); font-size: 17px; line-height: 1.6; }
-    #viewHome .hn-nums { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 24px; border: 1.5px solid var(--text); border-radius: 22px; overflow: hidden; background: var(--surface); }
-    #viewHome .hn-nums div { padding: 30px 28px; border-right: 1.5px solid var(--text); }
-    #viewHome .hn-nums div:last-child { border-right: 0; }
-    #viewHome .hn-nums b { display: block; font-family: 'Fraunces', Georgia, serif; font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
-    #viewHome .hn-nums span { display: block; margin-top: 12px; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); line-height: 1.5; }
+    .en-leitura { display: grid; gap: 28px; } .en-grade { display: grid; gap: 14px; }
+    .en-c { position: relative; min-width: 0; border-radius: 30px; padding: 22px; box-sizing: border-box; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; } #viewHome .en-c p { margin: 6px 0 0; color: var(--muted); font-size: .97rem; line-height: 1.45; }
+    .en-c.is-cor { display: flex; align-items: center; justify-content: space-between; gap: 18px; background: linear-gradient(100deg, var(--surface) 30%, color-mix(in srgb, var(--c) 30%, var(--surface))); }
+    .en-c.is-lendo { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 20px; align-items: center; } .en-c img { display: block; width: 100%; height: auto; border-radius: 6px; box-shadow: 0 8px 18px -8px rgba(40, 20, 10, .5); } .en-c .en-barra { margin-top: 16px; }
+    .en-anel { flex: none; display: grid; place-items: center; width: 104px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--surface) 79%, transparent 80%), conic-gradient(var(--c) var(--p), color-mix(in srgb, var(--c) 20%, var(--surface)) 0); } .en-anel b { font-size: 1.35rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .is-meta .en-anel b { font-size: 2rem; }
+    .en-c.is-meta { justify-content: flex-start; }
+    .en-c.is-clube { padding: 10px; } .en-c .rbp-banner { height: 104px; border-radius: 20px; } .en-clube { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 16px; align-items: start; padding: 0 12px 12px; margin-top: -46px; position: relative; } .en-clube > div { align-self: end; padding-top: 58px; }
+    .en-c .rbp-banner { display: flex; justify-content: flex-end; align-items: center; width: 100%; aspect-ratio: auto; margin: 0; padding: 0 18px; box-sizing: border-box; } .en-c .rbp-banner span { display: grid; place-items: center; width: 42px; height: 42px; margin-left: -10px; border: 3px solid #fff; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 700; } .en-c .rbp-banner .is-mais { background: #fff; color: #1C1917; }
+    .en-c.is-conq { display: grid; gap: 22px; } .en-cartas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .en-cartas .rba-cd { aspect-ratio: 240 / 345; }
 
-    /* Stories prontos (a faixa ao vivo de sempre) */
-    #viewHome .hn-stories { flex-direction: column; gap: 28px; padding-top: 96px; }
-    #viewHome .hn-stories-head { display: flex; justify-content: space-between; align-items: end; gap: 16px 24px; flex-wrap: wrap; }
-    #viewHome .hn-stories-head > div { min-width: 0; max-width: 100%; }
-    #viewHome .hn-tabs { display: flex; flex-wrap: nowrap; gap: 6px; width: max-content; max-width: 100%; margin-top: 22px; padding: 5px; overflow-x: auto; scrollbar-width: none; border: 1.5px solid var(--text); border-radius: 999px; background: var(--surface); }
-    #viewHome .hn-tabs::-webkit-scrollbar { display: none; }
-    #viewHome .hn-tabs .home-mode-pill { flex: none; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: var(--text); font-size: 14px; box-shadow: none; }
-    #viewHome .hn-tabs .home-mode-pill.is-active { background: var(--text); color: var(--bg); }
+    .en-stories { margin: 76px var(--sai) 0; padding: 56px var(--volta); background: var(--c); color: var(--on-accent); overflow: hidden; } .en-stories .en-m { display: grid; gap: 30px; } #viewHome .en-stories .en-tx p { color: inherit; } .en-stories .en-bt { justify-self: start; margin-top: 6px; }
+    .en-artes { display: grid; grid-auto-flow: column; grid-auto-columns: 42vw; gap: 12px; margin-inline: -14px; padding-inline: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; scrollbar-width: none; }
+    .en-artes i { aspect-ratio: 240 / 427; border-radius: 16px; scroll-snap-align: start; background: url(/assets/img/estudio-stories.webp) calc(var(--n) / 29 * 100%) 0 / 3000% 100%; }
 
-    /* O que dá para fazer: cartões sobrepostos */
-    #viewHome .hn-what { padding-top: 96px; }
-    #viewHome .hn-what-head { text-align: center; } 
-    #viewHome .hn-what-head p { margin-top: 14px; color: var(--muted); font-size: 17px; }
-    #viewHome .hn-stack { max-width: 1100px; margin: 48px auto 0; }
-    #viewHome .hn-card { position: relative; display: grid; grid-template-columns: 1fr 1.05fr; gap: 36px; align-items: center; width: 86%; padding: 38px 40px; border-radius: 26px; box-shadow: 0 24px 50px -10px rgba(31,27,24,0.14); }
-    #viewHome .hn-card + .hn-card { margin-top: -46px; }
-    #viewHome .hn-card:not(:last-child) { padding-bottom: 76px; }
-    #viewHome .hn-card-copy small { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.7; }
-    #viewHome .hn-card h3 { margin-top: 10px; font-family: 'Fraunces', Georgia, serif; font-size: clamp(1.9rem, 3vw, 2.5rem); font-weight: 600; letter-spacing: -0.025em; line-height: 1.05; }
-    #viewHome .hn-card p { margin-top: 16px; font-size: 15.5px; line-height: 1.55; }
-    #viewHome .hn-card ul { margin: 18px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; }
-    #viewHome .hn-card li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
-    #viewHome .hn-card li::before { content: '→'; opacity: 0.6; }
-    #viewHome .hn-art { padding: 0; background: none; color: var(--text); }
-    #viewHome .hn-k1 { z-index: 1; background: var(--accent-soft); }
-    #viewHome .hn-k2 { z-index: 2; margin-left: 14%; background: var(--surface); border: 1.5px solid var(--border); }
-    #viewHome .hn-k3 { z-index: 3; background: var(--accent); color: var(--on-accent); }
-    #viewHome .hn-k4 { z-index: 4; margin-left: 14%; background: var(--sage); color: #fff; }
-    [data-theme="dark"] #viewHome .hn-k4 { color: #151210; }
-    #viewHome :is(.hn-k1, .hn-k2) .hn-card-copy p { color: var(--muted); }
+    .en-traz { display: grid; gap: 26px; } .en-fontes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .en-fontes button { border: 0; color: var(--text); font-family: inherit; cursor: pointer; min-height: 72px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); font-size: 1.08rem; font-weight: 700; letter-spacing: -.02em; }
+    .en-faq { display: grid; gap: 18px; } .en-faq details { border-top: 1px solid var(--border-strong); } .en-faq details:last-child { border-bottom: 1px solid var(--border-strong); } .en-faq summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 60px; font-size: 1.06rem; font-weight: 600; cursor: pointer; list-style: none; } .en-faq summary::-webkit-details-marker { display: none; } .en-faq summary::after { content: "+"; color: var(--c); font-size: 1.6rem; font-weight: 500; } .en-faq [open] summary::after { content: "−"; } #viewHome .en-faq details p { margin: 0 0 20px; color: var(--muted); line-height: 1.5; max-width: 62ch; }
 
-    /* Comece em um toque: lista numerada */
-    #viewHome .hn-start { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 28px 60px; align-items: start; padding-top: 110px; }
-    #viewHome .hn-start p { margin-top: 16px; color: var(--muted); line-height: 1.55; }
-    #viewHome .hn-rows { display: grid; gap: 12px; }
-    #viewHome .hn-row { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-    #viewHome .hn-n { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--border); background: var(--surface); font-weight: 700; }
-    #viewHome .hn-bar { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 8px 24px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--surface); }
-    #viewHome .hn-bar span { color: var(--muted); font-size: 13px; text-align: right; }
-    #viewHome .hn-row .hn-circle { width: 46px; height: 46px; border-color: var(--border); background: var(--surface); }
-    #viewHome .hn-row:is(:hover, :focus-visible) :is(.hn-n, .hn-bar) { background: var(--text); border-color: var(--text); color: var(--bg); }
-    #viewHome .hn-row:is(:hover, :focus-visible) .hn-bar span { color: color-mix(in srgb, var(--bg) 72%, transparent); }
-    #viewHome .hn-row:is(:hover, :focus-visible) .hn-circle { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-
-    /* Perguntas em duas colunas */
-    #viewHome .hn-faq { padding-top: 110px; }
-    #viewHome .hn-faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px; align-items: start; margin-top: 36px; }
-    #viewHome .hn-faq details { border-bottom: 1.5px solid var(--text); }
-    #viewHome .hn-faq summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 0; font-size: 18px; font-weight: 600; line-height: 1.3; cursor: pointer; list-style: none; }
-    #viewHome .hn-faq summary::-webkit-details-marker { display: none; }
-    #viewHome .hn-faq summary::after { content: '+'; display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 20px; font-weight: 500; line-height: 1; }
-    #viewHome .hn-faq [open] summary::after { content: '–'; }
-    #viewHome .hn-faq details p { padding: 0 0 20px; color: var(--muted); line-height: 1.5; }
-
-    /* Vamos ler? (bloco escuro) */
-    #viewHome .hn-talk { margin-top: 110px; padding: 80px clamp(24px, 5vw, 64px) 40px; border-radius: 40px; background: var(--text); color: var(--bg); text-align: center; }
-    #viewHome .hn-talk-top { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
-    #viewHome .hn-talk h2 { margin: 24px 0 34px; font-family: 'Fraunces', Georgia, serif; font-size: clamp(4rem, 12vw, 9.4rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
-    #viewHome .hn-talk h2 em { color: color-mix(in srgb, var(--accent) 70%, #fff); }
-    [data-theme="dark"] #viewHome .hn-talk h2 em { color: var(--accent); }
-    #viewHome .hn-talk-pills { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
-    #viewHome .hn-talk .hn-pill { height: 44px; font-size: 14px; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 35%, transparent); }
-    #viewHome .hn-talk .hn-pill.is-light { background: var(--bg); color: var(--text); border-color: var(--bg); }
-    #viewHome .hn-talk > p { margin-top: 48px; font-size: 13px; opacity: 0.65; }
-
-    @media (max-width: 760px) {
-      #viewHome .hn-title { font-size: clamp(2.6rem, 12.5vw, 3.4rem); }
-      #viewHome .hn-cta .hn-pill { width: 100%; }
-      #viewHome .hn-cta .hn-circle, #viewHome .hn-side { display: none; }
-      #viewHome .hn-strips { height: 130px; margin-top: -50px; }
-      #viewHome .hn-strip { font-size: 20px; gap: 22px; padding: 11px 0; } #viewHome .hn-strip span::after { margin-left: 22px; font-size: 14px; }
-      #viewHome .hn-about { grid-template-columns: 1fr; padding-top: 48px; }
-      #viewHome .hn-nums { grid-template-columns: 1fr 1fr; }
-      #viewHome .hn-nums div { padding: 22px 18px; }
-      #viewHome .hn-nums div:nth-child(2) { border-right: 0; }
-      #viewHome .hn-nums div:nth-child(-n+2) { border-bottom: 1.5px solid var(--text); }
-      #viewHome :is(.hn-stories, .hn-what) { padding-top: 64px; }
-      #viewHome .hn-stack { margin-top: 32px; }
-      #viewHome .hn-card { grid-template-columns: minmax(0, 1fr); width: auto; margin-left: 0; gap: 20px; padding: 28px 22px 30px; }
-      #viewHome .hn-card + .hn-card { margin-top: -26px; }
-      #viewHome .hn-card:not(:last-child) { padding-bottom: 52px; }
-      #viewHome :is(.hn-start, .hn-faq) { padding-top: 72px; }
-      #viewHome .hn-start { grid-template-columns: minmax(0, 1fr); }
-      #viewHome .hn-n { width: 40px; height: 40px; }
-      #viewHome .hn-bar { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 56px; padding: 9px 20px; border-radius: 22px; }
-      #viewHome .hn-bar span { text-align: left; }
-      #viewHome .hn-row .hn-circle { display: none; }
-      #viewHome .hn-faq-grid { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
-      #viewHome .hn-faq summary { font-size: 16px; padding: 18px 0; }
-      #viewHome .hn-talk { margin-top: 72px; padding: 52px 20px 28px; border-radius: 28px; }
-      #viewHome .hn-talk-top { font-size: 10px; }
+    .en-fim { margin-top: 84px; } .en-fim .en-m { display: grid; gap: 20px; padding-bottom: 32px; }
+    .en-vago { display: grid; place-items: center; height: 148cqw; box-sizing: border-box; border: 2px dashed color-mix(in srgb, var(--est-frente2) 60%, transparent); border-radius: 4px; color: var(--est-frente2); font-size: 1.5rem; font-weight: 600; position: relative; z-index: 2; }
+    #viewHome .en-vaga .rbp-shelf-btn:nth-child(n+5) { display: none; } #viewHome .en-vaga .rbp-shelf-btn:nth-child(4)::after { right: -100vw; }
+    .en-pe { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-top: 14px; } .en-pe > * { padding: 12px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .app-topbar .gf-pill[data-entrar] { padding: 0 20px; font-size: 14px; }
+    /* Tela de entrar: a mesma estante no topo do cartão */
+    .rb-profile-card { width: 100%; max-width: 460px; margin-inline: auto; padding-top: 0; box-sizing: border-box; overflow: hidden; background-image: none; }
+    .rb-profile-card > .rbp-estante { align-self: stretch; margin: 0 -22px 14px; padding: 28px 40px 0; border-radius: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); --vao: 14px; } .rb-profile-card .rbp-shelf-btn { text-align: left; } #profileSub { text-wrap: balance; } .rb-profile-card .rbp-shelf-btn:first-child::after { left: -60px; }
+    .rb-profile-card #profileLoginBtn { width: 100%; box-sizing: border-box; min-height: 52px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); } #profileLoginBtn svg { background: #fff; border-radius: 50%; padding: 4px; }
+    @media (min-width: 700px) { .en-acoes { display: flex; flex-wrap: wrap; } .en-posts { grid-template-columns: 1fr 1fr; align-items: start; } .en-artes { grid-auto-columns: 190px; } .en-fontes { grid-template-columns: repeat(4, 1fr); } .en-grade { grid-template-columns: 1fr 1fr; } .is-conq { grid-column: 1 / -1; } }
+    @media (min-width: 961px) {
+      .en-pe { display: none; }
+      .en-hero-t { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px; align-items: end; padding-block: 48px 52px; } .en-hero .en-bt { padding-inline: 22px; } .en-hero .en-acoes { flex-wrap: nowrap; }
+      #viewHome .en-est { --col: 10; --vao: 14px; padding-top: 40px; } #viewHome .en-est .rbp-shelf-btn:nth-child(4n)::after { right: calc(var(--vao) / -2); } #viewHome .en-est .rbp-shelf-btn:nth-child(4n+1)::after { left: calc(var(--vao) / -2); } #viewHome .en-est .rbp-shelf-btn:first-child::after { left: -100vw; } #viewHome .en-est .rbp-shelf-btn:last-child::after { right: -100vw !important; } #viewHome .is-cheia .rbp-shelf-btn:nth-child(n+9) { display: block; }
+      .en-feed { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; padding-top: 110px; } .en-posts .rbf-post:last-child { margin-top: 56px; }
+      .en-leitura, .en-traz, .en-faq { padding-top: 110px; } .en-c:not(.is-clube) { padding: 26px; } .en-grade { grid-template-columns: repeat(12, 1fr); } .is-lendo { grid-column: span 7; } .is-foco { grid-column: span 5; } .is-clube { grid-column: span 5; } .is-conq { grid-column: 6 / -1; grid-row: 2 / span 2; align-content: space-between; } .is-meta { grid-column: span 5; } .en-c.is-lendo { grid-template-columns: 128px minmax(0, 1fr); gap: 28px; } .en-cartas { gap: 22px; padding-inline: 10px; }
+      .en-stories { margin-top: 116px; padding-block: 80px; } .en-artes { grid-template-columns: repeat(6, 1fr); grid-auto-flow: row; gap: 18px; overflow: visible; margin: 0; padding: 0; }
+      .en-traz { grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; } .en-fontes { grid-template-columns: 1fr 1fr; } .en-fontes button { min-height: 92px; }
+      .en-faq { grid-template-columns: 4fr 8fr; gap: 48px; } .en-fim { margin-top: 120px; } .en-fim .en-m { display: flex; justify-content: space-between; align-items: center; padding-bottom: 44px; }
+      #viewHome .en-vaga .rbp-shelf-btn:nth-child(n+5) { display: block; } #viewHome .en-vaga .rbp-shelf-btn:nth-child(4)::after { right: calc(var(--vao) / -2); }
+      #viewHome .en-vaga { --col: 10; }
     }
     /* Metas: o cartão do Menu, a página, as janelas e a linha do perfil. Nas janelas o fundo é o da própria janela. */
     #viewGoals, .mt-folha, .mn-meta { --c: var(--accent-base); --t: #fff; } #viewGoals { padding-top: 8px; } #goalsRoot { display: grid; gap: 14px; max-width: 640px; margin: 0 auto; }
@@ -3196,12 +3069,7 @@
     <button type="button" class="topbar-search sidebar-search" data-find-people data-member-only aria-label="Buscar pessoas pelo @" title="Buscar pessoas">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
     </button>
-    <button type="button" class="sidebar-primary-btn" id="sidebarCreateBtn" data-guest-only>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
-      </svg>
-      <span>Criar Story</span>
-    </button>
+    <button type="button" class="sidebar-primary-btn" data-entrar data-guest-only>Entrar</button>
 
     <div class="sidebar-group">
       <span class="sidebar-group-label">Estúdio</span>
@@ -3240,7 +3108,7 @@
 
     <div class="sidebar-group">
       <span class="sidebar-group-label">Comunidade &amp; App</span>
-      <button type="button" class="app-nav-item" data-view="about">
+      <button type="button" class="app-nav-item" data-view="about" data-member-only>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
         <span class="nav-item-text">Perfil</span>
       </button>
@@ -3287,9 +3155,7 @@
         <button type="button" class="topbar-search" id="topbarSearchBtn" data-find-people data-member-only aria-label="Buscar pessoas pelo @" title="Buscar pessoas">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
         </button>
-        <button type="button" class="gf-pill" id="topbarOpenStudioBtn" data-guest-only>
-          Criar Story <b aria-hidden="true">→</b>
-        </button>
+        <button type="button" class="gf-pill" data-entrar data-guest-only>Entrar</button>
       </div>
     </header>
 
@@ -3395,180 +3261,72 @@
         <div class="cb" id="clubRoot" aria-live="polite"></div>
       </section>
 
-      <section class="app-view hn" id="viewHome">
-        <!-- PÁGINA INICIAL (nova, 22/12/2026): título com capas, faixa inclinada, números, Stories, cartões 01-04, lista e perguntas -->
-        <div class="hn-hero" id="gfStoryRoot">
-          <span class="hero-eyebrow-pill"><span class="hero-live-dot" aria-hidden="true"></span> A REDE SOCIAL DE QUEM LÊ</span>
-          <h2 class="hn-title">Tudo o que <span class="hn-chip"><i class="ht-bk k1"><img src="https://covers.openlibrary.org/b/id/15156099-M.jpg" srcset="https://covers.openlibrary.org/b/id/15156099-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Dom Casmurro</b></i></span> você lê, num <span class="hn-chip"><i class="ht-bk k6"><img src="https://covers.openlibrary.org/b/id/15131496-M.jpg" srcset="https://covers.openlibrary.org/b/id/15131496-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Um Estudo em Vermelho</b></i></span> só <span class="hn-chip"><i class="ht-bk k3"><img src="https://covers.openlibrary.org/b/id/15123803-M.jpg" srcset="https://covers.openlibrary.org/b/id/15123803-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Drácula</b></i></span> <em>lugar</em>.</h2>
-          <p class="hn-sub">Organize sua estante, acompanhe leituras e sagas, troque resenhas com outros leitores e transforme seus livros em Stories. É gratuito.</p>
-          <div class="hn-cta">
-            <a class="hn-pill is-ink" href="/api/auth/login" data-login data-guest-only><span class="hn-g"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.5z"/></svg></span>Entrar com Google</a>
-            <button type="button" class="hn-pill" id="heroOpenStudioBtn">Criar um Story sem conta</button>
-            <a class="hn-circle is-big" href="#hnSobre" aria-label="Ver mais"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg></a>
-          </div>
-          <ul class="hn-side" aria-hidden="true"><li>Estante</li><li>Sagas</li><li>Feed de leitores</li><li>Stories 9:16</li><li>Adesivos 3:1</li></ul>
-        </div>
-
-        <div class="hn-strips" aria-hidden="true">
-          <div class="hn-strip is-back"><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span><span>Retrospectiva anual</span><span>Metas de leitura</span><span>Top 3 livros</span><span>Mapa dos autores</span></div>
-          <div class="hn-strip is-front"><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span><span>Estante</span><span><i>Sagas</i></span><span>Resenhas</span><span>Stories 9:16</span><span><i>Adesivos 3:1</i></span><span>Modo foco</span></div>
-        </div>
-
-        <section class="hn-about" id="hnSobre" aria-labelledby="hnSobreT">
-          <h2 class="hn-big" id="hnSobreT">Sobre <span class="hn-circle is-big" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></span></h2>
-          <p>O RetroBook junta a estante, as sagas, o feed de leitores e as suas estatísticas numa conta só. Você traz sua lista de outro aplicativo e, no mesmo dia, já tem um Story pronto para postar.</p>
-          <div class="hn-nums">
-            <div><b>R$ 0</b><span>Grátis, sem plano pago</span></div>
-            <div><b>4 em 1</b><span>Estante, sagas, feed e números</span></div>
-            <div><b>9:16</b><span>Stories prontos para o Instagram</span></div>
-            <div><b>3:1</b><span>Adesivos transparentes para suas fotos</span></div>
-          </div>
-        </section>
-
-        <!-- STORIES PRONTOS: a faixa ao vivo de sempre (JS em app-1.js), com as abas em cima -->
-        <section class="hn-stories home-showcase-stage" aria-labelledby="hnStoriesT">
-          <div class="hn-stories-head">
+      <!-- ENTRADA (30/12/2026): feita com as peças do próprio app, só para quem não entrou na conta. Textos e pessoas do feed são exemplos. -->
+      <section class="app-view en" id="viewHome">
+        <section class="en-hero">
+          <div class="en-hero-t">
+            <h1>A rede social de quem lê.</h1>
             <div>
-              <h2 class="hn-big" id="hnStoriesT">Stories <em>prontos</em></h2>
-              <div class="home-mode-pills hn-tabs" id="homeFanModePills" role="tablist" aria-label="Filtrar prévia ao vivo">
-                <button type="button" class="home-mode-pill is-active" data-fan="mix">Destaques</button>
-                <button type="button" class="home-mode-pill" data-fan="annual">Anual</button>
-                <button type="button" class="home-mode-pill" data-fan="monthly">Mensal</button>
-                <button type="button" class="home-mode-pill" data-fan="single">Livro Único</button>
-                <button type="button" class="home-mode-pill" data-fan="special">Edições Especiais ★</button>
-              </div>
+              <p>Monte sua estante, veja o que seus amigos estão lendo e conte o que achou de cada livro. É de graça.</p>
+              <div class="en-acoes"><a class="en-bt is-g" href="/api/auth/login" data-login><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Entrar com o Google</span></a><button type="button" class="en-bt is-leve" id="heroOpenStudioBtn">Criar um Story sem conta</button></div>
             </div>
-            <span class="home-stage-hint">Toque numa arte para ver de perto →</span>
           </div>
-          <div class="gf-deck-strip" id="gfDeckStrip">
-            <div class="gf-cards-mount" id="gfCardsMount"></div>
+          <div class="rbp-shelf rbp-estante en-est is-cheia" aria-hidden="true"><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/mulherzinhas.webp" width="300" height="444" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/capitaes-da-areia.webp" width="300" height="451" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/dracula.webp" width="300" height="461" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/a-empregada.webp" width="300" height="432" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/evelyn-hugo.webp" width="300" height="432" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/hipotese-do-amor.webp" width="300" height="431" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/tudo-e-rio.webp" width="200" height="297" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/verity.webp" width="200" height="297" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/agua-viva.webp" width="300" height="450" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/biblioteca-meia-noite.webp" width="200" height="291" alt=""></span></span></div>
+        </section>
+
+        <section class="en-feed">
+          <div class="en-tx"><h2>Todo mundo aqui está lendo alguma coisa.</h2><p>Siga seus amigos, curta, comente e guarde o livro que eles indicaram direto na sua estante.</p></div>
+          <div class="en-posts">
+            <article class="rbf-card rbf-post">
+              <div class="rbf-head"><span class="rbf-av" style="background:#7A4E8C">BA</span><div class="rbf-meta"><p class="rbf-line1"><b>Bia Andrade</b> <span class="act">resenhou</span></p><small>@bia.andrade · <span>há 2 h</span></small></div><button type="button" class="rbf-follow" data-segue>Seguir</button></div>
+              <div class="rbf-book"><div class="rbf-cover"><img src="/assets/img/entrada/tudo-e-rio.webp" width="200" height="297" alt="" loading="lazy"></div><div><h3>Tudo é rio</h3><div class="au">Carla Madeira</div><div class="en-nota" role="img" aria-label="Nota 5 de 5">★★★★★</div><p class="rbf-text">Li em dois dias e passei a semana inteira pensando nele.</p></div></div>
+              <div class="rbf-foot"><button type="button" data-curte aria-pressed="false" aria-label="Curtir"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.500 1-1.100a5.5 5.5 0 0 0 0-7.800z"/></svg><span>18</span></button><span class="en-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.100L3 21l1.900-6.400A8 8 0 1 1 21 12z"/></svg>4</span></div>
+            </article>
+            <article class="rbf-card rbf-post">
+              <div class="rbf-head"><span class="rbf-av" style="background:#1F6F5C">CN</span><div class="rbf-meta"><p class="rbf-line1"><b>Caio Nunes</b> <span class="act">está lendo</span></p><small>@caionunes · <span>há 5 h</span></small></div><button type="button" class="rbf-follow" data-segue>Seguir</button></div>
+              <div class="rbf-book"><div class="rbf-cover"><img src="/assets/img/entrada/dracula.webp" width="300" height="461" alt="" loading="lazy"></div><div><h3>Drácula</h3><div class="au">Bram Stoker</div><div class="en-barra"><i style="width:41%"></i></div><small class="en-peq">41% lido</small><p class="rbf-text">Fui ler antes de dormir. Péssima ideia.</p></div></div>
+              <div class="rbf-foot"><button type="button" data-curte aria-pressed="false" aria-label="Curtir"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.500 1-1.100a5.5 5.5 0 0 0 0-7.800z"/></svg><span>9</span></button><span class="en-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.100L3 21l1.900-6.400A8 8 0 1 1 21 12z"/></svg>2</span></div>
+            </article>
           </div>
         </section>
 
-        <!-- O QUE DÁ PARA FAZER: telas desenhadas em HTML (capas reais da Open Library; o desenho aparece se elas não carregarem) -->
-        <section class="hn-what" aria-labelledby="hnWhatT">
-          <div class="hn-what-head">
-            <h2 class="hn-big" id="hnWhatT">O que dá para <em>fazer</em></h2>
-            <p>Sua conta junta quatro coisas. Cada uma tem a sua tela.</p>
-          </div>
-          <div class="hn-stack">
-          <article class="hn-card hn-k1">
-            <div class="hn-card-copy">
-              <small>01</small>
-              <h3>Sua estante, sempre <em>em dia</em></h3>
-              <p>Guarde o que já leu, o que está lendo e o que quer ler, e escolha os três favoritos do seu perfil.</p>
-              <ul><li>Lista do Maratona.app, Skoob, Goodreads ou planilha</li><li>Livro por livro, pelo nome, autor ou ISBN</li><li>Tudo num link do seu perfil</li></ul>
-            </div>
-        <div class="ht-art hn-art" aria-hidden="true">
-          <div class="ht-card">
-            <small>Lendo agora</small>
-            <div class="ht-now"><i class="ht-bk k4"><img src="https://covers.openlibrary.org/b/id/13938346-M.jpg" srcset="https://covers.openlibrary.org/b/id/13938346-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>O Cortiço</b><u>Aluísio Azevedo</u></i>
-              <div><strong>O Cortiço</strong><span>Página 168 de 280</span><div class="ht-bar"><i style="width:60%"></i></div><span>60% lido</span></div></div>
-          </div>
-          <div class="ht-card">
-            <small>Top 3 livros</small>
-            <div class="ht-books">
-              <i class="ht-bk k1"><img src="https://covers.openlibrary.org/b/id/15156099-M.jpg" srcset="https://covers.openlibrary.org/b/id/15156099-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Dom Casmurro</b><u>Machado de Assis</u><q>1º</q></i>
-              <i class="ht-bk k2"><img src="https://covers.openlibrary.org/b/id/13015719-M.jpg" srcset="https://covers.openlibrary.org/b/id/13015719-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Iracema</b><u>José de Alencar</u><q>2º</q></i>
-              <i class="ht-bk k3"><img src="https://covers.openlibrary.org/b/id/15123803-M.jpg" srcset="https://covers.openlibrary.org/b/id/15123803-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Drácula</b><u>Bram Stoker</u><q>3º</q></i>
-            </div>
-          </div>
-        </div>
-          </article>
-          <article class="hn-card hn-k2">
-            <div class="hn-card-copy">
-              <small>02</small>
-              <h3>Sagas montadas <em>sozinhas</em></h3>
-              <p>Leu um volume? O RetroBook reconhece a saga, põe os livros na ordem e mostra quais faltam.</p>
-              <ul><li>Edições em português e em inglês</li><li>Quantos volumes você já leu</li><li>Ou monte a sua própria saga</li></ul>
-            </div>
-        <div class="ht-art hn-art" aria-hidden="true">
-          <div class="ht-card">
-            <small>Saga</small><strong class="ht-t">Sherlock Holmes</strong><span>3 de 4 romances lidos</span>
-            <div class="ht-bar"><i style="width:75%"></i></div>
-            <div class="ht-books is-saga">
-              <i class="ht-bk k6"><img src="https://covers.openlibrary.org/b/id/15131496-M.jpg" srcset="https://covers.openlibrary.org/b/id/15131496-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Um Estudo em Vermelho</b><q>Vol. 1</q></i>
-              <i class="ht-bk k5"><img src="https://covers.openlibrary.org/b/id/12370470-M.jpg" srcset="https://covers.openlibrary.org/b/id/12370470-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>O Signo dos Quatro</b><q>Vol. 2</q></i>
-              <i class="ht-bk k2"><img src="https://covers.openlibrary.org/b/id/15131498-M.jpg" srcset="https://covers.openlibrary.org/b/id/15131498-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>O Cão dos Baskerville</b><q>Vol. 3</q></i>
-              <i class="ht-bk is-off"><img src="https://covers.openlibrary.org/b/id/15131504-M.jpg" srcset="https://covers.openlibrary.org/b/id/15131504-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>O Vale do Medo</b><q>Falta ler</q></i>
-            </div>
-          </div>
-        </div>
-          </article>
-          <article class="hn-card hn-k3">
-            <div class="hn-card-copy">
-              <small>03</small>
-              <h3>Um feed só de livros</h3>
-              <p>Siga outros leitores, veja o que estão lendo e publique resenhas, trechos e progresso.</p>
-              <ul><li>Notas de meia em meia estrela</li><li>Curtir, comentar e repostar</li><li>Rodinhas com o progresso de quem você segue</li></ul>
-            </div>
-        <div class="ht-art hn-art" aria-hidden="true">
-          <div class="ht-card">
-            <div class="ht-rings"><i style="--p:72%">L</i><i style="--p:35%">C</i><i style="--p:90%">R</i><i style="--p:54%">T</i></div>
-          </div>
-          <div class="ht-card">
-            <div class="ht-who"><i>L</i><div><strong>Leitora</strong><span>publicou uma resenha</span></div></div>
-            <div class="ht-now"><i class="ht-bk k1"><img src="https://covers.openlibrary.org/b/id/15156099-M.jpg" srcset="https://covers.openlibrary.org/b/id/15156099-L.jpg 2x" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><b>Dom Casmurro</b><u>Machado de Assis</u></i>
-              <div><strong>Dom Casmurro</strong><span class="ht-stars">★★★★★</span><p>Terminei e continuo sem saber se confio no Bentinho.</p></div></div>
-            <div class="ht-acts"><span>♡ Curtir</span><span>Comentar</span><span>Repostar</span></div>
-          </div>
-        </div>
-          </article>
-          <article class="hn-card hn-k4">
-            <div class="hn-card-copy">
-              <small>04</small>
-              <h3>Seu ano em números</h3>
-              <p>Livros, páginas, ritmo e gêneros aparecem conforme você registra suas leituras.</p>
-              <ul><li>Dias seguidos lendo</li><li>Mapa dos países dos autores</li><li>Autor favorito e livro mais longo</li></ul>
-            </div>
-        <div class="ht-art hn-art" aria-hidden="true">
-          <div class="ht-nums"><div class="ht-card"><small>Livros lidos</small><strong class="ht-big">24</strong></div><div class="ht-card"><small>Dias seguidos</small><strong class="ht-big">12</strong></div></div>
-          <div class="ht-card">
-            <small>Páginas nesta semana</small>
-            <div class="ht-chart"><i style="--h:38%">S</i><i style="--h:62%">T</i><i style="--h:30%">Q</i><i style="--h:80%">Q</i><i style="--h:52%">S</i><i style="--h:100%" class="on">S</i><i style="--h:70%">D</i></div>
-          </div>
-        </div>
-          </article>
+        <section class="en-leitura">
+          <h2>Sua vida de leitor num lugar só.</h2>
+          <div class="en-grade">
+            <article class="en-c is-lendo"><img src="/assets/img/entrada/evelyn-hugo.webp" width="300" height="432" alt="" loading="lazy"><div><h3>Os sete maridos de Evelyn Hugo</h3><p>Taylor Jenkins Reid</p><div class="en-barra"><i style="width:62%"></i></div><p>62% lido. No seu ritmo, termina na sexta.</p></div></article>
+            <article class="en-c is-cor is-foco"><div><h3>Foco</h3><p>Marque o tempo de cada leitura e veja seu ritmo.</p></div><div class="en-anel" style="--p:62%"><b id="enRelogio">24:10</b></div></article>
+            <article class="en-c is-clube"><div class="rbp-banner preset-oceano"><span style="background:#7A4E8C">BA</span><span style="background:#1F6F5C">CN</span><span style="background:#B8466B">LM</span><span class="is-mais">+5</span></div><div class="en-clube"><img src="/assets/img/entrada/capitaes-da-areia.webp" width="300" height="451" alt="" loading="lazy"><div><h3>Clube do Livro</h3><p>Escolham um livro, combinem o prazo e conversem enquanto leem juntos.</p></div></div></article>
+            <article class="en-c is-cor is-meta"><div class="en-anel" style="--p:40%"><b>12</b></div><div><h3>Meta do ano</h3><p>12 de 30 livros. Faltam 18.</p></div></article>
+            <article class="en-c is-conq rba"><div><h3>Conquistas</h3><p>Cada marca da sua leitura vira uma carta para a sua coleção.</p></div><div class="en-cartas"><div class="rba-cd" data-carta="chama,2"></div><div class="rba-cd" data-carta="livros,3"></div><div class="rba-cd" data-carta="paises2,2"></div></div></article>
           </div>
         </section>
 
-        <section class="hn-start" aria-labelledby="hnStartT">
+        <section class="en-stories"><div class="en-m">
+          <div class="en-tx"><h2>Terminou o livro? Já tem Story pronto.</h2><p>Escolha o modelo e poste. Dá para fazer mesmo sem conta.</p><button type="button" class="en-bt is-claro" data-goto="studio">Abrir o Estúdio</button></div>
+          <div class="en-artes" role="img" aria-label="Modelos de Story do RetroBook"><i style="--n:7"></i><i style="--n:12"></i><i style="--n:2"></i><i style="--n:0"></i><i style="--n:6"></i><i style="--n:24"></i></div>
+        </div></section>
+
+        <section class="en-traz">
+          <div class="en-tx"><h2>Já usa outro aplicativo? Traga seus livros.</h2><p>Sua lista vem junto. E mais de 43 mil livros já estão no catálogo, prontos para entrar na sua estante.</p></div>
+          <div class="en-fontes"><button type="button" data-src="generic">Skoob</button><button type="button" data-src="generic">Goodreads</button><button type="button" data-src="maratona">Maratona.app</button><button type="button" data-src="generic">Planilha</button></div>
+        </section>
+
+        <section class="en-faq">
+          <h2>Dúvidas</h2>
           <div>
-            <h2 class="hn-big" id="hnStartT">Comece em <em>um toque</em></h2>
-            <p>De onde vêm seus livros? Escolha e o RetroBook monta a estante para você.</p>
-          </div>
-          <div class="hn-rows">
-            <button type="button" class="hn-row" id="launchMaratonaBtn"><span class="hn-n">1</span><span class="hn-bar"><strong>Maratona.app</strong><span>Concluídos, lendo e metas</span></span><span class="hn-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></span></button>
-            <button type="button" class="hn-row" id="launchGenericBtn"><span class="hn-n">2</span><span class="hn-bar"><strong>Skoob, Goodreads ou planilha</strong><span>Lista em arquivo CSV</span></span><span class="hn-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></span></button>
-            <button type="button" class="hn-row" id="launchSingleBtn"><span class="hn-n">3</span><span class="hn-bar"><strong>Um livro só</strong><span>Story 9:16 ou adesivo 3:1</span></span><span class="hn-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></span></button>
-            <button type="button" class="hn-row" id="homeGoLuckyBtn" data-member-only><span class="hn-n">4</span><span class="hn-bar"><strong>Estou com sorte?</strong><span>Sortear livro aleatório</span></span><span class="hn-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></span></button>
-          </div>
-        </section>
-
-        <section class="hn-faq" aria-labelledby="htFaqTitle">
-          <h2 class="hn-big" id="htFaqTitle">Perguntas <em>comuns</em></h2>
-          <div class="hn-faq-grid">
             <details><summary>O RetroBook é gratuito?</summary><p>Sim. O site, o Estúdio e o aplicativo para Android são gratuitos.</p></details>
             <details><summary>Preciso criar uma conta?</summary><p>Só para ter estante, perfil e feed. Para criar e baixar Stories no Estúdio, não precisa.</p></details>
             <details><summary>O que vocês usam da minha conta Google<span data-fb> ou Facebook</span>?</summary><p>Só seu nome, e-mail e foto. Nada é publicado em seu nome.</p></details>
-            <details><summary>Quem pode ver meu perfil?</summary><p>No perfil público, qualquer pessoa com o link vê sua estante, suas resenhas e suas estatísticas, mesmo sem ter conta. No perfil privado, só quem você aceitar vê tudo; os outros veem seu nome, seus seguidores, quantos livros e páginas você leu e sua nota média. Você escolhe em Configurações. Seu e-mail não aparece.</p></details>
-            <details><summary>Já uso outro aplicativo. Perco minha lista?</summary><p>Não. Exporte a lista em um arquivo CSV (do Maratona.app, do Skoob, do Goodreads ou de uma planilha) e envie para o RetroBook.</p></details>
-            <details><summary>Funciona no celular?</summary><p>Sim. Abra o site no navegador do Android ou do iPhone. Para Android também há um aplicativo.</p></details>
+            <details><summary>Quem pode ver meu perfil?</summary><p>Você escolhe. No perfil público, qualquer pessoa com o link vê sua estante. No privado, só quem você aceitar.</p></details>
+            <details><summary>Funciona no celular?</summary><p>Sim. Abra no navegador do Android ou do iPhone. Para Android também há um aplicativo.</p></details>
           </div>
         </section>
 
-        <section class="hn-talk" aria-labelledby="hnTalkT">
-          <div class="hn-talk-top" aria-hidden="true"><span>Estante</span><span>Sagas</span><span>Feed</span><span>Stories</span></div>
-          <h2 id="hnTalkT">Vamos <em>ler?</em></h2>
-          <div class="hn-talk-pills">
-            <a class="hn-pill is-light" href="/api/auth/login" data-login data-guest-only><span class="hn-g"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.5z"/></svg></span>Entrar com Google</a>
-            <button type="button" class="hn-pill" data-goto="studio">Estúdio</button>
-            <button type="button" class="hn-pill" id="homeGoGalleryBtn">Galeria de modelos</button>
-            <a class="hn-pill" id="heroApkBtn" data-site-only href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk"><span>Baixar APK</span></a>
-            <button type="button" class="hn-pill" data-goto="sobre" data-guest-only>Sobre</button>
-          </div>
-          <p>Sem conta você ainda cria e baixa Stories no Estúdio.</p>
+        <section class="en-fim">
+          <div class="en-m"><h2>Sua estante está esperando.</h2><a class="en-bt is-g" href="/api/auth/login" data-login><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Entrar com o Google</span></a></div>
+          <div class="rbp-shelf rbp-estante en-est en-vaga" aria-hidden="true"><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/capitaes-da-areia.webp" width="300" height="451" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/a-empregada.webp" width="300" height="432" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/dracula.webp" width="300" height="461" alt=""></span></span><span class="rbp-shelf-btn"><span class="en-vago">+</span></span><span class="rbp-shelf-btn"><span class="en-vago">+</span></span><span class="rbp-shelf-btn"><span class="en-vago">+</span></span><span class="rbp-shelf-btn"><span class="en-vago">+</span></span><span class="rbp-shelf-btn"><span class="en-vago">+</span></span><span class="rbp-shelf-btn"><span class="en-vago">+</span></span><span class="rbp-shelf-btn"><span class="en-vago">+</span></span></div>
         </section>
+        <nav class="en-pe" aria-label="Mais sobre o RetroBook"><button type="button" data-goto="sobre">Sobre o RetroBook</button><a data-site-only href="https://github.com/emanuelcavalcant/retrobook-app/releases/latest/download/RetroBook.apk" download="RetroBook.apk">Baixar app Android</a><a href="/privacidade">Política de privacidade</a></nav>
       </section>
 
       <!-- ===============================================================
@@ -3880,14 +3638,9 @@
           </button>
         </div>
         <section class="rb-profile-card" aria-labelledby="profileTitle">
-          <div class="rb-profile-ring">
-            <div class="rb-profile-avatar">
-              <svg id="profileIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
-              <img id="profileAvatar" alt="" referrerpolicy="no-referrer" hidden>
-            </div>
-          </div>
+          <div class="rbp-shelf rbp-estante" aria-hidden="true"><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/capitaes-da-areia.webp" width="300" height="451" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/a-empregada.webp" width="300" height="432" alt=""></span></span><span class="rbp-shelf-btn"><span class="rbp-cover"><img src="/assets/img/entrada/dracula.webp" width="300" height="461" alt=""></span></span></div>
           <h2 id="profileTitle">Entre no RetroBook</h2>
-          <p class="rb-profile-sub" id="profileSub">Salve sua estante, os livros que já leu e o progresso das suas leituras.</p>
+          <p class="rb-profile-sub" id="profileSub">Sua estante, seus amigos leitores e tudo o que você já leu.</p>
           <a class="rb-google-btn" id="profileLoginBtn" href="/api/auth/login">
             <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
             <span>Continuar com o Google</span>
@@ -3896,11 +3649,6 @@
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07"/></svg>
             <span>Continuar com o Facebook</span>
           </a>
-          <ul class="rb-benefits" data-guest-only>
-            <li><b>Sua estante</b> com o que leu, está lendo e quer ler</li>
-            <li><b>Suas estatísticas</b> de páginas, gêneros e dias de leitura</li>
-            <li><b>Seus Stories</b> prontos com os livros da conta</li>
-          </ul>
           <button type="button" class="rb-logout-btn" id="profileLogoutBtn" hidden>Sair da conta</button>
           <p class="rb-profile-note" id="profileNote">Usamos só seu nome, e-mail e foto do Google<span data-fb> ou do Facebook</span>. Nada é publicado em seu nome.</p>
         </section>
@@ -3917,7 +3665,7 @@
       <div class="site-footer-inner">
         <div class="site-footer-brand">
           <span class="brand-wordmark"><span class="w-retro">Retro</span><span class="w-book">Book</span></span>
-          <p>Da sua estante ao Story pronto, com visual de pôster e revista. Grátis, sem instalar nada.</p>
+          <p>A rede social de quem lê.</p>
           <button type="button" class="btn btn-primary" data-goto="studio">Criar minha Retro →</button>
         </div>
         <nav class="site-footer-col" aria-label="Produto">
@@ -4110,14 +3858,10 @@
     <span class="mtb-dot hidden" id="mtbStudioDot" aria-hidden="true"></span>
     <span>Estúdio</span>
   </button>
-  <button type="button" class="mtb-btn" data-view="about" aria-label="Perfil">
+  <button type="button" class="mtb-btn" data-view="about">
     <svg id="mtbProfileIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
     <img class="mtb-avatar" id="mtbProfileAvatar" alt="" referrerpolicy="no-referrer" hidden>
-    <span>Perfil</span>
-  </button>
-  <button type="button" class="mtb-btn" data-view="sobre" aria-label="Sobre" data-guest-only>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>
-    <span>Sobre</span>
+    <span data-member-only>Perfil</span><span data-guest-only>Entrar</span>
   </button>
 </nav>
 <script defer src="/assets/js/app-7.js"></script>
