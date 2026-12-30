@@ -287,7 +287,7 @@ function quadro(t, sai = 0) {
 const VARS = ':root{--k:#1c1a21;--c:#fbf0dd;--y:#f4b836;--o:#d8702c;--g:#9fce8e}';
 const imagem = (art, g, ini) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no;
   i.src = 'data:image/svg+xml,' + encodeURIComponent(carta(art, g, ini).replace('viewBox="0 0 240 345" aria-hidden="true">', `viewBox="-20 -20 280 385" width="1120" height="1540"><style>${VARS}</style><defs>${DEFS}</defs>`)); });
-const FONTES = () => Promise.all(['800 80px Inter', '600 40px Inter', '600 90px Fraunces', 'italic 600 60px Fraunces', '800 60px "Plus Jakarta Sans"'].map(f => document.fonts.load(f)));
+const FONTES = () => Promise.all(['800 80px Inter', '700 40px Inter', '600 40px Inter', '500 36px Inter', '600 90px Fraunces', 'italic 600 60px Fraunces', '800 60px "Plus Jakarta Sans"'].map(f => document.fonts.load(f, 'Aã Яя'))); // com o russo junto: as letras dele vêm em outro arquivo
 function perfil(x, EU, cx, cy, cor, fraca, fundo, anelCor) { // foto, nome e @, centralizados
   x.textAlign = 'left'; x.font = '800 46px Inter'; let nome = EU.nome; while (nome.length > 1 && x.measureText(nome).width > 620) nome = nome.replace(/…$/, '').slice(0, -1).trimEnd() + '…'; const wn = x.measureText(nome).width; x.font = '500 36px Inter'; const w = 132 + 26 + Math.max(wn, x.measureText(EU.arroba).width), x0 = cx - w / 2, X = x0 + 66;
   x.fillStyle = fundo; x.beginPath(); x.arc(X, cy, 62, 0, 7); x.fill();
@@ -321,17 +321,26 @@ async function story(a, como) {
 }
 // Quem está na conta, para o topo do story.
 const eu = async () => { const m = window.rbMe || {}; return { nome: m.name || 'Leitor', arroba: m.handle ? `@${m.handle}` : '', foto: m.avatar ? await window.rbLoadImage(m.avatar).catch(() => null) : null }; };
-async function compartilhar(gerar, arquivo, alt) {
-  const d = document.createElement('dialog'); d.className = 'rba rba-sd'; d.setAttribute('aria-label', 'Story'); let blob, url = '';
+// modelos: [[chave, nome]] quando há mais de um design; gerar(chave) monta cada um, e as miniaturas embaixo trocam o que vai ser compartilhado.
+async function compartilhar(gerar, arquivo, alt, modelos) {
+  const d = document.createElement('dialog'); d.className = 'rba rba-sd'; d.setAttribute('aria-label', 'Story'); let blob;
   d.innerHTML = '<div data-pv><p role="status">Montando o story…</p></div><button type="button" class="rba-ok" data-go hidden>Compartilhar</button><button type="button" class="rba-go" data-x>Voltar</button>';
-  d.addEventListener('close', () => { URL.revokeObjectURL(url); d.remove(); }); document.body.append(d); d.showModal();
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
   const go = d.querySelector('[data-go]'), nome = `retrobook-${arquivo}.png`; d.querySelector('[data-x]').onclick = () => d.close();
   go.onclick = async () => { const png = new File([blob], nome, { type: 'image/png' });
     try { if (navigator.canShare?.({ files: [png] })) await navigator.share({ files: [png] }); else if (await window.rbDownloadFile(blob, nome) === 'saved') window.rbToast?.('Imagem salva. Abra o Instagram e crie o Story.'); }
     catch (ex) { if (ex.name !== 'AbortError') window.rbToast?.('Não foi possível compartilhar. Tente de novo.'); } };
-  try { blob = await gerar(); url = URL.createObjectURL(blob); d.querySelector('[data-pv]').innerHTML = `<img src="${url}" alt="${esc(alt)}">`; go.hidden = false; go.focus(); }
-  catch (ex) { console.error('Story da conquista:', ex); d.querySelector('[data-pv]').innerHTML = '<p role="status">Não foi possível montar o story. Volte e tente de novo.</p>'; }
+  if (modelos) { d.classList.add('tem-mods'); d.querySelector('[data-pv]').insertAdjacentHTML('afterend', `<div class="rba-mods" role="group" aria-label="Escolher o design">${modelos.map(([k, n]) => `<button type="button" data-mod="${k}" aria-pressed="false" disabled><i></i>${n}</button>`).join('')}</div>`); }
+  const prontos = {}, mostra = k => { blob = prontos[k].blob; d.querySelector('[data-pv]').innerHTML = `<img src="${prontos[k].url}" alt="${esc(alt)}">`; go.hidden = false; d.querySelectorAll('[data-mod]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mod === k)); };
+  d.addEventListener('click', e => { const b = e.target.closest('[data-mod]'); if (b) mostra(b.dataset.mod); });
+  for (const [k] of modelos || [['']]) { // um por vez: o primeiro já aparece enquanto os outros são montados
+    try { const b = await gerar(k); if (!d.open) return; prontos[k] = { blob: b, url: URL.createObjectURL(b) }; d.addEventListener('close', () => URL.revokeObjectURL(prontos[k].url));
+      const bt = d.querySelector(`[data-mod="${k}"]`); if (bt) { bt.disabled = false; bt.querySelector('i').outerHTML = `<img src="${prontos[k].url}" alt="">`; } if (!blob) { mostra(k); go.focus(); } }
+    catch (ex) { console.error('Story:', ex); d.querySelector(`[data-mod="${k}"]`)?.remove(); }
+  }
+  if (!blob) d.querySelector('[data-pv]').innerHTML = '<p role="status">Não foi possível montar o story. Volte e tente de novo.</p>';
 }
+window.rbStoryKit = { compartilhar, eu }; // o story da meta (app-12.js) usa as mesmas peças
 // ---------- Subir de nível: a janela e os movimentos da sequência (app-6.js) ----------
 const TITULOS = [[50, 'Lenda do RetroBook'], [40, 'Guardião da Biblioteca'], [30, 'Mago dos Capítulos'], [20, 'Cavaleiro das Letras'], [10, 'Explorador de Estantes'], [5, 'Escudeiro das Páginas'], [0, 'Aprendiz de Leitor']];
 const titulo = n => TITULOS.find(([m]) => n >= m)[1], xpDe = n => 80 * n * n, OUT = 'cubic-bezier(.2,.8,.2,1)', SPRING = 'cubic-bezier(.3,1.5,.5,1)';

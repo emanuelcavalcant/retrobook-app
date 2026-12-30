@@ -58,7 +58,7 @@ rbI18nLoad({"Passaporte Literário":"Литературный паспорт","V
 "Dá para mandar até 3 imagens.":"Можно отправить до 3 изображений.",
 "Escreva a sua mensagem, com até 3.000 letras.":"Напиши сообщение, до 3 000 знаков.",
 "Não foi possível enviar agora. Tente de novo mais tarde.":"Сейчас не удалось отправить. Попробуй позже.",
-"Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem":"Связь в Меню: сообщи об ошибке или пришли идею, можно с картинкой",
+"Template da sua meta do ano para compartilhar, com quatro designs para escolher":"Шаблон твоей цели на год, чтобы поделиться, с четырьмя дизайнами на выбор","Escolher o design":"Выбрать дизайн","Pilha":"Стопка","Trilha":"Тропа","Ficha de leitura":"Читательская карточка","Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem":"Связь в Меню: сообщи об ошибке или пришли идею, можно с картинкой",
 "Seu e-mail, para a resposta":"Твоя почта, для ответа",
 "Confira o seu e-mail.":"Проверь адрес почты.",
 "Seu nome, seu @ e o modelo do aparelho vão junto.":"Вместе с сообщением отправятся твоё имя, @ и модель устройства.",

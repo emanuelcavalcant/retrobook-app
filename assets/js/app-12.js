@@ -5,7 +5,7 @@
   const dia = d => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), hoje = () => dia(new Date()), anoReal = () => Number(hoje().slice(0, 4)), anoAtual = () => Math.max(2027, anoReal()); // as metas começam em 2027 (goalYear, em functions/api/goals.js)
   let metas = null, ano = 0, terras = null, terrasDe = ''; // metas: null até a conta responder. terras: {autor: país}
   const icone = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-  const X = icone('M6 6l12 12M18 6L6 18'), LIXO = icone('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5');
+  const X = icone('M6 6l12 12M18 6L6 18'), LIXO = icone('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'), MANDA = icone('M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6');
 
   // Livros diferentes terminados no ano, do primeiro ao último. A mesma conta de readIn, em functions/api/goals.js.
   const lidosEm = (books, y) => { const de = new Map(window.rbReadings(books).filter(r => r.year === y).map(r => [r.of || r, r])); return window.rbByRecent([...de.values()]).reverse(); };
@@ -44,7 +44,7 @@
     const l = anos(), a = anoAtual(); if (!l.includes(ano)) ano = a;
     const g = doAno(ano), lidos = lidosEm(meus(), ano), tem = lidos.length, m = g[0], pequenas = ano === a ? diaADia() : [];
     return `${topo}${l.length > 1 ? `<div class="mt-anos" style="--q:${l.length};--i:${l.indexOf(ano)}">${l.map(y => `<button type="button" data-ano="${y}" aria-pressed="${y === ano}">${y}</button>`).join('')}</div>` : ''}
-      ${m ? `<div class="mt-ano"><h2>${META} ${ano}</h2><button type="button" class="mt-tira" data-tira="${m.id}" aria-label="Excluir a meta de ${m.n} livros">${LIXO}</button><p class="mt-num"><b>${nf(tem)}</b> <span>${deLivros(m.n)}</span></p>${vagas(lidos, m.n)}<p>${ano > anoReal() ? 'Começa em 1º de janeiro' : falta(tem, m.n)}</p></div>
+      ${m ? `<div class="mt-ano"><h2>${META} ${ano}</h2><button type="button" class="mt-tira" data-tira="${m.id}" aria-label="Excluir a meta de ${m.n} livros">${LIXO}</button><button type="button" class="mt-tira is-manda" data-manda aria-label="Compartilhar">${MANDA}</button><p class="mt-num"><b>${nf(tem)}</b> <span>${deLivros(m.n)}</span></p>${vagas(lidos, m.n)}<p>${ano > anoReal() ? 'Começa em 1º de janeiro' : falta(tem, m.n)}</p></div>
         ${g.length > 1 ? `<div class="mt-lista">${g.slice(1).map(x => `<div class="mt-item">${anel(tem / x.n, 48, 5, nf(tem))}<span><b>${x.n === 1 ? `Ler 1 livro em ${ano}` : `Ler ${nf(x.n)} livros em ${ano}`}</b><small>${ano > anoReal() ? 'Começa em 1º de janeiro' : falta(tem, x.n)}</small></span><button type="button" class="mt-lixo" data-tira="${x.id}" aria-label="Excluir a meta de ${x.n} livros">${LIXO}</button></div>`).join('')}</div>` : ''}
         ${ano >= a ? `<button type="button" class="mt-mais" data-ano-novo>Criar uma meta maior</button><label class="mt-chave"><span><b>Mostrar no meu perfil</b><small>Desligada, só você vê a meta</small></span><input type="checkbox" data-mostra ${m.hidden ? '' : 'checked'}></label>` : ''}`
         : `<div class="mt-ano"><h2>${META} ${ano}</h2><p class="mt-pergunta">Quantos livros você quer ler em ${ano}?</p><p>${ano > anoReal() ? 'Começa em 1º de janeiro' : leu(ano)}</p><button type="button" class="mt-bt" data-ano-novo>Escolher minha meta</button></div>`}
@@ -63,6 +63,16 @@
     root.innerHTML = feito = h;
     const s = root.querySelector('.mt-anos'); if (s && antes !== undefined && antes !== '') { const i = s.style.getPropertyValue('--i'); s.style.setProperty('--i', antes); s.offsetWidth; s.style.setProperty('--i', i); } // a pílula desliza do ano anterior
     if (foco) root.querySelector(`[data-ano="${ano}"]`)?.focus({ preventScroll: true });
+  }
+
+  // ---------- Story da meta do ano: junta os dados uma vez e o app-15.js desenha os 4 designs ----------
+  async function mandar(y) {
+    const n = doAno(y)[0].n, lidos = lidosEm(meus(), y), tem = lidos.length, vazia = y > anoReal() && !tem, t = s => window.rbT ? window.rbT(s) : s, meta = `Minha meta de ${y}`;
+    const i = document.createElement('i'); i.style.cssText = 'display:none;color:var(--t);background:var(--c)'; root.append(i); const { backgroundColor: C, color: T } = getComputedStyle(i); i.remove();
+    let dados; const junta = async () => { const url = b => b.coverUrl && (n > 12 ? window.rbThumb(b.coverUrl) : b.coverUrl);
+      const [eu, ...capas] = await Promise.all([window.rbStoryKit.eu(), ...(n > 120 ? [] : lidos.slice(0, n)).map(b => Promise.resolve(window.rbLoadImage(url(b))).catch(() => null))]);
+      return { ...eu, nome: `${eu.nome}\u200b`, n, feitos: tem, ano: y, meta: t(meta), num: nf(vazia ? n : tem), txt: t(vazia ? n === 1 ? 'livro' : 'livros' : deLivros(n)), fim: t(y > anoReal() ? 'Começa em 1º de janeiro' : falta(tem, n)), C, T, lidos: lidos.slice(0, n).map((b, k) => ({ im: capas[k], titulo: `${b.title || '?'}\u200b` })) }; }; // \u200b: o tradutor não mexe no título
+    window.rbStoryKit.compartilhar(async k => window.rbMetaStory.desenhar(k, await (dados ||= junta())), `meta-${y}`, meta, n > 120 ? null : window.rbMetaStory.modelos);
   }
 
   // ---------- Janelas ----------
@@ -118,6 +128,7 @@
     if ('back' in x) document.querySelector('.app-nav-item[data-view="menu"]').click();
     else if (x.ano) { ano = Number(x.ano); paint(); }
     else if (x.tira) tirar(Number(x.tira));
+    else if ('manda' in x) mandar(ano);
     else if ('anoNovo' in x) criarAno();
     else if ('outra' in x) outra();
     else if (x.meta) { const g = metas.find(m => m.id === Number(x.meta)); g.kind === 'saga' ? tirar(g.id) : numero(g.kind, g); }

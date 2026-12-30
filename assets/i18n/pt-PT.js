@@ -42,7 +42,7 @@ rbI18nLoad({"O primeiro carimbo a gente não esquece":"O primeiro carimbo nunca 
 "Dá para mandar até 3 imagens.":"Podes enviar até 3 imagens.",
 "Escreva a sua mensagem, com até 3.000 letras.":"Escreve a tua mensagem, com até 3.000 letras.",
 "Não foi possível enviar agora. Tente de novo mais tarde.":"Não foi possível enviar agora. Tenta de novo mais tarde.",
-"Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem":"Contacto no Menu, para avisar de um erro ou enviar uma ideia, com imagem",
+"Template da sua meta do ano para compartilhar, com quatro designs para escolher":"Template da tua meta do ano para partilhar, com quatro designs à escolha","Trilha":"Trilho","Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem":"Contacto no Menu, para avisar de um erro ou enviar uma ideia, com imagem",
 "Seu e-mail, para a resposta":"O teu e-mail, para a resposta",
 "Confira o seu e-mail.":"Verifica o teu e-mail.",
 "Seu nome, seu @ e o modelo do aparelho vão junto.":"O teu nome, o teu @ e o modelo do dispositivo vão junto.",
