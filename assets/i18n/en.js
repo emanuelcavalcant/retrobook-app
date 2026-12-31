@@ -58,7 +58,7 @@ rbI18nLoad({"Passaporte Literário":"Literary Passport","Volta ao Mundo Completa
 "Dá para mandar até 3 imagens.":"You can send up to 3 images.",
 "Escreva a sua mensagem, com até 3.000 letras.":"Write your message, up to 3,000 characters.",
 "Não foi possível enviar agora. Tente de novo mais tarde.":"Couldn’t send it right now. Try again later.",
-"Template da sua meta do ano para compartilhar, com quatro designs para escolher":"A template of your yearly goal to share, with four designs to choose from","Escolher o design":"Choose the design","Pilha":"Stack","Trilha":"Trail","Ficha de leitura":"Reading card","Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem":"Contact in the Menu, to report a problem or send an idea, with images",
+"Template da sua meta do ano para compartilhar, com quatro designs para escolher":"A template of your yearly goal to share, with four designs to choose from","Escolher o design":"Choose the design","Pilha":"Stack","Trilha":"Trail","Ficha de leitura":"Reading card","A data de término já abre no dia em que você começou o livro":"The finish date now opens on the day you started the book","Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem":"Contact in the Menu, to report a problem or send an idea, with images",
 "Seu e-mail, para a resposta":"Your email, for the reply",
 "Confira o seu e-mail.":"Check your email address.",
 "Seu nome, seu @ e o modelo do aparelho vão junto.":"Your name, your @ and your device model are sent along.",

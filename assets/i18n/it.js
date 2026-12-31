@@ -58,7 +58,7 @@ rbI18nLoad({"Passaporte Literário":"Passaporto Letterario","Volta ao Mundo Comp
 "Dá para mandar até 3 imagens.":"Puoi inviare fino a 3 immagini.",
 "Escreva a sua mensagem, com até 3.000 letras.":"Scrivi il tuo messaggio, massimo 3.000 caratteri.",
 "Não foi possível enviar agora. Tente de novo mais tarde.":"Impossibile inviare adesso. Riprova più tardi.",
-"Template da sua meta do ano para compartilhar, com quatro designs para escolher":"Un modello del tuo obiettivo dell’anno da condividere, con quattro design tra cui scegliere","Escolher o design":"Scegli il design","Pilha":"Pila","Trilha":"Percorso","Ficha de leitura":"Scheda di lettura","Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem":"Contatto nel Menu, per segnalare un errore o mandare un’idea, con immagine",
+"Template da sua meta do ano para compartilhar, com quatro designs para escolher":"Un modello del tuo obiettivo dell’anno da condividere, con quattro design tra cui scegliere","Escolher o design":"Scegli il design","Pilha":"Pila","Trilha":"Percorso","Ficha de leitura":"Scheda di lettura","A data de término já abre no dia em que você começou o livro":"La data di fine si apre già sul giorno in cui hai iniziato il libro","Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem":"Contatto nel Menu, per segnalare un errore o mandare un’idea, con immagine",
 "Seu e-mail, para a resposta":"La tua e-mail, per la risposta",
 "Confira o seu e-mail.":"Controlla la tua e-mail.",
 "Seu nome, seu @ e o modelo do aparelho vão junto.":"Il tuo nome, il tuo @ e il modello del dispositivo vengono inviati insieme.",

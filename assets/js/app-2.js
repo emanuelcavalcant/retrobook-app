@@ -2514,6 +2514,15 @@
     const last = b.past[b.past.length - 1];
     return setReread(b, b.pages, { status: 'read', ...last, month: dateOf(last.date)?.getMonth() ?? null, past: b.past.slice(0, -1) }, `“${b.title}” voltou para os lidos`);
   };
+  // Ao tocar em "Terminou em", o calendário abre no dia em que a leitura começou, e não hoje. auto: a data que já vem preenchida sozinha.
+  // mousedown: vale só para o toque de verdade, não para quem rola a tela por cima do campo.
+  function endFromStart(f, auto) {
+    const { start, end } = f.elements;
+    end?.closest('label').addEventListener('mousedown', () => {
+      if (start.value && (!end.value || end.value < start.value || (end.value === auto && !end.dataset.mine))) end.value = start.value;
+      end.dataset.mine = '1';
+    });
+  }
   function openBookEdit(b) {
     const key = bookKey(b), edit = window.rbBookEdits.get(key) || {}, reading = b.status === 'reading', read = b.status === 'read';
     const inLib = (reading || read) && myBooks().some(x => bookKey(x) === key); // o formato fica nos livros lidos e em leitura
@@ -2593,6 +2602,7 @@
         });
         paintRate();
       }
+      endFromStart(f);
       d.querySelector('[data-unfinish]')?.addEventListener('click', () => { d.close(); unfinish(b); });
       d.querySelector('[data-delete]')?.addEventListener('click', () => { d.close(); deleteBook(b); });
       f.addEventListener('submit', async e => {
@@ -2771,6 +2781,7 @@
         f.elements.pages.required = st === 'reading' || st === 'read';
       };
       showFor(f.elements.st.value);
+      endFromStart(f, day);
       f.addEventListener('change', e => { if (e.target.name === 'st') showFor(e.target.value); if (e.target.name === 'fmt') { const eb = e.target.value === 'ebook'; d.querySelector('[data-cur-l]').textContent = eb ? 'Quantos % você já leu' : 'Página em que você está'; f.elements.cur.max = eb ? 100 : ''; } });
       f.addEventListener('submit', async e => {
         e.preventDefault(); err.hidden = true;

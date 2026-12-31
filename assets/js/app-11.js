@@ -13,6 +13,7 @@ window.rbUpdates = [
     'Sua meta no perfil, se você quiser mostrar',
     'Um passeio pelas cinco abas para quem acabou de chegar', 'Um guia que mostra onde fica cada coisa, em Configurações > Conta',
     'Template da sua meta do ano para compartilhar, com quatro designs para escolher',
+    'A data de término já abre no dia em que você começou o livro',
     'Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem' ] },
   { v: '3.2', day: '27 de dezembro de 2026', title: 'Seu perfil do seu jeito', items: [
     'Biografia no perfil',
