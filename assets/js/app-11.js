@@ -3,7 +3,7 @@
 // Versão nova: some mais uma no topo (v, dia, título, itens) e ponha os textos nos dicionários de assets/i18n.
 window.rbUpdates = [
   { v: '3.3', day: '28 de dezembro de 2026', title: 'Nosso catálogo de livros', items: [
-    'Mais de 43 mil livros com capa, na busca e no sorteio',
+    'Mais de 52 mil livros com capa, na busca e no sorteio',
     'Toque no livro de um post para ver o resumo, a editora e escolher a estante',
     'Estatísticas mais certas: gênero, país e autor mais lido',
     'Autor, capa e páginas mais certos ao importar pelo ISBN',
