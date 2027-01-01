@@ -27,6 +27,13 @@ test('releitura: soma as páginas, o livro conta uma vez, e três leituras dão 
   const m = measure({ books: [book('A', 'B', { past: [{ date: '01/02/2025' }, { date: '01/02/2024' }] })] });
   assert.equal(m.values.livros, 1); assert.equal(m.values.paginas, 300); assert.ok(m.secrets.includes('obsessao'));
 });
+test('Malabarista: 3 livros diferentes em Lendo ao mesmo tempo, e fica guardada', () => {
+  const l = (t, o) => book(t, 'B', { status: 'reading', ...o }), tem = (books, abandoned) => measure({ books, abandoned }).secrets.includes('malabar');
+  assert.ok(tem([l('A'), l('C'), l('D', { past: [{ date: '01/02/2025' }] })]));
+  assert.ok(!tem([l('A'), l('C'), book('D', 'B')])); assert.ok(!tem([l('A'), l('C'), l('c')])); // lido não conta; outra edição do mesmo livro também não
+  assert.ok(!tem([l('A'), l('C'), l('D')], [{ title: 'D', author: 'B' }]));
+  assert.ok(item(combine(measure({}), [{ kind: 'malabar', grade: 1 }]), 'malabar'));
+});
 test('saga só conta com todos os volumes', () => {
   const s = pos => ({ saga: { id: 9, pos, total: 2 } });
   assert.equal(measure({ books: [book('A', 'B', s(1))] }).values.sagas, 0);

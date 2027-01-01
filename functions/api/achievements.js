@@ -70,7 +70,7 @@ export async function onRequestPut({ request, env }) {
   if (!user) return json({ error: 'login' }, 401);
   const d = await readJson(request, 1000);
   if (d?.seen === true || Array.isArray(d?.seen)) {
-    const kinds = JSON.stringify(d.seen === true ? ['paises', 'mundo', 'palavra'] : d.seen.filter(k => typeof k === 'string' && isKind(k)));
+    const kinds = JSON.stringify(d.seen === true ? ['paises', 'mundo', 'palavra', 'malabar'] : d.seen.filter(k => typeof k === 'string' && isKind(k)));
     const level = Math.min(50, Math.max(1, Math.round(Number(d.level)) || 1));
     await env.DB.batch([
       env.DB.prepare(`UPDATE achievements SET seen = 1 WHERE user_id = ? AND seen = 0 AND kind ${d.seen === true ? 'NOT IN' : 'IN'} (SELECT value FROM json_each(?))`).bind(user.id, kinds),

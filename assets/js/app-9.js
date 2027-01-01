@@ -23,6 +23,7 @@ const retrato = (x, y, bg, tras, pele, frente) => at(x, y, 0, 1, rc(-21, -25, 42
 // clube: gente em volta do livro e livros com carinha
 const pessoa = (x, y, s, cabelo, pele, roupa, frente) => at(x, y, 0, s, p('M-25 34C-25 10-14 4 0 4 14 4 25 10 25 34Z', roupa) + cabelo + ci(0, -14, 16, pele) + frente + ci(-5.5, -13, 1.8, K, 0) + ci(5.5, -13, 1.8, K, 0) + p('M-5-7Q0-2 5-7', 'none', 2.4));
 const carinha = (x, y, r, f) => at(x, y, r, 1, rc(-15, -28, 30, 58, 5, f) + p('M-8-28V30', 'none', 2.5) + ci(-1, -8, 2, K, 0) + ci(8, -8, 2, K, 0) + p('M-1-1Q3.500 5 8-1', 'none', 2.6));
+const braco = d => p(d, 'none', 17) + p(d, 'none', 10, 'style="stroke:var(--o)"');
 const ART = {
   livros: rc(-50, -62, 100, 122, 11, O) + p('M-34-62V60', 'none', 3.5) + rc(-34, 46, 84, 14, 3, C, 3.5) + p('M-26 53H44', 'none', 1.8) +
     p('M-27-2Q8-13 44-2 47 38 8 40-30 38-27-2Z', K) + p('M-23 0l8 15 8-17 8 17 8-17 8 17 8-17 8 17 6-15', C, 2.5) + p('M-13 34l7-13 7 15 7-15 7 15 7-15 8 12', C, 2.5) + p('M2 26H20V76L11 67 2 76Z', '#d8452f', 3.5) +
@@ -51,6 +52,11 @@ const ART = {
     p('M0-54C14-50 15-38 11-28 18-6 14 22 0 34-14 22-18-6-11-28-15-38-14-50 0-54Z', C) + p('M0-54C-8-62-6-72 0-80 6-72 8-62 0-54Z', Y, 3) + p('M-5-36L0-27 5-36Z', O, 2.5) + ci(-5, -41, 1.8, K, 0) + ci(5, -41, 1.8, K, 0) + p('M-6-10Q0-4 6-10M-7 2Q0 8 7 2M-5 14Q0 19 5 14', 'none', 2.4),
   natal: rc(-46, -34, 92, 100, 9, '#c9402f') + p('M-31-34V66', 'none', 3) + p('M-31 53H46V58Q46 66 38 66H-31Z', C, 3) + p('M0-34V53M-46 8H46', 'none', 17) + p('M0-34V51M-44 8H44', 'none', 9, 'style="stroke:var(--y)"') + p('M0-36C-16-66-44-66-42-48-40-34-18-32 0-34 18-32 40-34 42-48 44-66 16-66 0-36Z', Y) + p('M-8-38C-18-52-30-54-31-47-30-41-18-38-8-38ZM8-38C18-52 30-54 31-47 30-41 18-38 8-38Z', O, 2.5) + ci(0, -37, 9, Y) + star(-58, -66, 11, C, .22) + star(56, -74, 8, C) + star(62, -10, 8, Y, .2) + star(-62, 0, 7),
   dose: at(-26, 2, -13, 1, rc(-28, -52, 56, 104, 7, G) + p('M-17-52V52', 'none', 3) + p('M-17 40H28V45Q28 52 21 52H-17Z', C, 3) + star5(6, -12, 16, Y)) + at(28, 2, 11, 1, rc(-28, -52, 56, 104, 7, O) + p('M-17-52V52', 'none', 3) + p('M-17 40H28V45Q28 52 21 52H-17Z', C, 3) + star5(6, -12, 16, Y)) + p('M0-78V-66M-24-76L-19-66M24-76L19-66', 'none', 4),
+  malabar: braco('M-22 48Q-34 74-54 66-66 58-56 48') + braco('M22 48Q34 74 54 66 66 58 56 48') + braco('M-8 52Q-10 76-26 76') + braco('M8 52Q10 76 26 76') + braco('M-26 34Q-58 32-52-10') + braco('M26 34Q58 32 52-10') +
+    p('M-36 18C-36-18-20-30 0-30S36-18 36 18C36 40 28 54 0 54S-36 40-36 18Z', O) + ci(-13, 12, 10.5, '#fff', 3.5) + ci(13, 12, 10.5, '#fff', 3.5) + p('M-2.5 11h5', 'none', 3) + ci(-11, 8, 5, K, 0) + ci(11, 8, 5, K, 0) + ci(-9.4, 6, 1.7, '#fff', 0) + ci(12.6, 6, 1.7, '#fff', 0) +
+    ci(-25, 27, 4.5, '#e88fa0', 0) + ci(25, 27, 4.5, '#e88fa0', 0) + p('M-8 29Q0 41 8 29Z', K, 2.5) + ci(-14, -14, 3, '#a94f18', 0) + ci(-5, -20, 2.2, '#a94f18', 0) +
+    [[-52, -34, -16, G], [0, -60, 6, Y], [52, -34, 16, '#7d9cc4']].map(([x, y, r, f]) => at(x, y, r, 1, rc(-16, -20, 32, 40, 5, f, 3.5) + p('M-9-20V20', 'none', 2.5) + p('M-9 13H16V15Q16 20 11 20H-9Z', C, 2.5) + p('M-2-9H9M-2-2H6', 'none', 2.5))).join('') +
+    star(-30, -66, 8, C, .2) + star(32, -68, 7, Y, .2),
   semculpa: at(0, 6, -8, 1, rc(-46, -54, 92, 112, 10, '#7d9cc4') + p('M-30-54V58', 'none', 3) + p('M-30 44H46V49Q46 58 37 58H-30Z', C, 3) + p('M-16-14q8 9 16 0M16-14q8 9 16 0', 'none', 4.5) + p('M0 12q8 8 16 0', 'none', 4) + ci(-14, 6, 5, '#e88fa0', 0) + ci(30, 6, 5, '#e88fa0', 0) + at(26, -40, 35, 1, rc(-17, -7, 34, 14, 7, C, 3) + rc(-6, -7, 12, 14, 0, Y, 2))) + p('M44-72H58L44-56H58M62-50H72L62-39H72', 'none', 4),
   coracao: p('M0 62C-62 24-74-8-62-34-50-58-14-58 0-28 14-58 50-58 62-34 74-8 62 24 0 62Z', '#d8452f') + p('M-48-20C-46-34-36-40-26-38', 'none', 5, 'style="stroke:#fff"') + star5(0, 8, 23, Y) + star5(-36, -4, 11, Y) + star5(36, -4, 11, Y) + star5(-21, 32, 8, Y) + star5(21, 32, 8, Y),
   implacavel: at(-7, 2, -6, 1, p('M0-66L-17-22-64-20-28 9-40 54 0 28 6 6-7-8 7-28Z', Y)) + at(10, 6, 9, 1, p('M0-66L17-22 64-20 28 9 40 54 0 28 6 6-7-8 7-28Z', '#77727f')) + p('M-58-52L-46-42M58-54L48-44M0 52V68M-20 54L-28 66M20 56L28 68', 'none', 4),
@@ -181,6 +187,7 @@ const MUNDO = { nome: 'Volta ao Mundo Completa', como: 'Leu autores dos 193 paí
 const SEC = { // nome, dica, como ganhou
   anonovo: ['Ano Novo, Livro Novo', 'Começou com o pé direito', 'Leu no dia 1º de janeiro'], fenix: ['Fênix', 'Todo fim tem volta', 'Voltou depois de 30 dias parado e leu 7 dias seguidos'],
   natal: ['Noite Feliz', 'Uma data especial', 'Leu no dia 25 de dezembro'], dose: ['Dose Dupla', 'Dois de uma vez', 'Terminou dois livros no mesmo dia'],
+  malabar: ['Malabarista', 'Um livro só é pouco', 'Leu 3 livros ao mesmo tempo'],
   semculpa: ['Sem Culpa', 'Nem todo livro é para você', 'Colocou o primeiro livro em Abandonados'], coracao: ['Coração Mole', 'Tudo é cinco estrelas', 'Deu nota 5 a 20 livros'],
   implacavel: ['Implacável', 'Sem piedade', 'Deu meia estrela a um livro'], az: ['Do A ao Z', 'Quase o alfabeto inteiro', 'Leu títulos que começam com 20 letras diferentes'], obsessao: ['Obsessão', 'Um só, mas que livro', 'Leu o mesmo livro 3 vezes'],
   minuto: ['No Último Minuto', 'Por um triz', 'Concluiu o livro do clube no último dia do prazo'], cheia: ['Casa Cheia', 'Ninguém ficou para trás', 'Participou de uma leitura de clube que todos concluíram'],
