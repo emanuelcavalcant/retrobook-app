@@ -107,4 +107,5 @@ rbI18nLoad({"Passaporte Literário":"Passaporto Letterario","Volta ao Mundo Comp
 "horas":"ore",
 "Seu story":"La tua story",
 "Fica no ar por 24 horas.":"Resta online per 24 ore.",
+"Stories com todos os livros que você está lendo, e citações que ficam no ar por 24 horas":"Stories con tutti i libri che stai leggendo e citazioni online per 24 ore",
 "@cap":{"O":"Il","A":"La","Os":"I","As":"Le"}});

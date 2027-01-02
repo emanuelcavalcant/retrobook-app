@@ -101,4 +101,5 @@ rbI18nLoad({"Passaporte Literário":"Pasaporte Literario","Volta ao Mundo Comple
 "Os stories ainda não estão prontos. Tente de novo mais tarde.":"Los stories aún no están listos. Inténtalo de nuevo más tarde.",
 "Seu story":"Tu story",
 "Fica no ar por 24 horas.":"Se ve durante 24 horas.",
+"Stories com todos os livros que você está lendo, e citações que ficam no ar por 24 horas":"Stories con todos los libros que estás leyendo y citas que se ven durante 24 horas",
 "@cap":{"O":"El","A":"La","Os":"Los","As":"Las"}});

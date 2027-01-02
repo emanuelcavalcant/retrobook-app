@@ -9,6 +9,7 @@ window.rbUpdates = [
     'Autor, capa e páginas mais certos ao importar pelo ISBN',
     'Conquistas de países: Passaporte Literário e Volta ao Mundo Completa',
     'Metas de leitura no Menu',
+    'Stories com todos os livros que você está lendo, e citações que ficam no ar por 24 horas',
     'Um guia para novos usuários',
     'Contato no Menu, para avisar de um erro ou mandar uma ideia, com imagem' ] },
   { v: '3.2', day: '27 de dezembro de 2026', title: 'Seu perfil do seu jeito', items: [

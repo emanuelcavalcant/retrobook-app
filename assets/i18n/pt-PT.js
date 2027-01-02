@@ -66,4 +66,5 @@ rbI18nLoad({"O primeiro carimbo a gente não esquece":"O primeiro carimbo nunca 
 "Os stories ainda não estão prontos. Tente de novo mais tarde.":"Os stories ainda não estão prontos. Tenta de novo mais tarde.",
 "Seu story":"O teu story",
 "Fica no ar por 24 horas.":"Fica visível durante 24 horas.",
+"Stories com todos os livros que você está lendo, e citações que ficam no ar por 24 horas":"Stories com todos os livros que estás a ler, e citações que ficam visíveis durante 24 horas",
 "@cap":{"O":"O","A":"A","Os":"Os","As":"As"}});

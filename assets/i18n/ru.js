@@ -108,4 +108,5 @@ rbI18nLoad({"Passaporte Literário":"Литературный паспорт","V
 "horas":"ч.",
 "Seu story":"Твоя Story",
 "Fica no ar por 24 horas.":"Видна 24 часа.",
+"Stories com todos os livros que você está lendo, e citações que ficam no ar por 24 horas":"Stories со всеми книгами, которые ты читаешь, и цитаты, которые видны 24 часа",
 "@cap":{"O":"","A":"","Os":"","As":""}});
