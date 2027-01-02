@@ -52,8 +52,8 @@
   const ACT = { review: 'resenhou', reading: 'está lendo', retro: 'publicou a Retrospectiva', sticker: 'terminou um livro', text: '', citation: 'citou um livro', streak: 'está em sequência', quote: 'repostou com comentário', comment: 'comentou' };
   const act = p => p.kind === 'reading' && p.pct === 100 ? 'terminou um livro' : p.kind === 'sticker' && p.pct != null ? 'está lendo' : p.kind === 'text' && p.title ? 'falou sobre um livro' : ACT[p.kind] || '';
   const who = p => `data-user="${esc(p.handle || '')}"`;
-  // Foto com círculo = a pessoa tem story (está lendo um livro): tocar abre o story; sem story, abre o perfil. O nome sempre abre o perfil.
-  const photo = p => p.story && (p.handle || p.mine) ? `class="rbf-who has-story" ${who(p)} data-story="${esc(p.story)}" data-name="${esc(p.name)}"${p.mine ? ' data-mine' : ''} aria-label="Ver o story de ${esc(p.name)}"` : `class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}"`;
+  // Foto com círculo = a pessoa tem story (está lendo um livro ou publicou um nas últimas 24 horas): tocar abre o story; sem story, abre o perfil. O nome sempre abre o perfil.
+  const photo = p => (p.story || p.fresh) && (p.handle || p.mine) ? `class="rbf-who has-story" ${who(p)} data-story="${esc(p.story || '')}" data-name="${esc(p.name)}"${p.mine ? ' data-mine' : ''} aria-label="Ver o story de ${esc(p.name)}"` : `class="rbf-who" ${who(p)} aria-label="Ver perfil de ${esc(p.name)}"`;
   const head = (p, sm) => `<div class="rbf-head"><button type="button" ${photo(p)}>${av(p, sm ? 'sm' : '')}</button>
     <div class="rbf-meta"><p class="rbf-line1"><button type="button" class="rbf-who rbf-name" ${who(p)}>${esc(p.name)}</button> <span class="act">${act(p)}</span></p>
       <small>${p.handle ? `@${esc(p.handle)} · ` : ''}<time datetime="${new Date(p.createdAt).toISOString()}">${ago(p.createdAt)}</time>${p.readAt ? ` · lido em ${new Date(p.readAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</small></div>
@@ -553,16 +553,16 @@
   const seedOf = w => { const box = w.closest('.rbf-head, .rbf-cm') || w; return { name: box.querySelector('.rbf-name')?.textContent || w.dataset.name, avatar: box.querySelector('.rbf-who img')?.getAttribute('src') }; };
   document.addEventListener('click', e => {
     const f = e.target.closest('[data-follow]'); if (f) { f.disabled = true; follow(f.dataset.follow, true); return; }
-    const w = e.target.closest('.rbf-who[data-user]'); if (w?.dataset.story) openStoryFrom(w); else if (w?.dataset.user) openUser(w.dataset.user, seedOf(w));
+    const w = e.target.closest('.rbf-who[data-user]'); if (w && 'story' in w.dataset) openStoryFrom(w); else if (w?.dataset.user) openUser(w.dataset.user, seedOf(w));
   });
   async function openStoryFrom(w) {
     if ('mine' in w.dataset && window.rbOpenMyStory()) return;
     const handle = w.dataset.user; if (!handle) return;
     w.disabled = true; // dois toques não abrem dois stories
     try {
-      const lib = await call('GET', `/api/library?handle=${encodeURIComponent(handle)}`), b = lib.books.find(x => x.status === 'reading' && x.title === w.dataset.story);
-      if (!b) return openUser(handle, seedOf(w)); // terminou ou largou o livro depois que o feed carregou
-      window.rbOpenStoryOf({ name: w.dataset.name, handle, avatar: w.querySelector('img')?.getAttribute('src'), updatedAt: lib.updatedAt, theme: lib.theme }, b, lib.dayPages);
+      const lib = await call('GET', `/api/library?handle=${encodeURIComponent(handle)}`), titles = w.dataset.story.split('\n'), now = lib.books.filter(x => x.status === 'reading' && titles.includes(x.title));
+      if (!now.length && !lib.stories?.length) return openUser(handle, seedOf(w)); // terminou ou largou o livro depois que o feed carregou
+      window.rbOpenStoryOf({ name: w.dataset.name, handle, avatar: w.querySelector('img')?.getAttribute('src'), updatedAt: lib.updatedAt, theme: lib.theme }, now, lib.dayPages, lib.stories);
     } catch (ex) { toast(ex.message); } finally { w.disabled = false; }
   }
 
@@ -608,46 +608,52 @@
   });
 
   // Rodinhas: a sua leitura atual e a de quem você segue.
-  let rings = [], ringsAt = Date.now();
+  let rings = [], ringsAt = Date.now(), ownStories = [];
+  const onAir = list => (list || []).filter(s => Date.now() - s.createdAt < 864e5); // saem do ar em 24 horas, mesmo com a página aberta
+  window.rbMyStories = () => onAir(ownStories);
   async function loadRings() {
     if (!signedIn()) return;
     ringsAt = Date.now();
-    try { rings = (await call('GET', '/api/posts?tab=rings')).posts; } catch { rings = []; }
+    const had = window.rbMyStories().length;
+    try { const r = await call('GET', '/api/posts?tab=rings'); rings = r.posts; ownStories = r.mine || []; } catch { rings = []; }
     renderRings();
+    if (!had !== !window.rbMyStories().length && document.body.dataset.view === 'books') window.rbRenderProfile?.(); // o círculo na foto do próprio perfil
   }
-  const myNow = () => (window.rbMyBooks ? window.rbMyBooks() : []).find(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
-  // O seu story (bolinha do feed, foto do perfil e foto dos seus posts). Devolve false se não há leitura em andamento.
-  window.rbOpenMyStory = () => { const now = myNow(); if (now) openStories(myStory(now)); return !!now; };
+  const myReads = () => (window.rbMyBooks ? window.rbMyBooks() : []).filter(b => b.status === 'reading'); // deste aparelho ou, sem CSV aqui, a da conta
+  // O seu story (bolinha do feed, foto do perfil e foto dos seus posts). Devolve false se não há leitura em andamento nem story no ar.
+  window.rbOpenMyStory = () => { const now = myReads(), some = now.length + window.rbMyStories().length > 0; if (some) openStories(myStory(now)); return some; };
   function renderRings() {
-    const me = window.rbMe, now = myNow();
-    $('rbfRings').innerHTML = (me ? `<button type="button" class="rbf-ring" data-ring-me title="Sua leitura"><span class="r${now ? '' : ' off'}" style="--p:${now?.pct ?? 0}">${av({ name: me.name, handle: me.handle, avatar: me.avatar })}</span><span class="n">${now ? `Você • ${now.pct ?? 0}%` : 'Sua leitura'}</span></button>` : '')
-      + rings.map((p, i) => `<button type="button" class="rbf-ring" data-ring="${i}" title="${esc(p.name)} • ${esc(p.title)} • ${p.pct}%"><span class="r" style="--p:${p.pct ?? 0}">${av(p)}</span><span class="n">${esc(p.name.split(' ')[0])}</span></button>`).join('');
+    const me = window.rbMe, now = myReads()[0], mine = window.rbMyStories().length; // sem leitura em andamento, o círculo de quem tem story fica cheio
+    $('rbfRings').innerHTML = (me ? `<div class="rbf-ring-me"><button type="button" class="rbf-ring" data-ring-me aria-label="Ver o seu story"><span class="r${now || mine ? '' : ' off'}" style="--p:${now ? now.pct ?? 0 : 100}">${av({ name: me.name, handle: me.handle, avatar: me.avatar })}</span><span class="n">Seu story</span></button><button type="button" class="rbf-ring-add" data-ring-add aria-label="Publicar no story"><span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></span></button></div>` : '')
+      + rings.map((p, i) => `<button type="button" class="rbf-ring" data-ring="${i}" title="${esc(p.name)}"><span class="r" style="--p:${p.title ? p.pct ?? 0 : 100}">${av(p)}</span><span class="n">${esc(p.name.split(' ')[0])}</span></button>`).join('');
   }
   $('rbfRings').addEventListener('click', e => {
     if (e.target.closest('[data-ring-me]')) {
-      if (!window.rbOpenMyStory()) document.querySelector('.app-nav-item[data-view="books"]')?.click();
+      if (!window.rbOpenMyStory()) openNewStory();
       return;
     }
+    if (e.target.closest('[data-ring-add]')) return openNewStory();
     const r = e.target.closest('[data-ring]'); if (!r) return;
     openStories(rings[Number(r.dataset.ring)]);
   });
 
-  // Os stories da própria pessoa, montados com o que já está no aparelho: o livro "lendo" e as páginas de cada dia desta semana.
-  const myStory = b => ({ mine: true, ...storyOf({ ...(window.rbMe || { name: 'Você' }), theme: { accent: localStorage.getItem('rb_accent'), palette: localStorage.getItem('rb_palette') } }, b, window.rbReadingLog ? window.rbReadingLog().dayPages : {}) });
+  // Os stories da própria pessoa, montados com o que já está no aparelho: os livros "lendo" e as páginas de cada dia desta semana.
+  const myStory = books => ({ mine: true, ...storyOf({ ...(window.rbMe || { name: 'Você' }), theme: { accent: localStorage.getItem('rb_accent'), palette: localStorage.getItem('rb_palette') } }, books, window.rbReadingLog ? window.rbReadingLog().dayPages : {}, ownStories) });
   // Foto do perfil de outra pessoa: o mesmo story da bolinha, mesmo sem seguir.
-  window.rbOpenStoryOf = (person, b, dayPages) => b && openStories(storyOf(person, b, dayPages));
-  function storyOf(who, b, week) {
-    const pages = Number(b.pages) || 0, cur = Number(b.currentPage) || 0;
+  window.rbOpenStoryOf = (person, books, dayPages, stories) => openStories(storyOf(person, books, dayPages, stories));
+  function storyOf(who, books, week, stories) {
     const d = new Date(), mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
     const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-    return { name: who.name || who.handle, handle: who.handle, avatar: who.avatar, theme: who.theme, createdAt: who.updatedAt, title: b.title, author: b.author, cover: b.coverUrl,
-      pct: b.pct ?? (pages ? Math.round(cur / pages * 100) : 0), body: pages ? `Página ${cur} de ${pages}` : '',
-      week, weekStart: iso(mon) };
+    return { name: who.name || who.handle, handle: who.handle, avatar: who.avatar, theme: who.theme, createdAt: who.updatedAt, books: books.map(b => {
+        const pages = Number(b.pages) || 0, cur = Number(b.currentPage) || 0;
+        return { title: b.title, author: b.author, cover: b.coverUrl, pct: b.pct ?? (pages ? Math.round(cur / pages * 100) : 0), body: pages ? `Página ${cur} de ${pages}` : '' };
+      }),
+      stories, week, weekStart: iso(mon) };
   }
 
-  // Stories de uma pessoa: 1) a leitura atual (porcentagem e página sobem de 0 até o valor de agora);
-  // 2) páginas lidas em cada dia desta semana, de segunda a domingo, com o dia em que ela mais leu em destaque. Zera toda segunda.
-  // Os dois vêm da estante e dos dias de leitura dela: mudam sozinhos quando ela atualiza o progresso.
+  // Stories de uma pessoa: primeiro as citações e comentários das últimas 24 horas, do mais antigo para o mais novo; depois, o que fica sempre: cada livro que ela está lendo, um por tela (porcentagem e página sobem de 0 até o valor de agora);
+  // por último, páginas lidas em cada dia desta semana, de segunda a domingo, com o dia em que ela mais leu em destaque. Zera toda segunda.
+  // Tudo vem da estante e dos dias de leitura dela: mudam sozinhos quando ela atualiza o progresso.
   const STORY_MS = 8000;
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function countUp(el, to, ms = 1400) {
@@ -663,62 +669,90 @@
   }
   const DAY_NAMES = { Seg: 'segunda', Ter: 'terça', Qua: 'quarta', Qui: 'quinta', Sex: 'sexta', 'Sáb': 'sábado', Dom: 'domingo' };
   function openStories(p) {
-    const pages = /Página (\d+) de (\d+)/i.exec(p.body || ''), pct = Math.max(0, Math.min(100, Number(p.pct) || 0));
+    const books = (p.books || [p]).slice(0, 10).map(b => ({ ...b, pct: Math.max(0, Math.min(100, Number(b.pct) || 0)), at: /Página (\d+) de (\d+)/i.exec(b.body || '') })); // p.books falta em quem só tem o post de leitura
+    const says = onAir(p.stories), slides = [...says, ...books]; if (!slides.length) return loadRings(); // saiu do ar com a página aberta
     const week = weekRows(p), total = week.reduce((s, w) => s + w.n, 0), max = Math.max(...week.map(w => w.n)), best = max > 0 ? week.find(w => w.n === max) : null;
     const top = (sub, tag) => `<div class="rbf-st-top"><${p.handle ? 'button type="button" data-st-user' : 'div'} class="rbf-st-who"><b>${esc(p.name)}</b><small>${sub}</small></${p.handle ? 'button' : 'div'}>${tag || ''}<button type="button" class="rbf-st-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
     const box = window.rbOpenDialog(`Stories de ${p.name}`, `<div class="rbf-st">
-      <div class="rbf-st-bg" aria-hidden="true">${p.cover ? `<img src="${esc(p.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
-      <div class="rbf-st-bars" aria-hidden="true"><span><i></i></span><span><i></i></span></div>
-      <div class="rbf-st-in" data-st="0">
+      <div class="rbf-st-bg" aria-hidden="true">${slides.map((b, i) => b.cover ? `<img src="${esc(b.cover)}" data-bg="${i}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '').join('')}</div>
+      <div class="rbf-st-bars" aria-hidden="true">${'<span><i></i></span>'.repeat(slides.length + (books.length ? 1 : 0))}</div>
+      ${says.map(s => `<div class="rbf-st-in rbf-st-say" data-st hidden>
+        ${top(saidAt(s, p.mine))}
+        <div class="rbf-st-cover">${cover(s)}</div>
+        <blockquote class="${s.body.length > 260 ? 's' : s.body.length > 110 ? 'm' : ''}" data-no-i18n>${s.kind === 'citation' ? `“${esc(s.body.replace(/^["“”]+|["“”]+$/g, ''))}”` : esc(s.body)}</blockquote>
+        <p class="rbf-st-au"><b data-no-i18n>${esc(s.title)}</b>${s.author ? `<br><span data-no-i18n>${esc(s.author)}</span>` : ''}${s.page ? `<br><span>página ${fmt(s.page)}</span>` : ''}</p>
+        ${p.mine ? `<button type="button" class="rbf-st-save" data-st-del="${s.id}">Apagar</button>` : '<button type="button" class="rbf-st-save" data-save-book>＋ Quero ler</button>'}
+      </div>`).join('')}${books.map(b => `<div class="rbf-st-in" data-st hidden>
         ${top(p.mine ? 'sua leitura atual' : `está lendo • ${ago(p.createdAt)}`)}
-        <div class="rbf-st-cover">${cover(p)}</div>
-        <h3>${esc(p.title)}</h3>${p.author ? `<p class="rbf-st-au">${esc(p.author)}</p>` : ''}
+        <div class="rbf-st-cover">${cover(b)}</div>
+        <h3>${esc(b.title)}</h3>${b.author ? `<p class="rbf-st-au">${esc(b.author)}</p>` : ''}
         <div class="rbf-st-ring" style="--p:0">${av(p)}</div>
-        <p class="rbf-st-pct"><span data-count="${pct}">0</span>% <span>lido</span></p>
-        ${pages ? `<p class="rbf-st-pg">página <b data-count="${Number(pages[1])}">0</b> de ${fmt(pages[2])}</p>` : (p.body ? `<p class="rbf-st-pg">${esc(p.body)}</p>` : '')}
+        <p class="rbf-st-pct"><span data-count="${b.pct}">0</span>% <span>lido</span></p>
+        ${b.at ? `<p class="rbf-st-pg">página <b data-count="${Number(b.at[1])}">0</b> de ${fmt(b.at[2])}</p>` : (b.body ? `<p class="rbf-st-pg">${esc(b.body)}</p>` : '')}
         ${p.mine ? '' : '<button type="button" class="rbf-st-save" data-save-book>＋ Quero ler</button>'}
-      </div>
-      <div class="rbf-st-in rbf-st-wk" data-st="1" hidden>
+      </div>`).join('')}
+      ${books.length ? `<div class="rbf-st-in rbf-st-wk" data-st hidden>
         ${top('páginas lidas esta semana')}
         <p class="rbf-st-wk-total"><b data-count="${total}">0</b><span>${total === 1 ? 'página' : 'páginas'} desde segunda</span></p>
         <div class="rbf-st-week">${week.map(w => `<div class="${best === w ? 'best' : ''}"><b>${w.n ? fmt(w.n) : ''}</b><span class="bar"><i style="--h:${max ? Math.max(4, Math.round(w.n / max * 100)) : 4}%"></i></span><span>${w.l}</span></div>`).join('')}</div>
         <p class="rbf-st-wk-best">${best ? `Dia em que mais leu: <b>${DAY_NAMES[best.l]}</b>, com ${fmt(best.n)} ${best.n === 1 ? 'página' : 'páginas'}` : 'Ainda sem páginas registradas esta semana'}</p>
-      </div>
+      </div>` : ''}
       <button type="button" class="rbf-st-nav prev" data-st-nav="-1" aria-label="Story anterior"></button>
       <button type="button" class="rbf-st-nav next" data-st-nav="1" aria-label="Próximo story"></button>
     </div>`, d => {
-      d.classList.add('rbf-st-dlg'); d.tabIndex = -1; if (!p.mine) window.rbPaintWant?.(d.querySelector('[data-save-book]'), p);
+      d.classList.add('rbf-st-dlg'); d.tabIndex = -1; d.querySelectorAll('[data-save-book]').forEach((btn, i) => window.rbPaintWant?.(btn, slides[i]));
       for (const k of ['accent', 'palette']) if (p.theme?.[k]) d.dataset[k] = p.theme[k]; // as cores de quem é o story
-      const views = d.querySelectorAll('[data-st]'), bars = d.querySelectorAll('.rbf-st-bars i');
+      const views = d.querySelectorAll('[data-st]'), bars = d.querySelectorAll('.rbf-st-bars i'), bgs = d.querySelectorAll('[data-bg]');
       let at = -1, anim = null;
       const show = i => {
         if (i < 0) i = 0;
         if (i >= views.length) return d.open && d.close();
         at = i; anim?.cancel();
         views.forEach((v, k) => { v.hidden = k !== i; });
+        bgs.forEach(g => { g.hidden = Number(g.dataset.bg) !== Math.min(i, slides.length - 1); }); // a semana fica com o fundo do último livro
         bars.forEach((b, k) => { b.getAnimations().forEach(a => a.cancel()); b.style.width = k < i ? '100%' : '0%'; });
-        anim = bars[i].animate([{ width: '0%' }, { width: '100%' }], { duration: STORY_MS, easing: 'linear', fill: 'forwards' });
+        anim = bars[i].animate([{ width: '0%' }, { width: '100%' }], { duration: STORY_MS + (says[i]?.body.length || 0) * 35, easing: 'linear', fill: 'forwards' });
         anim.onfinish = () => show(at + 1);
         const v = views[i];
         v.querySelectorAll('[data-count]').forEach(el => countUp(el, Number(el.dataset.count)));
-        if (i === 0) { // o anel laranja enche junto com a porcentagem
-          const ring = v.querySelector('.rbf-st-ring');
+        const say = v.querySelector('blockquote'); if (say) { say.classList.toggle('rola', say.scrollHeight > say.clientHeight + 1); return; }
+        if (i < slides.length) { // o anel laranja enche junto com a porcentagem
+          const ring = v.querySelector('.rbf-st-ring'), { pct } = slides[i];
           if (still()) ring.style.setProperty('--p', pct);
           else { const t0 = performance.now(); const tick = now => { const k = Math.min(1, (now - t0) / 1400); ring.style.setProperty('--p', (pct * (1 - (1 - k) ** 3)).toFixed(1)); if (k < 1 && ring.isConnected) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
         } else v.querySelectorAll('.rbf-st-week i').forEach((el, k) => { el.style.height = '0%'; requestAnimationFrame(() => setTimeout(() => { el.style.height = el.style.getPropertyValue('--h'); }, 60 + k * 70)); });
       };
       d.addEventListener('click', e => {
-        if (e.target.closest('[data-save-book]')) { d.close(); window.rbSaveBook && window.rbSaveBook({ title: p.title, author: p.author, cover: p.cover }); return; }
+        if (e.target.closest('[data-save-book]')) { const { title, author, cover } = slides[at]; d.close(); window.rbSaveBook && window.rbSaveBook({ title, author, cover }); return; }
+        const del = e.target.closest('[data-st-del]'); if (del) { d.close(); removeStory(Number(del.dataset.stDel)); return; }
         if (e.target.closest('[data-st-user]')) { // nome no topo: abre o perfil da pessoa (se já está nele, só fecha o story)
           d.close(); if (decodeURIComponent(location.pathname).toLowerCase() !== `/@${p.handle.toLowerCase()}`) openUser(p.handle, { name: p.name, avatar: p.avatar }); return;
         }
         const nav = e.target.closest('[data-st-nav]'); if (nav) show(at + Number(nav.dataset.stNav));
       });
       d.addEventListener('keydown', e => { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
-      d.addEventListener('close', () => anim?.cancel());
+      const clock = setInterval(() => says.forEach((s, i) => { const el = views[i].querySelector('.rbf-st-who small'), t = saidAt(s, p.mine); if (el.dataset.t !== t) { el.dataset.t = t; el.textContent = t; } }), 1000); // o tempo de postado anda com o story aberto
+      d.addEventListener('close', () => { anim?.cancel(); clearInterval(clock); });
       show(0);
     });
     box.focus(); // sem isso o navegador foca o nome no topo e desenha um contorno nele
+  }
+
+  // Publicar no story: citação ou comentário sobre um livro, no ar por 24 horas.
+  const units = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const since = ms => { const s = Math.max(0, Math.floor((Date.now() - ms) / 1000)); return s < 5 ? 'agora' : s < 60 ? units(s, 'segundo', 'segundos') : s < 3600 ? units(Math.floor(s / 60), 'minuto', 'minutos') : units(Math.floor(s / 3600), 'hora', 'horas'); };
+  const saidAt = (s, mine) => `${mine ? '' : s.kind === 'citation' ? 'citou um livro • ' : 'falou sobre um livro • '}${since(s.createdAt)}`;
+  function openNewStory() {
+    if (!signedIn()) return needLogin();
+    window.rbOpenDialog('Publicar no story', `<form class="rbp-bked rbp-reg">
+      <div class="rbp-dlg-head"><h3>Publicar no story</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="rbf-st-new"><button type="button" data-kind="cite">${$('rbfCite').innerHTML}<b>Citação</b></button><button type="button" data-kind="talk">${$('rbfTalk').innerHTML}<b>Falar sobre um livro</b></button></div>
+      <p class="rbp-hint">Fica no ar por 24 horas.</p></form>`, d => d.addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) { d.close(); openBookPost(b.dataset.kind === 'cite', true); } }));
+  }
+  async function removeStory(id) {
+    if (!await window.rbPopup({ title: 'Apagar este story?', text: 'Não dá para desfazer.', ok: 'Apagar', cancel: 'Cancelar' })) return;
+    try { await call('DELETE', `/api/stories?id=${id}`); toast('Story apagado'); } catch (ex) { toast(ex.message); }
+    loadRings();
   }
 
   // Escrever um post de texto.
@@ -749,22 +783,22 @@
     return { own: [...sure, ...close], sure: sure.length > 0 };
   }
   // Citação ou post sobre um livro: escolhe o livro (da estante ou buscando), escreve, informa a página se quiser e publica.
-  function openBookPost(cite) {
+  function openBookPost(cite, story) { // story: vai para o story de 24 horas em vez do feed
     if (!signedIn()) return needLogin();
     const all = window.rbMyBooks ? window.rbMyBooks() : [], reading = b => b.status === 'reading'; // o que está lendo primeiro, depois os lidos do mais recente ao mais antigo
     const mine = [...all.filter(reading), ...window.rbByRecent(all.filter(b => !reading(b)))].map(b => ({ title: b.title, author: b.author || '', cover: b.coverUrl || '', genre: b.genre || '', pages: b.pages || 0, isbn: b.isbn || '' }));
-    const name = cite ? 'Postar citação' : 'Falar sobre um livro';
+    const name = story && cite ? 'Citação no story' : story ? 'Falar sobre um livro no story' : cite ? 'Postar citação' : 'Falar sobre um livro';
     let list = [], picked = null, timer;
     window.rbOpenDialog(name, `<form class="rbp-bked rbp-reg">
       <div class="rbp-dlg-head"><h3>${name}</h3><button type="button" class="rbp-x" data-close aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div data-step="pick"><label class="rbp-reg-l"><span class="rbp-flabel">De qual livro?</span><span class="rbp-input"><input name="q" type="search" placeholder="Digite o nome do livro" autocomplete="off"></span></label>
         <div class="rbp-reg-res" data-res></div></div>
       <div data-step="write" hidden><button type="button" class="rbf-cite-book" data-back></button>
-        <label class="rbp-reg-l"><span class="rbp-flabel">${cite ? 'Citação' : 'O que você quer dizer?'}</span><textarea name="body" maxlength="1000" placeholder="${cite ? 'Digite o trecho como está no livro' : 'Fale o que quiser sobre esse livro'}"></textarea></label>
-        <label class="rbp-reg-l rbf-cite-pg"><span class="rbp-flabel">Página (opcional)</span><span class="rbp-input"><input name="page" type="number" inputmode="numeric" min="1" max="20000" step="1"></span></label></div>
+        <label class="rbp-reg-l"><span class="rbp-flabel">${cite ? 'Citação' : 'O que você quer dizer?'}</span><textarea name="body" maxlength="${story ? 500 : 1000}" placeholder="${cite ? 'Digite o trecho como está no livro' : 'Fale o que quiser sobre esse livro'}"></textarea></label>
+        <label class="rbp-reg-l rbf-cite-pg"><span class="rbp-flabel">Página (opcional)</span><span class="rbp-input"><input name="page" type="number" inputmode="numeric" min="1" max="20000" step="1"></span></label>${story ? '<p class="rbp-hint">Fica no ar por 24 horas.</p>' : ''}</div>
       <div class="actions" data-step="write" hidden><button type="button" class="gf-apk-pill" data-close>Cancelar</button><button type="submit" class="gf-pill">Publicar</button></div></form>`, d => {
       const f = d.querySelector('form'), res = d.querySelector('[data-res]'), q = f.elements.q;
-      if (!cite) f.elements.body.value = compose.body.value; // o que já estava escrito no compositor vai junto
+      if (!cite && !story) f.elements.body.value = compose.body.value; // o que já estava escrito no compositor vai junto
       const step = n => d.querySelectorAll('[data-step]').forEach(x => { x.hidden = x.dataset.step !== n; });
       const draw = note => { res.innerHTML = list.map((b, i) => `<button type="button" class="rbp-reg-item" data-i="${i}">${cover(b, 44)}<span><strong>${esc(b.title)}</strong><small>${esc(b.author)}</small></span></button>`).join('') + (note ? `<p class="rbp-hint">${note}</p>` : ''); };
       // Enquanto o texto bate com um livro seu, mostra só os seus (e o botão para procurar fora); quando deixa de bater, procura fora sozinho.
@@ -796,7 +830,9 @@
         const text = f.elements.body.value.trim(); if (!text) return f.elements.body.focus();
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
         const post = { kind: cite ? 'citation' : 'text', title: picked.title, author: picked.author, cover: picked.cover, genre: picked.genre, body: text, page: Number(f.elements.page.value) || null };
-        if (await window.rbPost(post)) { if (!cite) compose.body.value = ''; d.close(); }
+        if (story) {
+          try { await call('POST', '/api/stories', post); d.close(); toast('Publicado no story'); await loadRings(); scrollTo({ top: 0, behavior: 'smooth' }); } catch (ex) { toast(ex.message); }
+        } else if (await window.rbPost(post)) { if (!cite) compose.body.value = ''; d.close(); }
         btn.disabled = false;
       });
     });

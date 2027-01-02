@@ -63,6 +63,7 @@ export async function deleteAccount(env, id) {
     'DELETE FROM user_theme WHERE user_id = ?1',
     'DELETE FROM achievements WHERE user_id = ?1',
     'DELETE FROM goals WHERE user_id = ?1',
+    'DELETE FROM stories WHERE user_id = ?1',
     'DELETE FROM handle_history WHERE user_id = ?1',
     'DELETE FROM user_logins WHERE user_id = ?1',
   ]) await run(sql);

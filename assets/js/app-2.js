@@ -1622,7 +1622,7 @@
     return getMine('/api/library').then(r => r.ok ? r.json() : null).then(d => {
       const goals = () => window.rbGoals?.set(d.goals);
       if (d?.goals) window.rbGoals ? goals() : addEventListener('DOMContentLoaded', () => { goals(); renderProfile(); }, { once: true }); // a resposta chegou antes do app-12
-      if (d?.books?.length) { myLibrary = withPendEnds(d.books); renderProfile(); }
+      if (d?.books?.length) { myLibrary = withPendEnds(d.books); renderProfile(); window.rbFeedRefreshRail?.(); }
       else if (d && !lsGet('rb_guide')) { lsSet('rb_guide', 'on'); renderProfile(); } // conta nova: mostra os primeiros passos
       if (d && !d.books?.length && me?.isNew) window.rbTour ? window.rbTour.first() : addEventListener('DOMContentLoaded', () => window.rbTour?.first(), { once: true });
       window.rbMenuFan?.(); // capas da pessoa nas cartas do Menu
@@ -3368,6 +3368,7 @@
     const ownBanner = !preset && /^(https:\/\/|\/api\/img)/.test(P.banner || '');
     const bannerImg = preset ? '' : (ownBanner ? P.banner : (now || read[0] || {}).coverUrl);
     const followBtn = `<button type="button" class="rbp-chipbtn${other && asked(other) ? '' : ' on'}" data-rbp-action="follow"${other?.followed ? ' aria-haspopup="dialog"' : ''}>${other ? followLabel(other) : ''}</button>`;
+    const hasStory = now || (other ? other.stories : window.rbMyStories?.())?.length;
     const streak = streakOf(other ? other.days : readingDays);
     const locked = other?.locked, st = locked ? other.stats : { read: read.length, pages: readings.reduce((s, b) => s + b.pages, 0) };
     const people = (list, n, label) => `<${locked ? 'span' : `button type="button" data-rbp-action="people" data-list="${list}"`}><b>${fmt(n)}</b> ${label}</${locked ? 'span' : 'button'}>`;
@@ -3379,9 +3380,9 @@
         <div class="rbp-banner${preset ? ` preset-${esc(preset)}` : ''}">${bannerImg ? `<img src="${esc(bannerImg)}" alt=""${ownBanner ? ' class="own"' : ''} referrerpolicy="no-referrer">` : ''}${P.creator ? `<button type="button" class="rbp-maker" data-rbp-action="creator" aria-haspopup="dialog"><span><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>Criador</span></button>` : ''}</div>
         <div class="rbp-id">
           <div class="rbp-id-top">
-          <${now ? `button type="button" data-rbp-action="story" aria-label="${other ? `Ver o story de ${esc(P.name || P.handle)}` : 'Ver o seu story'}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
+          <${hasStory ? `button type="button" data-rbp-action="story" aria-label="${other ? `Ver o story de ${esc(P.name || P.handle)}` : 'Ver o seu story'}"` : 'div'} class="rb-profile-ring"><div class="rb-profile-avatar">${P.avatar
             ? `<img src="${esc(P.avatar)}" alt="" referrerpolicy="no-referrer">`
-            : NO_PHOTO}</div>${locked ? '' : window.rbAwards?.badge(other?.handle) || ''}</${now ? 'button' : 'div'}>
+            : NO_PHOTO}</div>${locked ? '' : window.rbAwards?.badge(other?.handle) || ''}</${hasStory ? 'button' : 'div'}>
             ${streak ? `<p class="rbp-fire">${window.rbFlame?.svg || ''}<span><b>${fmt(streak)} ${streak === 1 ? 'dia' : 'dias'}</b><small>lendo sem parar</small></span></p>` : ''}
           </div>
           <div class="rbp-who">
@@ -3480,7 +3481,7 @@
     routing = false;
     if (card.user.me) { if (other) closeOther(false); return openProfile(); }
     aw?.();
-    const full = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, goal: lib.goal, shelves: sh.shelves || [], shelfOrder: sh.order || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
+    const full = { ...card.user, books: lib.books || [], days: lib.days || [], dayPages: lib.dayPages || {}, updatedAt: lib.updatedAt, goal: lib.goal, stories: lib.stories, shelves: sh.shelves || [], shelfOrder: sh.order || [], reviews: new Map((rv.reviews || []).map(r => [r.bookKey, r])) };
     if (quick) { other = full; renderProfile(); window.rbSyncTheme(); } else showOther(full);
     pollLive();
   };
@@ -3735,7 +3736,7 @@
     if (other) { // perfil de outra pessoa: só ver, seguir e guardar livros em Quero ler
       if (action === 'back') return history.state?.rbProfile ? history.back() : closeOther(true);
       if (action === 'follow') return other.followed ? askUnfollow() : toggleFollow();
-      if (action === 'story') return window.rbOpenStoryOf(other, notAbandoned(other.books).find(b => b.status === 'reading'), other.dayPages);
+      if (action === 'story') return window.rbOpenStoryOf(other, notAbandoned(other.books).filter(b => b.status === 'reading'), other.dayPages, other.stories);
       if (action === 'menu') return toggleProfileMenu(e.target.closest('[data-rbp-action]'));
       if (action === 'people') return me ? openPeople(other.handle, e.target.closest('[data-list]').dataset.list) : null;
       if (action === 'block') return blockUser(other.handle, true);

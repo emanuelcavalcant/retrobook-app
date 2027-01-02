@@ -63,4 +63,7 @@ rbI18nLoad({"O primeiro carimbo a gente não esquece":"O primeiro carimbo nunca 
 "Sua estante está esperando.":"A tua estante está à espera.",
 "Sua estante, seus amigos leitores e tudo o que você já leu.":"A tua estante, os teus amigos leitores e tudo o que já leste.",
 "resenhou":"fez uma crítica",
+"Os stories ainda não estão prontos. Tente de novo mais tarde.":"Os stories ainda não estão prontos. Tenta de novo mais tarde.",
+"Seu story":"O teu story",
+"Fica no ar por 24 horas.":"Fica visível durante 24 horas.",
 "@cap":{"O":"O","A":"A","Os":"Os","As":"As"}});

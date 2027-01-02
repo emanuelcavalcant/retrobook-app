@@ -3,6 +3,7 @@ import { pushTo } from '../_push.js';
 import { commentsOf, commentFor, quotedComments } from './comments.js';
 import { today } from './books.js';
 import { bookKey } from './shelves.js';
+import { storiesBy } from './stories.js';
 import { putImage, deleteImage } from '../_images.js';
 
 // Feed da rede social (só para quem entrou na conta).
@@ -11,7 +12,7 @@ import { putImage, deleteImage } from '../_images.js';
 //   foryou:    posts de todo mundo (os importados do Skoob e de outros apps vêm intercalados), embaralhados a cada carga, com peso para os gêneros que você lê (?genres=a,b; ?exclude=ids já mostrados).
 //   reposts:   seus reposts e reposts com comentário (?handle=<@> -> os dessa pessoa).
 // GET /api/posts?id=<id>[,<id>...] -> só esses posts, até 30 (os que abrem ao tocar numa notificação), com os comentários deles: {posts, refs, comments: {<id>: [...]}}.
-//   rings:     a leitura mais recente de cada pessoa que você segue (as "rodinhas").
+//   rings:     o que lê cada pessoa que você segue e os stories de 24 horas dela (as "rodinhas"). mine: os seus stories no ar.
 
 const KINDS = ['review', 'reading', 'retro', 'text', 'repost', 'quote']; // 'sticker' só pelo envio de imagem abaixo
 const STICKER_MAX = 1_500_000;
@@ -42,14 +43,17 @@ const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 
 // Livros que cada pessoa mandou para Abandonados: continuam como "lendo" na estante salva, então quem mostra a leitura atual tem de descontar.
 const LEFT = who => `SELECT s.user_id AS uid, b.book_key AS k FROM shelf_books b JOIN shelves s ON s.id = b.shelf_id WHERE s.user_id IN (${who}) AND s.kind = 'custom' AND lower(trim(s.name)) = 'abandonados'`;
-// A leitura atual de cada pessoa (id -> livro): o primeiro "lendo" que não foi abandonado, como no perfil.
-export function currentReads(reading, left) {
+// Tudo o que cada pessoa está lendo (id -> livros, na ordem da estante), fora o que foi abandonado.
+export function allReads(reading, left) {
   const gone = new Set(left.map(r => `${r.uid} ${r.k}`)), out = new Map();
-  for (const r of reading) if (!out.has(r.uid) && !gone.has(`${r.uid} ${bookKey(r.title, r.author)}`)) out.set(r.uid, r);
+  for (const r of reading) if (!gone.has(`${r.uid} ${bookKey(r.title, r.author)}`)) (out.get(r.uid) || out.set(r.uid, []).get(r.uid)).push(r);
   return out;
 }
 
-// Quem tem story agora: id -> título do livro "lendo" de cada autor (fora os que foram para Abandonados).
+// A leitura atual de cada pessoa (id -> livro): o primeiro, como no perfil.
+export const currentReads = (reading, left) => new Map([...allReads(reading, left)].map(([uid, books]) => [uid, books[0]]));
+
+// Quem tem story agora: id -> títulos dos livros "lendo" de cada autor, um por linha (fora os que foram para Abandonados).
 // shortcut: lê a estante inteira de cada autor da página (até 60); mesma saída das rodinhas se ficar pesado.
 async function storiesOf(env, ids) {
   if (!ids.length) return new Map();
@@ -59,7 +63,7 @@ async function storiesOf(env, ids) {
       WHERE l.user_id IN (${at}) AND json_extract(j.value, '$.status') = 'reading' ORDER BY l.user_id, j.key`,
     LEFT(at)
   ].map(sql => env.DB.prepare(sql).bind(...ids)))).map(r => r.results);
-  return new Map([...currentReads(reading, left)].map(([uid, r]) => [uid, r.title]));
+  return new Map([...allReads(reading, left)].map(([uid, books]) => [uid, books.map(r => r.title).join('\n')]));
 }
 
 // Data em que a pessoa terminou o livro (ms, meio-dia em Brasília): a leitura atual, senão a última releitura terminada; só ano e mês vira o dia 1.
@@ -182,11 +186,19 @@ export async function onRequestGet({ request, env }) {
     const week = new Map();
     for (const r of (await env.DB.prepare(`SELECT user_id AS uid, day, pages FROM reading_days WHERE user_id IN (${FOLLOWED}) AND day >= ?2 AND pages > 0`).bind(user.id, monday).all()).results)
       (week.get(r.uid) || week.set(r.uid, {}).get(r.uid))[r.day] = r.pages;
-    const fromLib = [...currentReads(lib, left).values()].map(({ uid, cur, pages, ...r }) => ({ ...r, kind: 'reading', pct: r.pct ?? 0, body: pages ? `Página ${cur || 0} de ${pages}` : '', week: week.get(uid) || {}, weekStart: monday }));
+    const now = ({ title, author, cover, pct, cur, pages }) => ({ title, author, cover, pct: pct ?? 0, body: pages ? `Página ${cur || 0} de ${pages}` : '' });
+    const fromLib = [...allReads(lib, left)].map(([uid, [{ createdAt, handle, name, avatar, ...first }, ...more]]) => ({ createdAt, handle, name, avatar, kind: 'reading', ...now(first), books: [first, ...more].map(now), week: week.get(uid) || {}, weekStart: monday }));
     const fromPosts = (await env.DB.prepare(`${SELECT} WHERE p.id IN (SELECT MAX(id) FROM posts WHERE kind = 'reading' AND user_id IN (${FOLLOWED}) GROUP BY user_id) AND ${NB} ORDER BY p.id DESC LIMIT 30`).bind(user.id).all()).results
       .filter(r => !withLib.has(r.userId)).map(r => ({ ...shape(r, user.id), week: week.get(r.userId) || {}, weekStart: monday }));
+    // Stories de 24 horas: quem publicou aparece mesmo sem estar lendo nada, e vem na frente quem publicou por último.
+    const fresh = await storiesBy(env, `${FOLLOWED} UNION SELECT ?1`, user.id), lives = new Map();
+    for (const u of (await env.DB.prepare(`SELECT u.id, u.handle, COALESCE(u.display_name, u.name) AS name, CASE WHEN u.photo_at THEN '/api/img?u=' || u.id || '&k=avatar&v=' || u.photo_at ELSE u.avatar_url END AS avatar
+      FROM users u WHERE u.id IN (SELECT value FROM json_each(?2)) AND u.id <> ?1 AND ${NOT_BLOCKED('u.id')}`).bind(user.id, JSON.stringify([...fresh.keys()])).all()).results) lives.set(u.handle, { who: u, stories: fresh.get(u.id) });
+    const rings = [...fromLib, ...fromPosts].map(p => ({ ...p, stories: lives.get(p.handle)?.stories || [] })), shown = new Set(rings.map(p => p.handle));
+    for (const [handle, { who: { name, avatar }, stories }] of lives) if (!shown.has(handle)) rings.push({ handle, name, avatar, createdAt: 0, books: [], stories });
+    const last = p => Math.max(p.createdAt, p.stories.at(-1)?.createdAt || 0);
     const themes = new Map((await env.DB.prepare(`SELECT u.handle, t.accent, t.palette FROM user_theme t JOIN users u ON u.id = t.user_id WHERE t.user_id IN (${FOLLOWED})`).bind(user.id).all().catch(() => ({ results: [] }))).results.map(({ handle, ...t }) => [handle, t])); // as cores de cada pessoa, para o story dela
-    return json({ posts: [...fromLib, ...fromPosts].slice(0, 30).map(p => ({ ...p, theme: themes.get(p.handle) || null })), refs: [], more: false });
+    return json({ mine: fresh.get(user.id) || [], posts: rings.sort((a, b) => last(b) - last(a)).slice(0, 30).map(p => ({ ...p, theme: themes.get(p.handle) || null })), refs: [], more: false });
   } else {
     rows = (await env.DB.prepare(`${SELECT} WHERE (p.user_id = ?1 OR p.user_id IN (${FOLLOWED})) AND ${NB} AND ${OLDER} ${NEWEST} LIMIT ${PAGE}`).bind(user.id, before).all()).results;
     more = rows.length === PAGE;
@@ -196,12 +208,14 @@ export async function onRequestGet({ request, env }) {
   const refs = refIds.length
     ? (await env.DB.prepare(`${SELECT} WHERE p.id IN (${refIds.map(() => '?').join(',')}) AND ${NB}`).bind(user.id, ...refIds).all()).results
     : [];
-  const [stories, notes, quoted] = await Promise.all([
-    storiesOf(env, [...new Set([...rows, ...refs].map(r => r.userId))]),
+  const people = [...new Set([...rows, ...refs].map(r => r.userId))];
+  const [stories, fresh, notes, quoted] = await Promise.all([
+    storiesOf(env, people),
+    people.length ? storiesBy(env, people.map(() => '?').join(','), ...people) : new Map(),
     q.has('id') ? commentsOf(env, user.id, [...rows, ...refs].filter(r => r.kind !== 'repost').map(r => ({ id: r.id, user_id: r.userId })), 1000) : null,
     quotedComments(env, user.id, [...new Set([...rows, ...refs].map(r => r.commentId).filter(Boolean))]),
   ]);
-  const full = r => ({ ...shape(r, user.id), story: stories.get(r.userId) || null, ...(r.commentId && { comment: quoted.get(r.commentId) }) });
+  const full = r => ({ ...shape(r, user.id), story: stories.get(r.userId) || null, ...(fresh.has(r.userId) && { fresh: true }), ...(r.commentId && { comment: quoted.get(r.commentId) }) });
   return json({ posts: rows.map(full), refs: refs.map(full), more, ...(notes && { comments: Object.fromEntries(notes) }) });
 }
 

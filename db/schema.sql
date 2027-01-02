@@ -159,3 +159,8 @@ CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id 
 -- email: o que a pessoa escreveu para receber a resposta. images: quantas imagens foram junto (ficam no R2, em contact/<id>/<n>). status: nova, lida, andamento ou concluida.
 CREATE TABLE IF NOT EXISTS contact_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, body TEXT NOT NULL, email TEXT NOT NULL, device TEXT NOT NULL DEFAULT '', images INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'nova', created_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_contact_messages_user ON contact_messages(user_id, created_at);
+-- Stories de 24 horas: citação (citation) ou comentário sobre um livro (text). Pode rodar mais de uma vez. Sem esta tabela o site segue igual, só sem publicar no story.
+-- O que passou de 24 horas não aparece mais e é apagado na próxima visita de qualquer pessoa (api/me.js). page NULL = a pessoa não informou.
+CREATE TABLE IF NOT EXISTS stories (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, page INTEGER, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_stories_user ON stories(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_stories_at ON stories(created_at);
